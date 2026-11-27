@@ -88,3 +88,6 @@ bash scripts/claude/tests/test_i221_issue_source.sh
 bash -n scripts/claude/issue-source.sh
 bash -n scripts/claude/check-plan-followups.sh
 ```
+
+## 実行記録
+- 2026-11-27 test-gate: `bash scripts/claude/gate-check.sh I639` exit 0（GATE_CHECK: OK）。決定論ゲートは heavy なし（code-review が実走済み）。pytest・Jest・E2E は CI（PR #646 の 1b6e024d で全緑）

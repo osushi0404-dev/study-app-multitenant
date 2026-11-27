@@ -10,8 +10,8 @@
 - Backend/Frontend/DB/Config:
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: CI 全緑（PR #646・1b6e024d。Harness Tests に test_i639_issue_comments.sh・test_i639_plan_followups.sh・test_i221_issue_source.sh を含む）。決定論ゲートは code-review（20261127_2033）が実走して OK
+- 手動: No.2・No.3（Claude）OK。No.1（Human・`!` で実物の GitHub）は返信待ち
 
 ## 計画との差分
 - なし / あり（理由）
@@ -31,6 +31,7 @@
 - [implement] /simplify で見送った: 後に回す項目の決まった節をひな形に作る案（方式と AC5 が変わる。今ある散文の計画書〔I466〕を拾えない）・写しの判定を番号の境だけにする案（I427 以上にも題名が `I###: ` の今までのイシューファイルがあり、分けられない）・`body` を本文のままにして `comments` を足す案（イシューの解決方針と違う）・python3 を 1 回にまとめる案（url と題名の検査を本文を出す前に行う順が崩れ、複雑になる。3 回 → 2 回で I221 F5 の主旨は満たす）・`raw-body` でコメントを読まない案（gh の呼び方が 2 つになるだけで得が小さい）・テストの共通部品化（既存の約 10 本も自前で持つ流儀。範囲の外）
 - [review-gate] 1 回目の code-review.sh は CI_WAIT: TIMEOUT（exit 3）。実際の CI（run 45982288136）は 10 分で終わっていて Harness Tests が失敗していた（test_i569 の TC-09: check-plan-followups.sh の `I[0-9][0-9][0-9]` が 3 桁固定の書き方に当たった）。`I[0-9]+` に直して手元で test_i569・test_i639_plan_followups が PASS。待ち側が終わった実行を未完了と読み続けた原因は未調査（retro で扱う）。手順どおり 1 回だけ実行し直す — exit 3 の決まり
 - [review-gate] code-review（20261127_2033）は FINAL_VERDICT: OK・RISK: NO・敵対的レビューは不要。台帳の Low 4 件（F1〜F4）は止めない指摘なので retro で振り分ける
+- [test-gate] 手動 No.1 のコメントの無いイシューを #645（今はコメント 2 件）から #644（0 件）に替えた — 計画で決めた替え方（No.1 の手順）どおり
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
