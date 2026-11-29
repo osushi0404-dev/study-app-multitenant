@@ -5,6 +5,7 @@
 結果:
 - backend: 対象外（コードの変更なし）
 - frontend: 対象外（コードの変更なし）
+- 決定論ゲート: TC-01〜TC-04 とも exit 0
 
 | TC | 内容 | 合格の条件 | FG（失敗の注入） | 実装前の実行（2026-11-29） |
 |---|---|---|---|---|
@@ -20,3 +21,9 @@
 grep -q "選択肢の本文に記号を書かない" docs/runbooks/worktree.md
 grep -q "直すのは #652" docs/runbooks/worktree.md
 ```
+
+## 実行記録
+| 日時 | コマンド | 終了コード | 場所 |
+|---|---|---|---|
+| 2026-11-29 19:10 | 決定論ゲートの 4 行（TC-01〜TC-04） | 4 行とも 0 | review-gate（`docs/reviews/I653_code_review_20261129_1910.md`・REVIEWED_COMMIT 99993009） |
+| 2026-11-29 19:10 | CI（pytest・Jest・E2E ほか） | 成功（`CI_WAIT: OK`） | review-gate |
