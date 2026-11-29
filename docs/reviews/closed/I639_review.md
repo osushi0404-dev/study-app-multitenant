@@ -93,6 +93,7 @@
 - [retro] 計画の後に回した項目 0 件（check-plan-followups.sh I639 が exit 0。仕様の説明の 6 行は implement で `起票しない` を付けた）
 - [retro] 改善案: CI 待ちの空回り → #640 に同梱（レビューの仕組みのスクリプトの穴なので）／人に頼む確かめの前提 → #641 に同梱（test-gate のスキルの 1 文）／その他 3 件は見送り（振り返りの「見送り」）
 - [close] origin/develop（I645 のマージ）を取り込んだ。触れたのは I645 の記録と frontend だけで、このブランチの変えたファイルと重ならず、gate-check は OK — 取り込みの後もレビュー済みの範囲のまま
+- [close] マージ依頼の後の自己評価（ユーザーの問い）: 目的に要らなかった決まりのうち、読み込みのスクリプトの 2 つ（見出しの日時・注記を書き換えたときの分岐）を一覧 docs/reviews/backlog/I639.md の E1・E2 に、コードの囲みの扱いを #641 に回した。CRLF・起動回数・@ghost は害が無く外す手間のほうが大きいので残す
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
