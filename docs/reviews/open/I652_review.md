@@ -25,3 +25,4 @@
 - [plan] AI の問題作成の画面は部品のテストを足さず、画面の確かめで応答を差し替えて見る — 今テストが無く、作ると範囲に比べて重いため（計画書 6）
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: implement
