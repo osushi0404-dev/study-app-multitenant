@@ -11,7 +11,7 @@
 
 ## テスト結果
 - 自動: CI 全緑（PR #646・1b6e024d。Harness Tests に test_i639_issue_comments.sh・test_i639_plan_followups.sh・test_i221_issue_source.sh を含む）。決定論ゲートは code-review（20261127_2033）が実走して OK
-- 手動: No.2・No.3（Claude）OK。No.1（Human・`!` で実物の GitHub）は返信待ち
+- 手動: No.2・No.3（Claude）OK。No.1（Human・`!` で実物の GitHub）OK（#645・#644）
 
 ## 計画との差分
 - なし / あり（理由）
