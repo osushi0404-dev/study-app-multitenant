@@ -27,3 +27,10 @@ grep -q "直すのは #652" docs/runbooks/worktree.md
 |---|---|---|---|
 | 2026-11-29 19:10 | 決定論ゲートの 4 行（TC-01〜TC-04） | 4 行とも 0 | review-gate（`docs/reviews/I653_code_review_20261129_1910.md`・REVIEWED_COMMIT 99993009） |
 | 2026-11-29 19:10 | CI（pytest・Jest・E2E ほか） | 成功（`CI_WAIT: OK`） | review-gate |
+
+## 再発防止記録（fix-loop・2026-11-29）
+- なぜ失敗したか: retro で作った `docs/reviews/backlog/I653.md` の見出しの説明の行が `- F3（…` と `- F` で始まり、`scripts/claude/tests/test_i202_ledger_cleanup.sh` の D3（一覧の `^- F` の行はすべて指摘の行の形）に外れた（CI の Harness Tests・run 46253686313）
+- 何を変えたか: 説明の行の書き出しを `- 番号 F3（…` にした（指摘の行の形は変えない）
+- セキュリティ上の考慮点: なし（記録の書き方だけ）
+- 次回どう防ぐか: D3 が CI で毎回確かめるので、検査の追加は要らない。一覧の見出しに説明の行を足すときは `- F` で始めない
+- 確かめた結果: `bash scripts/claude/tests/test_i202_ledger_cleanup.sh` → pass=161 fail=0（手元・2026-11-29）

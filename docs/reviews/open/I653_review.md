@@ -73,7 +73,7 @@
 - [retro] DANGER_OK=1 の前置きの形が docker の危険操作で動かず、承認の画面を通らずに書き換えた件 → #538 に同梱（次のハーネスの作業で最優先と明記）— 人の承認を技術的に強制する決まりが docker の操作で動かない実害があり、#538 が「手順書が外に出られない書き方でコマンドを呼ぶ」の直しと決定論の検査を持つため
 - [retro] 問題の更新で選択肢を作り直し、解答の履歴の選んだ選択肢が消える件（`backend/problems/serializers.py:279`）→ #647 に同梱 — #647 が 25 問に設定を付けるときに踏む事故で、#647 が同じシリアライザを触るため
 - [retro] 見送り: イシューの本文の `ProblemAttempt`（無いモデル）— 計画の調査で捕まり手戻りが無かったため。勉強用の Claude が手順 1 の未追跡の項目で止めなかった件 — 項目は砂場の置き物で実害が無く、#538 の直しで手順 5 の形が動けば同じ迷いの元が減るため。画面の確認で始めたクイズが未完で 1 つ残った件 — 解答の記録は増えておらず実害が無いため
-- [close] develop への追従は不要（BLOCKED）・gate-check OK。勉強用のワークツリーの控え backup_I653_before_20261129_192643.sql は app-1 から消さず、マージの後に勉強用のセッションで消すようユーザーに伝える — 別のワークツリーの中身を消さない決まりのため
+- [close] develop への追従は不要（BLOCKED）・gate-check OK。勉強用のワークツリーの控え backup_I653_before_20261129_192643.sql は app-1 から消さず、マージの後に勉強用のセッションで消すようユーザーに伝える — 別のワークツリーの中身を消さない決まりのため- [fix-loop] CI の Harness Tests の D3（一覧の行の形）の失敗を案 A（一覧の説明の行の書き出しを `- 番号 F3` にする）で直した — 検査を緩めず記録の側を直すのが正しく、1 行で済むため（診断レビュー PASS・docs/reviews/I653_fix_diagnosis_review_20261129_1951.md）
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
