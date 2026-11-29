@@ -75,7 +75,7 @@
 - [retro] 見送り: イシューの本文の `ProblemAttempt`（無いモデル）— 計画の調査で捕まり手戻りが無かったため。勉強用の Claude が手順 1 の未追跡の項目で止めなかった件 — 項目は砂場の置き物で実害が無く、#538 の直しで手順 5 の形が動けば同じ迷いの元が減るため。画面の確認で始めたクイズが未完で 1 つ残った件 — 解答の記録は増えておらず実害が無いため
 - [close] develop への追従は不要（BLOCKED）・gate-check OK。勉強用のワークツリーの控え backup_I653_before_20261129_192643.sql は app-1 から消さず、マージの後に勉強用のセッションで消すようユーザーに伝える — 別のワークツリーの中身を消さない決まりのため- [fix-loop] CI の Harness Tests の D3（一覧の行の形）の失敗を案 A（一覧の説明の行の書き出しを `- 番号 F3` にする）で直した — 検査を緩めず記録の側を直すのが正しく、1 行で済むため（診断レビュー PASS・docs/reviews/I653_fix_diagnosis_review_20261129_1951.md）- [test-gate] fix-loop の後の test-gate で、人の手動テスト 1 を頼み直さず前の結果（OK）を使った — 直したのは一覧（docs/reviews/backlog/I653.md）の説明の行だけで、手動テストが見るもの（勉強用のデータ・画面・手順書）は変わっていないため。gate-check OK・CI 全緑（docs/reviews/I653_code_review_20261129_1954.md）
 - [retro] 2 回目: close の最終確認で CI の Harness Tests（一覧の行の形の検査）が落ちた。retro で一覧に手で足した説明の行が `- F` で始まっていたため。見送り — CI の検査がその場で捕まえ、1 行の直しで済んだ（2.7 の問 2）。手で足す行の注意は再発防止記録（auto_test）に書いた
-
+- [close] 2 回目の close。develop への追従は不要（BLOCKED）・gate-check OK — CI の失敗の直しを review-gate で通した後のため
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
@@ -89,3 +89,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
