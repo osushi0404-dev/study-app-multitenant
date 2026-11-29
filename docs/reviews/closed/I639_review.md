@@ -1,23 +1,29 @@
 # I639 レビュー: イシューのコメントを流れの入力に入れ、計画の「別イシュー」の番号を確かめる
 
 ## 変更概要
--
+- 入口: `issue-source.sh` の `body`・`snapshot` が、イシューのコメントを本文の後ろの「## GitHub のコメント」の節に引用で付ける（外の人・隠されたコメントは中身を出さない）。書き戻し用に `raw-body` を足した
+- 出口: 計画書の番号の無い「別イシュー」「後続」の行を拾う `check-plan-followups.sh` を足し、retro の手順 4-1 から呼ぶ
 
 ## 変更点
--
+- `scripts/claude/issue-source.sh`（コメントの出力・`raw-body`・CRLF をそろえる・python3 の起動を 3 回 → 2 回）
+- `scripts/claude/check-plan-followups.sh`（新規）
+- `.claude/skills/grill-me/SKILL.md`（書き戻しの下書きを `raw-body` で・写しは新しいイシューの経路）・`.claude/skills/retro/SKILL.md`（4-1）
+- `docs/runbooks/issue-flow.md`・`docs/plans/templates/plan_template.md`（1 文ずつ）
+- テスト: `test_i639_issue_comments.sh`・`test_i639_plan_followups.sh`（新規・FG つき）・`test_i221_issue_source.sh`（FG-S3 の当て先だけ）
+- 一覧: I221 の F5・F6・F9、I546 の F9 を消した
 
 ## 影響範囲
-- Backend/Frontend/DB/Config:
+- Backend/Frontend/DB/Config: なし（ハーネスのスクリプト・スキル・手順書だけ）
 
 ## テスト結果
 - 自動: CI 全緑（PR #646・1b6e024d。Harness Tests に test_i639_issue_comments.sh・test_i639_plan_followups.sh・test_i221_issue_source.sh を含む）。決定論ゲートは code-review（20261127_2033）が実走して OK
 - 手動: No.2・No.3（Claude）OK。No.1（Human・`!` で実物の GitHub）OK（#645・#644）
 
 ## 計画との差分
-- なし / あり（理由）
+- あり（計画変更記録の 3 行）: 写しの判定を 3 行目の注記で行う（計画レビューの Warning）・既存のテストの FG-S3 の当て先の追従・計画書の探し方を `find_plan_file` にそろえた（/simplify）。CI の失敗の直し（番号の書き方を `I[0-9]+` に）は記録の自律判断に書いた
 
 ## ロールバック
--
+- この PR のコミットを revert する。GitHub のデータ・DB は変えない
 
 ## 振り返り
 
@@ -86,6 +92,7 @@
 - [retro] 台帳の残り: F1・F2・F3・F4 → docs/reviews/backlog/I639.md（4 件とも Low）
 - [retro] 計画の後に回した項目 0 件（check-plan-followups.sh I639 が exit 0。仕様の説明の 6 行は implement で `起票しない` を付けた）
 - [retro] 改善案: CI 待ちの空回り → #640 に同梱（レビューの仕組みのスクリプトの穴なので）／人に頼む確かめの前提 → #641 に同梱（test-gate のスキルの 1 文）／その他 3 件は見送り（振り返りの「見送り」）
+- [close] origin/develop（I645 のマージ）を取り込んだ。触れたのは I645 の記録と frontend だけで、このブランチの変えたファイルと重ならず、gate-check は OK — 取り込みの後もレビュー済みの範囲のまま
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
@@ -94,3 +101,4 @@ STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: human-test
 STAGE_DONE: human-test NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
