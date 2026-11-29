@@ -24,5 +24,7 @@
 - [plan] 解答の履歴の比べ方を `QuizAnswer` の本人の行数と `selected_choices` のつながりの数にした — イシューの `ProblemAttempt` は無いモデルのため
 - [plan] 記号を外すのは位置どおりの記号＋全角の「．」のときだけにし、合わないものは例外として承認の資料に出す — 記号の付け間違いを外して隠さないため
 - [plan] 一覧 I586 F9 を同梱し、F2・F3 と `FILE=-` の行は残した — F9 だけが同じ行の直しで済むため
+- [plan-review] Warning P7 を直し（4-2 に引数なしで呼べると添えた）、P4・P1 の Warning（対応は任意）は直さなかった — TC-03・TC-04 は消しただけの変更を止めるのに要り、例外の扱いは手順 4 でユーザーに聞くと書いてあるため
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: implement
