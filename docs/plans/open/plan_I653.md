@@ -61,7 +61,7 @@
 - #652 が先にマージされて同じ文が直っていたら、4-2 の 1 つ目はそちらに合わせて何もしない（2 つ目は行う）
 
 ## 5. 実装手順（ステップ）
-1. （app-1・implement）4-1・4-2 で `docs/runbooks/worktree.md` を直す → TC-01・TC-02・TC-03。一覧 `docs/reviews/backlog/I586.md` の F9 の行を消す
+1. （app-1・implement）4-1・4-2 で `docs/runbooks/worktree.md` を直す → TC-01〜TC-04。一覧 `docs/reviews/backlog/I586.md` の F9 の行を消す
 2. （勉強用のセッション・test-gate の人の手動テスト 1）ユーザーが勉強用のワークツリーのセッションを開き、そこで Claude に「`/mnt/c/app/study-app-multitenant/.claude/worktrees/app-1/docs/plans/open/plan_I653.md` の 16 を行って」と頼む。そこの Claude が 16 の手順 1〜7 を行い、結果を勉強用のワークツリーの `.evidence/I653/` に書く
 3. （app-1・test-gate）ステップ 2 の記録を読み、件数がそろっているかを確かめる（手動テスト 2〜4）
 - 依存: ステップ 2 はステップ 1 と並べてよい（データの直しは手順書の直しに頼らない）。ステップ 3 はステップ 2 の後
