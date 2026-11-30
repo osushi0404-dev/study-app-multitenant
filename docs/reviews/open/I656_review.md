@@ -90,3 +90,5 @@ STAGE_DONE: close NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 - [implement] 念のための決まり 3 つを外した（スクリプトの分岐 3 つ・テストの場面 3 つ・FG-COLS）。FG-HEAD は「最初の行を飛ばす」壊し方に変えた。手元で 16 場面・FG 7 つすべて PASS
 STAGE_DONE: implement NEXT: review-gate
+- [review-gate] 2 回目の code-review（20261130_1722）FINAL_VERDICT: OK・NOT_REQUIRED・CI 全緑。新しい指摘 F3（案内の文に「なし」の書き方が出ない）は Low・再現なし — retro で一覧へ
+STAGE_DONE: review-gate NEXT: test-gate
