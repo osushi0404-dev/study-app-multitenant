@@ -12,8 +12,8 @@
 - Backend/Frontend/DB/Config: なし（ハーネスの文書・レビュー役の定義・スキル・ひな形・規約の文書）
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: 決定論ゲートなし・CI 成功（2026-11-30）
+- 手動: NG（No1 (b)・No3。手順書の「フレームワークが既定で守ること」の項目: ESLint が守ると事実と違う・TC-02 の参照が「作る」例に読める）→ fix-loop
 
 ## 計画との差分
 - なし
@@ -29,6 +29,7 @@
 - [plan-review] Info 1（手動テスト 1 に引用を求める）を直し、残り 2 件の Info は対応不要 — レビュー役の判定どおり。範囲・方式は変えないので再レビューしない
 - [implement] /simplify は 4 人のレビュー役を起こさず、同じ 4 観点を自分で見た（直すもの無し） — 差分が文書の数行だけでコードが無く、起こす手間に見合わない
 - [review-gate] 台帳の F1（Medium・ESLint が守りと書いた）〜F4（Low）は止める指摘でないので直さず test-gate へ — 合否はスクリプトの判定（OK）。中身は手動テスト 3（AC6）と retro で扱う
+- [test-gate] 手動テスト No1 (b)・No3 を NG にした — code-review の F1（ESLint に止める規則が無いことを grep で確かめた）・F2 が受け入れ条件 AC2・AC6 を満たさない形で残っているため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement

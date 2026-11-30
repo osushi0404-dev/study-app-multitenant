@@ -8,3 +8,6 @@
 
 ## 決定論ゲート（自動実走）
 - 置かない。変えるのは手順書・レビュー役・スキル・ひな形・規約の文言だけで、`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」（この計画で直す基準）のとおり、文言の書き換えはゲートにせずレビューと手動テスト（`docs/tests/open/I659_manual_test.md`）で見る
+
+## 実行記録
+- 2026-11-30 test-gate: `bash scripts/claude/gate-check.sh I659` → exit 0。決定論ゲートは無い。pytest・Jest・E2E は CI が成功（`CI_WAIT: OK`・`docs/reviews/I659_code_review_20261130_1640.md`）で、手元では流し直さない
