@@ -104,3 +104,5 @@ STAGE_DONE: review-gate NEXT: test-gate
 - [retro] 2 回目: 改善案「念のための分岐を足さない基準」→ #641 に同梱（手順書の追記で、#641 の範囲。実害はマージ前の 1 周の手戻り。決定論のチェックでは判定できない〔要否は目的との対応の判断〕ので、手順書の 1 文にする）
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+- [close] 2 回目: develop への追従は不要・gate-check OK。記録を closed へ移し、PR #660 の説明を新しい形（場面 16・FG 7・念のための決まりを外した）に書き換えた
+STAGE_DONE: close NEXT: merge
