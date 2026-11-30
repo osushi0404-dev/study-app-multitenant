@@ -18,3 +18,4 @@
   - 次回どう防ぐか: 手順書に「〜が守る」と書くときは、その道具の設定を開いて実在を確かめる（`plan-writing-rules.md`「規約と依存の照合」）。retro で扱う
   - 確かめた結果: 流すテストは無い（文書だけ）。手動テスト No1・No3 は次の test-gate でやり直す
 - 2026-11-30 test-gate（2 回目）: `bash scripts/claude/gate-check.sh I659` → exit 0。決定論ゲートは無い。CI 成功（`CI_WAIT: OK`・`docs/reviews/I659_code_review_20261130_1703.md`）。手動テスト No1〜No3 は OK
+- 2026-11-30 test-gate（3 回目・develop〔#656 の PR #660〕を取り込んだ後）: `bash scripts/claude/gate-check.sh I659` → exit 0。CI 成功（`CI_WAIT: OK`・`docs/reviews/I659_code_review_20261130_1752.md`）。手動テストの対象（手順書の「決定論テストの対象の選び方」の節・レビュー役 2 つの観点の行・スキル・ひな形・規約の参照）は、取り込みの前のコミット 740fd8aa と同じ（節は中身の指紋が一致・ほかのファイルの取り込みの差分は別の行だけ）。手動テスト No1〜No3 の 2 回目の結果（OK）をそのまま使う
