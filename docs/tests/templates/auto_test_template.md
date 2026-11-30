@@ -31,6 +31,7 @@
   - 1 行 1 コマンド・チェーン（; && || | ` $( > 等）不可。
   - heavy（pytest/Jest/E2E・docker/npm）を書くと code-review.sh は実走せず test-gate 段階に回す（pytest/Jest/E2E は CI が PR ごとに流すので、ふつうは書かない）。
   - このセクション外の fenced ```bash に許可コマンドを書くと omission-lint が HIGH を出す（宣言漏れ防止）。
+  - ゲートに置くかは docs/runbooks/plan-writing-rules.md「決定論テストの対象の選び方」で決める（手順書・スキルの文言の書き換えはゲートにせず、レビューで見る）。
   - 決定論ゲートが無いイシューはこのセクションを空（または省略）にしてよい。
 -->
 ```bash

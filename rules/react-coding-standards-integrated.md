@@ -190,6 +190,7 @@
 - 4 つの状態（§7）と、入力の誤り・サーバーのエラーの出し方をテストする
 - 画面を通す流れ（ログイン・クイズ・記録）は Playwright の E2E（`e2e/tests/`）で確かめる
 - バグを直すときは、そのバグを再現するテストを先に書く
+- 作らないテスト（部品に書いた設定値の写し・フレームワークが既定で守ることだけの確かめ）の基準は `docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」
 - 参照: https://testing-library.com/docs/queries/about#priority ・ https://testing-library.com/docs/user-event/intro
 
 ## 15. 自動で止める範囲／レビューで見る範囲
