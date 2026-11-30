@@ -86,3 +86,5 @@ STAGE_DONE: retro NEXT: close
 STAGE_DONE: close NEXT: merge
 - [close の後] マージ依頼の後、ユーザーに「自分で決めたルールで今の目的に不要なものは」と問われて点検し、念のための決まり 3 つ（列の数・見出しの行の無い表・文字としての縦棒）を外すことにした（ユーザーは「BP でベストに」と任せた）。マージ前なのでこの PR で直す。受け入れ条件を変えるので、記録を open へ戻して計画レビューから通り直す
 STAGE_DONE: close NEXT: plan-review
+- [plan-review] 2 回目の計画レビュー OK（20261130_1720・指摘は参考 4 件だけ・高リスク No）
+STAGE_DONE: plan-review NEXT: implement
