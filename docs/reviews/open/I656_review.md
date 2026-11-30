@@ -14,8 +14,8 @@
 - Config/Infra: ハーネスのスクリプト・テスト・retro のスキル・計画レビュー役・ひな形・手順書・一覧
 
 ## テスト結果
-- 自動: CI 全緑（Harness Tests に test_i639_plan_followups.sh〔場面 16・FG 7〕を含む）。決定論ゲートは code-review（20261130_1641）で OK
-- 手動: No.1〜5（Claude）すべて OK。人の手動テストは無い
+- 自動: CI 全緑（Harness Tests に test_i639_plan_followups.sh〔場面 16・FG 7〕を含む）。決定論ゲートは code-review（20261130_1641・20261130_1722）で OK
+- 手動: No.1〜5（Claude）すべて OK（念のための決まりを外した後にもう一度流した）。人の手動テストは無い
 
 ## 計画との差分
 - あり（計画変更記録）: close の後に念のための決まり 3 つ（列の数・見出しの行の無い表・文字としての縦棒）を外した（ユーザーの確認）。区切りの行は `-` を含む行だけにした（空の行が区切り扱いで飛ばされていた）。FG-SEPR を足した
@@ -92,3 +92,4 @@ STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 - [review-gate] 2 回目の code-review（20261130_1722）FINAL_VERDICT: OK・NOT_REQUIRED・CI 全緑。新しい指摘 F3（案内の文に「なし」の書き方が出ない）は Low・再現なし — retro で一覧へ
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] 2 回目: gate-check OK・手動 No.1〜5 をもう一度流して全部 OK
