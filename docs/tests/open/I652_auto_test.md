@@ -29,3 +29,6 @@ grep -q "画面は解説の改行をそのまま改行として出す（#652）"
 ### FG（失敗の注入）の記録
 - 2026-11-30 implement: 部品が無い状態で TC-01〜TC-03 が落ち、置き換えの前のコード（`Typography` に直に置く）で TC-04・TC-05 が落ちた（Red）。整理の後に、部品の `sx` を一時的に外すと TC-01・TC-03・TC-04・TC-05 の 4 件が落ち、部品を一時的に `dangerouslySetInnerHTML` にすると TC-02 が落ちた（どちらも元に戻して 26 件合格）
 - 2026-11-29 plan: 直す前の `docs/runbooks/worktree.md` に 2 行を流した。1 行目は古い文があるので exit 1、2 行目は新しい文が無いので exit 1（どちらも不合格になることを確かめた）
+
+## 実行記録
+- 2026-11-30 test-gate: `bash scripts/claude/gate-check.sh I652` → exit 0。決定論ゲート（TC-06・TC-07）は review-gate の code-review.sh が実走して exit 0（`docs/reviews/I652_code_review_20261130_1338.md`）。pytest・Jest・E2E は CI が成功（`CI_WAIT: OK`）で、手元では流し直さない

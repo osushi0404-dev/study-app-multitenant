@@ -13,7 +13,7 @@
 - Backend/Frontend/DB/Config: Frontend の 3 画面の解説の表示だけ。Backend・DB・設定は変えない
 
 ## テスト結果
-- 自動: 手元で対象 3 ファイル 26 件合格・FG 済み（正は CI）。TC-06・TC-07 は exit 0
+- 自動: 手元で対象 3 ファイル 26 件合格・FG 済み。CI 成功（review-gate の `CI_WAIT: OK`）。TC-06・TC-07 は exit 0。gate-check OK
 - 手動: Playwright MCP で 3 画面・改行なし・幅 360px を確かめて OK（`docs/tests/open/I652_manual_test.md`）
 
 ## 計画との差分
@@ -38,3 +38,5 @@ STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 - [review-gate] 判定 OK・高リスクでない（敵対的レビューは不要）。Low 2 件（F1 TC-03 の名前と入力・F2 TC-02 の 2 つ目の確かめの守りの弱さ）は直さず retro に回す — 止める指摘ではなく、台帳に残る
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] 画面の確かめは implement で行った結果を使う — 確かめた画面のコードとレビュー済みの HEAD（b8d5ace9）の frontend の差分が空（git diff で確認）。Human の項目は無い
+STAGE_DONE: test-gate NEXT: retro
