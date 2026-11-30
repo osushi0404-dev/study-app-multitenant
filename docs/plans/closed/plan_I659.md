@@ -128,5 +128,5 @@ Danger Ops（有無）:
 - 2026-11-30 fix-loop: 計画書の記載: AC2・4 の「守りは規約と ESLint（§11・§15）」「（I652 の TC-02 の `not.toContainHTML`）を例外の後ろに置く」 → 採った方法: 「守りは規約 §11 とレビュー（§15 のレビューで見る範囲）」・参照を例の括弧の中へ移す — 理由: ESLint に `dangerouslySetInnerHTML` を止める規則は無い（§15 で §16 のイシュー扱い）。参照が例外の後ろだと「作る」例に読める（手動テスト No1 (b)・No3 の NG・code-review F1・F2・診断 `docs/reviews/I659_fix_diagnosis_20261130_1651.md`）。ESLint の規則を入れる案はイシューの範囲外。計画レビューのやり直し: 要（受け入れ条件の文言を変える）
 
 ## レビュー結果
-- [20261130_1652 判定: ✅ 完了](../../reviews/I659_plan_review_20261130_1652.md)
-- [20261130_1637 判定: ✅ 完了](../../reviews/I659_plan_review_20261130_1637.md)
+- [20261130_1652 判定: ✅ 完了](../../reviews/closed/I659_plan_review_20261130_1652.md)
+- [20261130_1637 判定: ✅ 完了](../../reviews/closed/I659_plan_review_20261130_1637.md)

@@ -79,6 +79,8 @@
 - [retro] 計画の後に回した項目 0 件（check-plan-followups.sh exit 0）
 - [retro] P1（レビュー役の出力の形の崩れで BLOCKER になったときの分岐）→ #640 に同梱（コメント済み）— 判定の仕組みの穴で、同じスクリプトとスキルを直す #640 が開いている
 - [retro] C1 の予防・手動テストの実結果の古さ・上流ブランチ・F5 は見送り — 理由は「## 振り返り」の見送り
+- [close] develop への追従は不要（ユーザーが `!` で流した pr-base-sync.sh sync の結果・BLOCKED）— この入口はレビュー役の定義を変えたブランチでは手元から流せない（exit 75）
+- [close] 記録を移すときに一度すべてを reviews/closed へ入れてしまい、正しい場所へ移し直した — コミットの前に直したので履歴には残らない
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
@@ -89,3 +91,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
