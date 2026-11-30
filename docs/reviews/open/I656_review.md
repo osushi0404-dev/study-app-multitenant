@@ -25,5 +25,8 @@
 - [plan] plan-issue のスキルには文を足さない・issue-flow.md は変えない・決まりの正を plan-writing-rules.md の 9 に置く — 写しを増やさない（計画書の 9）
 - [plan] 一覧 I547 F7 を同梱・I209 F1 と `FILE=-` の行は残す — 計画書の 9
 - [plan-review] 計画レビュー OK（高リスク: No・該当条件に (b) の一覧と「Yes にしない」を挙げていた）。Warning 3 件は直した（手動 No.1〜3 の形・コメントの語・plan-reviewer.md の 2 か所目）— 方式・範囲・受け入れ条件を変えないので再レビューしない
+- [implement] 区切りの行は `-` を含む行だけにした（計画変更記録）— `[-:| ]+` だと空の行が区切り扱いで飛ばされ、ひな形の空の行で止まらなかった
+- [implement] shellcheck は手元に無いので pre-commit と CI に任せた — 手元のホストに入っていない
+- [implement] /simplify の点検 4 つ（再利用・簡潔さ・効率・高さ）: 採ったのは 3 件（テストの引数の既定値を `${3-I777}`・場面を `t{1..18}`・retro の 4-1 とスクリプトの案内の表の書き方を手順書への参照にした）。見送りは 1 件（`!head++` で見出しの判定をまとめる案。読みにくくなるため）。再利用・効率は「なし」
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
