@@ -26,3 +26,4 @@
 - [plan] 一覧 I547 F7 を同梱・I209 F1 と `FILE=-` の行は残す — 計画書の 9
 - [plan-review] 計画レビュー OK（高リスク: No・該当条件に (b) の一覧と「Yes にしない」を挙げていた）。Warning 3 件は直した（手動 No.1〜3 の形・コメントの語・plan-reviewer.md の 2 か所目）— 方式・範囲・受け入れ条件を変えないので再レビューしない
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: implement
