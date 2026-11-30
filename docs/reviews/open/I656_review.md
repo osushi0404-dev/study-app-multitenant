@@ -84,3 +84,5 @@ STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
 STAGE_DONE: close NEXT: merge
+- [close の後] マージ依頼の後、ユーザーに「自分で決めたルールで今の目的に不要なものは」と問われて点検し、念のための決まり 3 つ（列の数・見出しの行の無い表・文字としての縦棒）を外すことにした（ユーザーは「BP でベストに」と任せた）。マージ前なのでこの PR で直す。受け入れ条件を変えるので、記録を open へ戻して計画レビューから通り直す
+STAGE_DONE: close NEXT: plan-review
