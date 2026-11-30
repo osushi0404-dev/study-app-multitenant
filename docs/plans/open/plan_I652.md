@@ -149,6 +149,7 @@ Danger Ops（無）:
 - 選択肢ごとの解説が行で分かれ、なぜその選択肢が違うかを振り返りやすくなる（品質基準 C1）。指標・出題順は変えない
 
 ## 計画変更記録
+- 2026-11-30 implement: 計画書の記載: 自動テスト文書の「`getByText((_, el) => el?.textContent === …)` のように関数で探す」・TC-02「`container.querySelector('b')` が `null`」 → 採った方法: `getDefaultNormalizer({ collapseWhitespace: false })` で探す・TC-02 は `not.toContainHTML('<b>太字</b>')` — 理由: /simplify（同じ関数が 3 か所に重なる）と ESLint（testing-library/no-container・no-node-access）。どちらも公式の書き方で、確かめる中身は同じ（FG で落ちることを確かめ直した）。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件は変わらない）
 
 ## レビュー結果
 - [20261129_2044 判定: ✅ 完了](../../reviews/I652_plan_review_20261129_2044.md)
