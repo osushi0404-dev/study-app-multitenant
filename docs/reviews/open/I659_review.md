@@ -28,7 +28,9 @@
 - [plan] 上流ブランチを付けられなかったので、以後の push は宛先を書く — `.git/config` がサンドボックスで書けない
 - [plan-review] Info 1（手動テスト 1 に引用を求める）を直し、残り 2 件の Info は対応不要 — レビュー役の判定どおり。範囲・方式は変えないので再レビューしない
 - [implement] /simplify は 4 人のレビュー役を起こさず、同じ 4 観点を自分で見た（直すもの無し） — 差分が文書の数行だけでコードが無く、起こす手間に見合わない
+- [review-gate] 台帳の F1（Medium・ESLint が守りと書いた）〜F4（Low）は止める指摘でないので直さず test-gate へ — 合否はスクリプトの判定（OK）。中身は手動テスト 3（AC6）と retro で扱う
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
