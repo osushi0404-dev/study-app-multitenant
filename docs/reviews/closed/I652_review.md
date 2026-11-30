@@ -82,3 +82,5 @@ STAGE_DONE: review-gate NEXT: test-gate
 - [test-gate] 画面の確かめは implement で行った結果を使う — 確かめた画面のコードとレビュー済みの HEAD（b8d5ace9）の frontend の差分が空（git diff で確認）。Human の項目は無い
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+- [close] develop への追従は不要（BLOCKED＝承認待ち）・gate-check OK。記録を closed へ移し、PR の説明をひな形で埋めた
+STAGE_DONE: close NEXT: merge
