@@ -93,3 +93,4 @@ STAGE_DONE: implement NEXT: review-gate
 - [review-gate] 2 回目の code-review（20261130_1722）FINAL_VERDICT: OK・NOT_REQUIRED・CI 全緑。新しい指摘 F3（案内の文に「なし」の書き方が出ない）は Low・再現なし — retro で一覧へ
 STAGE_DONE: review-gate NEXT: test-gate
 - [test-gate] 2 回目: gate-check OK・手動 No.1〜5 をもう一度流して全部 OK
+STAGE_DONE: test-gate NEXT: retro
