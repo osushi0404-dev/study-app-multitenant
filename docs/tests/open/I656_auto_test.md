@@ -55,3 +55,7 @@
 bash scripts/claude/tests/test_i639_plan_followups.sh
 bash -n scripts/claude/check-plan-followups.sh
 ```
+
+## 実行記録
+- 2026-11-30 review-gate: code-review.sh（20261130_1641）が決定論ゲート 2 行を扱い、CI の Harness Tests（`run-all.sh`）を含めて全緑（CI_WAIT: OK）
+- 2026-11-30 test-gate: gate-check.sh I656 exit 0。test-gate に委譲された重いテストは無い（pytest・Jest・E2E は CI）
