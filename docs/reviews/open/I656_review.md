@@ -89,3 +89,4 @@ STAGE_DONE: close NEXT: plan-review
 - [plan-review] 2 回目の計画レビュー OK（20261130_1720・指摘は参考 4 件だけ・高リスク No）
 STAGE_DONE: plan-review NEXT: implement
 - [implement] 念のための決まり 3 つを外した（スクリプトの分岐 3 つ・テストの場面 3 つ・FG-COLS）。FG-HEAD は「最初の行を飛ばす」壊し方に変えた。手元で 16 場面・FG 7 つすべて PASS
+STAGE_DONE: implement NEXT: review-gate
