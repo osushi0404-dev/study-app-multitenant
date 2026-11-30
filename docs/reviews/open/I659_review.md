@@ -84,6 +84,7 @@
 - [close] PR が develop より古くなった（#656 の PR #660 がマージされた）ので develop を取り込んだ。食い違いは無く、こちらの直した行も残った。取り込んだ中に記録の場所の外（plan-reviewer.md・plan-writing-rules.md・スクリプト）があるので、記録を open に戻してレビューを通り直す — close の手順 0 の決まり
 - [close] 計画書に「### 後に回す項目」の表（なしの 1 行）を足した — #656 の新しい決まりと check-plan-followups.sh にそろえる（exit 0 を確かめた）
 - [test-gate] develop の取り込みの後、手動テストをやり直さず 2 回目の OK を使った — 確かめる対象の節と行が取り込みの前と同じ（指紋と差分で確かめた）
+- [retro] develop の取り込み後に振り分けを流し直した: 後続イシュー 0 件・一覧は F3・F4 のまま（記録の参照を 1752 に更新）・後に回す項目 exit 0。振り返りの中身（#640 への同梱・見送り）は変わらない
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
@@ -98,3 +99,4 @@ STAGE_DONE: close NEXT: merge
 STAGE_DONE: close NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
+STAGE_DONE: retro NEXT: close
