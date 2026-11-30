@@ -2,7 +2,7 @@
  * QuizSessionコンポーネントのテスト
  * イシュー#026: クイズ機能バグ修正のためのテスト
  */
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within, getDefaultNormalizer } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import QuizSessionPage from '../QuizSession';
 import apiClient from '../../services/api';
@@ -297,6 +297,15 @@ describe('QuizSession Component', () => {
       expect(within(resultBox).getByAltText('解説画像 1')).toHaveAttribute('src', '/api/media/e1/');
       expect(within(resultBox).getByAltText('解説画像 2')).toHaveAttribute('src', '/api/media/e2/');
       expect(within(resultBox).getAllByAltText(/^解説画像/)).toHaveLength(2);
+    });
+
+    it('I652 TC-05: 解説の改行の位置で行を分けて出す', async () => {
+      const resultBox = await answerWith({ explanation: 'ア：説明1\nイ：説明2' });
+
+      const el = within(resultBox).getByText('ア：説明1\nイ：説明2', {
+        normalizer: getDefaultNormalizer({ collapseWhitespace: false }),
+      });
+      expect(el).toHaveStyle({ whiteSpace: 'pre-line' });
     });
 
     it('解説文が無くても解説画像を出す', async () => {

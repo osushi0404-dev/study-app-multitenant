@@ -23,6 +23,7 @@ import ImageModal from './ImageModal';
 import ProblemImageList from './ProblemImageList';
 import ProblemSource from './ProblemSource';
 import ChoiceLabelText from './ChoiceLabelText';
+import ExplanationText from './ExplanationText';
 import { Problem } from '../services/types';
 import { pickImageUrls } from '../utils/problemImages';
 
@@ -134,9 +135,7 @@ const ProblemPreview: React.FC<ProblemPreviewProps> = ({
               <Typography variant="subtitle2" gutterBottom>
                 解説:
               </Typography>
-              <Typography variant="body2">
-                {problem.explanation}
-              </Typography>
+              <ExplanationText text={problem.explanation} />
             </>
           )}
 

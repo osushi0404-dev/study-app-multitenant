@@ -30,6 +30,7 @@ import {
 import { toast } from 'react-hot-toast';
 import apiService from '../services/api';
 import ChoiceLabelText from './ChoiceLabelText';
+import ExplanationText from './ExplanationText';
 import { Subject } from '../services/types';
 
 interface AIQuestionGeneratorProps {
@@ -393,9 +394,7 @@ const AIQuestionGenerator: React.FC<AIQuestionGeneratorProps> = ({
                       <Typography variant="subtitle2" gutterBottom>
                         解説:
                       </Typography>
-                      <Typography variant="body2">
-                        {problem.explanation}
-                      </Typography>
+                      <ExplanationText text={problem.explanation} />
                     </Box>
                   )}
                 </CardContent>
