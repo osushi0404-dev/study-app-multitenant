@@ -17,3 +17,4 @@
   - セキュリティ上の考慮点: コードの守りは変わらない。事実でない守り（ESLint）を書くと、`dangerouslySetInnerHTML` のテストを省く誤解を招くので消した
   - 次回どう防ぐか: 手順書に「〜が守る」と書くときは、その道具の設定を開いて実在を確かめる（`plan-writing-rules.md`「規約と依存の照合」）。retro で扱う
   - 確かめた結果: 流すテストは無い（文書だけ）。手動テスト No1・No3 は次の test-gate でやり直す
+- 2026-11-30 test-gate（2 回目）: `bash scripts/claude/gate-check.sh I659` → exit 0。決定論ゲートは無い。CI 成功（`CI_WAIT: OK`・`docs/reviews/I659_code_review_20261130_1703.md`）。手動テスト No1〜No3 は OK
