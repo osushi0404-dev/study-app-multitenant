@@ -30,6 +30,8 @@
 - [implement] /simplify は 4 人のレビュー役を起こさず、同じ 4 観点を自分で見た（直すもの無し） — 差分が文書の数行だけでコードが無く、起こす手間に見合わない
 - [review-gate] 台帳の F1（Medium・ESLint が守りと書いた）〜F4（Low）は止める指摘でないので直さず test-gate へ — 合否はスクリプトの判定（OK）。中身は手動テスト 3（AC6）と retro で扱う
 - [test-gate] 手動テスト No1 (b)・No3 を NG にした — code-review の F1（ESLint に止める規則が無いことを grep で確かめた）・F2 が受け入れ条件 AC2・AC6 を満たさない形で残っているため
+- [fix-loop] 案 A（守りは規約 §11 とレビュー）と案 D（TC-02 の参照を例の括弧へ）で直し、AC の文言が変わるので計画レビューを通り直した（OK） — 診断レビュー PASS。ESLint の規則を入れる案はイシューの範囲外
+- [fix-loop] 計画レビューの Info（plan-issue の SKILL.md の文が少し読みにくい）は直さない — 任意の指摘で意味は通る。#641 のスキルの見直しで扱える
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
