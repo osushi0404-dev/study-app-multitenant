@@ -1,10 +1,13 @@
 # I656 レビュー: 計画書の「後に回す項目」を決まった表にし、check-plan-followups.sh の確かめをその表だけにする
 
 ## 変更概要
-- （implement の後に書く）
+- 計画書の 9 に「### 後に回す項目」の決まった表を置き、`check-plan-followups.sh` はその表の行き先が `#数字` かだけを確かめる形に作り直した（語で拾う処理・`起票しない` の印・番号の除外・囲みの処理を外した）
+- 表の外で後に回した項目は計画レビュー役が見る（P1 に観点を足した）
 
 ## 変更点
-- （implement の後に書く）
+- `scripts/claude/check-plan-followups.sh`（作り直し）・`scripts/claude/tests/test_i639_plan_followups.sh`（作り直し・場面 18・FG 8）
+- `docs/plans/templates/plan_template.md`（9 に表）・`docs/runbooks/plan-writing-rules.md`（9) に決まり）・`.claude/skills/retro/SKILL.md`（4-1）・`.claude/agents/plan-reviewer.md`（P1 の観点・I547 F7 の節名 2 か所）
+- 一覧: I639 の F1〜F3・I547 の F7 を消した
 
 ## 影響範囲
 - Backend/Frontend/DB: なし
@@ -14,7 +17,7 @@
 - （test-gate の後に書く）
 
 ## 計画との差分
-- （implement の後に書く）
+- あり（計画変更記録）: 区切りの行は `-` を含む行だけにした（空の行が区切り扱いで飛ばされていた）。FG-SEPR を足した
 
 ## ロールバック
 - この PR のコミットを revert する。GitHub のデータ・DB は変えない
@@ -30,3 +33,4 @@
 - [implement] /simplify の点検 4 つ（再利用・簡潔さ・効率・高さ）: 採ったのは 3 件（テストの引数の既定値を `${3-I777}`・場面を `t{1..18}`・retro の 4-1 とスクリプトの案内の表の書き方を手順書への参照にした）。見送りは 1 件（`!head++` で見出しの判定をまとめる案。読みにくくなるため）。再利用・効率は「なし」
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
+STAGE_DONE: implement NEXT: review-gate
