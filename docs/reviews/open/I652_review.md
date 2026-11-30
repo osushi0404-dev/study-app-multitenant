@@ -36,3 +36,5 @@
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+- [review-gate] 判定 OK・高リスクでない（敵対的レビューは不要）。Low 2 件（F1 TC-03 の名前と入力・F2 TC-02 の 2 つ目の確かめの守りの弱さ）は直さず retro に回す — 止める指摘ではなく、台帳に残る
+STAGE_DONE: review-gate NEXT: test-gate
