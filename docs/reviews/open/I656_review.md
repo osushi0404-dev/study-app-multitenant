@@ -31,6 +31,8 @@
 - [implement] 区切りの行は `-` を含む行だけにした（計画変更記録）— `[-:| ]+` だと空の行が区切り扱いで飛ばされ、ひな形の空の行で止まらなかった
 - [implement] shellcheck は手元に無いので pre-commit と CI に任せた — 手元のホストに入っていない
 - [implement] /simplify の点検 4 つ（再利用・簡潔さ・効率・高さ）: 採ったのは 3 件（テストの引数の既定値を `${3-I777}`・場面を `t{1..18}`・retro の 4-1 とスクリプトの案内の表の書き方を手順書への参照にした）。見送りは 1 件（`!head++` で見出しの判定をまとめる案。読みにくくなるため）。再利用・効率は「なし」
+- [review-gate] code-review（20261130_1641）FINAL_VERDICT: OK・敵対的レビュー不要（NOT_REQUIRED）・CI 全緑。台帳の F1・F2 は Low・再現なしで止めない — retro が振り分ける
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
