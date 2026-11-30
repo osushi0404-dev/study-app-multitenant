@@ -24,3 +24,4 @@
 - [plan] 受け入れ条件の「`起票しない` が 0 件」の確かめを印の形 `起票しない:` で数える — `docs/runbooks/workflow.md:89` の「起票しない。」は別の決まりで残すため
 - [plan] plan-issue のスキルには文を足さない・issue-flow.md は変えない・決まりの正を plan-writing-rules.md の 9 に置く — 写しを増やさない（計画書の 9）
 - [plan] 一覧 I547 F7 を同梱・I209 F1 と `FILE=-` の行は残す — 計画書の 9
+STAGE_DONE: plan NEXT: plan-review
