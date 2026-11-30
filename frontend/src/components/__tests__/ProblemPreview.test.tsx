@@ -2,7 +2,7 @@
  * ProblemPreview の画像の見え方の守り（I472 TC-10）
  * 画像の選び方・並べ方をクイズの画面と共有するために切り出しても、プレビューの見え方を変えない
  */
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, getDefaultNormalizer } from '@testing-library/react';
 import ProblemPreview from '../ProblemPreview';
 import { MediaAsset, Problem } from '../../services/types';
 
@@ -109,6 +109,15 @@ describe('ProblemPreview の出典と解説（I609）', () => {
     render(<ProblemPreview problem={{ ...baseProblem, explanation: '' }} />);
 
     expect(screen.queryByText('解説:')).not.toBeInTheDocument();
+  });
+
+  it('I652 TC-04: 解説の改行の位置で行を分けて出す', () => {
+    render(<ProblemPreview problem={{ ...baseProblem, explanation: 'ア：説明1\nイ：説明2' }} />);
+
+    const el = screen.getByText('ア：説明1\nイ：説明2', {
+      normalizer: getDefaultNormalizer({ collapseWhitespace: false }),
+    });
+    expect(el).toHaveStyle({ whiteSpace: 'pre-line' });
   });
 
   it('TC-29: 解説が空でも解説画像は出し、「解説:」は出さない（クイズの画面にそろえる）', () => {

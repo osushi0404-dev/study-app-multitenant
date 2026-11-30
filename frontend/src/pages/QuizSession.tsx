@@ -34,6 +34,7 @@ import ImageModal from '../components/ImageModal';
 import ProblemImageList from '../components/ProblemImageList';
 import ProblemSource from '../components/ProblemSource';
 import QuizChoices from '../components/QuizChoices';
+import ExplanationText from '../components/ExplanationText';
 import { pickImageUrls } from '../utils/problemImages';
 import { difficultyLabel } from '../utils/difficulty';
 
@@ -561,9 +562,7 @@ const QuizSessionPage: React.FC = () => {
                         <Typography variant="subtitle2" gutterBottom>
                           解説:
                         </Typography>
-                        <Typography variant="body2">
-                          {result.explanation}
-                        </Typography>
+                        <ExplanationText text={result.explanation} />
                       </>
                     )}
 
