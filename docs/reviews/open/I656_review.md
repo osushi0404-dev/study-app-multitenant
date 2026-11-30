@@ -103,3 +103,4 @@ STAGE_DONE: review-gate NEXT: test-gate
 - [retro] 2 回目: 台帳の残り F3 → docs/reviews/backlog/I656.md（F1・F2 は 1 回目に回した。後続イシューに回す行は 0 件）。計画の後に回した項目 0 件（check-plan-followups.sh I656 exit 0）
 - [retro] 2 回目: 改善案「念のための分岐を足さない基準」→ #641 に同梱（手順書の追記で、#641 の範囲。実害はマージ前の 1 周の手戻り。決定論のチェックでは判定できない〔要否は目的との対応の判断〕ので、手順書の 1 文にする）
 STAGE_DONE: test-gate NEXT: retro
+STAGE_DONE: retro NEXT: close
