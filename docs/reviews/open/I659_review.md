@@ -24,5 +24,7 @@
 - [plan] 決定論ゲートを置かず、手動テスト（Claude が読む）で確かめる — この計画が直す基準（文言の書き換えはゲートにしない）に自分で従う
 - [plan] react 規約 §14・計画スキル・ひな形に参照を 1 行ずつ足し、Django の規約は直さない — 基準の中身は手順書だけに置く。Django の §13 は写しのテストを求めていない
 - [plan] 上流ブランチを付けられなかったので、以後の push は宛先を書く — `.git/config` がサンドボックスで書けない
+- [plan-review] Info 1（手動テスト 1 に引用を求める）を直し、残り 2 件の Info は対応不要 — レビュー役の判定どおり。範囲・方式は変えないので再レビューしない
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: implement
