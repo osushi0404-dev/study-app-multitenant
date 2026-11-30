@@ -76,9 +76,11 @@
 - [retro] 計画の後に回した項目 0 件（check-plan-followups.sh I656 が新しい表の方式で exit 0。表は「なし」の 1 行）
 - [retro] I547 の事後の確かめ（#656 のコメント）: (1) 流れが止まらずに通ったか → OK（plan-review・code-review とも判定の行が読め、レビュー役の出力の形の崩れで止まらなかった）。(2) 計画レビューの高リスク判定が一覧を読んでいたか → OK（計画レビューの記録 20261130_1634 の「該当条件」が review-rules.md の (b) の 2 つの一覧と「Yes にしない」の条件を挙げた）。起票なし
 - [retro] 改善案 5 件はすべて見送り（理由は「## 振り返り」の見送りの節）— どれも流れの中でその場で捕まり、手戻りが無かった
+- [close] develop への追従は不要（BLOCKED＝承認待ち）・gate-check OK。記録を closed へ移し、PR #660 の説明を書き換えた
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
