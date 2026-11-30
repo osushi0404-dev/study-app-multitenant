@@ -5,7 +5,7 @@
 - 表の外で後に回した項目は計画レビュー役が見る（P1 に観点を足した）
 
 ## 変更点
-- `scripts/claude/check-plan-followups.sh`（作り直し）・`scripts/claude/tests/test_i639_plan_followups.sh`（作り直し・場面 18・FG 8）
+- `scripts/claude/check-plan-followups.sh`（作り直し）・`scripts/claude/tests/test_i639_plan_followups.sh`（作り直し・場面 16・FG 7）
 - `docs/plans/templates/plan_template.md`（9 に表）・`docs/runbooks/plan-writing-rules.md`（9) に決まり）・`.claude/skills/retro/SKILL.md`（4-1）・`.claude/agents/plan-reviewer.md`（P1 の観点・I547 F7 の節名 2 か所）
 - 一覧: I639 の F1〜F3・I547 の F7 を消した
 
@@ -14,11 +14,11 @@
 - Config/Infra: ハーネスのスクリプト・テスト・retro のスキル・計画レビュー役・ひな形・手順書・一覧
 
 ## テスト結果
-- 自動: CI 全緑（Harness Tests に test_i639_plan_followups.sh〔場面 18・FG 8〕を含む）。決定論ゲートは code-review（20261130_1641）で OK
+- 自動: CI 全緑（Harness Tests に test_i639_plan_followups.sh〔場面 16・FG 7〕を含む）。決定論ゲートは code-review（20261130_1641）で OK
 - 手動: No.1〜5（Claude）すべて OK。人の手動テストは無い
 
 ## 計画との差分
-- あり（計画変更記録）: 区切りの行は `-` を含む行だけにした（空の行が区切り扱いで飛ばされていた）。FG-SEPR を足した
+- あり（計画変更記録）: close の後に念のための決まり 3 つ（列の数・見出しの行の無い表・文字としての縦棒）を外した（ユーザーの確認）。区切りの行は `-` を含む行だけにした（空の行が区切り扱いで飛ばされていた）。FG-SEPR を足した
 
 ## ロールバック
 - この PR のコミットを revert する。GitHub のデータ・DB は変えない
@@ -88,3 +88,4 @@ STAGE_DONE: close NEXT: merge
 STAGE_DONE: close NEXT: plan-review
 - [plan-review] 2 回目の計画レビュー OK（20261130_1720・指摘は参考 4 件だけ・高リスク No）
 STAGE_DONE: plan-review NEXT: implement
+- [implement] 念のための決まり 3 つを外した（スクリプトの分岐 3 つ・テストの場面 3 つ・FG-COLS）。FG-HEAD は「最初の行を飛ばす」壊し方に変えた。手元で 16 場面・FG 7 つすべて PASS
