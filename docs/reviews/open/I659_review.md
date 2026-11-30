@@ -32,6 +32,7 @@
 - [test-gate] 手動テスト No1 (b)・No3 を NG にした — code-review の F1（ESLint に止める規則が無いことを grep で確かめた）・F2 が受け入れ条件 AC2・AC6 を満たさない形で残っているため
 - [fix-loop] 案 A（守りは規約 §11 とレビュー）と案 D（TC-02 の参照を例の括弧へ）で直し、AC の文言が変わるので計画レビューを通り直した（OK） — 診断レビュー PASS。ESLint の規則を入れる案はイシューの範囲外
 - [fix-loop] 計画レビューの Info（plan-issue の SKILL.md の文が少し読みにくい）は直さない — 任意の指摘で意味は通る。#641 のスキルの見直しで扱える
+- [review-gate] 2 回目の判定 BLOCKER は、レビュー役の FINDING 行の形の崩れ（`STOP=-|`）で見終えていない回になったためで、止める指摘は無い。fix-loop に回さずレビューを 1 回だけ流し直す。組み込みのレビューの指摘（手動テストの実結果が古い）は No1・No3 を「やり直し待ち」に書き換えた — 直すものが実装に無く、fix-loop は空回りになる
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
