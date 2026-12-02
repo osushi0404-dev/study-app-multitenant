@@ -30,3 +30,4 @@
 - [implement] /simplify はレビュー役を起こさずに終えた — 差分が文書だけで、使い回し・簡素化・効率・直す深さの観点で見るコードが無いため
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
+STAGE_DONE: implement NEXT: review-gate
