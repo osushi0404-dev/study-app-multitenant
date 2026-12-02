@@ -10,8 +10,8 @@
 - Backend/Frontend/DB/Config: なし（設計書の追加と GitHub への起票・コメントだけ）
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: 決定論ゲートなし。CI は全部合格（2026-12-03・HEAD f61184c6）
+- 手動: No.1〜6 すべて Claude が実施して OK（docs/tests/open/I663_manual_test.md）
 
 ## 計画との差分
 -
