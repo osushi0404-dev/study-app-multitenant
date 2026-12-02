@@ -125,6 +125,7 @@ Danger Ops（有無）:
 |---|---|---|
 | react-router・react-router-dom の high/moderate（GHSA-wrjc-x8rr-h8h6・GHSA-337j-9hxr-rhxg・GHSA-7m2v-44vx-v55w・GHSA-x8j4-g9rr-8j87）を、版上げで消す指摘として渡す（コメント・retro で書く） | #562 | 直るのは 7.18.3 以上でメジャーが変わる。#562（React Router 8 へ）で消える |
 | CI に本番の組み立て（`npm run build`）のジョブを足す（コメント・retro で書く） | #551 | 今の CI は型チェック・ESLint＋監査・Jest だけで本番の組み立てを通らない。`ci.yml` の変更はこのイシューの範囲の外で、組み立ての道具は #551（Vite へ）で入れ替わるので、そこで組み立てのジョブを足す |
+| 本番の Dockerfile（`frontend/Dockerfile`）で組み立てが落ちるのを直す（`npm ci --only=production` で devDependencies の `eslint-plugin-security` が入らず、`eslintConfig` が読めない。I013 から・develop でも再現） |  | test-gate で見つけた前からの不具合で、今回の変更（依存の版）と関係なく、直すには Dockerfile か ESLint の設定を変える（範囲の外）。#551 の Vite への移行で組み立てが替わるので、そこへの同梱か別イシューかは retro で決める |
 | react-scripts の下の high/moderate/low（svgo・@svgr・serialize-javascript・rollup-plugin-terser・workbox・webpack-dev-middleware・webpack-dev-server・css-minimizer-webpack-plugin・sockjs・uuid・jest 27 一式・jsdom）を、移行で消す指摘として渡す（コメント・retro で書く） | #551 | 直す案が react-scripts 0.0.0（壊れる）だけ。#551（Vite・Vitest へ）で消える |
 
 ## 計画変更記録
@@ -134,3 +135,4 @@ Danger Ops（有無）:
 - [20261202_1832 判定: ✅ 完了](../../reviews/I662_plan_review_20261202_1832.md)
 - [20261202_1831 判定: 差し戻し（Blocker 1件）](../../reviews/I662_plan_review_20261202_1831.md)
 - 2026-12-02 plan-review: 計画書の記載: [「どれも版の大きさ（メジャー）は変わらず」・R3 は websocket-driver だけ] → 採った方法: [0.x のマイナー上げ（websocket-driver・websocket-extensions）を明記し、R3 に websocket-extensions を足した] — 理由: 計画レビュー 2 回目（OK）の Warning への対応。言い直しだけ。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+- 2026-12-02 test-gate: 計画書の記載: [手動テスト M1「本番のイメージ（`frontend/Dockerfile`）が組み立てられる」] → 採った方法: [同じ Node.js 18 の土台イメージ（同じ指紋）で全部の依存を入れて `npm run build` を流す] — 理由: 本番の Dockerfile は変更の前の develop でも devDependencies の欠けで落ちる（前からの不具合）ため、このままでは今回の変更を確かめられない。確かめる中身（新しいロックファイルで本番の組み立てが通るか）は同じ。前からの不具合は後に回す表へ。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件を変えない）

@@ -11,11 +11,11 @@
 - Backend/Frontend/DB/Config: Frontend の依存のファイル（`frontend/package.json`・`frontend/package-lock.json`）だけ
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: TC-01（監査の判定 exit 0・手元と CI）・TC-02（CI の型チェック・ESLint・Jest・E2E）とも OK
+- 手動: 1（Node.js 18 で本番の組み立て）OK。本番の Dockerfile が前から落ちる不具合を見つけた（後に回す表）
 
 ## 計画との差分
-- なし
+- あり: 手動テスト 1 の手順を、本番の Dockerfile から「同じ Node.js 18 のイメージで `npm ci && npm run build`」に替えた（本番の Dockerfile が前から落ちるため。計画変更記録）
 
 ## ロールバック
 - この PR の revert（DB・データに触れない）
@@ -35,3 +35,5 @@ STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 - [review-gate] CI は全部通り、コードレビューは OK（高リスクでないので敵対的レビューは無し）。Low 3 件（F1 E2E が websocket-driver の道を通らない可能性・F2 overrides の上限なし・F3 TC-01 の結果欄）は台帳に残し retro に回す — 止める指摘ではないため
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] 手動テスト 1 の手順を替えた（本番の Dockerfile は develop でも devDependencies の欠けで落ちる・I013 から）。同じ指紋の Node.js 18 で全部の依存を入れて組み立て、Compiled successfully を確かめた — 確かめる中身は変えずに、前からの不具合を切り離すため。不具合は後に回す表に足し、retro で行き先を決める
+STAGE_DONE: test-gate NEXT: retro
