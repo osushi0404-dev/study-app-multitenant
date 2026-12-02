@@ -88,6 +88,7 @@
 | R2: high 11 件・moderate 4 件・low 9 件が残る。react-router の high は本番の画面に入る | PR ゲートと定期の監査の判定は critical だけ（`docs/runbooks/dependency-audit.md`）で、この基準は変えない。react-router の指摘は、外から来た値を移動先に使う箇所が無いので今すぐは当たらない（調査結果 5）。残りは作る時・開発サーバー・テストの道具だけで、本番に配る画面には入らない。直すのは #562・#551 | 受け入れ |
 | R3: websocket-driver を 0.8 に上げると、0.7 前提の faye-websocket・sockjs（開発サーバーの再読み込みの通信）が動かない | faye-websocket の依存の範囲（`>=0.5.1`）の中。E2E が開発サーバーを通るので、画面が開けなければ CI で落ちる | 回避 |
 | R4: 手元の npm（11.11.0）で作ったロックファイルが、CI の npm（Node.js 18 付属）の `npm ci` と食い違う | ロックファイルの形式は同じ（`lockfileVersion: 3`）。食い違えば CI の `npm ci` がどのジョブでも落ちて気づく | 回避 |
+| R5: 実装から CI までのあいだに新しい critical が公開され、この変更と関係なく TC-01 が落ちる | 落ちたら `npm audit --omit=dev --json` の指摘を、計画書の調査結果 2 の 3 つの大もとと比べて切り分ける。新しい公開情報が原因なら、版の範囲の中で直せるものは fix-loop で同じ方法（`npm audit fix`・`overrides`）で直し、計画変更記録に書く | 回避 |
 
 ## 9. 確定事項と自律判断
 イシューに明記されている（設計確認メモ）:
@@ -123,7 +124,11 @@ Danger Ops（有無）:
 | 項目 | 行き先（#番号） | 理由 |
 |---|---|---|
 | react-router・react-router-dom の high/moderate（GHSA-wrjc-x8rr-h8h6・GHSA-337j-9hxr-rhxg・GHSA-7m2v-44vx-v55w・GHSA-x8j4-g9rr-8j87）を、版上げで消す指摘として渡す（コメント・retro で書く） | #562 | 直るのは 7.18.3 以上でメジャーが変わる。#562（React Router 8 へ）で消える |
+| CI に本番の組み立て（`npm run build`）のジョブを足す（コメント・retro で書く） | #551 | 今の CI は型チェック・ESLint＋監査・Jest だけで本番の組み立てを通らない。`ci.yml` の変更はこのイシューの範囲の外で、組み立ての道具は #551（Vite へ）で入れ替わるので、そこで組み立てのジョブを足す |
 | react-scripts の下の high/moderate/low（svgo・@svgr・serialize-javascript・rollup-plugin-terser・workbox・webpack-dev-middleware・webpack-dev-server・css-minimizer-webpack-plugin・sockjs・uuid・jest 27 一式・jsdom）を、移行で消す指摘として渡す（コメント・retro で書く） | #551 | 直す案が react-scripts 0.0.0（壊れる）だけ。#551（Vite・Vitest へ）で消える |
 
 ## 計画変更記録
--
+- 2026-12-02 plan-review: 計画書の記載: [「CI に本番の組み立てのジョブを足すことはしない」（表に行が無い）] → 採った方法: [後に回す表に行き先 #551 の行を足し、R5（新しい公開情報で TC-01 が落ちたときの切り分け）を足した] — 理由: 計画レビューの Blocker・Warning への対応。方式・範囲・受け入れ条件は変えない。計画レビューのやり直し: 要（Blocker の対応のため）
+
+## レビュー結果
+- [20261202_1831 判定: 差し戻し（Blocker 1件）](../../reviews/I662_plan_review_20261202_1831.md)
