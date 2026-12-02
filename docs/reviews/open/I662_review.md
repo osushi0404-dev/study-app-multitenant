@@ -4,7 +4,8 @@
 - 画面（`frontend/`）の依存の監査で致命的（critical）を 0 件にし、PR ゲートと定期の依存監査を通る状態に戻す
 
 ## 変更点
-- （実装後に記入）
+- `frontend/package.json`: `overrides` に `"websocket-driver": ">=0.8.1"` を足した
+- `frontend/package-lock.json`: `npm audit fix --package-lock-only --omit=dev` と `npm install --package-lock-only` の結果。版が変わったのは計画書の調査結果 3 の 12 個。ほかに、sucrase 3.35.1 が glob を使わなくなったため、その下の 22 個（glob 10・minimatch 9・foreground-child・jackspeak・path-scurry ほか）がロックファイルから消えた
 
 ## 影響範囲
 - Backend/Frontend/DB/Config: Frontend の依存のファイル（`frontend/package.json`・`frontend/package-lock.json`）だけ
@@ -27,3 +28,8 @@
 - [plan-review] 2 回目は OK。Warning（0.x のマイナー上げの扱い）は計画書の言い直しと R3 の追記で直し、再レビューはしない — 方式・範囲・受け入れ条件を変えないため
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
+- [implement] TC-01 を手元で 1 回流した: `npm audit --audit-level=critical --omit=dev` が exit 0 — 計画のステップ 3
+- [implement] `/simplify` の 4 つの整理役は起こさず、4 つの観点を自分で確かめた（直すところ無し） — 差分は package.json の 1 行と npm が作ったロックファイルだけで、整理役を起こす手間に見合わないため
+- [implement] 手元での本番の組み立て（react-scripts build）はここで流さず、test-gate の手動テスト 1（Node.js 18 の本番のイメージ）で確かめる — ロックファイルだけを変えて手元の node_modules は古いままなので、手元の組み立ては新しい依存を確かめにならないため
+- [implement] ロックファイルから消えた 22 個は計画書の 12 個の一覧の外だが、sucrase の上げに伴う依存の削除だけで、新しく入る部品ではないので計画の範囲内とした
+STAGE_DONE: implement NEXT: review-gate
