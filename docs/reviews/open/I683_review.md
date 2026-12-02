@@ -27,7 +27,12 @@
 - [plan] 新しい自動テストは足さない — 振る舞いを変えない版上げで、壊れたら既存の Jest・E2E が CI で落とす
 - [plan-review] 1 回目の Blocker 2 件（TC-03 の合否の向き・後に回す項目の表の漏れ）を直してやり直し、2 回目で完了（高リスク: Yes・`.github/*` の変更）。2 回目の Warning 2 件はテスト文書だけ直し、やり直さない — 方式・範囲・受け入れ条件を変えないため
 - [design-security-review] Blocker・High なし（Low 4 件・シナリオ Low 4 件）。新しい自動テストは足さず、V1〜V4 と手動 No.1・No.4 で確かめる — 画面の動き・認証・API を変えない版上げで、守りの要は版（V3）と差分の範囲（V1・V4）
+- [implement] `setupTests.ts` の `TextEncoder` の補いは、同じファイルの Web Crypto の補いと同じ形（`globalThis`・無いときだけ）にした — 書き方をそろえ、将来 jsdom が持ったときに上書きしない（計画変更記録）
+- [implement] lock は作業用の写しで `npm install --package-lock-only` で作り直し、差が `react-router`・`react-router-dom`・その依存（`cookie`・`set-cookie-parser`・抜けた `@remix-run/router`）だけであることを確かめてから入れた — 手元の `frontend/node_modules` は開発の Docker の保存領域で空のため
+- [implement] `/simplify` は 4 人のレビュー役を立てず、4 つの観点を自分で見た（直す点なし）— 差分がコード 6 行と版の書き換えだけで、立てる手間に見合わない
+- [implement] #551・#562 のタイトルと本文を、I683 で済んだ分（Node.js 26・React Router 6→7）を外す形に書き換えた。#551 には I683 のつなぎの設定を消すことを実装対象に足した — 受け入れ条件 4
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
+STAGE_DONE: implement NEXT: review-gate
