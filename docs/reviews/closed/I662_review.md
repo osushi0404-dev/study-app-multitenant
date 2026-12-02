@@ -82,3 +82,5 @@ STAGE_DONE: test-gate NEXT: retro
 - Why 3: 本番の環境がまだ無く、本番の組み立てを使う人がいないため、壊れても困る場面が無かった
 - 根本原因: 「使われていない成果物（本番のイメージ）を、CI が組み立てて確かめる工程が無い」。今回のイシューに限らず、使われるまで壊れたまま残る → 予防処置（P1）。同梱先は、組み立てを作り直す #551
 STAGE_DONE: retro NEXT: close
+- [close] develop への追従は不要（BLOCKED＝承認待ち）・gate-check OK。記録を closed へ移し、PR の説明を書き換えた
+STAGE_DONE: close NEXT: merge
