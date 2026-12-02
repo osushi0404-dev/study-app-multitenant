@@ -31,7 +31,7 @@
    - low 9: jest 27 一式と jsdom の下（`@tootallnate/once`）
 5. react-router の high は本番の画面に入る。中身は「`<Link>`・`useNavigate` にバックスラッシュやタブを含む移動先を渡すと外のサイトへ飛ぶ」「`matchPath` の ReDoS」「SSR の復元（このアプリは SPA で使わない）」。`frontend/src` で外から来た値（URL のクエリなど）を移動先に使う箇所は無い（`frontend/src/pages/Login.tsx:49` の戻り先は、アプリ自身がルートの守りで持たせた `location.state.from.pathname` だけ）。道筋は `frontend/src/constants/routes.ts` などアプリが決めた形だけ
 6. 残りの差を直すイシューはすでにある（`rules/react-coding-standards-integrated.md` §16）: #551（Node.js 26・Vite・Vitest に移り、Create React App と Jest をやめる）・#562（React Router 8 に上げ、`react-router` にそろえる）。新しく起票しない
-7. CI に本番の組み立て（`npm run build`）のジョブは無い（`.github/workflows/ci.yml` の画面のジョブは型チェック・ESLint＋監査・Jest だけ）。E2E（`.github/workflows/e2e.yml:29`）は `docker compose up` の開発サーバー（`frontend/Dockerfile.dev`・webpack-dev-server）を通るので、開発サーバーの部品（ws・sockjs・websocket-driver・http-proxy-middleware）の更新は E2E で通る。本番の組み立てで使う terser の更新は CI で通らないので、test-gate で本番のイメージ（`frontend/Dockerfile`）を組み立てて確かめる
+7. CI に本番の組み立て（`npm run build`）のジョブは無い（`.github/workflows/ci.yml` の画面のジョブは型チェック・ESLint＋監査・Jest だけ）。E2E（`.github/workflows/e2e.yml:29`）は `docker compose up` の開発サーバー（`frontend/Dockerfile.dev`・webpack-dev-server）を通るので、開発サーバーの部品（ws・http-proxy-middleware）の更新は E2E で通る（retro で訂正: webpack-dev-server 4 の既定の通信は ws なので、sockjs → websocket-driver の道は E2E でも通らない。code-review F1）。本番の組み立てで使う terser の更新は CI で通らないので、test-gate で本番のイメージ（`frontend/Dockerfile`）を組み立てて確かめる
 8. 規約との照合: `rules/react-coding-standards-integrated.md` §0・§1 は Vite・React Router 8 を前提にしているが、§16 が「その行のイシュー（#551・#562）で直し、ほかのイシューでその道具・版を先に入れない」と決めている。この計画は道具を変えずに版の範囲の中で上げるだけなので、§16 に沿う
 
 ## 2. 受け入れ条件
@@ -86,7 +86,7 @@
 |---|---|---|
 | R1: 上げた部品（terser・ws・http-proxy-middleware など）の小さな版の違いで、組み立て・開発サーバー・テストが壊れる | 版の大きさが変わらない範囲だけにする。CI の型チェック・ESLint・Jest・E2E（開発サーバーを通る）と、test-gate の本番のイメージの組み立て（M1）で確かめる | 回避 |
 | R2: high 11 件・moderate 4 件・low 9 件が残る。react-router の high は本番の画面に入る | PR ゲートと定期の監査の判定は critical だけ（`docs/runbooks/dependency-audit.md`）で、この基準は変えない。react-router の指摘は、外から来た値を移動先に使う箇所が無いので今すぐは当たらない（調査結果 5）。残りは作る時・開発サーバー・テストの道具だけで、本番に配る画面には入らない。直すのは #562・#551 | 受け入れ |
-| R3: websocket-driver を 0.8 に、websocket-extensions を 0.3 に上げると（どちらも 0.x のマイナー上げ）、0.7 前提の faye-websocket・sockjs（開発サーバーの再読み込みの通信）が動かない | faye-websocket の依存の範囲（`>=0.5.1`）の中。E2E が開発サーバーを通るので、画面が開けなければ CI で落ちる | 回避 |
+| R3: websocket-driver を 0.8 に、websocket-extensions を 0.3 に上げると（どちらも 0.x のマイナー上げ）、0.7 前提の faye-websocket・sockjs（開発サーバーの再読み込みの通信）が動かない | faye-websocket の依存の範囲（`>=0.5.1`）の中。開発サーバーの既定の通信は ws で、sockjs の道は既定では使われないので、壊れても影響は開発サーバーの sockjs を選んだときの再読み込みだけ（本番に入らない。retro で訂正・code-review F1） | 回避 |
 | R4: 手元の npm（11.11.0）で作ったロックファイルが、CI の npm（Node.js 18 付属）の `npm ci` と食い違う | ロックファイルの形式は同じ（`lockfileVersion: 3`）。食い違えば CI の `npm ci` がどのジョブでも落ちて気づく | 回避 |
 | R5: 実装から CI までのあいだに新しい critical が公開され、この変更と関係なく TC-01 が落ちる | 落ちたら `npm audit --omit=dev --json` の指摘を、計画書の調査結果 2 の 3 つの大もとと比べて切り分ける。新しい公開情報が原因なら、版の範囲の中で直せるものは fix-loop で同じ方法（`npm audit fix`・`overrides`）で直し、計画変更記録に書く | 回避 |
 
@@ -125,7 +125,7 @@ Danger Ops（有無）:
 |---|---|---|
 | react-router・react-router-dom の high/moderate（GHSA-wrjc-x8rr-h8h6・GHSA-337j-9hxr-rhxg・GHSA-7m2v-44vx-v55w・GHSA-x8j4-g9rr-8j87）を、版上げで消す指摘として渡す（コメント・retro で書く） | #562 | 直るのは 7.18.3 以上でメジャーが変わる。#562（React Router 8 へ）で消える |
 | CI に本番の組み立て（`npm run build`）のジョブを足す（コメント・retro で書く） | #551 | 今の CI は型チェック・ESLint＋監査・Jest だけで本番の組み立てを通らない。`ci.yml` の変更はこのイシューの範囲の外で、組み立ての道具は #551（Vite へ）で入れ替わるので、そこで組み立てのジョブを足す |
-| 本番の Dockerfile（`frontend/Dockerfile`）で組み立てが落ちるのを直す（`npm ci --only=production` で devDependencies の `eslint-plugin-security` が入らず、`eslintConfig` が読めない。I013 から・develop でも再現） |  | test-gate で見つけた前からの不具合で、今回の変更（依存の版）と関係なく、直すには Dockerfile か ESLint の設定を変える（範囲の外）。#551 の Vite への移行で組み立てが替わるので、そこへの同梱か別イシューかは retro で決める |
+| 本番の Dockerfile（`frontend/Dockerfile`）で組み立てが落ちるのを直す（`npm ci --only=production` で devDependencies の `eslint-plugin-security` が入らず、`eslintConfig` が読めない。I013 から・develop でも再現） | #551 | test-gate で見つけた前からの不具合で、今回の変更（依存の版）と関係なく、直すには Dockerfile か ESLint の設定を変える（範囲の外）。#551 の Vite への移行で組み立てが替わるので、そこへの同梱か別イシューかは retro で決める |
 | react-scripts の下の high/moderate/low（svgo・@svgr・serialize-javascript・rollup-plugin-terser・workbox・webpack-dev-middleware・webpack-dev-server・css-minimizer-webpack-plugin・sockjs・uuid・jest 27 一式・jsdom）を、移行で消す指摘として渡す（コメント・retro で書く） | #551 | 直す案が react-scripts 0.0.0（壊れる）だけ。#551（Vite・Vitest へ）で消える |
 
 ## 計画変更記録
@@ -136,3 +136,4 @@ Danger Ops（有無）:
 - [20261202_1831 判定: 差し戻し（Blocker 1件）](../../reviews/I662_plan_review_20261202_1831.md)
 - 2026-12-02 plan-review: 計画書の記載: [「どれも版の大きさ（メジャー）は変わらず」・R3 は websocket-driver だけ] → 採った方法: [0.x のマイナー上げ（websocket-driver・websocket-extensions）を明記し、R3 に websocket-extensions を足した] — 理由: 計画レビュー 2 回目（OK）の Warning への対応。言い直しだけ。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 - 2026-12-02 test-gate: 計画書の記載: [手動テスト M1「本番のイメージ（`frontend/Dockerfile`）が組み立てられる」] → 採った方法: [同じ Node.js 18 の土台イメージ（同じ指紋）で全部の依存を入れて `npm run build` を流す] — 理由: 本番の Dockerfile は変更の前の develop でも devDependencies の欠けで落ちる（前からの不具合）ため、このままでは今回の変更を確かめられない。確かめる中身（新しいロックファイルで本番の組み立てが通るか）は同じ。前からの不具合は後に回す表へ。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件を変えない）
+- 2026-12-02 retro: 計画書の記載: [調査結果 7・R3「websocket-driver の更新は E2E で通る」] → 採った方法: [E2E は sockjs の道を通らないと訂正し、影響の範囲を書き直した] — 理由: code-review F1（Low）。記述の訂正だけ。計画レビューのやり直し: 不要
