@@ -33,3 +33,5 @@ STAGE_DONE: plan-review NEXT: implement
 - [implement] 手元での本番の組み立て（react-scripts build）はここで流さず、test-gate の手動テスト 1（Node.js 18 の本番のイメージ）で確かめる — ロックファイルだけを変えて手元の node_modules は古いままなので、手元の組み立ては新しい依存を確かめにならないため
 - [implement] ロックファイルから消えた 22 個は計画書の 12 個の一覧の外だが、sucrase の上げに伴う依存の削除だけで、新しく入る部品ではないので計画の範囲内とした
 STAGE_DONE: implement NEXT: review-gate
+- [review-gate] CI は全部通り、コードレビューは OK（高リスクでないので敵対的レビューは無し）。Low 3 件（F1 E2E が websocket-driver の道を通らない可能性・F2 overrides の上限なし・F3 TC-01 の結果欄）は台帳に残し retro に回す — 止める指摘ではないため
+STAGE_DONE: review-gate NEXT: test-gate
