@@ -28,6 +28,7 @@
 - [implement] 後続イシューの自己完結度レビュー（17 件とも「要補足」）の指摘のうち、設計の穴（公式の問題を指す解答の記録・状態の持ち方と API での拒否・外したときのログインの失効・列挙対策の対象の線引き・言葉の使い分け・ログインの定義など）は設計書と本文に反映した。根本原因の書き方・受け入れ条件の細かさなど残りは、各イシューの grill-me と計画で詰める — 自己完結度レビューはソフト警告で、後続イシューの計画で確かめる流れがあるため
 - [implement] 依存先の番号は、起票の前に最新の番号（#664）を確かめて #665 からの連番で下書きに書き、起票の出力の番号が全件予測と一致することを確かめた — 起票の後に 17 件の本文を書き直す手間を省くため
 - [implement] /simplify はレビュー役を起こさずに終えた — 差分が文書だけで、使い回し・簡素化・効率・直す深さの観点で見るコードが無いため
+- [review-gate] CI の Frontend Lint & Security が、文書だけの変更と関係ない依存の脆弱性（cross-spawn の critical など・develop でも 12-01 から依存監査が失敗）で落ちた。ユーザーの選択（別イシューで先に直す）に従い、自動で起票済みの #662（dependency-audit）を先に直すことにして、I663 は review-gate の手前で止めた（STAGE_DONE は書かない）。#662 のマージの後に develop へ追いつかせて /proceed I663 で再開する — 手順書 docs/runbooks/dependency-audit.md が「自動起票のイシューで直し、別のイシューを起票し直さない」と決めているため
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
