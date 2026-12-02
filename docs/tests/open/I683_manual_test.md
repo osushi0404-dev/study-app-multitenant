@@ -2,7 +2,7 @@
 
 | No | 手順 | 期待結果 | 実施者 | 実結果 | 備考 |
 |---:|------|----------|--------|--------|------|
-| 1 | ブランチの `frontend/` の写しを `node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f` の中に移し、`npm ci` の後に `npm audit --omit=dev --json` を流して、`vulnerabilities` の名前を数える | 名前に `react-router` を含む項目が 0 個（`react-router`・`react-router-dom` が出ない）。critical は 0 件 | Claude |  | 受け入れ条件 1・V3 |
+| 1 | ブランチの `frontend/` の写しを `node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f` の中に移し、`npm ci` の後に `npm audit --omit=dev --json > /tmp/a.json` を流し、`node -e 'const d=require("/tmp/a.json");const n=Object.keys(d.vulnerabilities).filter(k=>k.includes("react-router")).length;console.log(n,d.metadata.vulnerabilities.critical);process.exit(n===0&&d.metadata.vulnerabilities.critical===0?0:1)'` で数える | 出力が `0 0` で終了コード 0（`react-router` を含む項目が 0 個・critical が 0 件）。今の develop で流すと `2 0` で終了コード 1 | Claude |  | 受け入れ条件 1・V3 |
 | 2 | ブランチの `frontend/` で本番の Dockerfile を組み立てる（`docker build -f frontend/Dockerfile frontend`）。同じことを develop の `frontend/` の写しでも行い、落ちたときの文言を比べる | 土台に `node:26-alpine` を取り込む。落ちる場合、ブランチと develop の両方で落ちる理由が `eslint-plugin-security` を読めないこと（ESLint の設定の読み込みの失敗）だけで、Node.js や `react-router` の名前を含む新しいエラーが出ない | Claude |  | 受け入れ条件 2（前からの不具合は #551） |
 | 3 | 開発の Docker を標準の起動（`docker compose up -d --build --renew-anon-volumes`）で作り直し、`docker compose exec frontend node --version` と `docker compose exec frontend npm ls react-router-dom` を流す | `v26.` で始まる。`react-router-dom@7.18.7` | Claude |  | 受け入れ条件 2 |
 | 4 | Playwright MCP で、ログインしないで `/statistics` を開く。ログインの画面で `e2e_user_a@example.com` でログインする | `/login` に移り、ログインの画面が出る。ログインすると `/statistics` に戻り、統計の画面が出る | Claude |  | 受け入れ条件 3（戻り先・守られたページ） |
