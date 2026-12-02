@@ -25,3 +25,4 @@
 - [plan] 決定論ゲートを置かず、参照の実在は手動 No.6 で確かめる — 文書の追加だけで守るべき決まりが無く、汎用の確かめのスクリプトも無いため
 - [plan-review] Warning 3 件（AC の数・同時登録と列挙の対策の置き場所・No.2 の取りこぼし）を直し、再レビューはしない — 設計書に書く項目を足すだけで方式・範囲・AC を変えないため。Info の同梱の判断はステップ 2 で記録する
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: implement
