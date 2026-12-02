@@ -24,7 +24,7 @@
 3. 一時ディレクトリの写し（`package.json`・`package-lock.json`）で試した結果（npm 11.11.0・`npm_config_cache` を `$TMPDIR` の下に）:
    - `npm audit fix --package-lock-only --omit=dev` の後: 計 25 件・critical 1 件（websocket-driver だけ）
    - さらに `package.json` の `overrides` に `"websocket-driver": ">=0.8.1"` を足して `npm install --package-lock-only` を流すと 0.8.3 に解決され、計 24 件（low 9・moderate 4・high 11・critical 0）・`npm audit --audit-level=critical --omit=dev` が exit 0
-   - ロックファイルで版が変わる部品は 12 個だけ: cross-spawn 7.0.6→7.1.2・http-proxy-middleware 2.0.10→2.0.12・node-forge 1.4.2→1.4.4・sucrase 3.35.0→3.35.1・terser 5.43.1→5.51.4・ws 8.21.0→8.23.1・ws 7.5.12→7.5.14・websocket-driver 0.7.5→0.8.3・websocket-extensions 0.1.4→0.3.0・新しく tinyglobby 0.2.17・fdir 6.5.0・picomatch 4.0.7。どれも版の大きさ（メジャー）は変わらず（新しく入る 3 つを除く）、`engines.node` は Node.js 18（CI・`frontend/Dockerfile:2`・`frontend/Dockerfile.dev:2`）を満たす
+   - ロックファイルで版が変わる部品は 12 個だけ: cross-spawn 7.0.6→7.1.2・http-proxy-middleware 2.0.10→2.0.12・node-forge 1.4.2→1.4.4・sucrase 3.35.0→3.35.1・terser 5.43.1→5.51.4・ws 8.21.0→8.23.1・ws 7.5.12→7.5.14・websocket-driver 0.7.5→0.8.3・websocket-extensions 0.1.4→0.3.0・新しく tinyglobby 0.2.17・fdir 6.5.0・picomatch 4.0.7。メジャーは変わらない（新しく入る 3 つを除く）。ただし websocket-driver 0.7→0.8・websocket-extensions 0.1→0.3 は 0.x のマイナー上げで、semver では互換が保証されない（R3）、`engines.node` は Node.js 18（CI・`frontend/Dockerfile:2`・`frontend/Dockerfile.dev:2`）を満たす
 4. 残る 24 件（下の 8 の R2・9 の「後に回す項目」で扱う）:
    - high 11: `react-router`（GHSA-wrjc-x8rr-h8h6・GHSA-337j-9hxr-rhxg・GHSA-7m2v-44vx-v55w・GHSA-x8j4-g9rr-8j87。直るのは 7.18.3 以上）と、react-scripts の下の `svgo`・`@svgr/plugin-svgo`・`@svgr/webpack`・`serialize-javascript`・`rollup-plugin-terser`・`workbox-build`・`workbox-webpack-plugin`・`webpack-dev-middleware`・`webpack-dev-server`・`react-scripts`（直す案は react-scripts 0.0.0 だけ＝壊れる）
    - moderate 4: `react-router-dom`・`css-minimizer-webpack-plugin`・`sockjs`・`uuid`
@@ -86,7 +86,7 @@
 |---|---|---|
 | R1: 上げた部品（terser・ws・http-proxy-middleware など）の小さな版の違いで、組み立て・開発サーバー・テストが壊れる | 版の大きさが変わらない範囲だけにする。CI の型チェック・ESLint・Jest・E2E（開発サーバーを通る）と、test-gate の本番のイメージの組み立て（M1）で確かめる | 回避 |
 | R2: high 11 件・moderate 4 件・low 9 件が残る。react-router の high は本番の画面に入る | PR ゲートと定期の監査の判定は critical だけ（`docs/runbooks/dependency-audit.md`）で、この基準は変えない。react-router の指摘は、外から来た値を移動先に使う箇所が無いので今すぐは当たらない（調査結果 5）。残りは作る時・開発サーバー・テストの道具だけで、本番に配る画面には入らない。直すのは #562・#551 | 受け入れ |
-| R3: websocket-driver を 0.8 に上げると、0.7 前提の faye-websocket・sockjs（開発サーバーの再読み込みの通信）が動かない | faye-websocket の依存の範囲（`>=0.5.1`）の中。E2E が開発サーバーを通るので、画面が開けなければ CI で落ちる | 回避 |
+| R3: websocket-driver を 0.8 に、websocket-extensions を 0.3 に上げると（どちらも 0.x のマイナー上げ）、0.7 前提の faye-websocket・sockjs（開発サーバーの再読み込みの通信）が動かない | faye-websocket の依存の範囲（`>=0.5.1`）の中。E2E が開発サーバーを通るので、画面が開けなければ CI で落ちる | 回避 |
 | R4: 手元の npm（11.11.0）で作ったロックファイルが、CI の npm（Node.js 18 付属）の `npm ci` と食い違う | ロックファイルの形式は同じ（`lockfileVersion: 3`）。食い違えば CI の `npm ci` がどのジョブでも落ちて気づく | 回避 |
 | R5: 実装から CI までのあいだに新しい critical が公開され、この変更と関係なく TC-01 が落ちる | 落ちたら `npm audit --omit=dev --json` の指摘を、計画書の調査結果 2 の 3 つの大もとと比べて切り分ける。新しい公開情報が原因なら、版の範囲の中で直せるものは fix-loop で同じ方法（`npm audit fix`・`overrides`）で直し、計画変更記録に書く | 回避 |
 
@@ -131,4 +131,6 @@ Danger Ops（有無）:
 - 2026-12-02 plan-review: 計画書の記載: [「CI に本番の組み立てのジョブを足すことはしない」（表に行が無い）] → 採った方法: [後に回す表に行き先 #551 の行を足し、R5（新しい公開情報で TC-01 が落ちたときの切り分け）を足した] — 理由: 計画レビューの Blocker・Warning への対応。方式・範囲・受け入れ条件は変えない。計画レビューのやり直し: 要（Blocker の対応のため）
 
 ## レビュー結果
+- [20261202_1832 判定: ✅ 完了](../../reviews/I662_plan_review_20261202_1832.md)
 - [20261202_1831 判定: 差し戻し（Blocker 1件）](../../reviews/I662_plan_review_20261202_1831.md)
+- 2026-12-02 plan-review: 計画書の記載: [「どれも版の大きさ（メジャー）は変わらず」・R3 は websocket-driver だけ] → 採った方法: [0.x のマイナー上げ（websocket-driver・websocket-extensions）を明記し、R3 に websocket-extensions を足した] — 理由: 計画レビュー 2 回目（OK）の Warning への対応。言い直しだけ。計画レビューのやり直し: 不要（findings への対応の追記だけ）
