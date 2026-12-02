@@ -27,7 +27,7 @@
     "react-dom": "^18.2.0",
     "react-hook-form": "^7.90.0",
     "react-hot-toast": "^2.6.1",
-    "react-router-dom": "^6.26.1",
+    "react-router-dom": "^7.18.7",
     "react-scripts": "5.0.1",
     "recharts": "^2.10.3",
     "typescript": "^4.9.5",
@@ -45,7 +45,10 @@
   "jest": {
     "transformIgnorePatterns": [
       "/node_modules/(?!(axios)/)"
-    ]
+    ],
+    "moduleNameMapper": {
+      "^react-router/dom$": "<rootDir>/node_modules/react-router/dist/development/dom-export.js"
+    }
   },
   "devDependencies": {
     "axios-mock-adapter": "^2.1.0",

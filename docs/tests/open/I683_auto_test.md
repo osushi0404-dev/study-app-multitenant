@@ -7,7 +7,7 @@
 
 結果:
 - backend: 変更なし（対象外）
-- frontend: review-gate の CI 待ちで記録する
+- frontend: 手元（Node.js 26 の Docker）で TC-01 OK。CI の結果は review-gate の CI 待ちで記録する
 
 ## 新しく足すテスト
 - なし。画面のコードと振る舞いを変えない版上げで、壊れたときは既存の Jest（33 ファイル・234 件）・E2E・型チェック・ESLint が CI で落とす（計画書 6）
@@ -15,9 +15,9 @@
 ## 実装の中で確かめること（重い・Node.js 26 の Docker の中で流す）
 | TC | 内容 | コマンド（実装の中で流す） | 期待値 | 結果 |
 |---|---|---|---|---|
-| TC-01 | `react-router-dom` 7.18.7 にした lock で、Node.js 26 の中で `npm ci`・型チェック・Jest・ESLint・組み立てが通る | `docker run --rm -v <作業ツリー>/frontend:/src:ro node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f sh -c 'set -e; mkdir /app; cd /src; tar --exclude=node_modules --exclude=build -cf - . \| tar -xf - -C /app; cd /app; npm ci; npm run typecheck; CI=true npm test; npm run lint; npm run build; echo ALL_OK'`（`set -e` で 1 つでも落ちれば非ゼロで止まる。合格＝終了コード 0 と `ALL_OK`） | どれも終了コード 0。Jest は `Tests: 234 passed, 234 total`（数が減らない）。組み立ては `Compiled successfully.` | 計画の時点: 写し（`setupTests.ts` の import の位置だけ違う）で ESLint 以外は通った（計画書の調査結果 2）。実装前のため未実行 |
-| TC-02 | Jest のつなぎを外すと落ちる（つなぎが効いていることの確かめ） | TC-01 と同じ中で、`package.json` の `jest.moduleNameMapper` の `^react-router/dom$` の行を消した写しで `CI=true npm test` | 終了コード 0 以外・`Cannot find module 'react-router/dom'` が出る | 計画の時点: Node.js 24 で、つなぎ無しで 16 ファイルが落ちることを確かめた（計画書の調査結果 2）。実装前のため未実行 |
-| TC-03 | Node.js 18 の指定が残っていない | `! grep -rn -e "node-version: '18'" -e "node:18" .github/workflows frontend/Dockerfile frontend/Dockerfile.dev` | 終了コード 0（残っていれば 1）。失敗側: 今の develop（18 が残っている）で流して終了コード 1 になることを確かめる | 計画の時点: 失敗側は今の作業ツリー（18 が 7 か所残る）で終了コード 1 を確かめた。合格側は実装前のため未実行 |
+| TC-01 | `react-router-dom` 7.18.7 にした lock で、Node.js 26 の中で `npm ci`・型チェック・Jest・ESLint・組み立てが通る | `docker run --rm -v <作業ツリー>/frontend:/src:ro node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f sh -c 'set -e; mkdir /app; cd /src; tar --exclude=node_modules --exclude=build -cf - . \| tar -xf - -C /app; cd /app; npm ci; npm run typecheck; CI=true npm test; npm run lint; npm run build; echo ALL_OK'`（`set -e` で 1 つでも落ちれば非ゼロで止まる。合格＝終了コード 0 と `ALL_OK`） | どれも終了コード 0。Jest は `Tests: 234 passed, 234 total`（数が減らない）。組み立ては `Compiled successfully.` | 2026-12-03 implement: OK。Node.js v26.14.0・`Test Suites: 33 passed, 33 total`・`Tests: 234 passed, 234 total`・`Compiled successfully.`・ESLint も通り `ALL_OK`。`react-router@7.18.7` |
+| TC-02 | Jest のつなぎを外すと落ちる（つなぎが効いていることの確かめ） | TC-01 と同じ中で、`package.json` の `jest.moduleNameMapper` の `^react-router/dom$` の行を消した写しで `CI=true npm test` | 終了コード 0 以外・`Cannot find module 'react-router/dom'` が出る | 2026-12-03 implement: OK（期待どおり落ちる）。Node.js 26 の中で `moduleNameMapper` を消した写しで終了コード 1・`Cannot find module 'react-router/dom'` が 32 行 |
+| TC-03 | Node.js 18 の指定が残っていない | `! grep -rn -e "node-version: '18'" -e "node:18" .github/workflows frontend/Dockerfile frontend/Dockerfile.dev` | 終了コード 0（残っていれば 1）。失敗側: 今の develop（18 が残っている）で流して終了コード 1 になることを確かめる | 計画の時点: 失敗側は変更前の作業ツリー（18 が 7 か所）で終了コード 1。2026-12-03 implement: 合格側 OK（終了コード 0） |
 
 - TC-02 は「作るか」の基準（`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」）で常設にしない（壊れれば CI の Jest が全部落ちて気づける）。実装の中で 1 回だけ、つなぎが要る理由の確かめとして流す
 - TC-03 は 1 回だけの確かめ。常設にしない（意図的な変更でしか戻らない）

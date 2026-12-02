@@ -1,5 +1,5 @@
 # Production Dockerfile for React
-FROM node:18-alpine@sha256:8d6421d663b4c28fd3ebc498332f249011d118945588d0a35cb9bc4b8ca09d9e as build
+FROM node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f as build
 
 # Set working directory
 WORKDIR /app
