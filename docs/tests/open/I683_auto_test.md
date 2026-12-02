@@ -1,0 +1,26 @@
+# I683 自動テスト: 画面の Node.js を 26 に上げ、React Router を 7 に上げて本番の high の脆弱性を消す
+
+<!--
+  実行コマンド欄の書き方（I117）: heavy な実行例はインラインコード表記で書く。
+-->
+実行コマンド（例）: CI（Frontend Type Check・Frontend Lint & Security・Frontend Tests・API Types Up To Date・E2E）が正。手元では流し直さない（`docs/runbooks/common-commands.md`「テスト実行」）
+
+結果:
+- backend: 変更なし（対象外）
+- frontend: review-gate の CI 待ちで記録する
+
+## 新しく足すテスト
+- なし。画面のコードと振る舞いを変えない版上げで、壊れたときは既存の Jest（33 ファイル・234 件）・E2E・型チェック・ESLint が CI で落とす（計画書 6）
+
+## 実装の中で確かめること（重い・Node.js 26 の Docker の中で流す）
+| TC | 内容 | コマンド（実装の中で流す） | 期待値 | 結果 |
+|---|---|---|---|---|
+| TC-01 | `react-router-dom` 7.18.7 にした lock で、Node.js 26 の中で `npm ci`・型チェック・Jest・ESLint・組み立てが通る | `docker run --rm -v <frontend の写し>:/src:ro node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f sh -c '<写しを /app に移す>; npm ci; npm run typecheck; CI=true npm test; npm run lint; npm run build'` | どれも終了コード 0。Jest は `Tests: 234 passed, 234 total`（数が減らない）。組み立ては `Compiled successfully.` | 計画の時点: 写し（`setupTests.ts` の import の位置だけ違う）で ESLint 以外は通った（計画書の調査結果 2）。実装前のため未実行 |
+| TC-02 | Jest のつなぎを外すと落ちる（つなぎが効いていることの確かめ） | TC-01 と同じ中で、`package.json` の `jest.moduleNameMapper` の `^react-router/dom$` の行を消した写しで `CI=true npm test` | 終了コード 0 以外・`Cannot find module 'react-router/dom'` が出る | 計画の時点: Node.js 24 で、つなぎ無しで 16 ファイルが落ちることを確かめた（計画書の調査結果 2）。実装前のため未実行 |
+| TC-03 | Node.js 18 の指定が残っていない | `grep -rn "node-version: '18'\|node:18" .github/workflows frontend/Dockerfile frontend/Dockerfile.dev` | 0 件（`grep` の終了コード 1） | 実装前のため未実行 |
+
+- TC-02 は「作るか」の基準（`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」）で常設にしない（壊れれば CI の Jest が全部落ちて気づける）。実装の中で 1 回だけ、つなぎが要る理由の確かめとして流す
+- TC-03 は 1 回だけの確かめ。常設にしない（意図的な変更でしか戻らない）
+
+## 決定論ゲート（自動実走）
+<!-- 決定論ゲートは無い（計画書 6）。 -->
