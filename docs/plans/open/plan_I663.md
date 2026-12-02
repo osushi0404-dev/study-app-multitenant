@@ -23,7 +23,7 @@
 5. 流量の制限: DRF のスロットル（`backend/core/settings.py:329-344`。未認証は IP ごと 60/min・パスキーのログイン 10/min・登録用リンク 10/min）。DRF のレートは単位が 1 つ（`n/hour` は書ける）
 6. 定期処理: Celery beat（`backend/core/celery.py:24` の `beat_schedule`・`celery==5.6.3`）。削除の定期処理はここに足せる
 7. メール: SMTP（SendGrid・`backend/core/settings.py:299-304`・`sendgrid==6.12.5`）
-8. 画面の守り: 組織の管理者は `OrgAdminRoute`（`role==='admin'`）・サービス全体は `AdminRoute`（`is_staff`/`is_superuser`）。メニューは `frontend/src/components/Layout.tsx:73-93`（`is_staff` の人だけに「監視」「ユーザー管理」）。全組織の利用者を扱う API は `backend/accounts/views.py:680`（`AdminUserViewSet`・`IsAdminUser`）、自分の組織のメンバーは `MemberViewSet`（`IsOrgMemberManager`・`backend/accounts/views.py:285`）
+8. 画面の守り: 組織の管理者は `OrgAdminRoute`（`role==='admin'`）・サービス全体は `AdminRoute`（`is_staff`/`is_superuser`）。メニューは `frontend/src/components/Layout.tsx:73-93`（`is_staff` の人だけに「監視」「ユーザー管理」）。全組織の利用者を扱う API は `backend/accounts/views.py:676`（`AdminUserViewSet`・`IsAdminUser`）、自分の組織のメンバーは `MemberViewSet`（`IsOrgMemberManager`・`backend/accounts/views.py:281`）
 9. 科目: `backend/problems/models.py:30`（`Subject`）。組織をまたいで見せる仕組みは無い
 10. 品質基準 C2（`docs/proposals/learning_app_quality_criteria.md`）は同意の管理・未成年の保護者の同意を求める。設計確認メモで「今は満たさない」と決めた
 - ボット対策・使い捨てのアドレスの見分けに使う外部のものは、今の依存に無い（`backend/requirements.txt`・`frontend/package.json` に該当なし）。設計書では候補と選ぶ理由を書き、入れるのは実装イシュー（そこで依存の監査を行う）
