@@ -25,5 +25,7 @@
 - [plan] Jest のつなぎ（`moduleNameMapper`・`TextEncoder`）で 7 系を読ませる — Jest を上げる案・`react-router` の import に変える案は #551・#562 の範囲と重なる。つなぎは #551 で消える
 - [plan] ワークフローの `node-version` の書き換えは、イシューの実装対象（ユーザーが選んだ範囲）として止めずに進める — 値だけに限り、権限・secrets・トリガーは変えない（計画書 V1）
 - [plan] 新しい自動テストは足さない — 振る舞いを変えない版上げで、壊れたら既存の Jest・E2E が CI で落とす
+- [plan-review] 1 回目の Blocker 2 件（TC-03 の合否の向き・後に回す項目の表の漏れ）を直してやり直し、2 回目で完了（高リスク: Yes・`.github/*` の変更）。2 回目の Warning 2 件はテスト文書だけ直し、やり直さない — 方式・範囲・受け入れ条件を変えないため
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: design-security-review
