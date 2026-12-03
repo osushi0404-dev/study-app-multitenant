@@ -24,3 +24,10 @@
 
 ## 決定論ゲート（自動実走）
 <!-- 決定論ゲートは無い（計画書 6）。 -->
+
+## 再発防止記録（fix-loop・2026-12-03）
+- なぜ失敗したか: CI の Harness Tests で `scripts/claude/tests/test_i202_ledger_cleanup.sh` の 2 項目（L6 通し・W4）が落ちた。I683 の変更はハーネスのスクリプトに触れず、手元では同じコミットで合格する。テストが偽の CI を 5 秒の上限で待つなど実時間に頼っており、CI の機械が遅いと揺れる（`docs/reviews/backlog/I210.md` F2・F3 と同じ種類）
+- 何を変えたか: コードは変えない。新しいコミットで CI を流し直す（review-gate の push）
+- セキュリティ上の考慮点: なし
+- 次回どう防ぐか: 揺れが続くなら、テストの実時間への依存を無くす後続のイシューを retro で決める
+- 確かめた結果: 手元で `bash scripts/claude/tests/run-all.sh scripts/claude/tests/test_i202_ledger_cleanup.sh` → `run-all: pass=1 fail=0`。CI の結果は review-gate で記録する
