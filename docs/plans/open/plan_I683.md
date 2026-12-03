@@ -92,7 +92,7 @@
 | リスク | 回避策 | 処遇 |
 |---|---|---|
 | R1: React Router 7 の `startTransition` などで、画面の移動の動きが変わる | 調査結果 5 で当たり方を確かめた。CI の Jest・E2E と、手動テスト No.3〜6（Playwright MCP）で道筋を確かめる | 回避 |
-| R2: Jest のつなぎの設定（`moduleNameMapper` の行き先）が、`react-router` の小さな版上げで中のファイルの名前が変わると壊れる | 壊れると Jest が `Cannot find module` で全部落ちるので CI で気づける。#551（Vitest へ）で設定ごと消える | 受け入れ（R2: CI で必ず気づける・つなぎの期間だけ） |
+| R2: Jest のつなぎの設定（`moduleNameMapper` の行き先）が、`react-router` の小さな版上げで中のファイルの名前が変わると壊れる | 壊れると Jest が `Cannot find module` で全部落ちるので CI で気づける。#551（Vitest へ）で設定ごと消える（CI で必ず気づける・つなぎの期間だけなので受け入れる） | 受け入れ |
 | R3: Node.js 26 で react-scripts 5.0.1・Jest 27 が動かない | Node.js 26 の Docker の中で型チェック・Jest・組み立て・ESLint を流して確かめた（調査結果 2） | 回避 |
 | R4: ワークフローの変更（`.github/workflows/`）で secrets・権限が広がる | 変えるのは `node-version` の値だけ。`permissions`・secrets・`pull_request_target`・action の SHA を変えない（必ず確かめる項目 V1） | 回避 |
 | R5: 取り込んだ後、ほかのワークツリーの開発の Docker に古い `node_modules`（React Router 6）が残る | 標準の起動が `--renew-anon-volumes` で作り直す（調査結果 7）。イシューの影響範囲に「手元の開発環境は取り込んだ後に作り直す」と書いてある | 回避 |
