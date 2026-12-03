@@ -44,6 +44,8 @@
 - [retro] 計画書 8 の R2 の処遇の欄を「受け入れ」だけに直した — 欄に説明を足していたため振り分けのスクリプトが受け入れと読めなかった（記録の場所の直し）。F1 はアプリ本体なので、読めても後続に回る
 - [retro] 計画の後に回した項目 5 行はすべて行き先あり（#551・#562）。`check-plan-followups.sh` exit 0
 - [retro] 改善案: (1) PR の CI が作られないまま CI 待ちが上限まで待つ → #438 に同梱 (2) ハーネスのテストの実時間の揺れ → #442 に同梱 (3) つないだ形で流したスクリプトがサンドボックスの中で動き診断レビューが SKIP → #613 に発生の記録 (4) 確かめ用の利用者がいない → 見送り（決まりどおりユーザーに頼んで 1 往復で済んだ・#643 に seed_e2e の話がある）(5) 計画レビューの TC の合否の向き → 見送り（計画レビューがその場で捕まえた）(6) 開発用サーバーの自動再読み込みの接続のエラー → 見送り（#644 に登録済み）
+- [close] develop への追従は不要（mergeStateStatus=BLOCKED・承認待ちだけ）。gate-check OK（レビュー済みの後は記録の場所だけ）
+- [close] fix-loop の診断メモ `docs/reviews/I683_fix_diagnosis_20261203_0915.md` は close の回収の形（`_review_` を含む名前）に当たらないので、決まりどおり `docs/reviews/` に残した
 
 ## 振り返り
 
@@ -109,3 +111,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
