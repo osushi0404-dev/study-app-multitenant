@@ -205,10 +205,10 @@
 
 | 差 | イシュー |
 |---|---|
-| Node.js 18（画面〔`frontend/`〕のビルド・テスト・監査。E2E のジョブ〔`e2e/`・画面と別に動く〕は Playwright の要求に合わせて先に 26 にした・#432）・Create React App・Jest・user-event 13（§0・§1・§14） | #551 |
+| Create React App・Jest・user-event 13（§1・§14） | #551 |
 | React 18・TypeScript 4.9（§0・§4） | #560 |
 | MUI 5（§0・§9） | #561 |
-| React Router 6・`react-router-dom`（§0・§1） | #562 |
+| React Router 7・`react-router-dom`（§0・§1） | #562 |
 | yup（§1・§8） | #552 |
 | トークンを localStorage に置いている（§11） | #553・#502 |
 | テストの API の差し替えが axios-mock-adapter（§1・§14） | #511 |
