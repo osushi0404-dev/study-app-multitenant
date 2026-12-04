@@ -36,3 +36,5 @@ STAGE_DONE: plan-review NEXT: implement
 - [implement] React のロゴ 2 つの削除は、`git rm` で先にステージしていたため計画の文書のコミット（ab3e448a）に入った — 中身は計画どおりで、差分は同じ。分け直さない
 - [implement] コミットの前の点検（pre-commit）が作業中のファイルを一時的に退避するたびに、開発のサーバーが `vite.config.ts` の変化で再起動し、既定のポート（5173）で立ち上がって画面を開けなくなった（2 回）。`docker compose restart frontend` で直した — retro で扱う候補
 STAGE_DONE: implement NEXT: review-gate
+- [review-gate] コードレビュー OK（Low 4 件 F1〜F4 は台帳に残し retro で振り分ける）・敵対的レビューは対象外
+STAGE_DONE: review-gate NEXT: test-gate
