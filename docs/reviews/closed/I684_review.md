@@ -93,3 +93,5 @@ STAGE_DONE: test-gate NEXT: retro
 - Why 3: 一覧の仕組みはコード・手順書の指摘を前提に作られ、実装を別イシューに分ける設計書の指摘を想定していない
 - 根本原因（抽象化）: 指摘の行を「直すファイル」で拾う仕組みに、「直さずに参照するファイル」の指摘を拾う経路が無い。I684 固有でなく、設計書・提案書を起点にする後続の流れ全般で起こりうる → 予防処置
 STAGE_DONE: retro NEXT: close
+- [close] develop への追従は不要（BLOCKED＝承認待ち）。gate-check は OK。記録を closed へ移し、計画書の参照（実装後評価・診断メモ）を closed 向きに直した。PR #689 の説明を書き換えた — 手順どおり
+STAGE_DONE: close NEXT: merge
