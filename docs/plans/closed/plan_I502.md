@@ -292,9 +292,9 @@ Danger Ops（有無）:
 - 2026-12-04 review-gate（敵対的レビュー 1 周目の Medium 2 件）: 計画書の記載: [`safeNextPath` は入り口の文字列だけ `//` を確かめる・延長の後のやり直しが 401 のときのテストが無い] → 採った方法: `new URL` で畳んだ後の `pathname` が `//` で始まるときも null にし、TC-09 に `/.//evil.example`・`/./\\evil.example`・`/a/..//evil.example` を足した。TC-16（延長は 200 でもやり直しがまた 401 なら延長を繰り返さない）を足した — 理由: 敵対的レビューの指摘（R1 の不変条件・元の要求の `_retry` の false-green）。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 
 ## レビュー結果
-- [20261204_1307 判定: ✅ 完了](../../reviews/I502_plan_review_20261204_1307.md)
-- [20261204_1305 判定: 差し戻し（Blocker 1件）](../../reviews/I502_plan_review_20261204_1305.md)
-- [20261204_1301 判定: ✅ 完了](../../reviews/I502_plan_review_20261204_1301.md)
+- [20261204_1307 判定: ✅ 完了](../../reviews/closed/I502_plan_review_20261204_1307.md)
+- [20261204_1305 判定: 差し戻し（Blocker 1件）](../../reviews/closed/I502_plan_review_20261204_1305.md)
+- [20261204_1301 判定: ✅ 完了](../../reviews/closed/I502_plan_review_20261204_1301.md)
 
 ## セキュリティレビュー結果
 

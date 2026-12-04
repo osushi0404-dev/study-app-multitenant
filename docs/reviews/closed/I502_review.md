@@ -113,6 +113,8 @@
 - [retro] 敵対的レビューの Low の残り（TC-04・TC-16 の落ち方がタイムアウト／メモリ切れ・TC-11 の結合で見る戻り先が 3 値）: 見送り — どちらも壊すと確かに落ち（false-green ではない）、戻り先の形は単体の TC-09 が全部見ている。直しても防げる損失が無い
 - [retro] 改善案はすべて見送り（振り返りの「見送り」を参照）。新しい手順・関所は足さない
 
+- [close] develop への追従は不要（BLOCKED＝承認待ち）・gate-check OK。記録を closed に移し、PR の説明を埋めた
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -121,3 +123,5 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+
+STAGE_DONE: close NEXT: merge
