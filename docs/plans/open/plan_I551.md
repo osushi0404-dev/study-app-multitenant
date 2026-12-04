@@ -103,6 +103,7 @@
    - 型の `jest.Mock`・`jest.Mocked<T>` → `import type { Mock, Mocked } from 'vitest'` の `Mock`・`Mocked<T>`
    - `jest.setTimeout(20000)`（`QuizManagement.source.test.tsx`）→ `vi.setConfig({ testTimeout: 20000 })`
    - user-event（16 ファイル・167 か所）: 各テストで `const user = userEvent.setup();` を作り、`userEvent.click(…)` などを `await user.click(…)` にする（規約 §14）。テストの関数は `async` にする。`fireEvent` は変えない（`prefer-user-event` への置き換えは #517）
+   - コメントの中の `jest.mock(...)`（`frontend/src/hooks/__mocks__/useMediaImage.ts:5`）も `vi.mock(...)` に直す
 8. **ESLint を flat config にする**（`frontend/eslint.config.mjs` 新規）: 今の規則（`eslint-config-react-app` 7.0.1 と `frontend/package.json` の `eslintConfig`）を、ESLint 10 に対応をうたうプラグインで移す
    - 対象: `src/**/*.{ts,tsx}`（パーサーは `typescript-eslint`・ブラウザと Node の globals）。テスト（`src/**/__tests__/**`・`src/**/*.{test,spec}.*`）は Vitest の globals（`globals.vitest`）と testing-library の規則を足す。`build/` は無視
    - 規則: CRA の基本・TypeScript の上書き・テストの上書きの 104 個を、同じ重さ（warn・error）と同じ設定で、設定ファイルにそのまま書く（取り出し方: `eslint-config-react-app` の `index.js`・`jest.js` の `rules`）。名前の変わったものは新しい名前にする（`import/*` → `import-x/*`・`testing-library/await-async-query` → `await-async-queries`・`no-await-sync-query` → `no-await-sync-queries`・`no-new-object` → `no-object-constructor`・`no-new-symbol` → `no-new-native-nonconstructor`）。プラグインから消えた `testing-library/no-render-in-setup`・`no-wait-for-empty-callback` と、非推奨の書式の規則 5 個（`dot-location`・`new-parens`・`no-mixed-operators`・`no-whitespace-before-property`・`rest-spread-spacing`）は入れない。`react/*`・`jsx-a11y/*`・`jest/*` は入れない（調査結果 3・下の「後に回す項目」）
@@ -166,6 +167,7 @@
 | R6: `vite.config.ts` が型チェックの外になる（設定の型の誤りに CI の型チェックで気づけない） | 設定を誤ると `npm run build`・`npm test`・開発の Docker がすぐ落ちる。#560 で `tsconfig.node.json` を足す | 受け入れ |
 | R7: 手元に `REACT_APP_` の名前で値を置いている人（`frontend/.env.local` など）の設定が効かなくなる | リポジトリで値を置く場所は `docker-compose.yml` と `.env.development`・`.env.production` だけで、どれもこの PR で直す（調査結果 4）。手元の上書きは `frontend/README.md` の「環境変数」の節と PR の説明で名前の変更を知らせる（変更点 11）。データは失わず、名前を変えれば戻る（効かない間も既定値〔代理を通る空の基点・時間切れ 10 秒〕で動く）。イシューの「制約・引き継ぎ情報」に、名前が変わるので案内の置き場を計画で決めると書かれている | 受け入れ |
 | R8: 本番の Dockerfile が devDependencies まで入れるので、組み立ての段が大きくなる | 最後の nginx の段には組み立ての結果だけが入る（多段の組み立て）。配る画面の大きさは変わらない | 受け入れ |
+| R9: 取り込んだ後、ほかのワークツリーの開発の Docker に古い `node_modules`（名前の無い保存領域）が残ると、`vite` が無く `npm start` が落ちる | 標準の起動（`docker compose up -d --build --renew-anon-volumes`・`docs/runbooks/frontend-verify.md` 3）で入れ替わる。PR の説明とマージ依頼の報告に、取り込んだ後はこの起動で作り直すことを書く | 回避 |
 
 ## 9. 確定事項と自律判断
 イシューに明記されている（設計確認メモ）:
@@ -182,6 +184,9 @@ Claude が決めた（技術的な選択と理由）:
 - `@testing-library/react` を 14 から 16 に上げる — user-event 14 と同じ `@testing-library/dom` 10 にそろえる（調査結果 2）。React 18 に対応している
 - `@types/node` は 24 系 — Vite・Vitest の peer を満たし、TypeScript 4.9 で通ることを確かめた（26 の型は #560）
 - `npm test` は `vitest run`（1 回で終わる）、見張りは `npm run test:watch` — CI と手元の 1 回の実行が同じ形になり、`CI=true` に頼らない
+- Vitest の `mockReset` は設定しない — CRA の Jest は既定で `resetMocks: true` だが、Vitest の `mockReset` は戻し方が違う（`vi.fn(実装)` の実装に戻す）。今のテストは `beforeEach` でモックの値を決めていて、設定なしで 234 件が通った（調査結果 2）。設定を足すと別の違いを持ち込む
+- R7（手元の `REACT_APP_` の値）の受け入れは、PR の説明とマージ依頼の報告で触れる（イシューは案内の置き場を計画で決めるとだけ書いている）
+- 手元の e2e コンテナでの `allowedHosts` の確かめ（手動 No.6）は、implement の段階で開発の Docker を作り直した後に一度流して前倒しで確かめてよい（落ちたら implement の中で直す。正式な記録は test-gate）
 - 組み立ての出力は今と同じ `build/` — 本番の Dockerfile・`.gitignore`・nginx の置き場所を変えずに済む
 - `npm run build` に型チェックを含める — CRA の組み立ては型の誤りで止まった。同じ守りを本番の組み立て（Dockerfile）に残す
 - 開発サーバーの許す名前は `frontend` だけ — `true`（全部許す）は DNS リバインディングの守りを外すため使わない
@@ -239,7 +244,9 @@ Danger Ops（有無）:
 ## 計画変更記録
 - 2026-12-04 plan-review: 計画書の記載: [監査の条件を変える（変更点 10）。決定論ゲートは作らない] → 採った方法: 監査の条件を確かめる既存のテスト `scripts/claude/tests/test_i109_dependency_audit.sh` を新しい条件に直し（古い条件の不在の確かめを 1 つ足す・`ci.yml` も写しに差し替えられるように）、決定論ゲート TC-05（失敗の注入つき）にする。あわせて R7 の案内の置き場（`frontend/README.md`・PR の説明）・手動 No.3 の合否を終了コードの形に・後に回す項目の行き先の決め方・`.nvmrc` を入れない理由・必須のチェックの依頼を確定事項へ — 理由: 計画レビューの Blocker（テストの消費箇所の漏れ）と Warning・Info。計画レビューのやり直し: 要（変更の範囲にファイルを足した）
 - 2026-12-04 plan-review（2 回目）: 計画書の記載: [手動 No.3 で開発のコンテナの `npm run build` の出力を調べる] → 採った方法: 本番のイメージ（環境変数なし）を No.3 で作り、No.4 でその中の組み立ての結果を調べる（開発のコンテナは `docker-compose.yml` の空の `VITE_API_BASE_URL` が `.env.production` より優先され、正しく実装しても落ちるため）。あわせて `.dockerignore` の開発側への効き方を影響範囲に、必須のチェックの依頼を後に回す項目の表に「なし」の行で書いた — 理由: 計画レビュー（2 回目）の Blocker と Warning。計画レビューのやり直し: 要（受け入れ条件を確かめる手順を変えた）
+- 2026-12-04 plan-review（3 回目）: 計画書の記載: [Risk の表は R8 まで・モックのコメントは対象外] → 採った方法: R9（ほかのワークツリーの古い `node_modules`）を足し、`__mocks__/useMediaImage.ts` のコメントを変更点 7 に、`mockReset` を設定しない理由・R7 を PR の説明で触れること・No.6 の前倒しを確定事項に書いた — 理由: 計画レビュー（3 回目・判定は完了）の Warning・Info。計画レビューのやり直し: 不要（findings への対応の追記だけで、方式・範囲・受け入れ条件は変えない）
 
 ## レビュー結果
+- [20261204_0922 判定: ✅ 完了](../../reviews/I551_plan_review_20261204_0922.md)
 - [20261204_0919 判定: 差し戻し（Blocker 1件）](../../reviews/I551_plan_review_20261204_0919.md)
 - [20261204_0917 判定: 差し戻し（Blocker 1件）](../../reviews/I551_plan_review_20261204_0917.md)
