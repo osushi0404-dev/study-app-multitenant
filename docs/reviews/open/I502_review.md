@@ -121,6 +121,8 @@
 
 - [review-gate] 延長の 1 周（`I502_adversarial_review_20261204_1934.md`）は HIGH。3 観点とも NEW_CRITICAL・NEW_HIGH 0・未検証 0 だが、延長の承認をこの記録に書いたままコミットせずに流したため、スクリプトが「実験の後に作業ツリーが変わった」（`DIRTY_ANY`）と見て HIGH にした（実害は Claude の手順の誤り）。延長を使い切ったので止めて聞く — review-gate「上限到達」・止める条件 3（受け入れは Claude だけで決めない）
 
+- [review-gate] ユーザーの「受け入れて進む」（2026-12-04）で受け入れの記録 `I502_adversarial_review_20261204_1938.md` を作った（ROUNDS: 0・VERDICT: OK）。最終判定 OK — review-gate 3-2 の選択肢 3
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -132,3 +134,4 @@ STAGE_DONE: retro NEXT: close
 
 STAGE_DONE: close NEXT: merge
 STAGE_DONE: close NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
