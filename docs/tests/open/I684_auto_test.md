@@ -12,6 +12,7 @@
 ## 実行記録
 - 計画の時点: 決定論ゲートなし（実行する TC なし）
 - 2026-12-04 test-gate: 決定論ゲートなし（code-review.sh のゲート抽出 0 件・test-gate に回されたものも無し）。pytest・Jest・E2E は CI（PR #689・HEAD 0cbf0c38）が合格（review-gate の CI_WAIT: OK）。gate-check.sh は GATE_CHECK: OK
+- 2026-12-04 test-gate（2 回目）: fix-loop 3 回目の後。決定論ゲートなし。CI は全部合格（HEAD fe82e8a2・CI_WAIT: OK）。gate-check.sh は GATE_CHECK: OK。手元で bash scripts/claude/tests/test_i202_ledger_cleanup.sh が終了コード 0
 
 ## 再発防止記録（fix-loop・2026-12-04）
 - なぜ失敗したか: コードレビューの止める指摘 F1・F2。F1 は 6.5 の「止めた組織を数から引かない」理由の文に「その日のうちに」が無く、6.1 のアドレスの枠の話（I684 で 14.4 の削除も枠が空くと足した）と食い違って読めた。F2 は 12.4 が「メールアドレスの変更の画面」とだけ書き、12.3 で足した「切り替えの画面には理由を出す（12.4 の対象外）」とどの画面かが分かれていなかった

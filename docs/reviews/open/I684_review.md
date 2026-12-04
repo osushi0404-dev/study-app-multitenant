@@ -101,3 +101,4 @@ STAGE_DONE: close NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] 4 回目は FINAL_VERDICT OK（CI 全部合格・新しい指摘なし・高リスクでない）
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] 2 回目: 設計書は前の手動テストの時点（0cbf0c38）から変わっていない（git diff が空。fix-loop 3 回目は一覧の 1 行だけ）ので、手動 No.1〜9 の結果をそのまま使う。人の手動テストは無いので retro へ — 同じ中身を確かめ直しても結果は変わらない
