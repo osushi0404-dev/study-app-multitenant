@@ -44,3 +44,9 @@ TC の番号は本イシューの文書の中の番号（`api.test.ts` の I132 
 
 ## 決定論ゲート（自動実走）
 なし（守る振る舞いは Jest・E2E が CI で毎回確かめる。`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」）
+
+## 実行記録
+- 2026-12-04 implement（手元）: `docker compose exec -T -e CI=true frontend npx react-scripts test --watchAll=false --testPathPattern "services/__tests__|utils/__tests__/redirect|pages/__tests__/Login|contexts/__tests__"` → exit 0（7 ファイル・40 件）
+- 2026-12-04 review-gate（手元）: `... --testPathPattern "api.refresh|utils/__tests__/redirect"` → exit 0（2 ファイル・21 件。TC-16 と TC-09 の追加の後）
+- 2026-12-04 CI（PR #692・b4d6c493）: Jest・E2E（TC-13・TC-14 を含む）すべて成功（code-review.sh の `CI_WAIT: OK`）
+- test-gate: このテスト計画に test-gate で流す決定論ゲートは無い（`gate-check.sh I502` は 2026-12-04 17:07 に exit 0）

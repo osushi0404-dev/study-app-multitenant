@@ -28,7 +28,8 @@
   - TC-09（敵対的レビューの後に追加）: 畳んだ後の `//` の確かめを外す → `/.//evil.example`・`/./\\evil.example`・`/a/..//evil.example` の 3 件が落ちた
   - TC-16（敵対的レビューの後に追加）: 元の要求の `_retry = true` を外す → 延長とやり直しが止まらずに繰り返され、Jest がメモリ切れ（`JavaScript heap out of memory`）で落ちた
   - TC-13・TC-14（E2E）: 直す前の画面で同じ操作をして、`/api/auth/token/refresh/` が 404 → `/login`（クエリなし）に移ることを手動 No.0 で確かめた。直した後は CI の E2E で通ることを確かめる
-- 手動: `docs/tests/open/I502_manual_test.md`（No.0〜No.5 は implement の画面の確認で実施）
+- 手動: `docs/tests/open/I502_manual_test.md`（No.0〜No.5 は implement の画面の確認で実施。test-gate でレビュー済みの 387b8220 で No.1〜No.5 を確かめ直し、すべて OK。`/.//evil.example` も `/dashboard` になった）
+- test-gate: `gate-check.sh I502` OK（2026-12-04 17:07）。自動テストは CI（review-gate で成功を確認）。auto_test に test-gate で流す決定論ゲートは無い
 
 ## 計画との差分
 - イシューとの差: 受け入れ条件に「失敗の記録にトークン・パスワードを出さない」を足し、`ErrorToast.tsx` の `console.log` 削除と `Login.tsx` の `console.error` の変更を含めた。イシューの範囲を超えるが、規約 §11 の是正（計画レビューの Warning P1）
