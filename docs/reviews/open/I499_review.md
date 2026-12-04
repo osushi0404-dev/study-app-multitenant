@@ -24,5 +24,7 @@
 - [plan] redis は 8.1.0（「公開から 2 週間以上」の中の最新の安定版。8.2.0 は 11-23 公開で当たらない）— kombu 5.7 の条件 `>=6.4,<9` を満たし、スパイクでキャッシュとワーカーの動きを確かめた
 - [plan] 固定は pip-tools の pip-compile・ハッシュ付き・`celery[redis]` と書く — Dependabot が公式に扱う形で、ファイル名・Dockerfile・CI を変えずに済む。ハッシュで固定していない依存を pip が止め、`celery[redis]` で合わない組み合わせを解決が入れない
 - [plan] ワーカーの確かめは pytest のテストにし、`.github/workflows/` は変えない — CI に Redis がもうあり、安全装置（GitHub Actions）の変更を避けられる
+- [plan-review] 計画レビューの Warning 3 件（TC-04・手動 No.4・R2）を文書に反映し、再レビューはしない — 方式・範囲・受け入れ条件を変えない追記のため（計画変更記録に記載）
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: implement

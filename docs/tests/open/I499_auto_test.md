@@ -14,6 +14,6 @@
 | TC-01 FG | 失敗の注入 | 同上 | 使い捨てのコンテナ（`docker compose run --rm --no-deps -T backend`）で、固定したファイルを入れた後に `pip install --no-deps redis==5.0.1` で直す前の組み合わせに戻して TC-01 を流す（リポジトリのファイルは変えない） | `kombu.exceptions.VersionMismatch` で失敗・pytest の終了コード 非 0（`1 failed`） | 実装前のため未実行（スパイクで `1 failed` を確かめ済み） |
 | TC-02 | 既存の全部（pytest） | backend のテスト全部（キャッシュ・セッションを含む） | CI の backend-test（`pytest`） | 全部合格 | 実装前のため未実行（CI が正） |
 | TC-03 | 依存の監査 | `backend/requirements.txt`・`backend/requirements-dev.txt` | CI の `pip-audit -r requirements.txt`。実装のときに手元の使い捨てのコンテナで `pip-audit -r requirements.txt`・`pip-audit -r requirements-dev.txt` | どちらも `No known vulnerabilities found`・終了コード 0 | 実装前のため未実行（スパイクの同じ内容のファイルで 0） |
-| TC-04 | 作り直しの一致 | 入力のファイルと固定したファイル | 実装のとき、コミットした `requirements.in`・`requirements-dev.in` から、手順書の作り直しのコマンドで作業用の場所にもう一度作り、コミットしたファイルと `diff` する | 差分なし（`diff` の終了コード 0） | 実装前のため未実行 |
+| TC-04 | 作り直しの一致 | 入力のファイルと固定したファイル | 実装のとき、コミットした `requirements.in`・`requirements-dev.in` から、作業用の場所にコミットした `requirements.txt`・`requirements-dev.txt` の写しを置き（出力先に今の版がある状態）、手順書の作り直しのコマンドでもう一度作り、コミットしたファイルと `diff` する | 差分なし（`diff` の終了コード 0） | 実装前のため未実行 |
 
 決定論ゲート（review-gate で流すもの）は置かない（計画書 6「自動」の通り。守りはハッシュ付きの固定と TC-01）。
