@@ -55,8 +55,11 @@
 
 - [review-gate] 敵対的レビュー 1 周目は OK だったが、変えた行の Medium 2 件（`safeNextPath` が畳んだ後の `//` を通す・元の要求の `_retry` を確かめるテストが無い）を直し、基本レビューと 2 周目で確かめる — review-gate の「アプリ本体のイシューに関係する Medium は上限が残っていれば直す」（2 周のうち 1 周を使用）。Low 3 件（AuthContext.logout と要求インターセプタの `console.error` に error を丸ごと出す箇所・TC-04 の落ち方の記録）は retro に回す
 
+- [review-gate] 敵対的レビュー 2 周目（1707）は OK・指摘は Low 4 件（TC-11 の結合で見る戻り先が 3 値だけ・TC-16 と TC-04 の落ち方がメモリ切れ／タイムアウト・`Register.tsx` が登録の失敗で error と応答の中身を丸ごと出す）。どれも次の周の理由にせず retro に回す — review-gate の決まり（Low は次の周に進む理由にしない）。2 周を使い切ったので、この後にコードを変えるときは止めて聞く
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
