@@ -27,3 +27,4 @@
 - [plan] 必須のチェックの食い違い（E2E・API Types が GitHub で必須になっていない）は、手順書を「登録すべきもの」の正として残し、close で管理者に登録を頼む — GitHub の保護の設定は管理者だけが変えられる
 - [plan-review] Warning 3 件（文言・debugLog の確かめ・App.test.tsx）を直し、再レビューしない — 方式・範囲・受け入れ条件を変えない対応だけ
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: implement
