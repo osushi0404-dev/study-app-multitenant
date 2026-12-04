@@ -1,0 +1,21 @@
+# 本番で使う直接の依存（I499）。requirements.txt はここから作る。手順と書き方は docs/runbooks/dependency-audit.md「backend の依存の固定（I499）」
+Django==5.2.17
+djangorestframework==3.18.3
+drf-spectacular==0.30.0
+djangorestframework-simplejwt==5.5.1
+django-cors-headers==4.9.0
+psycopg2-binary==2.9.13
+python-dotenv==1.2.4
+django-filter==26.2
+Pillow==13.0.0
+celery[redis]==5.6.3
+redis==8.1.0
+django-redis==7.0.0
+django-ratelimit==4.1.0
+sendgrid==6.12.5
+pydantic==2.14.1
+openai==3.36.1
+gunicorn==22.0.0
+psutil==5.9.6
+python-magic==0.4.27
+webauthn==3.0.1

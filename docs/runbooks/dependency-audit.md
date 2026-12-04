@@ -2,6 +2,8 @@
 
 依存脆弱性ドリフト（リポジトリ無変更でも時間経過で発生する新規 CVE）を、PR 契機を待たずに検知する仕組みの運用手順（I109）と、新しい版を PR で届ける Dependabot の受け取り方（I213・下の「## Dependabot（版上げの PR）」）。
 
+backend の依存を足す・上げるときの固定の作り直しは、下の「## backend の依存の固定（I499）」。
+
 **役割分担**: 依存監査は「今入っている版に穴がある」を毎日見つけてイシューにする。Dependabot は「直した版・新しい版」を PR で届ける。監査が fail したとき、Dependabot のセキュリティの修正の PR が来ていればそれを通すのが最短。来ていなければ下の「検知時の対応手順」で直す。
 
 ## 仕組みの概要
@@ -40,6 +42,22 @@ gh run list --workflow=dependency-audit.yml
 
 - **workflow 定義が default branch（現在: develop）上に存在すること**が schedule / workflow_dispatch の発火条件（GitHub 仕様）。default branch を main に戻す場合は、develop → main のマージで本 workflow が main に載っていれば schedule は継続する。
 - **監査コマンドと判定の基準は ci.yml（PR ゲート）と同じに保つ**（「定期監査が緑なら PR も緑」）。どちらかを変えるときは両方を同時に直す。食い違いは `scripts/claude/tests/test_i109_dependency_audit.sh`（ペア検証）が止める。
+
+## backend の依存の固定（I499）
+
+backend の依存は、間接の依存まで全部の版とハッシュを固定する（いつイメージを作っても同じものが入るようにする。I499 では、固定していなかった kombu が上がって celery が起動しなくなった）。
+
+- 人が直すのは入力のファイルだけ: `backend/requirements.in`（本番で使う直接の依存）・`backend/requirements-dev.in`（開発・テスト・CI の道具。`-c requirements.txt` で本番用と版をそろえる）
+- `backend/requirements.txt`・`backend/requirements-dev.txt` は入力から作るファイルで、手で直さない。全部の行にハッシュがあるので、ハッシュの無い行・固定していない依存が入ろうとすると、`pip install -r`（Dockerfile・CI）が `Hashes are required in --require-hashes mode` で止まる
+- 使う機能の extra を入力に書く（例: `celery[redis]`）。書くと、その機能が求める版の条件（kombu の `redis>=6.4` など）を解決が守り、合わない組み合わせは固定したファイルに入らない
+- 作り直し: 入力を直したら、リポジトリの最上位で次を流し、入力と作ったファイルを一緒にコミットする。backend のイメージ（`backend/Dockerfile` の土台＝本番と同じ Python）の使い捨てのコンテナで作る（`./backend` が `/app` に載っているので、書いたファイルがリポジトリに残る）。今の `requirements*.txt` を出力先に置いたまま流すので、今の版を優先し、入力を変えた依存とその依存だけを解決し直す
+  ```bash
+  docker compose run --rm --no-deps -T backend sh -c "pip install -q --root-user-action=ignore pip-tools==7.7.0 && pip-compile --quiet --generate-hashes --allow-unsafe --strip-extras --output-file=requirements.txt requirements.in && pip-compile --quiet --generate-hashes --allow-unsafe --strip-extras --output-file=requirements-dev.txt requirements-dev.in && chown --reference=requirements.in requirements.txt requirements-dev.txt"
+  ```
+  - 間接の依存もまとめて新しい版にしたいときは、`pip-compile` に `--upgrade` を足す（ふつうは Dependabot に任せる）
+  - Python の版を上げるとき（#554）は、`backend/Dockerfile` を変えてイメージを作り直してから流す（版によって入る依存が変わる）
+- 作り直した後は、イメージを作り直す（`docs/runbooks/common-commands.md`「開発環境起動」）
+- Dependabot の pip の PR は、入力のファイルと作ったファイルの両方を直して届く（受け取り方は下の「届いた PR の通し方」のまま）
 
 ## Dependabot（版上げの PR）
 

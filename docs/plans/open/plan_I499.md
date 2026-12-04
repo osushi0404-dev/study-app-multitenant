@@ -217,6 +217,7 @@ Danger Ops: 無（データの削除・破壊的なマイグレーション・�
 | V3 | 1 | 読んで可 | `requirements.in` が `celery[redis]` と書き、固定したファイルの `kombu`・`redis` の組み合わせが kombu の条件（`redis>=6.4,<9`）を満たすか |
 
 ## 計画変更記録
+- 2026-12-05 implement: 計画書の記載: 4-2・4-5「`python:3.11-slim`（Dockerfile と同じ指紋）のコンテナで作り直す」 → 採った方法: 手順書のコマンドは `docker compose run --rm --no-deps -T backend` の使い捨てのコンテナ（backend のイメージ＝Dockerfile の土台）で流す — 理由: `/simplify` の指摘（土台のイメージの指紋を手順書に写すと、Dependabot が Dockerfile の指紋を上げるたびに食い違う）。backend のイメージで作り直した結果は、`python:3.11-slim` で作ったものとバイト単位で同じ（`diff` で確認）。計画レビューのやり直し: 不要（作り直しの道具・旗・出力は同じで、方式・範囲・受け入れ条件を変えない）
 - 2026-12-05 plan-review: 計画書の記載: TC-04・手動 No.4・R2 → 採った方法: TC-04 は出力先に今の固定ファイルを置いて作り直す・No.4 はファイルに無い名前（`tabulate==0.9.0`）と名前の正規化で比べる・R2 に失敗したときの扱いを足す — 理由: 計画レビューの Warning 3 件（`docs/reviews/I499_plan_review_20261205_0246.md`）への対応。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 
 ## レビュー結果
