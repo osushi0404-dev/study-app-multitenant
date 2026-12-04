@@ -27,3 +27,4 @@
 - [plan] CI の変更（テストの手順・監査の水準・本番の組み立てのジョブ）は、イシューの実装対象と grill-me の決定の範囲の承認に当たるとみなし、この 3 つだけにする — 「止めて聞く条件」2 の GitHub Actions の変更の扱い（I683 と同じ）
 - [plan-review] 2 回続けて BLOCKER だったが止めずに 3 回目を流す — 1 回目（監査の条件のテストの漏れ）と 2 回目（No.3 の確かめ方）は別の指摘で、どちらも計画を直して解消でき、範囲を広げずに済んだため（止める条件 3 に当たらない）
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: design-security-review
