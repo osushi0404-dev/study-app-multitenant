@@ -115,6 +115,8 @@
 
 - [close] develop への追従は不要（BLOCKED＝承認待ち）・gate-check OK。記録を closed に移し、PR の説明を埋めた
 
+- [close] マージの前に develop（PR #690・I551 の Vite・Vitest への移行）とぶつかったので取り込んだ（15a220e8）。`api.ts` は I502 の延長の作りを残し、develop 側の古い延長の関数を捨てた。I502 で足したテスト 3 本を Vitest の書き方に、Login.test の I502 の操作を user-event 14 の待つ書き方に直した。手元で型チェック・ESLint・画面のテスト 266 件が通る。記録の場所の外を直したので、記録を open に戻して review-gate からやり直す — close の手順 0 の exit 1（どちらの変更を残すかで仕様や画面は変わらないので止めない）
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -125,3 +127,4 @@ STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
 
 STAGE_DONE: close NEXT: merge
+STAGE_DONE: close NEXT: review-gate
