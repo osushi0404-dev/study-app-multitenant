@@ -95,3 +95,5 @@ STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
 - [close] develop への追従は不要（BLOCKED＝承認待ち）。gate-check は OK。記録を closed へ移し、計画書の参照（実装後評価・診断メモ）を closed 向きに直した。PR #689 の説明を書き換えた — 手順どおり
 STAGE_DONE: close NEXT: merge
+- [close] pr-base-sync.sh final が CI_WAIT: FAIL（Harness Tests の test_i202_ledger_cleanup.sh D3「実物の一覧のどの行も決まった形」）。retro で作った docs/reviews/backlog/I684.md の説明の行「- F14・F15 は…」が「- F」で始まり、一覧の行の形の確認に当たった。手順 5.5 どおり記録を open に戻して fix-loop へ回す
+STAGE_DONE: close NEXT: fix-loop
