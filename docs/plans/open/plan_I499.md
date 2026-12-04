@@ -202,7 +202,7 @@ Danger Ops: 無（データの削除・破壊的なマイグレーション・�
 ### 後に回す項目
 | 項目 | 行き先（#番号） | 理由 |
 |---|---|---|
-| マージの後の最初の Dependabot（pip・`/backend`）の実行で、pip-compile の形の作り直しが通るか（Actions の「Dependabot Updates」の成否）を確かめる | | GitHub の上でだけ動き、この PR の中では確かめられない（R2） |
+| マージの後の最初の Dependabot（pip・`/backend`）の実行で、pip-compile の形の作り直しが通るか（Actions の「Dependabot Updates」の成否）を確かめる | #698 | GitHub の上でだけ動き、この PR の中では確かめられない（R2） |
 
 ## 11. 運用設計
 - ログ: 変えない（celery の既定のログ。healthcheck の結果は `docker inspect` の Health に残る）
