@@ -289,6 +289,6 @@ Danger Ops（有無）:
 （retro 段階で決定する）
 
 ## レビュー結果
-- [20261204_0922 判定: ✅ 完了](../../reviews/I551_plan_review_20261204_0922.md)
-- [20261204_0919 判定: 差し戻し（Blocker 1件）](../../reviews/I551_plan_review_20261204_0919.md)
-- [20261204_0917 判定: 差し戻し（Blocker 1件）](../../reviews/I551_plan_review_20261204_0917.md)
+- [20261204_0922 判定: ✅ 完了](../../reviews/closed/I551_plan_review_20261204_0922.md)
+- [20261204_0919 判定: 差し戻し（Blocker 1件）](../../reviews/closed/I551_plan_review_20261204_0919.md)
+- [20261204_0917 判定: 差し戻し（Blocker 1件）](../../reviews/closed/I551_plan_review_20261204_0917.md)

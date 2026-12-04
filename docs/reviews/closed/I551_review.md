@@ -93,6 +93,8 @@
 - [retro] 台帳の残り: F1・F3・F4 → #693（起票）・F2 → #560（同梱のコメント）。一覧（docs/reviews/backlog/I551.md）に回す行は 0 件 — スクリプトの振り分けどおり（どれもアプリ本体の Low・再現なし）。判定の仕組み・SECURITY=yes の行は無いので「最優先」は付けない
 - [retro] 計画の後に回した項目: 分割の読み込み → #693・`index.html` のアイコン → #693（同じイシューにまとめた）。#517・#560 の行はもとから番号あり。「なし」の行（必須のチェックへの追加）は close でユーザーに頼む
 - [retro] 改善案: スキルの語を読むテストの直し漏れの予防の決まりは見送り — 既存の「消費箇所の全件列挙」の決まりと CI の Harness Tests で捕まり、手戻りは 1 回。/simplify で見送った 5 件も見送り（理由は「## 振り返り」の見送り）
+- [close] develop を取り込んだ（I684 の記録だけで、ブランチの変えたファイルに触れない）。取り込みの後も gate-check は OK
+- [close] 新しいジョブ `Frontend Production Build` を必須のチェック（ブランチ保護）に加えるかは GitHub の設定なので、マージ依頼でユーザーに頼む（計画の後に回す項目の「なし」の行）
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
@@ -102,3 +104,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
