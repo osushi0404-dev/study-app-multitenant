@@ -99,3 +99,5 @@ STAGE_DONE: close NEXT: merge
 STAGE_DONE: close NEXT: fix-loop
 - [fix-loop] CI の D3 の失敗を、一覧の説明の行を「- 載せないもの:」で始まるように書き換えて直した（案 A） — 案 B は載せない理由が残らず、案 C はハーネスのテストを変える範囲の外
 STAGE_DONE: fix-loop NEXT: review-gate
+- [review-gate] 4 回目は FINAL_VERDICT OK（CI 全部合格・新しい指摘なし・高リスクでない）
+STAGE_DONE: review-gate NEXT: test-gate
