@@ -42,3 +42,4 @@ STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] 2 回目は F1・F2 が resolved、新しい止める指摘 F8（6.1 の「早くても 90 日後」と 14.3・13.1 の食い違い）で HIGH。fix-loop へ回す（review-gate ⇄ fix-loop の 2 回目）
 STAGE_DONE: review-gate NEXT: fix-loop
+- [fix-loop] 止める指摘 F8 を、診断レビューを通した案 A で直した（止められた組織が消える経路を 14.4 の 90 日だけにそろえる・13.1 と 14.3 を直す）。診断レビューの Info から、戻した日から 365 日を数え直すことと、ひとりの利用者も外すことを足した。#673・#675 に書き足し、#676 にコメントした — 案 B（文を消す）は 14.4 と 14.3 の食い違いが残り、案 C は消した組織のアドレスを持ち続けるため
