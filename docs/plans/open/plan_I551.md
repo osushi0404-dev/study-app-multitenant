@@ -60,7 +60,7 @@
   - テスト: `frontend/src/**/__tests__/*.test.ts(x)` の 33 ファイル（`jest` → `vi`・user-event 14）・`frontend/src/components/__tests__/ExplanationText.test.tsx`（I652 の F1・F2）
 - DB: なし
 - Config/Infra:
-  - `docker-compose.yml`（画面の環境変数）・`frontend/Dockerfile`（`npm ci` で全部入れる）・`frontend/Dockerfile.dev`（変えない。入口だけ）・`frontend/docker-entrypoint.sh`（Vite のキャッシュを消して `npm start`）
+  - `docker-compose.yml`（画面の環境変数）・`frontend/Dockerfile`（`npm ci` で全部入れる）・`frontend/Dockerfile.dev`（変えない。入口のスクリプトと、新しい `.dockerignore` が `COPY . .` に効くが、開発のコンテナはフォルダごと重ねるので動きは変わらない）・`frontend/docker-entrypoint.sh`（Vite のキャッシュを消して `npm start`）
   - `.github/workflows/ci.yml`（テストの手順・監査の水準・本番の組み立てのジョブ）・`.github/workflows/dependency-audit.yml`（監査の水準）・`scripts/claude/tests/test_i109_dependency_audit.sh`（監査の条件のペアの確かめを新しい条件に）
   - 依存の変更の波及: 開発の Docker（`Dockerfile.dev` の `npm install`）と本番の Docker（`Dockerfile` の `npm ci`）が `package*.json` を読む。開発の Docker は `node_modules` を名前の無い保存領域に置く（`docker-compose.yml:131`）ので、標準の起動（`docker compose up -d --build --renew-anon-volumes`・`docs/runbooks/frontend-verify.md` 3）で入れ替わる。取り込んだ後、ほかのワークツリーも同じ起動で入れ替わる
 - 文書・スキル: `rules/react-coding-standards-integrated.md`（§16）・`docs/runbooks/dependency-audit.md`・`docs/runbooks/common-commands.md`・`docs/runbooks/frontend-verify.md`・`.claude/skills/implement/SKILL.md`・`.claude/skills/fix-loop/SKILL.md`・`.claude/skills/test-gate/SKILL.md`・軽い指摘の一覧（`docs/reviews/backlog/I432.md`・`docs/reviews/backlog/I659.md`）
@@ -110,7 +110,7 @@
    - `--max-warnings 0` のまま。使われていない無視の注記の知らせ（ESLint 10 の既定）も警告として止まるので、調査結果 2 の 10 か所の注記を消す（6 ファイル。コードは変えない）
 9. **本番の Dockerfile と Docker の周り**（`frontend/Dockerfile`・`frontend/.dockerignore` 新規・`frontend/docker-entrypoint.sh`）
    - `Dockerfile` の `RUN npm ci --only=production` を `RUN npm ci` に（組み立てに要る道具は devDependencies にあるので全部入れる。最後の nginx の段に写すのは `/app/build` だけで、`node_modules` は入らない）。ほかの行（土台のイメージの指紋・nginx の段）は変えない
-   - `.dockerignore`: `node_modules`・`build`・`coverage`・`.env.local`・`.env.*.local`（手元の組み立てでホストの部品と古い出力・手元の秘密の設定を持ち込まない）
+   - `.dockerignore`: `node_modules`・`build`・`coverage`・`.env.local`・`.env.*.local`（手元の組み立てでホストの部品と古い出力・手元の秘密の設定を持ち込まない）。開発の `Dockerfile.dev` の `COPY . .` にも効くが、開発のコンテナは `docker-compose.yml` でフォルダごと重ねる（`./frontend:/app`）ので動きは変わらない（`node_modules` はイメージの中の `npm install` のものが名前の無い保存領域に入る・今と同じ）
    - `docker-entrypoint.sh`: 消すキャッシュを webpack の `node_modules/.cache` から Vite の `node_modules/.vite` に替え、表示の文を直す。続けて `exec npm start`（変えない）
 10. **CI**（`.github/workflows/ci.yml`・`.github/workflows/dependency-audit.yml`）: イシューの実装対象に書かれた 3 つだけを変える（`docs/runbooks/workflow.md`「止めて聞く条件」2 の GitHub Actions の変更は、grill-me でユーザーが決めたこの範囲の承認に当たるとみなす）
     - `ci.yml` の `frontend-test`: 手順の名前 `Jest` を `Vitest` に、`run: CI=true npm test` を `run: npm test`（`vitest run`）に
@@ -135,7 +135,7 @@
 2. 環境変数の読み方を替える（変更点 5）（ステップ 1 の後） → TC-02
 3. テストを Vitest の書き方にする（変更点 7・12）（ステップ 1 の後） → TC-03
 4. ESLint を flat config にする（変更点 8）（ステップ 1 の後・3 と並行してよい） → TC-04
-5. 本番の Dockerfile・`.dockerignore`・入口のスクリプト（変更点 9）（ステップ 1 の後） → 手動 No.4
+5. 本番の Dockerfile・`.dockerignore`・入口のスクリプト（変更点 9）（ステップ 1 の後） → 手動 No.3・No.4
 6. CI とハーネスのテスト（変更点 10）（ステップ 1〜5 の後） → TC-05
 7. 文書・スキル・一覧（変更点 11・13）（ステップ 1〜6 の後）
 8. `/simplify` で整理し、commit（push は review-gate の最初）
@@ -186,7 +186,7 @@ Claude が決めた（技術的な選択と理由）:
 - `npm run build` に型チェックを含める — CRA の組み立ては型の誤りで止まった。同じ守りを本番の組み立て（Dockerfile）に残す
 - 開発サーバーの許す名前は `frontend` だけ — `true`（全部許す）は DNS リバインディングの守りを外すため使わない
 - 新しい CI のジョブは `docker build` だけ（secrets・push なし）— 本番の Dockerfile そのものを通すことが目的（I662 の 4）。必須のチェックに加えるかは GitHub の設定（ブランチ保護）で、ユーザーの操作が要る（下の「後に回す項目」）
-- `.dockerignore` を足す — 手元の組み立てでホストの `node_modules` が `COPY . .` で入るのを防ぐ（本番の組み立てを確かめる手動 No.4 の前提）
+- `.dockerignore` を足す — 手元の組み立てでホストの `node_modules` が `COPY . .` で入るのを防ぐ（本番の組み立てを確かめる手動 No.3 の前提）
 - Node.js の版を 1 か所で決める形（`.nvmrc` と `node-version-file`・I432 のコメント）は入れない — I683 で 7 か所すべてを 26 にそろえ済み。土台のイメージは指紋で固定するため `.nvmrc` から読めず、1 か所にはならない（CI の 5 か所だけが減る）。次に上げるときは I683 の調査結果 3 の grep で全件を拾える。このイシューの目的（道具の入れ替え）とも関係しない
 - 新しい CI のジョブ `Frontend Production Build` を必須のチェック（ブランチ保護）に加えるかは、GitHub の設定でユーザーの操作が要る（`docs/runbooks/branch-protection-setup.md`）。起票せず、close の報告でユーザーに頼む
 
@@ -222,6 +222,7 @@ Danger Ops（有無）:
 |---|---|---|
 | ESLint の `react`・`jsx-a11y` の規則（30 個）を ESLint 10 に対応した形で入れ直す | #517 | #517 が `jsx-a11y`・`react` の推奨を入れる範囲。ESLint 10 に対応をうたうプラグインが今は無い（調査結果 3） |
 | Vitest 用の ESLint の規則（`@vitest/eslint-plugin`・CRA の `jest` 10 個の代わり）と、`vite.config.ts` の型チェック（`tsconfig.node.json`・`moduleResolution: bundler`）と `@types/node` 26 | #560 | どれも TypeScript 5〜6 が要る（調査結果 2・3） |
+| なし | なし | 新しい CI のジョブ `Frontend Production Build` を必須のチェック（ブランチ保護）に加えるかは、起票ではなく GitHub の設定をユーザーに頼む項目（9 の確定事項）。close の報告で頼む |
 | 画面ごとの分割の読み込み（規約 §10 の `lazy`。組み立ての 500KB を超える警告） | | 今の CRA でも同じ大きさで、道具の入れ替えと関係しない。画面の読み込み方を変えるので別に確かめる。行き先は retro で起票して番号を書く |
 | `index.html` が `public/` に無いアイコン（`icon-192x192.png` など 6 つ）を参照している | | 前からの名残で、道具の入れ替えと関係しない。行き先は retro で決める（上の分割のイシューへの同梱か起票） |
 
@@ -231,12 +232,14 @@ Danger Ops（有無）:
 | V1 | 1 | 読んで可 | `.github/workflows/ci.yml`・`dependency-audit.yml` の変更が変更点 10 の 3 つだけで、新しいジョブが secrets・`permissions` の追加・push・登録先へのログインを使わず、action がほかのジョブと同じ SHA で固定されている |
 | V2 | 3 | 読んで可 | PR の監査（`ci.yml`）と定期の監査（`dependency-audit.yml`）と `docs/runbooks/dependency-audit.md` の条件が同じ（`--audit-level=high`・`--omit=dev` なし）。TC-05（`test_i109_dependency_audit.sh`）が、片方だけを古い条件に戻すと落ちる（失敗の注入の記録） |
 | V3 | 2 | 読んで可 | ESLint の設定が `src/` のコードとテストに当たり、違反で落ちることを手動 No.2 が確かめている（標準入力の場所の名乗りが `src/` の中・違反の種類がコード・フック・セキュリティ・テストの 4 つ） |
-| V4 | 1 | 読んで可 | 画面に埋め込まれる値が `VITE_` の 3 つだけで、`BACKEND_URL` など設定の中だけの値が画面の組み立ての結果に入らない（手動 No.3） |
+| V4 | 1 | 読んで可 | 画面に埋め込まれる値が `VITE_` の 3 つだけで、`BACKEND_URL` など設定の中だけの値が画面の組み立ての結果に入らない（手動 No.4。開発のコンテナは空の `VITE_API_BASE_URL` が優先されるので、環境変数の無い本番のイメージで見る） |
 | V5 | 3 | 読んで可 | 開発サーバーの `allowedHosts` が `true` でなく名前を絞っていて、代理が `/api` だけ |
 | V6 | 1 | 読んで可 | 本番の Dockerfile の最後の段に写すのが組み立ての結果（`/app/build`）だけで、`.dockerignore` が `.env.local` などの手元の設定を持ち込まない |
 
 ## 計画変更記録
 - 2026-12-04 plan-review: 計画書の記載: [監査の条件を変える（変更点 10）。決定論ゲートは作らない] → 採った方法: 監査の条件を確かめる既存のテスト `scripts/claude/tests/test_i109_dependency_audit.sh` を新しい条件に直し（古い条件の不在の確かめを 1 つ足す・`ci.yml` も写しに差し替えられるように）、決定論ゲート TC-05（失敗の注入つき）にする。あわせて R7 の案内の置き場（`frontend/README.md`・PR の説明）・手動 No.3 の合否を終了コードの形に・後に回す項目の行き先の決め方・`.nvmrc` を入れない理由・必須のチェックの依頼を確定事項へ — 理由: 計画レビューの Blocker（テストの消費箇所の漏れ）と Warning・Info。計画レビューのやり直し: 要（変更の範囲にファイルを足した）
+- 2026-12-04 plan-review（2 回目）: 計画書の記載: [手動 No.3 で開発のコンテナの `npm run build` の出力を調べる] → 採った方法: 本番のイメージ（環境変数なし）を No.3 で作り、No.4 でその中の組み立ての結果を調べる（開発のコンテナは `docker-compose.yml` の空の `VITE_API_BASE_URL` が `.env.production` より優先され、正しく実装しても落ちるため）。あわせて `.dockerignore` の開発側への効き方を影響範囲に、必須のチェックの依頼を後に回す項目の表に「なし」の行で書いた — 理由: 計画レビュー（2 回目）の Blocker と Warning。計画レビューのやり直し: 要（受け入れ条件を確かめる手順を変えた）
 
 ## レビュー結果
+- [20261204_0919 判定: 差し戻し（Blocker 1件）](../../reviews/I551_plan_review_20261204_0919.md)
 - [20261204_0917 判定: 差し戻し（Blocker 1件）](../../reviews/I551_plan_review_20261204_0917.md)
