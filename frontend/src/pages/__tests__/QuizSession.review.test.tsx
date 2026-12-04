@@ -2,6 +2,7 @@
  * 今日の復習のクイズ（I452・TC-17）
  * ?mode=review で開始・最後の問題の後の「結果を見る」・終わりの表示・復習中の印
  */
+import type { Mock } from 'vitest';
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -9,26 +10,26 @@ import { BrowserRouter } from 'react-router-dom';
 import QuizSessionPage from '../QuizSession';
 import apiClient from '../../services/api';
 
-jest.mock('../../services/api');
+vi.mock('../../services/api');
 
-jest.mock('react-hot-toast', () => ({
+vi.mock('react-hot-toast', () => ({
   toast: {
-    error: jest.fn(),
-    success: jest.fn(),
+    error: vi.fn(),
+    success: vi.fn(),
   },
 }));
 
-const mockNavigate = jest.fn();
+const mockNavigate = vi.fn();
 let mockSearch = 'mode=review&subject=1';
-jest.mock('react-router-dom', () => ({
-  ...jest.requireActual('react-router-dom'),
+vi.mock('react-router-dom', async () => ({
+  ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),
   useNavigate: () => mockNavigate,
   useParams: () => ({}),
   useSearchParams: () => [new URLSearchParams(mockSearch)],
 }));
 
-const mockGet = apiClient.get as jest.Mock;
-const mockPost = apiClient.post as jest.Mock;
+const mockGet = apiClient.get as Mock;
+const mockPost = apiClient.post as Mock;
 
 const session = (overrides = {}) => ({
   id: 's1',
@@ -78,17 +79,19 @@ const renderPage = () =>
   );
 
 const answerCurrent = async () => {
-  userEvent.click(screen.getByLabelText('ア 選択肢A'));
-  userEvent.click(screen.getByRole('button', { name: '回答する' }));
+  const user = userEvent.setup();
+  await user.click(screen.getByLabelText('ア 選択肢A'));
+  await user.click(screen.getByRole('button', { name: '回答する' }));
 };
 
 describe('今日の復習のクイズ', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockSearch = 'mode=review&subject=1';
   });
 
   it('復習として開始し、印を出し、最後の問題の後は「結果を見る」から終わりの表示へ', async () => {
+    const user = userEvent.setup();
     mockPost.mockImplementation((url: string) => {
       if (url === '/api/quiz/') return Promise.resolve({ data: session() });
       if (url.endsWith('/end/')) return Promise.resolve({ data: {} });
@@ -108,18 +111,18 @@ describe('今日の復習のクイズ', () => {
     expect(screen.getByText('今日の復習')).toBeInTheDocument();
 
     await answerCurrent();
-    userEvent.click(await screen.findByRole('button', { name: '次の問題' }));
+    await user.click(await screen.findByRole('button', { name: '次の問題' }));
     expect(await screen.findByText('復習の問題 p2')).toBeInTheDocument();
 
     await answerCurrent();
     expect(await screen.findByRole('button', { name: '結果を見る' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '次の問題' })).not.toBeInTheDocument();
-    userEvent.click(screen.getByRole('button', { name: '結果を見る' }));
+    await user.click(screen.getByRole('button', { name: '結果を見る' }));
 
     expect(await screen.findByText('今日の復習が終わりました（2問中1問正解）')).toBeInTheDocument();
     expect(mockPost).toHaveBeenCalledWith('/api/quiz/s1/end/');
     expect(screen.queryByRole('button', { name: 'もう一度挑戦' })).not.toBeInTheDocument();
-    userEvent.click(screen.getByRole('button', { name: 'ダッシュボードへ戻る' }));
+    await user.click(screen.getByRole('button', { name: 'ダッシュボードへ戻る' }));
     expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
   });
 

@@ -7,7 +7,7 @@ import ProblemPreview from '../ProblemPreview';
 import { MediaAsset, Problem } from '../../services/types';
 
 // 画像の取得はしない（フックを差し替え、渡された API の URL を src に出す・I587）
-jest.mock('../../hooks/useMediaImage');
+vi.mock('../../hooks/useMediaImage');
 
 const asset = (id: string, url: string, usageKind: string): MediaAsset => ({
   id,

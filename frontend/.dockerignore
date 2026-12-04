@@ -1,0 +1,7 @@
+# 本番の組み立て（Dockerfile の COPY . .）に手元の物を持ち込まない
+node_modules
+build
+coverage
+.env.local
+.env.*.local
+.claude

@@ -19,14 +19,14 @@ describe('ExplanationText（I652）', () => {
   it('TC-02: HTML の形の文も文字のまま出し、要素を作らない', () => {
     render(<ExplanationText text={'<b>太字</b>の解説'} />);
 
-    // 読み込まれると <b> が要素になり、文の要素の文字は「の解説」だけになって見つからない
-    const el = screen.getByText('<b>太字</b>の解説');
-    expect(el).not.toContainHTML('<b>太字</b>');
+    // 守りはこの getByText: 読み込まれると <b> が要素になり、文の要素の文字は「の解説」だけになって見つからない
+    expect(screen.getByText('<b>太字</b>の解説')).toBeInTheDocument();
   });
 
   it('TC-03: 区切りの無い長い英数字も枠の中で折り返す指定を持つ', () => {
-    render(<ExplanationText text={'1行目\n2行目'} />);
+    const longWord = 'A'.repeat(200);
+    render(<ExplanationText text={longWord} />);
 
-    expect(screen.getByText('1行目\n2行目', keepWhitespace)).toHaveStyle({ overflowWrap: 'anywhere' });
+    expect(screen.getByText(longWord)).toHaveStyle({ overflowWrap: 'anywhere' });
   });
 });

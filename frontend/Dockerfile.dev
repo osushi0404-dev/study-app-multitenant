@@ -23,5 +23,5 @@ EXPOSE 3000
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
-# Start via entrypoint (clears webpack cache on every start)
+# Start via entrypoint (clears the Vite dependency cache on every start)
 CMD ["/usr/local/bin/docker-entrypoint.sh"]

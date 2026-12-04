@@ -205,7 +205,6 @@
 
 | 差 | イシュー |
 |---|---|
-| Create React App・Jest・user-event 13（§1・§14） | #551 |
 | React 18・TypeScript 4.9（§0・§4） | #560 |
 | MUI 5（§0・§9） | #561 |
 | React Router 7・`react-router-dom`（§0・§1） | #562 |

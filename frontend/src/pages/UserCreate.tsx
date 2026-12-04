@@ -57,7 +57,6 @@ const UserCreate: React.FC = () => {
 
     setFormData({
       ...formData,
-      // eslint-disable-next-line security/detect-object-injection
       [field]: value,
     });
 
@@ -66,7 +65,6 @@ const UserCreate: React.FC = () => {
     if (errors[field]) {
       setErrors({
         ...errors,
-        // eslint-disable-next-line security/detect-object-injection
         [field]: '',
       });
     }

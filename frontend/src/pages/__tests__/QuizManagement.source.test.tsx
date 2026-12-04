@@ -1,31 +1,31 @@
 /**
  * I609: 問題管理の作成・編集の出典の欄と、任意になった解説（TC-20〜TC-23）
  */
+import type { Mock } from 'vitest';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import QuizManagement from '../QuizManagement';
 import apiClient from '../../services/api';
 import quizService from '../../services/quiz.service';
 
-jest.mock('../../services/api');
-jest.mock('../../services/quiz.service', () => ({
-  __esModule: true,
-  default: { updateProblem: jest.fn() },
+vi.mock('../../services/api');
+vi.mock('../../services/quiz.service', () => ({
+  default: { updateProblem: vi.fn() },
 }));
-jest.mock('../../hooks/useMediaImage');
-jest.mock('react-hot-toast', () => ({
+vi.mock('../../hooks/useMediaImage');
+vi.mock('react-hot-toast', () => ({
   toast: {
-    error: jest.fn(),
-    success: jest.fn(),
+    error: vi.fn(),
+    success: vi.fn(),
   },
 }));
-jest.mock('react-router-dom', () => ({
-  ...jest.requireActual('react-router-dom'),
-  useNavigate: () => jest.fn(),
+vi.mock('react-router-dom', async () => ({
+  ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),
+  useNavigate: () => vi.fn(),
 }));
 
 // 作成のダイアログ（入力欄が多い MUI の画面）を開いて全部入れるので、ほかのテストと並べて流すと
 // 既定の 5 秒を超えることがある（I609 の実装のときに全部を流して 1 回超えた）
-jest.setTimeout(20000);
+vi.setConfig({ testTimeout: 20000 });
 
 const SOURCE_PLACEHOLDER ='令和6年度 春期 データベーススペシャリスト試験 午前Ⅱ 問1';
 
@@ -55,7 +55,7 @@ const precedes = (a: Element, b: Element) =>
   Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 const renderPage = async (problems: unknown[] = []) => {
-  (apiClient.get as jest.Mock).mockImplementation((url: string) =>
+  (apiClient.get as Mock).mockImplementation((url: string) =>
     Promise.resolve({
       data: url.startsWith('/api/organizations/subjects/') ? [{ id: 1, name: '科目1' }] : problems,
     })
@@ -86,7 +86,7 @@ const fillRequired = (dialog: HTMLElement) => {
 
 describe('QuizManagement の出典と解説（I609）', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('TC-20: 出典の欄は問題用画像の後・科目の前にあり、ラベルと入力例が出る', async () => {
@@ -102,7 +102,7 @@ describe('QuizManagement の出典と解説（I609）', () => {
   });
 
   it('TC-21: 解説を空のまま作成でき、出典を送る', async () => {
-    (apiClient.post as jest.Mock).mockResolvedValueOnce({ data: {} });
+    (apiClient.post as Mock).mockResolvedValueOnce({ data: {} });
     await renderPage();
     const dialog = await openCreateDialog();
     fillRequired(dialog);
@@ -113,7 +113,7 @@ describe('QuizManagement の出典と解説（I609）', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '作成' }));
 
     await waitFor(() => expect(apiClient.post).toHaveBeenCalledTimes(1));
-    const [url, formData] = (apiClient.post as jest.Mock).mock.calls[0];
+    const [url, formData] = (apiClient.post as Mock).mock.calls[0];
     expect(url).toBe('/api/problems/');
     expect(formData.get('explanation')).toBe('');
     expect(formData.get('source')).toBe('出典X');
@@ -135,7 +135,7 @@ describe('QuizManagement の出典と解説（I609）', () => {
   });
 
   it('TC-23: 編集を開くと出典が入っていて、更新で送る', async () => {
-    (quizService.updateProblem as jest.Mock).mockResolvedValueOnce({});
+    (quizService.updateProblem as Mock).mockResolvedValueOnce({});
     await renderPage([existingProblem]);
     fireEvent.click(await screen.findByRole('button', { name: '編集' }));
     const dialog = await screen.findByRole('dialog');
@@ -144,7 +144,7 @@ describe('QuizManagement の出典と解説（I609）', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '更新' }));
 
     await waitFor(() => expect(quizService.updateProblem).toHaveBeenCalledTimes(1));
-    const [id, formData] = (quizService.updateProblem as jest.Mock).mock.calls[0];
+    const [id, formData] = (quizService.updateProblem as Mock).mock.calls[0];
     expect(id).toBe('p1');
     expect(formData.get('source')).toBe('出典X');
     expect(formData.get('explanation')).toBe('');

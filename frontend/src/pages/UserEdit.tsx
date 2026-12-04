@@ -109,7 +109,6 @@ const UserEdit: React.FC = () => {
 
     setFormData({
       ...formData,
-      // eslint-disable-next-line security/detect-object-injection
       [field]: value,
     });
 
@@ -118,7 +117,6 @@ const UserEdit: React.FC = () => {
     if (errors[field]) {
       setErrors({
         ...errors,
-        // eslint-disable-next-line security/detect-object-injection
         [field]: '',
       });
     }

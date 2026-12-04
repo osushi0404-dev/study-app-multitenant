@@ -2,6 +2,7 @@
  * 苦手を優先のクイズ（I466・TC-25・TC-28・TC-29）
  * ?mode=weak で開始・「苦手を優先」の印・解答が少ないときの案内・「もう一度挑戦」は同じモード
  */
+import type { Mock } from 'vitest';
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -9,27 +10,27 @@ import { BrowserRouter } from 'react-router-dom';
 import QuizSessionPage from '../QuizSession';
 import apiClient from '../../services/api';
 
-jest.mock('../../services/api');
+vi.mock('../../services/api');
 
-jest.mock('react-hot-toast', () => ({
+vi.mock('react-hot-toast', () => ({
   toast: {
-    error: jest.fn(),
-    success: jest.fn(),
+    error: vi.fn(),
+    success: vi.fn(),
   },
 }));
 
-const mockNavigate = jest.fn();
+const mockNavigate = vi.fn();
 let mockSearch = 'subject=1&mode=weak';
 let mockParams: Record<string, string> = {};
-jest.mock('react-router-dom', () => ({
-  ...jest.requireActual('react-router-dom'),
+vi.mock('react-router-dom', async () => ({
+  ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),
   useNavigate: () => mockNavigate,
   useParams: () => mockParams,
   useSearchParams: () => [new URLSearchParams(mockSearch)],
 }));
 
-const mockGet = apiClient.get as jest.Mock;
-const mockPost = apiClient.post as jest.Mock;
+const mockGet = apiClient.get as Mock;
+const mockPost = apiClient.post as Mock;
 
 const FALLBACK_TEXT = 'この科目はまだ解答が少ないため、いつもの順で出題しています';
 
@@ -70,7 +71,7 @@ const renderPage = () =>
 
 describe('苦手を優先のクイズ', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockSearch = 'subject=1&mode=weak';
     mockParams = {};
   });
@@ -98,6 +99,7 @@ describe('苦手を優先のクイズ', () => {
   });
 
   it('TC-28: 終えた苦手を優先の回の「もう一度挑戦」は、同じモードで始める', async () => {
+    const user = userEvent.setup();
     mockSearch = '';
     mockParams = { id: 's9' };
     mockGet
@@ -107,13 +109,14 @@ describe('苦手を優先のクイズ', () => {
 
     renderPage();
 
-    userEvent.click(await screen.findByRole('button', { name: 'もう一度挑戦' }));
+    await user.click(await screen.findByRole('button', { name: 'もう一度挑戦' }));
     expect(await screen.findByText('苦手を優先')).toBeInTheDocument();
     expect(mockPost.mock.calls[0][0]).toBe('/api/quiz/');
     expect(mockPost.mock.calls[0][1]).toEqual({ subject: 1, mode: 'weak' });
   });
 
   it('TC-28b: 終えた今日の復習の回の「もう一度挑戦」は、いつものクイズで始める（F2）', async () => {
+    const user = userEvent.setup();
     mockSearch = '';
     mockParams = { id: 's9' };
     mockGet
@@ -123,7 +126,7 @@ describe('苦手を優先のクイズ', () => {
 
     renderPage();
 
-    userEvent.click(await screen.findByRole('button', { name: 'もう一度挑戦' }));
+    await user.click(await screen.findByRole('button', { name: 'もう一度挑戦' }));
     expect(await screen.findByText('苦手の問題 p1')).toBeInTheDocument();
     expect(mockPost.mock.calls[0][0]).toBe('/api/quiz/');
     expect(mockPost.mock.calls[0][1]).toEqual({ subject: 1 });
@@ -142,6 +145,7 @@ describe('苦手を優先のクイズ', () => {
   });
 
   it('TC-28c: 再挑戦の始め方は回の種類だけで決まり、URL の mode に頼らない（AC12）', async () => {
+    const user = userEvent.setup();
     mockSearch = 'mode=review';
     mockParams = { id: 's9' };
     mockGet
@@ -151,7 +155,7 @@ describe('苦手を優先のクイズ', () => {
 
     renderPage();
 
-    userEvent.click(await screen.findByRole('button', { name: 'もう一度挑戦' }));
+    await user.click(await screen.findByRole('button', { name: 'もう一度挑戦' }));
     expect(await screen.findByText('苦手の問題 p1')).toBeInTheDocument();
     expect(mockPost.mock.calls[0][1]).toEqual({ subject: 1 });
   });

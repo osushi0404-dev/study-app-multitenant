@@ -29,7 +29,7 @@ const renderChoices = (props: Partial<React.ComponentProps<typeof QuizChoices>> 
       problemType="single_choice"
       choices={choices}
       selectedChoices={[]}
-      onSelect={jest.fn()}
+      onSelect={vi.fn()}
       showResult={false}
       correctChoiceIds={[]}
       {...props}
@@ -76,7 +76,7 @@ describe('QuizChoices の答えた後の印（I645）', () => {
       { id: 11, text: '本文1' },
       { id: 12, text: '本文2' },
     ] as unknown as Choice[];
-    const onSelect = jest.fn();
+    const onSelect = vi.fn();
     renderChoices({ choices: numericChoices, onSelect });
 
     fireEvent.click(screen.getByRole('radio', { name: 'イ 本文2' }));

@@ -2,6 +2,7 @@
  * 学習統計（I488・TC-20〜TC-26）
  * 契約どおりのキーを読む・データ無し・期間に記録無し・形の違い/失敗はエラー（空で埋めない）・期間と科目の送り方・区切りのラベル・科目別
  */
+import type { Mock, MockInstance } from 'vitest';
 import React from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -11,19 +12,19 @@ import Statistics from '../Statistics';
 import apiClient from '../../services/api';
 import { DashboardAnalytics } from '../../types/api';
 
-jest.mock('../../services/api');
+vi.mock('../../services/api');
 
-const mockNavigate = jest.fn();
-jest.mock('react-router-dom', () => ({
-  ...jest.requireActual('react-router-dom'),
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', async () => ({
+  ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),
   useNavigate: () => mockNavigate,
 }));
 
-jest.mock('../../contexts/AuthContext', () => ({
+vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'user-1', user_id: 'u_i488' } }),
 }));
 
-jest.mock('../../components/SubjectSelector', () => ({
+vi.mock('../../components/SubjectSelector', () => ({
   SubjectSelector: ({ onChange }: { onChange: (value: string) => void }) => (
     <button type="button" onClick={() => onChange('5')}>科目5を選ぶ</button>
   ),
@@ -31,7 +32,7 @@ jest.mock('../../components/SubjectSelector', () => ({
 
 // グラフはデータだけを data 属性に出す軽いものにする（jsdom では SVG の大きさが測れないため）
 interface MockPoint { label: string; minutes: number; accuracyPercent: number | null }
-jest.mock('recharts', () => {
+vi.mock('recharts', () => {
   const Pass = ({ children }: { children: React.ReactNode }) => <>{children}</>;
   const Nothing = () => null;
   return {
@@ -67,7 +68,7 @@ jest.mock('recharts', () => {
 });
 
 const URL = '/api/dashboard/analytics/';
-const mockGet = apiClient.get as jest.Mock;
+const mockGet = apiClient.get as Mock;
 
 const dayBucket = (date: string, seconds = 0, answered = 0, correct = 0) => ({
   start_date: date,
@@ -124,18 +125,20 @@ const renderStatistics = () => {
 };
 
 const openTab = async (name: string) => {
-  userEvent.click(screen.getByRole('tab', { name }));
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('tab', { name }));
   await waitFor(() => expect(screen.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true'));
 };
 
 describe('Statistics', () => {
+  let consoleError: MockInstance;
   beforeEach(() => {
-    jest.clearAllMocks();
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.clearAllMocks();
+    consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
-    (console.error as jest.Mock).mockRestore();
+    consoleError.mockRestore();
   });
 
   it('TC-20: 契約どおりの応答の数字・期間・推移を出し、書き出しと間違いパターンは無い', async () => {
@@ -157,6 +160,7 @@ describe('Statistics', () => {
   });
 
   it('TC-21: データ無しは「まだ記録がありません」と「クイズを始める」だけを出す', async () => {
+    const user = userEvent.setup();
     respond(analytics({ ...emptyPeriod(), has_data: false }));
     renderStatistics();
 
@@ -166,7 +170,7 @@ describe('Statistics', () => {
     expect(screen.queryByText('解いた問題数')).toBeNull();
     expect(screen.queryByTestId('bar-chart')).toBeNull();
 
-    userEvent.click(screen.getByRole('button', { name: 'クイズを始める' }));
+    await user.click(screen.getByRole('button', { name: 'クイズを始める' }));
     expect(mockNavigate).toHaveBeenCalledWith('/quiz');
   });
 
@@ -185,6 +189,7 @@ describe('Statistics', () => {
   });
 
   it('TC-22: 取得の失敗はエラーの表示にし、「再読み込み」で取り直す', async () => {
+    const user = userEvent.setup();
     mockGet.mockRejectedValue(new Error('network'));
     renderStatistics();
 
@@ -193,22 +198,23 @@ describe('Statistics', () => {
     const before = analyticsCalls().length;
 
     respond(analytics());
-    userEvent.click(screen.getByRole('button', { name: '再読み込み' }));
+    await user.click(screen.getByRole('button', { name: '再読み込み' }));
     await waitFor(() => expect(analyticsCalls().length).toBe(before + 1));
     expect(await screen.findByText('15問')).toBeInTheDocument();
   });
 
   it('TC-23: 開いた直後は 30 日、期間と科目を選ぶとその値で取り直す', async () => {
+    const user = userEvent.setup();
     respond(analytics());
     renderStatistics();
     await screen.findByText('15問');
     expect(mockGet).toHaveBeenLastCalledWith(URL, { params: { days: 30 } });
 
-    userEvent.click(screen.getByRole('combobox', { name: /期間/ }));
-    userEvent.click(await screen.findByRole('option', { name: '直近 90 日' }));
+    await user.click(screen.getByRole('combobox', { name: /期間/ }));
+    await user.click(await screen.findByRole('option', { name: '直近 90 日' }));
     await waitFor(() => expect(mockGet).toHaveBeenLastCalledWith(URL, { params: { days: 90 } }));
 
-    userEvent.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
+    await user.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
     await waitFor(() =>
       expect(mockGet).toHaveBeenLastCalledWith(URL, { params: { days: 90, subject_id: '5' } }));
   });

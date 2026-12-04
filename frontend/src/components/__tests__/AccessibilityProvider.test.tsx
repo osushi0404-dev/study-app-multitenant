@@ -32,19 +32,21 @@ describe('AccessibilityProvider', () => {
   });
 
   it('TC-19b: 上のバーのボタンがあれば、浮いたボタンを出さず、押すと設定のパネルが出る', async () => {
+    const user = userEvent.setup();
     render(<AccessibilityProvider><WithHeaderButton /></AccessibilityProvider>);
 
     expect(toggleButtons()).toHaveLength(1);
     expect(toggleButtons()[0]).not.toHaveClass('MuiFab-root');
 
-    await userEvent.click(toggleButtons()[0]);
+    await user.click(toggleButtons()[0]);
     expect(screen.getByRole('dialog', { name: 'アクセシビリティ設定パネル' })).toBeInTheDocument();
   });
 
   it('TC-19c: 上のバーのボタンが外れたら、浮いた丸いボタンに戻る', async () => {
+    const user = userEvent.setup();
     render(<AccessibilityProvider><WithHeaderButton /></AccessibilityProvider>);
 
-    await userEvent.click(screen.getByRole('button', { name: '上のバーを外す' }));
+    await user.click(screen.getByRole('button', { name: '上のバーを外す' }));
     const buttons = await screen.findAllByRole('button', { name: 'アクセシビリティ設定' });
     expect(buttons).toHaveLength(1);
     expect(buttons[0]).toHaveClass('MuiFab-root');

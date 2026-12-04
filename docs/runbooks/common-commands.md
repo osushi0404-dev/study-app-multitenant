@@ -76,7 +76,7 @@ npm --prefix tools/api-types run generate
 - 作った 2 つのファイル（`backend/openapi.yaml`・`frontend/src/types/api/schema.d.ts`）は手で直さない
 - 作り直し忘れは CI が止める（スキーマは backend-test の `core/tests/test_I493_openapi_contract.py`、型は `API Types Up To Date` ジョブ）
 - 契約に API を足すときは `CONTRACT_PATHS` にパスを足し、警告 0 で作れるようにビュー（`extend_schema`）とシリアライザ（`extend_schema_serializer` など）に注釈を付ける。画面は `frontend/src/types/api/index.ts` に短い名前を足して使う
-- 道具（`tools/api-types`）は画面の本体とは別の置き場で TypeScript 5 で動く（画面は `react-scripts` 5 の制約で TypeScript 4.9 のまま）
+- 道具（`tools/api-types`）は画面の本体とは別の置き場で TypeScript 5 で動く（画面は #560 で上げるまで TypeScript 4.9）
 
 ## ローカルで E2E を流す
 

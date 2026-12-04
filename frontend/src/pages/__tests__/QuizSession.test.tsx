@@ -2,29 +2,30 @@
  * QuizSessionコンポーネントのテスト
  * イシュー#026: クイズ機能バグ修正のためのテスト
  */
+import type { Mock } from 'vitest';
 import { render, screen, waitFor, fireEvent, within, getDefaultNormalizer } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import QuizSessionPage from '../QuizSession';
 import apiClient from '../../services/api';
 
 // APIクライアントのモック
-jest.mock('../../services/api');
+vi.mock('../../services/api');
 
 // 画像の取得はしない（フックを差し替え、渡された API の URL を src に出す・I587）
-jest.mock('../../hooks/useMediaImage');
+vi.mock('../../hooks/useMediaImage');
 
 // react-hot-toastのモック
-jest.mock('react-hot-toast', () => ({
+vi.mock('react-hot-toast', () => ({
   toast: {
-    error: jest.fn(),
-    success: jest.fn(),
+    error: vi.fn(),
+    success: vi.fn(),
   },
 }));
 
 // react-router-domのモック
-const mockNavigate = jest.fn();
-jest.mock('react-router-dom', () => ({
-  ...jest.requireActual('react-router-dom'),
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', async () => ({
+  ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),
   useNavigate: () => mockNavigate,
   useParams: () => ({ id: 'test-session-id' }),
   // 既存セッションの URL（/quiz/<id>）には ?subject が付かない（アプリ内の遷移は /quiz?subject= だけ）
@@ -56,15 +57,15 @@ describe('QuizSession Component', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('問題文が正しく表示される（バグ修正の検証）', async () => {
     // モックAPIレスポンスの設定
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockSession,
     });
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockProblem,
     });
 
@@ -81,10 +82,10 @@ describe('QuizSession Component', () => {
   });
 
   it('問題番号が正しく表示される（バグ修正の検証）', async () => {
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockSession,
     });
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockProblem,
     });
 
@@ -104,13 +105,13 @@ describe('QuizSession Component', () => {
   });
 
   it('単一選択問題で選択肢をクリックすると即座に回答が送信される（UX改善の検証）', async () => {
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockSession,
     });
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockProblem,
     });
-    (apiClient.post as jest.Mock).mockResolvedValueOnce({
+    (apiClient.post as Mock).mockResolvedValueOnce({
       data: {
         is_correct: true,
         explanation: 'テスト解説',
@@ -145,10 +146,10 @@ describe('QuizSession Component', () => {
   });
 
   it('単一選択問題では「回答する」ボタンが表示されない（UX改善の検証）', async () => {
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockSession,
     });
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockProblem,
     });
 
@@ -177,10 +178,10 @@ describe('QuizSession Component', () => {
       problem_type: 'multiple_choice' as const,
     };
 
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockSession,
     });
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: multipleChoiceProblem,
     });
 
@@ -200,13 +201,13 @@ describe('QuizSession Component', () => {
   });
 
   it('完了画面の「もう一度挑戦」は終えたセッションの科目で Idempotency-Key 付きの新しいセッションを開始する（I158）', async () => {
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: { ...mockSession, subject: '7', is_active: false },
     });
-    (apiClient.post as jest.Mock).mockResolvedValueOnce({
+    (apiClient.post as Mock).mockResolvedValueOnce({
       data: { ...mockSession, id: 'new-session-id' },
     });
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockProblem,
     });
 
@@ -237,10 +238,10 @@ describe('QuizSession Component', () => {
   });
 
   it('difficulty と problem_type が正しく表示される', async () => {
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockSession,
     });
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockProblem,
     });
 
@@ -268,8 +269,8 @@ describe('QuizSession Component', () => {
     });
 
     const renderWithProblem = async (problem: object) => {
-      (apiClient.get as jest.Mock).mockResolvedValueOnce({ data: mockSession });
-      (apiClient.get as jest.Mock).mockResolvedValueOnce({ data: problem });
+      (apiClient.get as Mock).mockResolvedValueOnce({ data: mockSession });
+      (apiClient.get as Mock).mockResolvedValueOnce({ data: problem });
       render(
         <BrowserRouter>
           <QuizSessionPage />
@@ -281,7 +282,7 @@ describe('QuizSession Component', () => {
     // 単一選択の選択肢を押して即時回答し、回答後の結果の枠を返す
     const answerWith = async (result: object) => {
       await renderWithProblem(mockProblem);
-      (apiClient.post as jest.Mock).mockResolvedValueOnce({
+      (apiClient.post as Mock).mockResolvedValueOnce({
         data: { is_correct: true, session_complete: false, ...result },
       });
       fireEvent.click(screen.getByLabelText('ア 選択肢1'));

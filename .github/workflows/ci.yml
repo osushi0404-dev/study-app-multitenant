@@ -124,8 +124,9 @@ jobs:
       - name: ESLint
         run: npm run lint -- -f github-actions
         working-directory: frontend
+      # I551: 開発の道具も含め high 以上を 0 件に保つ（dependency-audit.yml と同じ。test_i109_dependency_audit.sh がペア検証）
       - name: npm audit
-        run: npm audit --audit-level=critical --omit=dev
+        run: npm audit --audit-level=high
         working-directory: frontend
 
   frontend-test:
@@ -141,9 +142,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
         working-directory: frontend
-      - name: Jest
-        run: CI=true npm test
+      - name: Vitest
+        run: npm test
         working-directory: frontend
+
+  # I551: 本番の Dockerfile（npm ci → npm run build → nginx）が通ることを確かめる。組み立てるだけで、どこにも送らない
+  frontend-build:
+    name: Frontend Production Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Build production image
+        run: docker build --tag frontend-production-check frontend
 
   # I493: 画面の型（frontend/src/types/api/schema.d.ts）が backend/openapi.yaml から作り直したものと同じかを見る。
   # backend/openapi.yaml がシリアライザと同じかは backend-test の pytest（core/tests/test_I493_openapi_contract.py）が見る

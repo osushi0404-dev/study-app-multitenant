@@ -73,7 +73,7 @@ jobs:
             exit 1
           fi
           set -o pipefail
-          npm audit --audit-level=critical --omit=dev 2>&1 | tee /tmp/audit_frontend.txt
+          npm audit --audit-level=high 2>&1 | tee /tmp/audit_frontend.txt
       - name: Report failure as issue
         if: failure()
         env:
