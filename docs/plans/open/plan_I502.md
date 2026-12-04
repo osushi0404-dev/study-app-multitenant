@@ -37,6 +37,7 @@
 - [ ] 延長の通信そのものが 401 のとき、延長をもう一度試さない（Jest）
 - [ ] 別のタブが先に延長して refresh トークンが入れ替わっていたとき、このタブの延長の失敗でログアウトしない（Jest）
 - [ ] ログアウトの API が失敗しても、手元の `accessToken`・`refreshToken`・`user` は消え、「ログアウトしました」が出て、失敗がコンソールに記録される（Jest・画面の確認）
+- [ ] アクセストークンが期限切れのときにログアウトしても、延長を起こさず、アクセストークンのヘッダーを付けずに、手元の今の refresh トークンをログアウトの API に送る（Jest）
 - [ ] 延長・ログアウト・ログイン・利用者の確かめの失敗の記録に、トークンもパスワードも出ない（Jest・画面の確認）
 - [ ] 延長もできずに保護された画面からログイン画面に移ったとき、「セッションが期限切れです。再度ログインしてください。」が見え、ログインし直すと元の画面（パスとクエリ）に戻る。画面を読み込み直した直後でも同じ（Jest・E2E）
 - [ ] 戻り先が同じサイトの中のパスでない（`//` で始まる・`http` で始まる・`/\` で始まる・`javascript:` など）ときは `/dashboard` に移る（Jest）
@@ -61,8 +62,9 @@
 
 ### 4-1. `frontend/src/services/api.ts`
 達成すること: 宛先の直し・新しい refresh の保存・延長の 1 本化・同時の 401 で 1 回・別タブの延長に負けない・期限切れの戻り先と理由を渡す・記録にトークンを出さない。
-- `declare module 'axios'` の `AxiosRequestConfig` に `_retry?: boolean`（この要求は延長しない・延長の後のやり直しの印）を足し、`error.config as AxiosRequestConfig & { _retry?: boolean }` の型の付け足しを消す
+- `declare module 'axios'` の `AxiosRequestConfig` に `_retry?: boolean`（この要求は延長しない・延長の後のやり直しの印）と `skipAuthHeader?: boolean`（アクセストークンのヘッダーを付けない）を足し、`error.config as AxiosRequestConfig & { _retry?: boolean }` の型の付け足しを消す
 - `export const TOKEN_REFRESH_URL = '/api/auth/refresh/';`
+- 要求のインターセプタ: `config.skipAuthHeader` が true なら `localStorage` のトークンを付けず、`config.headers.delete('Authorization')` で既定のヘッダー（`setAuthToken` が入れたもの）も外す。延長の通信（`TOKEN_REFRESH_URL`）にも `skipAuthHeader: true` を付ける（窓口は認証を見ないので、送らなくてよいものは送らない）
 - コンストラクタを `constructor(instance?: AxiosInstance, redirect: (url: string) => void = (url) => window.location.assign(url))` にし、`private readonly redirect` に持つ
 - `refreshingToken` の旗を消し、`private refreshPromise: Promise<string> | null = null` だけにする。`private redirectingToLogin = false` と、読むだけの `public get isRedirectingToLogin(): boolean` を足す
 - 応答のインターセプタの 401 の分岐を次にする:
@@ -86,7 +88,7 @@
   if (!usedRefresh) throw new Error('No refresh token available');
   try {
     const { data } = await this.instance.post<TokenRefreshResponse>(
-      TOKEN_REFRESH_URL, { refresh: usedRefresh }, { _retry: true },
+      TOKEN_REFRESH_URL, { refresh: usedRefresh }, { _retry: true, skipAuthHeader: true },
     );
     localStorage.setItem('accessToken', data.access);
     if (data.refresh) localStorage.setItem('refreshToken', data.refresh);
@@ -111,6 +113,7 @@
 達成すること: 使われていない 2 本目の延長を消し、ログアウトの失敗の記録からトークンを外す。
 - `class AuthService` を `export class AuthService` にし、`constructor(private readonly client: ApiClient = apiClient)` を足して、中の `apiClient.` を `this.client.` にする（既定の `export default new AuthService()` は今と同じ）
 - `refreshToken()`（54-60 行）を消し、`TokenRefreshResponse` の import を消す
+- `logout()` のログアウトの通信を `this.client.post(`${this.AUTH_BASE_URL}/logout/`, { refresh }, { _retry: true, skipAuthHeader: true })` にする — ログアウトの窓口（`backend/accounts/views.py:660-673` の `logout_view`）は `AllowAny` で、本人の確かめは送った refresh トークンそのもの。アクセストークンのヘッダーを付けると、期限切れのとき `JWTAuthentication` が 401 を返して延長が走り、refresh が入れ替わった後に古い refresh でログアウトをやり直すので、新しい refresh がサーバーで無効にならない（#501 の後に効く穴・セキュリティレビュー S1）
 - `logout()` の `console.error('Logout API call failed:', error)` を `console.error('Logout API call failed:', describeError(error))` にする。手元を消す処理は今のまま（失敗しても必ず消える）
 
 ### 4-4. `frontend/src/contexts/AuthContext.tsx`
@@ -130,6 +133,7 @@ export function safeNextPath(value: string | null | undefined): string | null {
   try {
     const url = new URL(value, window.location.origin);
     if (url.origin !== window.location.origin) return null;
+    if (url.pathname === LOGIN_PATH) return null; // ログインの後にログイン画面へ戻さない
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
     return null;
@@ -172,7 +176,7 @@ useEffect(() => {
 
 ### 4-9. テスト
 - `frontend/src/services/__tests__/api.refresh.test.ts`（新規）: TC-01〜TC-07
-- `frontend/src/services/__tests__/auth.service.test.ts`（新規）: TC-08
+- `frontend/src/services/__tests__/auth.service.test.ts`（新規）: TC-08・TC-15
 - `frontend/src/utils/__tests__/redirect.test.ts`（新規）: TC-09
 - `frontend/src/pages/__tests__/Login.test.tsx`（追記）: TC-10〜TC-12
 - `e2e/tests/auth.spec.ts`（追記）: TC-13・TC-14
@@ -181,7 +185,7 @@ useEffect(() => {
 1. 再現（未知の確かめ）: コードを変える前の作業ツリー（feature ブランチ・画面のコードは develop と同じ）でアプリを起動し、ログインした後に `localStorage.accessToken` を壊して保護された画面を開き、`POST /api/auth/token/refresh/` が 404 になってログイン画面に移ることを Playwright MCP で確かめ、結果をレビュー文書に書く（→ 手動テスト No.0）。再現しなければ計画を見直す
 2. 戻り先の関数: `constants/routes.ts`・`utils/redirect.ts` とテストを先に書いて通す（→ TC-09）
 3. 延長の直し（縦の一本）: `services/types.ts`・`services/api.ts` を直し、テストを先に書いてから直す（直す前のコードで TC-01・TC-02・TC-04 が落ちることを確かめる）（→ TC-01〜TC-07）。ステップ 2 の後
-4. 認証のサービスと状態: `auth.service.ts`・`AuthContext.tsx` を直す（→ TC-08）。ステップ 3 の後（`describeError` と `isRedirectingToLogin` を使う）
+4. 認証のサービスと状態: `auth.service.ts`・`AuthContext.tsx` を直す（→ TC-08・TC-15）。ステップ 3 の後（`describeError` と `isRedirectingToLogin` を使う）
 5. ログイン画面と通知: `ErrorToast.tsx`・`Login.tsx` を直す（→ TC-10〜TC-12）。ステップ 2 の後（ステップ 3・4 と並行してよい）
 6. E2E: `e2e/tests/auth.spec.ts` に足す（→ TC-13・TC-14）。ステップ 3〜5 の後。直す前のコードで落ちることは、ステップ 1 で TC-13・TC-14 と同じ操作（手動 No.0。アクセストークンだけ壊す・両方壊す）を直す前の画面で行い、`/login`（クエリなし）に移ることで確かめる。手元で E2E が流せるときは、直した後に `services/api.ts` の `TOKEN_REFRESH_URL` を一時的に `/api/auth/token/refresh/` に戻して TC-13 が落ちることも 1 回流して確かめ、レビュー文書に書く
 7. 画面の確認（Claude・Playwright MCP）: 手動テスト No.1〜No.5。ステップ 6 の後（test-gate）
@@ -208,6 +212,7 @@ useEffect(() => {
 | R4: 延長の通信の 401 で、また延長に入って止まらない | 延長の通信に `_retry: true` を付ける（TC-04） | 回避 |
 | R5: 読み込み直しの直後に延長が失敗すると、ルーターの移動と読み込み直しがぶつかり、知らせと戻り先が消える | `isRedirectingToLogin` のときは `initializeAuth` が `setUser(null)` しない（TC-14 で本物のブラウザで確かめる） | 回避 |
 | R6: 失敗の記録にトークン・パスワードが出る | `describeError` で status か短い文だけを出す（TC-06・TC-08・手動 No.5） | 回避 |
+| R9: 期限切れのアクセストークンでログアウトすると延長が走り、古い refresh でログアウトをやり直して、新しい refresh がサーバーで無効にならない（#501 の後） | ログアウトの通信は `_retry`・`skipAuthHeader` で延長もヘッダーも無しにする（TC-15） | 回避 |
 | R7: E2E が共有する `user_a.json` の refresh トークンを、延長が入れ替える。#501（失効）の後は、並行で走るほかのテストの延長が古い refresh で失敗しうる（今は失効の仕組みが無いので起きない） | 本イシューの E2E は自分でログインして共有の状態を使わない。#501 の計画で E2E の扱いを決めてもらう（後に回す項目） | 受け入れ |
 | R8: トークンは localStorage に置いたまま（規約 §11 との差） | #553 で置き場所を変える（設計確認メモ・規約 §16 の表） | 受け入れ |
 
@@ -269,10 +274,46 @@ Danger Ops（有無）:
 | V1 | 1 | 読んで可 | よそのサイトへの戻り先（`//evil.example`・`https://evil.example`・`/\evil.example`・`/\t/evil.example`・`javascript:alert(1)`・`%2F%2Fevil.example`）がどれも `/dashboard` になる。TC-09・TC-11 が本当にその値でログイン画面の移り先まで確かめているか |
 | V2 | 2 | 読んで可 | 同時の 401 で延長が 1 回（TC-03）・延長の 401 で延長しない（TC-04）が、まとめ・`_retry` を外すと落ちるか（失敗の注入は TC の記録にある） |
 | V3 | 3 | 読んで可 | 延長・ログアウト・利用者の確かめ・ログインの失敗の記録に、トークン・パスワードの文字が出ないか（TC-06・TC-08・手動 No.5）。本イシューで触る範囲に、axios のエラーを丸ごと `console` に出す箇所が残っていないか |
+| V5 | 1 | 読んで可 | 期限切れのアクセストークンでのログアウトが延長を起こさず、ヘッダー無しで今の refresh を送ることを TC-15 が確かめているか（`setAuthToken` の既定のヘッダーも外れているか） |
 | V4 | 1 | 読んで可 | 画面とサーバーの宛先の一致を、本物のサーバーで確かめているのが TC-13 で、TC-13 が延長の応答 200 と refresh の入れ替わりを見ているか |
 
 ## 計画変更記録
 - 2026-12-04 plan-review: 計画書の記載: [ステップ 1「直す前の develop の画面で」・ステップ 6「E2E に足す」] → 採った方法: ステップ 1 は変更前の作業ツリーで起動すると明記・ステップ 6 に E2E の直す前の失敗の確かめ方を足した — 理由: 計画レビューの Warning（P4・P7）への対応。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+- 2026-12-04 design-security-review: 計画書の記載: [ログアウトの通信は今のまま（アクセストークンのヘッダー付き・401 で延長）] → 採った方法: ログアウトの通信と延長の通信に `_retry`・`skipAuthHeader` を付け、受け入れ条件に「期限切れでのログアウトは延長を起こさず、ヘッダー無しで今の refresh を送る」を足した。`safeNextPath` がログイン画面自身を戻り先にしないようにした — 理由: セキュリティ設計レビューで、期限切れのログアウトで新しい refresh がサーバーで無効にならない穴（S1）を見つけた。ログアウトの窓口は refresh そのもので本人を確かめるので、ヘッダーを外すのが最小の直し。計画レビューのやり直し: 要（受け入れ条件を変える）
 
 ## レビュー結果
 - [20261204_1301 判定: ✅ 完了](../../reviews/I502_plan_review_20261204_1301.md)
+
+## セキュリティレビュー結果
+
+**実施日**: 2026-12-04
+
+バックエンドのコード変更なし（読んだもの: `backend/accounts/urls.py`・`backend/accounts/views.py` の `logout_view`・`backend/core/settings.py` の認証の設定。画面が呼ぶ窓口の振る舞いの確かめだけ）。
+
+### セキュリティ設計レビュー
+
+| 重大度 | 分類 | 設計上のリスク | 対処（禁止事項 / 必須防御条件） |
+|--------|------|--------------|-------------------------------|
+| Medium | 認証・認可 | S1: 期限切れのアクセストークンでログアウトすると、ヘッダーの期限切れで 401 → 延長（refresh が入れ替わる）→ 古い refresh の本文でログアウトをやり直す。新しい refresh はサーバーで無効にならず、#501 の後も盗まれていれば 7 日使える | ログアウトの通信は `_retry: true`・`skipAuthHeader: true`（延長しない・ヘッダーを付けない）。窓口は `AllowAny` で refresh そのもので確かめる（計画 4-1・4-3・TC-15）。計画に反映済み |
+| Medium | 入力検証 | S2: 戻り先 `next` によそのサイト・スキーム・制御文字を混ぜた値（開いたままの転送） | `safeNextPath` で `/` 始まり・`//`／`/\` 拒否・`new URL` の origin 一致・ログイン画面自身を拒否。だめなら `/dashboard`（TC-09・TC-11・手動 No.4） |
+| Medium | 機密情報 | S3: 延長・ログアウト・利用者の確かめ・ログインの失敗の記録に、axios のエラーごとトークン・パスワードが出る | `describeError` で status か短い文だけを出す。`ErrorToast` の `console.log` 3 行を消す（TC-06・TC-08・手動 No.5） |
+| Low | 認証・認可 | S4: 2 つのタブの延長のぶつかりで、別タブが保存した access を使う | 攻撃者が localStorage を書けるなら既にトークンを読めるので新しい面ではない。値は同じ localStorage から読むだけ（TC-05） |
+| Low | OWASP Top 10 | S5: 401 の後に元の要求を送り直す（POST の二重実行） | 401 は認証の段で断られ、ビューの処理は走っていないので二重にならない。送り直しは 1 回だけ（`_retry`） |
+| Low | 機密情報 | S6: トークンは localStorage のまま（XSS で読まれうる） | 規約 §11 との差として受け入れ、#553 で直す（R8） |
+| - | マルチテナント | なし（トークンの中身・権限の判定に触らない） | - |
+| - | ファイル操作 | なし | - |
+| - | 外部通信 | なし（同じサイトの API だけ。延長の通信も共通のインスタンスの `baseURL`） | - |
+| - | 依存ライブラリ | なし（追加・更新なし） | - |
+
+### 攻撃シナリオレビュー
+
+| # | 入口 | 想定権限 | 想定操作 | 守るべき条件 | 自動テスト化対象 | 手動確認対象 | 残余リスク | 重大度 |
+|---|------|---------|---------|------------|----------------|------------|---------|--------|
+| 1 | ログイン画面 `/login?next=` | 未認証（リンクを踏ませる攻撃者） | `next=https://evil.example`・`//evil.example`・`/\evil.example`・`/%09/evil.example`・`javascript:` のリンクを送り、ログインの後によそのサイトへ飛ばして偽のログイン画面で入力させる | 同じサイトのパスだけに移る。だめなら `/dashboard` | Yes: TC-09・TC-11 | Yes: 手動 No.4 | ブラウザごとの URL の読み取りの差（origin の比べで吸収） | Medium |
+| 2 | ログアウト（期限切れのアクセストークン） | 本人（トークンを盗まれた利用者） | 期限切れの状態でログアウトし、サーバーに新しい refresh が有効のまま残る | ログアウトの通信は延長せず、今の refresh を送る | Yes: TC-15 | No | #501 が入るまでは、どの refresh もログアウトで無効にならない（#501 の範囲） | Medium |
+| 3 | ブラウザのコンソール・画面の記録 | 画面を見られる人・記録を集める拡張機能 | 失敗の記録からトークン・パスワードを読む | 記録は status か短い文だけ | Yes: TC-06・TC-08 | Yes: 手動 No.5 | 本イシューで触らないファイルの `console`（範囲外） | Medium |
+| 4 | 延長の窓口 `POST /api/auth/refresh/` | 盗んだ refresh を持つ攻撃者 | 画面と関係なく窓口を直接呼んで延長し続ける | 画面の変更で新しい入口を作らない（窓口は既存） | No | No | 古い refresh の失効は #501（範囲外） | Low |
+| 5 | `/login?reason=session_expired` | 未認証 | `reason` に任意の文字を入れて画面に出させる | `reason` は決まった値と比べるだけで、画面に出さない | Yes: TC-10（決まった文言だけが出る） | No | なし | Low |
+
+### 残余リスク処遇
+（retro 段階で決定する）

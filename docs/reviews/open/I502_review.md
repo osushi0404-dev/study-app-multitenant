@@ -27,5 +27,8 @@
 
 - [plan-review] Warning 3 件（P1・P4・P7）は計画書・テスト文書・レビュー文書に反映し、方式・範囲・受け入れ条件を変えないので再レビューしない — 計画書の書き方の「Warning・Info は直せるものは直す」
 
+- [plan-review] 誤って `git add docs/` で他イシューの未コミットのファイル 22 件をコミットに入れたので、push の前に `git rm --cached` と amend で外した（手元のファイルは残した） — 他の作業の未コミットのファイルをこのブランチに入れない
+- [design-security-review] 期限切れのアクセストークンでのログアウトの穴（S1）を計画に入れ、受け入れ条件を 1 つ足したので、計画レビューを通り直してからこの段階を締める — workflow.md「ゲート」（受け入れ条件を変えたら plan-review を通り直す）
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
