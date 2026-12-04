@@ -97,3 +97,4 @@ STAGE_DONE: retro NEXT: close
 STAGE_DONE: close NEXT: merge
 - [close] pr-base-sync.sh final が CI_WAIT: FAIL（Harness Tests の test_i202_ledger_cleanup.sh D3「実物の一覧のどの行も決まった形」）。retro で作った docs/reviews/backlog/I684.md の説明の行「- F14・F15 は…」が「- F」で始まり、一覧の行の形の確認に当たった。手順 5.5 どおり記録を open に戻して fix-loop へ回す
 STAGE_DONE: close NEXT: fix-loop
+- [fix-loop] CI の D3 の失敗を、一覧の説明の行を「- 載せないもの:」で始まるように書き換えて直した（案 A） — 案 B は載せない理由が残らず、案 C はハーネスのテストを変える範囲の外
