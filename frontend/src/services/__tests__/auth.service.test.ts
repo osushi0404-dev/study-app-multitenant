@@ -8,8 +8,8 @@ import MockAdapter from 'axios-mock-adapter';
 import { ApiClient, TOKEN_REFRESH_URL } from '../api';
 import { AuthService } from '../auth.service';
 
-jest.mock('react-hot-toast', () => ({
-  toast: { error: jest.fn() },
+vi.mock('react-hot-toast', () => ({
+  toast: { error: vi.fn() },
 }));
 
 describe('AuthService.logout（I502）', () => {
@@ -20,7 +20,7 @@ describe('AuthService.logout（I502）', () => {
   beforeEach(() => {
     const instance = axios.create();
     mock = new MockAdapter(instance);
-    client = new ApiClient(instance, jest.fn());
+    client = new ApiClient(instance, vi.fn());
     service = new AuthService(client);
     localStorage.clear();
     localStorage.setItem('user', '{"id":"u-1"}');
@@ -28,14 +28,14 @@ describe('AuthService.logout（I502）', () => {
 
   afterEach(() => {
     mock.restore();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('I502 TC-08: ログアウトの API が失敗しても手元のトークンを消し、記録にトークンを出さない', async () => {
     localStorage.setItem('accessToken', 'old-access');
     localStorage.setItem('refreshToken', 'old-refresh');
     mock.onPost('/api/auth/logout/').reply(400);
-    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     await expect(service.logout()).resolves.toBeUndefined();
 
@@ -54,7 +54,7 @@ describe('AuthService.logout（I502）', () => {
     localStorage.setItem('refreshToken', 'current-refresh');
     mock.onPost('/api/auth/logout/').reply(401);
     mock.onPost(TOKEN_REFRESH_URL).reply(200, { access: 'a2', refresh: 'r2' });
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     await service.logout();
 

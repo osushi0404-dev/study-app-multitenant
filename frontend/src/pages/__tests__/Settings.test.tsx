@@ -2,6 +2,7 @@
  * 設定画面の項目名（I487・TC-17）と、保存のときの設定のキャッシュ（TC-10d・F7）
  * 裏側（UserSettingsSerializer）の名前で読み、同じ名前で保存する
  */
+import type { Mock } from 'vitest';
 import React from 'react';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -12,50 +13,47 @@ import Settings from '../Settings';
 import apiClient from '../../services/api';
 import SubjectService from '../../services/subjectService';
 
-jest.mock('../../services/api');
+vi.mock('../../services/api');
 
 // 「学ぶ科目」のカード（I494）の取得は、このファイルでは中身を見ない（TC-29 で置かれていることだけを見る）
-jest.mock('../../services/subjectService', () => ({
-  __esModule: true,
+vi.mock('../../services/subjectService', () => ({
   default: {
-    getUserSubjects: jest.fn(),
-    getAvailableSubjects: jest.fn(),
-    updateUserSubjects: jest.fn(),
+    getUserSubjects: vi.fn(),
+    getAvailableSubjects: vi.fn(),
+    updateUserSubjects: vi.fn(),
   },
 }));
 
-jest.mock('react-hot-toast', () => ({
-  __esModule: true,
-  default: { error: jest.fn(), success: jest.fn() },
+vi.mock('react-hot-toast', () => ({
+  default: { error: vi.fn(), success: vi.fn() },
 }));
 
 // 「パスキー」の欄（I619）の中身は PasskeysCard のテストで見る。ここでは置き場所だけを見る（TC-23）
-jest.mock('../../components/settings/PasskeysCard', () => ({
-  __esModule: true,
+vi.mock('../../components/settings/PasskeysCard', () => ({
   default: () => <section data-testid="passkeys-card">パスキー</section>,
 }));
 
-jest.mock('../../contexts/AuthContext', () => ({
+vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'user-1', email: 'u@example.com', role: 'user' } }),
 }));
 
-jest.mock('../../contexts/ThemeContext', () => ({
-  useTheme: () => ({ darkMode: false, toggleDarkMode: jest.fn() }),
+vi.mock('../../contexts/ThemeContext', () => ({
+  useTheme: () => ({ darkMode: false, toggleDarkMode: vi.fn() }),
 }));
 
-jest.mock('../../contexts/NotificationContext', () => ({
+vi.mock('../../contexts/NotificationContext', () => ({
   useNotifications: () => ({
     permission: 'default',
     isEnabled: false,
-    requestPermission: jest.fn(),
-    scheduleReminders: jest.fn(),
-    testNotification: jest.fn(),
+    requestPermission: vi.fn(),
+    scheduleReminders: vi.fn(),
+    testNotification: vi.fn(),
     activeRemindersCount: 0,
   }),
 }));
 
-const mockGet = apiClient.get as jest.Mock;
-const mockPatch = apiClient.patch as jest.Mock;
+const mockGet = apiClient.get as Mock;
+const mockPatch = apiClient.patch as Mock;
 
 const SAVED = {
   daily_study_goal_minutes: 45,
@@ -78,10 +76,10 @@ const renderSettings = (queryClient = new QueryClient({ defaultOptions: { querie
 
 describe('Settings', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
-    // CRA の Jest は各テストの前にモックの実装を消す（resetMocks）ので、ここで入れ直す
-    (SubjectService.getUserSubjects as jest.Mock).mockResolvedValue([]);
-    (SubjectService.getAvailableSubjects as jest.Mock).mockResolvedValue([]);
+    vi.clearAllMocks();
+    // 各テストの前にモックの実装を決め直す（テストごとに同じ出発点にする）
+    (SubjectService.getUserSubjects as Mock).mockResolvedValue([]);
+    (SubjectService.getAvailableSubjects as Mock).mockResolvedValue([]);
     mockGet.mockResolvedValue({ data: SAVED });
     mockPatch.mockImplementation((_url: string, body: object) =>
       Promise.resolve({ data: { ...SAVED, ...body } })
@@ -89,14 +87,15 @@ describe('Settings', () => {
   });
 
   it('TC-17: 裏側の項目名で読み、同じ名前で保存する', async () => {
+    const user = userEvent.setup();
     renderSettings();
 
     const goal = await screen.findByLabelText('1日の学習目標時間（分）');
     expect(goal).toHaveValue(45);
 
-    await userEvent.clear(goal);
-    await userEvent.type(goal, '50');
-    await userEvent.click(screen.getByRole('button', { name: '保存' }));
+    await user.clear(goal);
+    await user.type(goal, '50');
+    await user.click(screen.getByRole('button', { name: '保存' }));
 
     await waitFor(() => expect(mockPatch).toHaveBeenCalledTimes(1));
     const [url, body] = mockPatch.mock.calls[0];
@@ -115,15 +114,16 @@ describe('Settings', () => {
   });
 
   it('TC-10d: 保存すると、ダッシュボードが持つ設定のキャッシュを保存した値にする（古い目標で判定させない・F7）', async () => {
+    const user = userEvent.setup();
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     // ダッシュボードで読んだ古い設定（目標 30 分）がキャッシュにある
     queryClient.setQueryData(['user-settings', 'user-1'], { ...SAVED, daily_study_goal_minutes: 30 });
     renderSettings(queryClient);
 
     const goal = await screen.findByLabelText('1日の学習目標時間（分）');
-    await userEvent.clear(goal);
-    await userEvent.type(goal, '60');
-    await userEvent.click(screen.getByRole('button', { name: '保存' }));
+    await user.clear(goal);
+    await user.type(goal, '60');
+    await user.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('設定を保存しました'));
 
     // 取り直しを待たずに、キャッシュは保存の応答（60 分）になっている
@@ -132,6 +132,7 @@ describe('Settings', () => {
   });
 
   it('TC-10d（競合）: 保存の前に始まった設定の取得が後から古い値を返しても、キャッシュは保存した値のまま（F10）', async () => {
+    const user = userEvent.setup();
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const key = ['user-settings', 'user-1'];
     queryClient.setQueryData(key, { ...SAVED, daily_study_goal_minutes: 30 });
@@ -143,9 +144,9 @@ describe('Settings', () => {
     renderSettings(queryClient);
 
     const goal = await screen.findByLabelText('1日の学習目標時間（分）');
-    await userEvent.clear(goal);
-    await userEvent.type(goal, '60');
-    await userEvent.click(screen.getByRole('button', { name: '保存' }));
+    await user.clear(goal);
+    await user.type(goal, '60');
+    await user.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('設定を保存しました'));
 
     // 古い取得の応答（30 分）が保存の後に届く
@@ -169,9 +170,7 @@ describe('Settings', () => {
     const studyForm = await screen.findByRole('form', { name: '学習設定' });
     const passkeys = screen.getByTestId('passkeys-card');
     const subjects = screen.getByTestId('learning-subjects-card');
-    // eslint-disable-next-line no-bitwise
     expect(studyForm.compareDocumentPosition(passkeys) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // eslint-disable-next-line no-bitwise
     expect(passkeys.compareDocumentPosition(subjects) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -188,6 +187,7 @@ describe('Settings', () => {
   });
 
   it('I636 TC-15: StrictMode で 2 回走る読み込みの、遅れて届いた古い応答が入力を戻さない', async () => {
+    const user = userEvent.setup();
     // 1 回目の取得（後片付けされる方）は解決を待たせ、2 回目はすぐ 30 で返す
     let resolveFirst: (value: { data: typeof SAVED }) => void = () => undefined;
     let settingsCalls = 0;
@@ -211,8 +211,8 @@ describe('Settings', () => {
     const goal = await screen.findByLabelText('1日の学習目標時間（分）');
     expect(goal).toHaveValue(30);
     expect(settingsCalls).toBe(2);
-    userEvent.clear(goal);
-    userEvent.type(goal, '45');
+    await user.clear(goal);
+    await user.type(goal, '45');
     expect(goal).toHaveValue(45);
 
     resolveFirst({ data: { ...SAVED, daily_study_goal_minutes: 50 } });

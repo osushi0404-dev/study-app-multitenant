@@ -51,8 +51,8 @@ export class ApiClient {
     this.instance =
       instance ??
       axios.create({
-        baseURL: process.env.REACT_APP_API_BASE_URL ?? '',
-        timeout: parseInt(process.env.REACT_APP_API_TIMEOUT || '10000'),
+        baseURL: import.meta.env.VITE_API_BASE_URL ?? '',
+        timeout: parseInt(import.meta.env.VITE_API_TIMEOUT || '10000'),
         headers: {
           'Content-Type': 'application/json',
         },
@@ -84,7 +84,7 @@ export class ApiClient {
         // クライアント側でのキャッシュ制御ヘッダー送信は不要
 
         // Log requests in development
-        if (process.env.REACT_APP_ENABLE_API_LOGGING === 'true') {
+        if (import.meta.env.VITE_ENABLE_API_LOGGING === 'true') {
           console.log(`🚀 API Request: ${config.method?.toUpperCase()} ${config.url}`, {
             data: loggableData(config.url, config.data),
             params: config.params,
@@ -103,7 +103,7 @@ export class ApiClient {
     this.instance.interceptors.response.use(
       (response: AxiosResponse) => {
         // Log responses in development
-        if (process.env.REACT_APP_ENABLE_API_LOGGING === 'true') {
+        if (import.meta.env.VITE_ENABLE_API_LOGGING === 'true') {
           console.log(`✅ API Response: ${response.config.method?.toUpperCase()} ${response.config.url}`, {
             status: response.status,
             data: loggableData(response.config.url, response.data),
@@ -116,7 +116,7 @@ export class ApiClient {
         const originalRequest = error.config;
 
         // Log errors in development
-        if (process.env.REACT_APP_ENABLE_API_LOGGING === 'true') {
+        if (import.meta.env.VITE_ENABLE_API_LOGGING === 'true') {
           console.error(`❌ API Error: ${originalRequest?.method?.toUpperCase()} ${originalRequest?.url}`, {
             status: error.response?.status,
             data: loggableData(originalRequest?.url, error.response?.data),

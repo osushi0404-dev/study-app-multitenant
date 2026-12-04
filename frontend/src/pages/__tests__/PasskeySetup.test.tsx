@@ -1,6 +1,7 @@
 /**
  * 登録用リンクで開くパスキーの登録画面（I620・TC-24）
  */
+import type { Mock, Mocked } from 'vitest';
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -13,35 +14,34 @@ import PasskeySetup from '../PasskeySetup';
 import { registrationLinkService } from '../../services/member.service';
 import { createPasskeyCredential } from '../../services/passkey.service';
 
-jest.mock('react-hot-toast', () => ({
-  __esModule: true,
-  default: { error: jest.fn(), success: jest.fn() },
+vi.mock('react-hot-toast', () => ({
+  default: { error: vi.fn(), success: vi.fn() },
 }));
 
-jest.mock('@simplewebauthn/browser', () => ({ browserSupportsWebAuthn: jest.fn() }));
+vi.mock('@simplewebauthn/browser', () => ({ browserSupportsWebAuthn: vi.fn() }));
 
-const mockNavigate = jest.fn();
-jest.mock('react-router-dom', () => ({
-  ...jest.requireActual('react-router-dom'),
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', async () => ({
+  ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),
   useNavigate: () => mockNavigate,
 }));
 
-const mockComplete = jest.fn();
-jest.mock('../../contexts/AuthContext', () => ({
+const mockComplete = vi.fn();
+vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ completeRegistrationLink: mockComplete }),
 }));
 
-jest.mock('../../services/member.service', () => ({
-  registrationLinkService: { options: jest.fn(), complete: jest.fn() },
+vi.mock('../../services/member.service', () => ({
+  registrationLinkService: { options: vi.fn(), complete: vi.fn() },
 }));
 
-jest.mock('../../services/passkey.service', () => ({
-  createPasskeyCredential: jest.fn(),
+vi.mock('../../services/passkey.service', () => ({
+  createPasskeyCredential: vi.fn(),
 }));
 
-const service = registrationLinkService as jest.Mocked<typeof registrationLinkService>;
-const mockCreate = createPasskeyCredential as jest.Mock;
-const mockSupported = browserSupportsWebAuthn as jest.Mock;
+const service = registrationLinkService as Mocked<typeof registrationLinkService>;
+const mockCreate = createPasskeyCredential as Mock;
+const mockSupported = browserSupportsWebAuthn as Mock;
 
 const TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG';
 const OPTIONS = { challenge_id: 'c-1', options: { challenge: 'abc' }, user_id: 'alice' };
@@ -67,7 +67,7 @@ const mountAt = (hash: string) => {
 
 describe('PasskeySetup', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockSupported.mockReturnValue(true);
     service.options.mockResolvedValue(OPTIONS);
     mockCreate.mockResolvedValue(CREDENTIAL);
@@ -85,8 +85,9 @@ describe('PasskeySetup', () => {
   });
 
   it('TC-24: 登録が通ればログインした状態でダッシュボードへ（押したときに challenge を取り直す・F2）', async () => {
+    const user = userEvent.setup();
     mountAt(`#token=${TOKEN}`);
-    userEvent.click(await screen.findByRole('button', { name: 'パスキーを登録' }));
+    await user.click(await screen.findByRole('button', { name: 'パスキーを登録' }));
     await waitFor(() => expect(mockComplete).toHaveBeenCalledWith(
       { token: TOKEN, challengeId: 'c-1', credential: CREDENTIAL }));
     // 開いたときに 1 回・押したときにもう 1 回（開いたときの challenge は期限切れになりうるので使わない）
@@ -117,9 +118,10 @@ describe('PasskeySetup', () => {
   });
 
   it('I636 TC-08: 押したときにリンクが使えなくなっていたら（取り直しが 400）、使えないリンクの表示に切り替える', async () => {
+    const user = userEvent.setup();
     service.options.mockResolvedValueOnce(OPTIONS).mockRejectedValueOnce(axiosError(400));
     mountAt(`#token=${TOKEN}`);
-    userEvent.click(await screen.findByRole('button', { name: 'パスキーを登録' }));
+    await user.click(await screen.findByRole('button', { name: 'パスキーを登録' }));
     expect(await screen.findByText(UNUSABLE)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'パスキーを登録' })).not.toBeInTheDocument();
     expect(screen.queryByText('ユーザーID『alice』のパスキーを登録します')).not.toBeInTheDocument();
@@ -127,27 +129,29 @@ describe('PasskeySetup', () => {
   });
 
   it.each([429, 500])('I636 TC-08: 押したときの取り直しが %i なら一般の失敗の文で、もう一度押せる', async (status) => {
+    const user = userEvent.setup();
     service.options.mockResolvedValueOnce(OPTIONS).mockRejectedValueOnce(axiosError(status));
     mountAt(`#token=${TOKEN}`);
-    userEvent.click(await screen.findByRole('button', { name: 'パスキーを登録' }));
+    await user.click(await screen.findByRole('button', { name: 'パスキーを登録' }));
     expect(await screen.findByText('パスキーを登録できませんでした。もう一度お試しください')).toBeInTheDocument();
     expect(screen.queryByText(UNUSABLE)).not.toBeInTheDocument();
     expect(mockCreate).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.getByRole('button', { name: 'パスキーを登録' })).toBeEnabled());
-    userEvent.click(screen.getByRole('button', { name: 'パスキーを登録' }));
+    await user.click(screen.getByRole('button', { name: 'パスキーを登録' }));
     await waitFor(() => expect(mockComplete).toHaveBeenCalled());
     expect(service.options).toHaveBeenCalledTimes(3);
   });
 
   it('TC-24: 取り消したら文を出し、もう一度押せる', async () => {
+    const user = userEvent.setup();
     mockCreate.mockRejectedValueOnce(Object.assign(new Error('cancelled'), { name: 'NotAllowedError' }));
     mountAt(`#token=${TOKEN}`);
-    userEvent.click(await screen.findByRole('button', { name: 'パスキーを登録' }));
+    await user.click(await screen.findByRole('button', { name: 'パスキーを登録' }));
     expect(await screen.findByText('パスキーを登録できませんでした。もう一度お試しください')).toBeInTheDocument();
     expect(mockComplete).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'パスキーを登録' })).toBeEnabled();
     // やり直しでは challenge を取り直す
-    userEvent.click(screen.getByRole('button', { name: 'パスキーを登録' }));
+    await user.click(screen.getByRole('button', { name: 'パスキーを登録' }));
     await waitFor(() => expect(mockComplete).toHaveBeenCalled());
     expect(service.options).toHaveBeenCalledTimes(3);
   });

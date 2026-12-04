@@ -3,14 +3,25 @@
 # - dependency-audit.yml: YAML 構文・cron・ref: develop・最小権限・workflow_dispatch・simulate 分岐
 # - 監査コマンドの CI 同一性: ci.yml とのペア検証（ci.yml 側だけ変更されても fail し乖離を検知）
 # - dependency-audit-issue.sh: 重複防止分岐を gh スタブ（PATH 差し替え）で検証
-# false-green 注入検証（TC-02）用に、検証対象を I109_TEST_WF / I109_TEST_SCRIPT で
+# false-green 注入検証（TC-02）用に、検証対象を I109_TEST_WF / I109_TEST_CI_WF / I109_TEST_SCRIPT で
 # 一時コピーへ差し替え可能（既定は実ファイル。実ファイルは改変しない）。
 set -u
 
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 WF="${I109_TEST_WF:-$REPO_ROOT/.github/workflows/dependency-audit.yml}"
 SCRIPT="${I109_TEST_SCRIPT:-$REPO_ROOT/scripts/claude/dependency-audit-issue.sh}"
-CI_WF="$REPO_ROOT/.github/workflows/ci.yml"
+CI_WF="${I109_TEST_CI_WF:-$REPO_ROOT/.github/workflows/ci.yml}"
+
+# job_block <ファイル> <ジョブ名>: ワークフローの 1 つのジョブの step の run を 1 行ずつ出す
+# （ci.yml には api-types にも npm audit があるので、画面のジョブの中だけを見るため。読み方は test_i204 と同じ yaml）
+job_block() {
+  python3 -I - "$1" "$2" <<'PY'
+import sys, yaml
+job = (yaml.safe_load(open(sys.argv[1], encoding="utf-8")).get("jobs") or {}).get(sys.argv[2]) or {}
+for step in job.get("steps") or []:
+    print(step.get("run") or "")
+PY
+}
 
 FAIL=0
 ok() { echo "OK: $1"; }
@@ -46,10 +57,19 @@ if grep -qF "pip-audit -r requirements.txt" "$WF" 2>/dev/null && grep -qF "pip-a
 else
   ng "backend 監査コマンドの CI 同一性（ペア検証）"
 fi
-if grep -qF -- "--audit-level=critical --omit=dev" "$WF" 2>/dev/null && grep -qF -- "--audit-level=critical --omit=dev" "$CI_WF" 2>/dev/null; then
-  ok "frontend 監査コマンドの CI 同一性（ペア検証）"
+# I551: 画面は開発の道具も含めて high 以上を見る（--omit=dev・--audit-level=critical に戻さない）
+FRONT_AUDIT_WF="$(job_block "$WF" frontend-audit 2>/dev/null | grep -F 'npm audit')"
+FRONT_AUDIT_CI="$(job_block "$CI_WF" frontend-lint 2>/dev/null | grep -F 'npm audit')"
+if printf '%s\n' "$FRONT_AUDIT_WF" | grep -qF -- "npm audit --audit-level=high" \
+  && printf '%s\n' "$FRONT_AUDIT_CI" | grep -qF -- "npm audit --audit-level=high"; then
+  ok "frontend 監査コマンドの CI 同一性（ペア検証・high 以上）"
 else
-  ng "frontend 監査コマンドの CI 同一性（ペア検証）"
+  ng "frontend 監査コマンドの CI 同一性（ペア検証・high 以上）"
+fi
+if printf '%s\n%s\n' "$FRONT_AUDIT_WF" "$FRONT_AUDIT_CI" | grep -qE -- "--audit-level=critical|--omit=dev"; then
+  ng "frontend 監査に --audit-level=critical・--omit=dev が残っていない"
+else
+  ok "frontend 監査に --audit-level=critical・--omit=dev が残っていない"
 fi
 
 check "起票スクリプト bash 構文" bash -n "$SCRIPT"

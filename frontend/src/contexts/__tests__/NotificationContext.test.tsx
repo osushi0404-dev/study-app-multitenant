@@ -1,6 +1,7 @@
 /**
  * リマインダーが設定の裏側の項目名を読む（I487・TC-18）
  */
+import type { Mock, Mocked } from 'vitest';
 import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -9,32 +10,30 @@ import notificationService from '../../services/notification.service';
 import dashboardService from '../../services/dashboard.service';
 import { UserSettings } from '../../types/api';
 
-jest.mock('../../services/notification.service', () => ({
-  __esModule: true,
+vi.mock('../../services/notification.service', () => ({
   default: {
-    getPermissionStatus: jest.fn(),
-    isEnabled: jest.fn(),
-    getActiveRemindersCount: jest.fn(),
-    scheduleStudyReminder: jest.fn(),
-    cancelStudyReminder: jest.fn(),
-    cancelAllReminders: jest.fn(),
-    requestPermission: jest.fn(),
-    testNotification: jest.fn(),
-    showAchievementNotification: jest.fn(),
-    showStreakNotification: jest.fn(),
+    getPermissionStatus: vi.fn(),
+    isEnabled: vi.fn(),
+    getActiveRemindersCount: vi.fn(),
+    scheduleStudyReminder: vi.fn(),
+    cancelStudyReminder: vi.fn(),
+    cancelAllReminders: vi.fn(),
+    requestPermission: vi.fn(),
+    testNotification: vi.fn(),
+    showAchievementNotification: vi.fn(),
+    showStreakNotification: vi.fn(),
   },
 }));
 
-jest.mock('../../services/dashboard.service', () => ({
-  __esModule: true,
-  default: { getUserSettings: jest.fn() },
+vi.mock('../../services/dashboard.service', () => ({
+  default: { getUserSettings: vi.fn() },
 }));
 
-jest.mock('react-hot-toast', () => ({
-  toast: { error: jest.fn(), success: jest.fn() },
+vi.mock('react-hot-toast', () => ({
+  toast: { error: vi.fn(), success: vi.fn() },
 }));
 
-const service = notificationService as jest.Mocked<typeof notificationService>;
+const service = notificationService as Mocked<typeof notificationService>;
 
 const settings = (patch: Partial<UserSettings> = {}): UserSettings => ({
   daily_study_goal_minutes: 40,
@@ -63,17 +62,18 @@ const renderWith = async (value: UserSettings) => {
 
 describe('NotificationContext', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     service.getPermissionStatus.mockReturnValue('granted');
     service.isEnabled.mockReturnValue(true);
     service.getActiveRemindersCount.mockReturnValue(0);
     service.scheduleStudyReminder.mockReturnValue('reminder-1');
-    (dashboardService.getUserSettings as jest.Mock).mockRejectedValue(new Error('not loaded'));
+    (dashboardService.getUserSettings as Mock).mockRejectedValue(new Error('not loaded'));
   });
 
   it('TC-18a: reminder_time と daily_study_goal_minutes でリマインダーを組む', async () => {
+    const user = userEvent.setup();
     await renderWith(settings());
-    await userEvent.click(screen.getByRole('button', { name: '組む' }));
+    await user.click(screen.getByRole('button', { name: '組む' }));
 
     expect(service.scheduleStudyReminder).toHaveBeenCalledTimes(1);
     expect(service.scheduleStudyReminder).toHaveBeenCalledWith(
@@ -83,8 +83,9 @@ describe('NotificationContext', () => {
   });
 
   it('TC-18b: study_reminders_enabled が false なら組まない', async () => {
+    const user = userEvent.setup();
     await renderWith(settings({ study_reminders_enabled: false }));
-    await userEvent.click(screen.getByRole('button', { name: '組む' }));
+    await user.click(screen.getByRole('button', { name: '組む' }));
 
     expect(service.scheduleStudyReminder).not.toHaveBeenCalled();
   });

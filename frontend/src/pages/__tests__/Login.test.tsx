@@ -2,6 +2,7 @@
  * ログイン画面の「パスキーでログイン」（I619・TC-20）
  * 失敗の知らせの文は AuthContext のテスト（contexts/__tests__/AuthContext.passkey.test.tsx）で確かめる
  */
+import type { Mock } from 'vitest';
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -10,18 +11,18 @@ import { toast } from 'react-hot-toast';
 import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import Login from '../Login';
 
-const mockLoginWithPasskey = jest.fn();
-const mockLogin = jest.fn();
+const mockLoginWithPasskey = vi.fn();
+const mockLogin = vi.fn();
 
-jest.mock('react-hot-toast', () => ({ toast: { error: jest.fn(), success: jest.fn() } }));
+vi.mock('react-hot-toast', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
-jest.mock('@simplewebauthn/browser', () => ({ browserSupportsWebAuthn: jest.fn() }));
+vi.mock('@simplewebauthn/browser', () => ({ browserSupportsWebAuthn: vi.fn() }));
 
-jest.mock('../../contexts/AuthContext', () => ({
+vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ login: mockLogin, loginWithPasskey: mockLoginWithPasskey }),
 }));
 
-const mockSupported = browserSupportsWebAuthn as jest.Mock;
+const mockSupported = browserSupportsWebAuthn as Mock;
 
 const mount = () =>
   render(
@@ -35,7 +36,7 @@ const mount = () =>
 
 describe('Login のパスキー', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockSupported.mockReturnValue(true);
   });
 
@@ -44,25 +45,25 @@ describe('Login のパスキー', () => {
     const button = screen.getByRole('button', { name: 'パスキーでログイン' });
     const idField = screen.getByLabelText('ユーザーIDまたはメールアドレス');
     const divider = screen.getByText('または');
-    // eslint-disable-next-line no-bitwise
     expect(button.compareDocumentPosition(divider) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // eslint-disable-next-line no-bitwise
     expect(divider.compareDocumentPosition(idField) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('TC-20b: 成功すると /dashboard へ移る', async () => {
+    const user = userEvent.setup();
     mockLoginWithPasskey.mockResolvedValue(undefined);
     mount();
-    userEvent.click(screen.getByRole('button', { name: 'パスキーでログイン' }));
+    await user.click(screen.getByRole('button', { name: 'パスキーでログイン' }));
     expect(await screen.findByText('ダッシュボードの画面')).toBeInTheDocument();
   });
 
   it('TC-20c・d・f: 押している間は押せず、失敗しても画面は移らず入力欄の値は消えない', async () => {
+    const user = userEvent.setup();
     let fail: (error: Error) => void = () => undefined;
     mockLoginWithPasskey.mockReturnValue(new Promise((_, reject) => { fail = reject; }));
     mount();
-    userEvent.type(screen.getByLabelText('ユーザーIDまたはメールアドレス'), 'alice');
-    userEvent.click(screen.getByRole('button', { name: 'パスキーでログイン' }));
+    await user.type(screen.getByLabelText('ユーザーIDまたはメールアドレス'), 'alice');
+    await user.click(screen.getByRole('button', { name: 'パスキーでログイン' }));
     await waitFor(() => expect(screen.getByTestId('passkey-login-button')).toBeDisabled());
 
     fail(new Error('NotAllowedError'));
@@ -96,15 +97,16 @@ const mountAt = (entry: string | { pathname: string; search?: string; state?: un
     </MemoryRouter>
   );
 
-const submitLogin = () => {
-  userEvent.type(screen.getByLabelText('ユーザーIDまたはメールアドレス'), 'alice');
-  userEvent.type(screen.getByTestId('password-input'), 'secret-password');
-  userEvent.click(screen.getByTestId('login-button'));
+const submitLogin = async () => {
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText('ユーザーIDまたはメールアドレス'), 'alice');
+  await user.type(screen.getByTestId('password-input'), 'secret-password');
+  await user.click(screen.getByTestId('login-button'));
 };
 
 describe('Login の期限切れの知らせと戻り先（I502）', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockSupported.mockReturnValue(true);
     mockLogin.mockResolvedValue(undefined);
   });
@@ -115,7 +117,7 @@ describe('Login の期限切れの知らせと戻り先（I502）', () => {
       id: 'session-expired',
       duration: 5000,
     });
-    submitLogin();
+    await submitLogin();
     expect(await screen.findByText('いまの画面: /quiz?subject=1')).toBeInTheDocument();
   });
 
@@ -125,13 +127,13 @@ describe('Login の期限切れの知らせと戻り先（I502）', () => {
     ['javascript%3Aalert(1)'],
   ])('I502 TC-11: よそのサイトの戻り先 %s ではダッシュボードへ移る', async (next) => {
     mountAt(`/login?reason=session_expired&next=${next}`);
-    submitLogin();
+    await submitLogin();
     expect(await screen.findByText('ダッシュボードの画面')).toBeInTheDocument();
   });
 
   it('I502 TC-12: ログイン前に開いた画面（state.from）のパスとクエリへ戻り、期限切れは知らせない', async () => {
     mountAt({ pathname: '/login', state: { from: { pathname: '/quiz', search: '?subject=2' } } });
-    submitLogin();
+    await submitLogin();
     expect(await screen.findByText('いまの画面: /quiz?subject=2')).toBeInTheDocument();
     expect(toast.error).not.toHaveBeenCalled();
   });

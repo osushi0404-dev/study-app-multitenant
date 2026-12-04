@@ -2,26 +2,27 @@
  * 今日の復習のカード（I452・TC-16）
  * 件数・0 問の文言・読み込み中・読み込みの失敗と再読み込み・遷移先・科目の切り替え
  */
+import type { Mock } from 'vitest';
 import React from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import TodayReviewCard from '../TodayReviewCard';
 import apiClient from '../../services/api';
 
-jest.mock('../../services/api');
+vi.mock('../../services/api');
 
-const mockNavigate = jest.fn();
-jest.mock('react-router-dom', () => ({
-  ...jest.requireActual('react-router-dom'),
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', async () => ({
+  ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),
   useNavigate: () => mockNavigate,
 }));
 
 const URL = '/api/study/spaced-repetition/review_summary/';
-const mockGet = apiClient.get as jest.Mock;
+const mockGet = apiClient.get as Mock;
 
 describe('TodayReviewCard', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('読み込み中の表示を出す', () => {
@@ -31,22 +32,24 @@ describe('TodayReviewCard', () => {
   });
 
   it('件数と「復習を始める」を出し、「すべて」なら科目なしで復習を始める', async () => {
+    const user = userEvent.setup();
     mockGet.mockResolvedValue({ data: { due_count: 3, next_review_date: null } });
     render(<TodayReviewCard subjectId="all" />);
 
     expect(await screen.findByRole('heading', { name: '今日の復習 3問' })).toBeInTheDocument();
     expect(mockGet).toHaveBeenCalledWith(URL, { params: {} });
-    await userEvent.click(screen.getByRole('button', { name: '復習を始める' }));
+    await user.click(screen.getByRole('button', { name: '復習を始める' }));
     expect(mockNavigate).toHaveBeenCalledWith('/quiz?mode=review');
   });
 
   it('科目を選んでいれば、その科目で数えて、その科目で復習を始める', async () => {
+    const user = userEvent.setup();
     mockGet.mockResolvedValue({ data: { due_count: 1, next_review_date: null } });
     render(<TodayReviewCard subjectId="5" />);
 
     await screen.findByRole('heading', { name: '今日の復習 1問' });
     expect(mockGet).toHaveBeenCalledWith(URL, { params: { subject_id: '5' } });
-    await userEvent.click(screen.getByRole('button', { name: '復習を始める' }));
+    await user.click(screen.getByRole('button', { name: '復習を始める' }));
     expect(mockNavigate).toHaveBeenCalledWith('/quiz?mode=review&subject=5');
   });
 
@@ -66,12 +69,13 @@ describe('TodayReviewCard', () => {
   });
 
   it('読み込みに失敗したら文言と「再読み込み」を出し、押すと読み直す', async () => {
+    const user = userEvent.setup();
     mockGet.mockRejectedValueOnce(new Error('network'));
     mockGet.mockResolvedValueOnce({ data: { due_count: 2, next_review_date: null } });
     render(<TodayReviewCard subjectId="all" />);
 
     expect(await screen.findByText('今日の復習を読み込めませんでした')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: '再読み込み' }));
+    await user.click(screen.getByRole('button', { name: '再読み込み' }));
     expect(await screen.findByRole('heading', { name: '今日の復習 2問' })).toBeInTheDocument();
     expect(mockGet).toHaveBeenCalledTimes(2);
   });

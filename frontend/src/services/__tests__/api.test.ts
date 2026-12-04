@@ -11,9 +11,9 @@ import { toast } from 'react-hot-toast';
 
 import { ApiClient } from '../api';
 
-// jest.mock は babel-jest により import より先に巻き上げられる
-jest.mock('react-hot-toast', () => ({
-  toast: { error: jest.fn() },
+// vi.mock は Vitest が import より先に巻き上げる
+vi.mock('react-hot-toast', () => ({
+  toast: { error: vi.fn() },
 }));
 
 describe('api client handleApiError (I132)', () => {
@@ -24,7 +24,7 @@ describe('api client handleApiError (I132)', () => {
     const instance = axios.create();
     mock = new MockAdapter(instance);
     client = new ApiClient(instance);
-    jest.mocked(toast.error).mockClear();
+    vi.mocked(toast.error).mockClear();
   });
 
   afterEach(() => {

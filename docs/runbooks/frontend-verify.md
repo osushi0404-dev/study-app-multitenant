@@ -26,7 +26,7 @@ I187 で決めた、フロントの変更を Claude が人に頼まずに画面�
 - URL のポートは `docker compose port frontend 3000` の出力を使い、`http://localhost:<ポート>` を開く（`localhost:3000` 固定にしない。`.env` を読まずに済む）
 
 ## 4. 確かめる前に
-- `docker compose exec frontend npm run typecheck` を通す（型エラーがあると開発サーバーのエラー表示〔オーバーレイ〕が画面を覆い、クリックを遮る）
+- `docker compose exec frontend npm run typecheck` を通す（Vite の開発サーバーは型を見ないので、型の誤りを画面の確かめの前に見つけるため）
 
 ## 5. ログイン
 | アカウント | 組織 | 役割 | 使いどころ |
@@ -77,7 +77,7 @@ I187 で決めた、フロントの変更を Claude が人に頼まずに画面�
 | 続けて流すとログインのレート制限（403）に当たり global-setup が落ちる | E2E を続けて流すときは、実行コマンド自体に前置する: `RATELIMIT_ENABLE=false docker compose --profile e2e run --rm e2e`（1 ファイル指定も同じ前置き。CI と同じ方法・本番の設定は変えない）。先に `RATELIMIT_ENABLE=false docker compose up -d backend` しておく方法は効かない（e2e の実行が依存先の backend を、前置きの無い今の環境で作り直して制限ありに戻すため。I187 の実装時に確認）。終わったら `docker compose up -d backend` で元に戻す。レート制限そのものを確かめる画面確認は、元に戻してから行う |
 | e2e コンテナ（`http://frontend:3000`）では安全なコンテキストにならない（`crypto.randomUUID` などが使えない） | `e2e/playwright.config.ts` で、起動オプション `--unsafely-treat-insecure-origin-as-secure` で baseURL の origin を安全なコンテキストとして扱い、通常版の chromium（`channel: 'chromium'`・新しい画面なしモード）を使う。この起動オプションは Playwright 既定の画面なし専用版（headless shell）では効かない（I187 の実装時に確認）。CI も同じ設定で動く。Playwright MCP は `localhost` で開くのでもともと問題ない |
 | パスキーの E2E（`tests/passkey.spec.ts`・I619）が e2e コンテナで「パスキーでログインできませんでした」になる | パスキーは画面の origin（`http://frontend:3000`）と RP ID（`frontend`）が backend の設定と一致しないと通らない。backend の既定は `http://localhost:<画面のポート>` なので、e2e コンテナで流すときは上書きのファイル（中身は `WEBAUTHN_RP_ID=frontend`・`WEBAUTHN_ALLOWED_ORIGINS=http://frontend:3000`・`RATELIMIT_ENABLE=false` の 3 行。置き場所はスクラッチパッド）を `docker compose --env-file .env --env-file <そのファイル> --profile e2e run --rm e2e npx playwright test tests/passkey.spec.ts --retries=0` で重ねる（前置きの環境変数の形はサンドボックスの外に出られず `.env` を読めない）。終わったら `docker compose up -d --wait backend` で元に戻す。依存を足した直後は `docker compose --profile e2e build e2e-init` も要る（e2e-init は backend と別のイメージ）。CI は `localhost:3000` で流すので上書きは要らない |
-| 型エラーのオーバーレイが画面を覆い、クリックを遮る | 画面確認・E2E の前に `docker compose exec frontend npm run typecheck` を通す。オーバーレイが出たら、その画面キャプチャを撮って原因（型エラー・実行時エラー）を直す |
+| 実行時エラーのオーバーレイが画面を覆い、クリックを遮る | Vite の開発サーバーは型を見ないので、型の誤りは画面確認・E2E の前に `docker compose exec frontend npm run typecheck` で見つける。オーバーレイ（実行時の誤り・読み込みの誤り）が出たら、その画面キャプチャを撮って原因を直す |
 
 - E2E が失敗したときの記録: 手元は `e2e/test-results/` に画面キャプチャと trace（`npx playwright show-trace <trace.zip>` で見られる）。CI は画面キャプチャだけを Actions のアーティファクト `playwright-screenshots` に 14 日（CI では trace を作らない。trace にはログイン時に入力したパスワードが残り、公開リポジトリのアーティファクトは誰でも取れるため）
 

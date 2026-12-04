@@ -6,18 +6,18 @@ import ImageUploadArea from '../ImageUploadArea';
 import { EditableImage } from '../../services/types';
 
 // 画像の取得はしない（フックを差し替え、渡された API の URL を src に出す・I587）
-jest.mock('../../hooks/useMediaImage');
+vi.mock('../../hooks/useMediaImage');
 
 describe('ImageUploadArea の画像のプレビュー', () => {
-  const createObjectURL = jest.fn();
-  const revokeObjectURL = jest.fn();
+  const createObjectURL = vi.fn();
+  const revokeObjectURL = vi.fn();
 
   beforeAll(() => {
     Object.assign(URL, { createObjectURL, revokeObjectURL });
   });
 
   beforeEach(() => {
-    // CRA の resetMocks で各テストの前に返り値が消えるので、ここで入れ直す
+    // 各テストの前に返り値を決め直す（テストごとに同じ出発点にする）
     createObjectURL.mockReturnValue('blob:new');
   });
 
@@ -31,10 +31,10 @@ describe('ImageUploadArea の画像のプレビュー', () => {
       <ImageUploadArea
         label="問題用画像"
         items={items}
-        onImagesAdd={jest.fn()}
-        onRemove={jest.fn()}
-        onMoveUp={jest.fn()}
-        onMoveDown={jest.fn()}
+        onImagesAdd={vi.fn()}
+        onRemove={vi.fn()}
+        onMoveUp={vi.fn()}
+        onMoveDown={vi.fn()}
       />
     );
 

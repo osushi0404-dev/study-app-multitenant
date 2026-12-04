@@ -6,9 +6,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import MediaImage from '../MediaImage';
 import { getMediaBlob } from '../../services/mediaService';
 
-jest.mock('../../services/mediaService');
+vi.mock('../../services/mediaService');
 
-const mockedGetMediaBlob = jest.mocked(getMediaBlob);
+const mockedGetMediaBlob = vi.mocked(getMediaBlob);
 
 const renderImage = (height?: number) => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -20,15 +20,15 @@ const renderImage = (height?: number) => {
 };
 
 describe('MediaImage', () => {
-  const createObjectURL = jest.fn();
-  const revokeObjectURL = jest.fn();
+  const createObjectURL = vi.fn();
+  const revokeObjectURL = vi.fn();
 
   beforeAll(() => {
     Object.assign(URL, { createObjectURL, revokeObjectURL });
   });
 
   beforeEach(() => {
-    // CRA の resetMocks で各テストの前に返り値が消えるので、ここで入れ直す
+    // 各テストの前に返り値を決め直す（テストごとに同じ出発点にする）
     createObjectURL.mockReturnValue('blob:a');
   });
 

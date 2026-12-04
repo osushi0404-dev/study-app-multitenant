@@ -2,6 +2,7 @@
  * メンバー管理（I620・TC-20〜TC-23）
  * 一覧の 4 つの状態・自分の行・キャッシュのキー・発行と取り消し・リンクの表示・追加・パスキーの削除
  */
+import type { Mock, Mocked } from 'vitest';
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -13,13 +14,12 @@ import { credentialApi, memberService } from '../../services/member.service';
 import passkeyService from '../../services/passkey.service';
 import { Member } from '../../types/api';
 
-jest.mock('react-hot-toast', () => ({
-  __esModule: true,
-  default: { error: jest.fn(), success: jest.fn() },
+vi.mock('react-hot-toast', () => ({
+  default: { error: vi.fn(), success: vi.fn() },
 }));
 
 // QR の描き方はライブラリの責任。ここでは QR に入る値だけを確かめる
-jest.mock('qrcode.react', () => ({
+vi.mock('qrcode.react', () => ({
   QRCodeSVG: ({ value, ...rest }: { value: string; 'aria-label'?: string }) => (
     <svg data-testid="qr" data-value={value} aria-label={rest['aria-label']} />
   ),
@@ -28,32 +28,31 @@ jest.mock('qrcode.react', () => ({
 let mockUser: { id: string; role: string; can_manage_members: boolean } = {
   id: 'viewer-1', role: 'admin', can_manage_members: true,
 };
-jest.mock('../../contexts/AuthContext', () => ({
+vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: mockUser }),
 }));
 
 const mockApi = {
-  passkeys: jest.fn(),
-  deletePasskey: jest.fn(),
-  issueLink: jest.fn(),
-  revokeLink: jest.fn(),
+  passkeys: vi.fn(),
+  deletePasskey: vi.fn(),
+  issueLink: vi.fn(),
+  revokeLink: vi.fn(),
 };
-jest.mock('../../services/member.service', () => ({
+vi.mock('../../services/member.service', () => ({
   MEMBERS_BASE: '/api/members/',
   ADMIN_USERS_BASE: '/api/admin/users/',
-  memberService: { list: jest.fn(), create: jest.fn() },
-  credentialApi: jest.fn(() => mockApi),
+  memberService: { list: vi.fn(), create: vi.fn() },
+  credentialApi: vi.fn(() => mockApi),
 }));
 
-jest.mock('../../services/passkey.service', () => ({
-  __esModule: true,
-  default: { list: jest.fn(), reauthWithPassword: jest.fn(), reauthOptions: jest.fn(), reauthWithPasskey: jest.fn() },
-  createPasskeyCredential: jest.fn(),
-  getPasskeyAssertion: jest.fn(),
+vi.mock('../../services/passkey.service', () => ({
+  default: { list: vi.fn(), reauthWithPassword: vi.fn(), reauthOptions: vi.fn(), reauthWithPasskey: vi.fn() },
+  createPasskeyCredential: vi.fn(),
+  getPasskeyAssertion: vi.fn(),
 }));
 
-const members = memberService as jest.Mocked<typeof memberService>;
-const passkeys = passkeyService as jest.Mocked<typeof passkeyService>;
+const members = memberService as Mocked<typeof memberService>;
+const passkeys = passkeyService as Mocked<typeof passkeyService>;
 
 const SELF: Member = {
   id: 'viewer-1', user_id: 'admin_self', role: 'admin', is_active: true, last_login: null,
@@ -84,9 +83,10 @@ const mountPage = () => {
 };
 
 const confirmWithPassword = async () => {
+  const user = userEvent.setup();
   const dialog = await screen.findByRole('dialog', { name: '本人の確認' });
-  userEvent.type(within(dialog).getByLabelText('パスワード'), 'secret');
-  userEvent.click(within(dialog).getByRole('button', { name: '確かめる' }));
+  await user.type(within(dialog).getByLabelText('パスワード'), 'secret');
+  await user.click(within(dialog).getByRole('button', { name: '確かめる' }));
 };
 
 const rowOf = (userId: string) =>
@@ -94,10 +94,10 @@ const rowOf = (userId: string) =>
 
 describe('MemberManagement', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     mockUser = { id: 'viewer-1', role: 'admin', can_manage_members: true };
-    // CRA の resetMocks が差し替えの中身を毎回空にするので、ここで設定し直す
-    (credentialApi as jest.Mock).mockReturnValue(mockApi);
+    // 各テストの前に差し替えの中身を決め直す（テストごとに同じ出発点にする）
+    (credentialApi as Mock).mockReturnValue(mockApi);
     members.list.mockResolvedValue(page([SELF, HANAKO, TARO]));
     passkeys.list.mockResolvedValue([]);
     passkeys.reauthWithPassword.mockResolvedValue(TOKEN);
@@ -107,8 +107,11 @@ describe('MemberManagement', () => {
       { id: 'pk-1', name: '会社の PC', created_at: '2026-11-20T00:00:00Z', last_used_at: null },
     ]));
     mockApi.deletePasskey.mockResolvedValue(undefined);
-    Object.assign(navigator, { clipboard: { writeText: jest.fn().mockResolvedValue(undefined) } });
   });
+
+  // user-event 14 の userEvent.setup() は navigator.clipboard を自分の代わりの物に替える（読み取り専用）。
+  // そのため setup() の後に、その代わりの物の writeText を差し替える
+  const stubClipboardWrite = () => vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
 
   // ------------------------------------------------------------- TC-20 ----
   it('TC-20: 行の中身・自分の行・キャッシュのキーに見ている人が入る', async () => {
@@ -136,10 +139,11 @@ describe('MemberManagement', () => {
   });
 
   it('TC-20: 失敗は再読み込みの操作を出す', async () => {
+    const user = userEvent.setup();
     members.list.mockRejectedValueOnce(axiosError(500)).mockResolvedValue(page([TARO]));
     mountPage();
     expect(await screen.findByText('メンバーを読み込めませんでした')).toBeInTheDocument();
-    userEvent.click(screen.getByRole('button', { name: '再読み込み' }));
+    await user.click(screen.getByRole('button', { name: '再読み込み' }));
     expect(await screen.findByText('taro')).toBeInTheDocument();
   });
 
@@ -158,19 +162,21 @@ describe('MemberManagement', () => {
 
   // ------------------------------------------------------------- TC-21 ----
   it('TC-21: 確認 → 本人確認 → リンクの表示（QR の値・期限・警告）→ コピー → 閉じると消える', async () => {
+    const user = userEvent.setup();
+    stubClipboardWrite();
     mountPage();
     const taro = await rowOf('taro');
-    userEvent.click(within(taro).getByRole('button', { name: '登録用リンク' }));
+    await user.click(within(taro).getByRole('button', { name: '登録用リンク' }));
     const confirm = await screen.findByRole('dialog', { name: '登録用リンクの発行' });
     expect(within(confirm).getByText('『taro』の登録用リンクを発行しますか？')).toBeInTheDocument();
     expect(within(confirm).getByText('今のパスキーはすべて使えなくなり、ログイン中の端末もログアウトされます。'))
       .toBeInTheDocument();
-    userEvent.click(within(confirm).getByRole('button', { name: 'キャンセル' }));
+    await user.click(within(confirm).getByRole('button', { name: 'キャンセル' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '登録用リンクの発行' })).not.toBeInTheDocument());
     expect(mockApi.issueLink).not.toHaveBeenCalled();
 
-    userEvent.click(within(taro).getByRole('button', { name: '登録用リンク' }));
-    userEvent.click(within(await screen.findByRole('dialog', { name: '登録用リンクの発行' }))
+    await user.click(within(taro).getByRole('button', { name: '登録用リンク' }));
+    await user.click(within(await screen.findByRole('dialog', { name: '登録用リンクの発行' }))
       .getByRole('button', { name: '発行する' }));
     await confirmWithPassword();
 
@@ -183,44 +189,47 @@ describe('MemberManagement', () => {
     expect(within(dialog).getByText('この画面を閉じると、リンクは二度と表示できません')).toBeInTheDocument();
     expect(toast.success).toHaveBeenCalledWith('登録用リンクを発行しました');
 
-    userEvent.click(within(dialog).getByRole('button', { name: 'コピー' }));
+    await user.click(within(dialog).getByRole('button', { name: 'コピー' }));
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalledWith(LINK.url));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('リンクをコピーしました'));
 
-    userEvent.click(within(dialog).getByRole('button', { name: '閉じる' }));
+    await user.click(within(dialog).getByRole('button', { name: '閉じる' }));
     await waitFor(() => expect(screen.queryByDisplayValue(LINK.url)).not.toBeInTheDocument());
   });
 
   it('TC-21: コピーに失敗したら選んでコピーするよう案内する', async () => {
-    (navigator.clipboard.writeText as jest.Mock).mockRejectedValue(new Error('denied'));
+    const user = userEvent.setup();
+    stubClipboardWrite().mockRejectedValue(new Error('denied'));
     mountPage();
-    userEvent.click(within(await rowOf('taro')).getByRole('button', { name: '登録用リンク' }));
-    userEvent.click(within(await screen.findByRole('dialog', { name: '登録用リンクの発行' }))
+    await user.click(within(await rowOf('taro')).getByRole('button', { name: '登録用リンク' }));
+    await user.click(within(await screen.findByRole('dialog', { name: '登録用リンクの発行' }))
       .getByRole('button', { name: '発行する' }));
     await confirmWithPassword();
     const dialog = await screen.findByRole('dialog', { name: '『taro』の登録用リンク' });
-    userEvent.click(within(dialog).getByRole('button', { name: 'コピー' }));
+    await user.click(within(dialog).getByRole('button', { name: 'コピー' }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('コピーできませんでした。リンクを選んでコピーしてください'));
   });
 
   it('TC-21: リンクの取り消し', async () => {
+    const user = userEvent.setup();
     mountPage();
-    userEvent.click(within(await rowOf('hanako')).getByRole('button', { name: 'リンクを取り消す' }));
+    await user.click(within(await rowOf('hanako')).getByRole('button', { name: 'リンクを取り消す' }));
     const confirm = await screen.findByRole('dialog', { name: '登録用リンクの取り消し' });
     expect(within(confirm).getByText('『hanako』の登録用リンクを取り消しますか？')).toBeInTheDocument();
-    userEvent.click(within(confirm).getByRole('button', { name: '取り消す' }));
+    await user.click(within(confirm).getByRole('button', { name: '取り消す' }));
     await confirmWithPassword();
     await waitFor(() => expect(mockApi.revokeLink).toHaveBeenCalledWith('reauth-1', 'm-2'));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('登録用リンクを取り消しました'));
   });
 
   it('TC-21: 発行の 400 はサーバーの文を出す', async () => {
+    const user = userEvent.setup();
     mockApi.issueLink.mockRejectedValue(axiosError(400, {
       error: { main_message: '入力内容にエラーがあります', sub_message: '無効の利用者には発行できません', details: {} },
     }));
     mountPage();
-    userEvent.click(within(await rowOf('taro')).getByRole('button', { name: '登録用リンク' }));
-    userEvent.click(within(await screen.findByRole('dialog', { name: '登録用リンクの発行' }))
+    await user.click(within(await rowOf('taro')).getByRole('button', { name: '登録用リンク' }));
+    await user.click(within(await screen.findByRole('dialog', { name: '登録用リンクの発行' }))
       .getByRole('button', { name: '発行する' }));
     await confirmWithPassword();
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('無効の利用者には発行できません'));
@@ -228,43 +237,46 @@ describe('MemberManagement', () => {
 
   // ------------------------------------------------------------- TC-22 ----
   it('TC-22: 追加の欄の検証', async () => {
+    const user = userEvent.setup();
     mountPage();
-    userEvent.click(await screen.findByRole('button', { name: 'メンバーを追加' }));
+    await user.click(await screen.findByRole('button', { name: 'メンバーを追加' }));
     const dialog = await screen.findByRole('dialog', { name: 'メンバーを追加' });
     const input = within(dialog).getByLabelText('ユーザーID');
-    userEvent.click(input);
-    userEvent.tab();
+    await user.click(input);
+    await user.tab();
     expect(await within(dialog).findByText('ユーザーIDを入力してください')).toBeInTheDocument();
-    userEvent.type(input, 'ab');
+    await user.type(input, 'ab');
     expect(await within(dialog).findByText('3文字以上で入力してください')).toBeInTheDocument();
-    userEvent.clear(input);
-    userEvent.type(input, 'bad-id');
+    await user.clear(input);
+    await user.type(input, 'bad-id');
     expect(await within(dialog).findByText('半角英数字とアンダースコアのみ使用できます')).toBeInTheDocument();
     expect(members.create).not.toHaveBeenCalled();
   });
 
   it('TC-22: サーバーの誤りは欄の下に出る', async () => {
+    const user = userEvent.setup();
     members.create.mockRejectedValue(axiosError(400, {
       error: { main_message: '入力内容にエラーがあります', sub_message: 'このユーザーIDは既に使用されています', details: {} },
     }));
     mountPage();
-    userEvent.click(await screen.findByRole('button', { name: 'メンバーを追加' }));
+    await user.click(await screen.findByRole('button', { name: 'メンバーを追加' }));
     const dialog = await screen.findByRole('dialog', { name: 'メンバーを追加' });
-    userEvent.type(within(dialog).getByLabelText('ユーザーID'), 'taro');
-    userEvent.click(within(dialog).getByRole('button', { name: '追加してリンクを発行' }));
+    await user.type(within(dialog).getByLabelText('ユーザーID'), 'taro');
+    await user.click(within(dialog).getByRole('button', { name: '追加してリンクを発行' }));
     expect(await within(dialog).findByText('このユーザーIDは既に使用されています')).toBeInTheDocument();
   });
 
   it('TC-22: 追加 → 本人確認 → 発行 → リンクの表示（追加した人が今のページに無くても・F1）', async () => {
+    const user = userEvent.setup();
     const NEW: Member = { ...TARO, id: 'm-9', user_id: 'zzz_member', passkey_count: 0 };
     members.create.mockResolvedValue(NEW);
     // 追加した人は別のページに載る（今のページの一覧には出てこない）
     members.list.mockResolvedValue(page([SELF, TARO]));
     mountPage();
-    userEvent.click(await screen.findByRole('button', { name: 'メンバーを追加' }));
+    await user.click(await screen.findByRole('button', { name: 'メンバーを追加' }));
     const dialog = await screen.findByRole('dialog', { name: 'メンバーを追加' });
-    userEvent.type(within(dialog).getByLabelText('ユーザーID'), 'zzz_member');
-    userEvent.click(within(dialog).getByRole('button', { name: '追加してリンクを発行' }));
+    await user.type(within(dialog).getByLabelText('ユーザーID'), 'zzz_member');
+    await user.click(within(dialog).getByRole('button', { name: '追加してリンクを発行' }));
     await waitFor(() => expect(members.create).toHaveBeenCalledWith('zzz_member'));
     await confirmWithPassword();
     expect(await screen.findByRole('dialog', { name: '『zzz_member』の登録用リンク' })).toBeInTheDocument();
@@ -274,9 +286,10 @@ describe('MemberManagement', () => {
 
   // ------------------------------------------------------- I636 TC-09（F8） ----
   it('I636 TC-09: 行の発行のダイアログは、閉じる間も中身を残し、閉じ終わったら値を捨てる', async () => {
+    const user = userEvent.setup();
     mountPage();
-    userEvent.click(within(await rowOf('taro')).getByRole('button', { name: '登録用リンク' }));
-    userEvent.click(within(await screen.findByRole('dialog', { name: '登録用リンクの発行' }))
+    await user.click(within(await rowOf('taro')).getByRole('button', { name: '登録用リンク' }));
+    await user.click(within(await screen.findByRole('dialog', { name: '登録用リンクの発行' }))
       .getByRole('button', { name: '発行する' }));
     await confirmWithPassword();
     const dialog = await screen.findByRole('dialog', { name: '『taro』の登録用リンク' });
@@ -290,16 +303,17 @@ describe('MemberManagement', () => {
   });
 
   it('I636 TC-09: 追加の流れの発行の間は、その人の［登録用リンク］と［メンバーを追加］を押せず、発行は 1 回', async () => {
+    const user = userEvent.setup();
     const NEW: Member = { ...TARO, id: 'm-9', user_id: 'zzz_member', passkey_count: 0 };
     members.create.mockResolvedValue(NEW);
     members.list.mockResolvedValueOnce(page([SELF, TARO])).mockResolvedValue(page([SELF, TARO, NEW]));
     let resolveIssue: (link: typeof LINK) => void = () => undefined;
     mockApi.issueLink.mockReturnValue(new Promise((resolve) => { resolveIssue = resolve; }));
     mountPage();
-    userEvent.click(await screen.findByRole('button', { name: 'メンバーを追加' }));
+    await user.click(await screen.findByRole('button', { name: 'メンバーを追加' }));
     const add = await screen.findByRole('dialog', { name: 'メンバーを追加' });
-    userEvent.type(within(add).getByLabelText('ユーザーID'), 'zzz_member');
-    userEvent.click(within(add).getByRole('button', { name: '追加してリンクを発行' }));
+    await user.type(within(add).getByLabelText('ユーザーID'), 'zzz_member');
+    await user.click(within(add).getByRole('button', { name: '追加してリンクを発行' }));
     await confirmWithPassword();
     await waitFor(() => expect(mockApi.issueLink).toHaveBeenCalledTimes(1));
     const row = await rowOf('zzz_member');
@@ -330,16 +344,17 @@ describe('MemberManagement', () => {
 
   // ------------------------------------------------------------- TC-23 ----
   it('TC-23: パスキーの一覧と削除（確認 → 本人確認）', async () => {
+    const user = userEvent.setup();
     mountPage();
-    userEvent.click(within(await rowOf('taro')).getByRole('button', { name: 'パスキー' }));
+    await user.click(within(await rowOf('taro')).getByRole('button', { name: 'パスキー' }));
     const dialog = await screen.findByRole('dialog', { name: '『taro』のパスキー' });
     expect(await within(dialog).findByText('会社の PC')).toBeInTheDocument();
     expect(within(dialog).getByText('最後に使った日 まだ使っていません')).toBeInTheDocument();
-    userEvent.click(within(dialog).getByRole('button', { name: '『会社の PC』を削除' }));
+    await user.click(within(dialog).getByRole('button', { name: '『会社の PC』を削除' }));
     const confirm = await screen.findByRole('dialog', { name: 'パスキーの削除' });
     expect(within(confirm).getByText('『会社の PC』を削除しますか？このパスキーではログインできなくなります'))
       .toBeInTheDocument();
-    userEvent.click(within(confirm).getByRole('button', { name: '削除' }));
+    await user.click(within(confirm).getByRole('button', { name: '削除' }));
     await confirmWithPassword();
     await waitFor(() => expect(mockApi.deletePasskey).toHaveBeenCalledWith('reauth-1', 'm-1', 'pk-1'));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('パスキーを削除しました'));
@@ -349,9 +364,10 @@ describe('MemberManagement', () => {
   });
 
   it('TC-23: パスキーの一覧が空', async () => {
+    const user = userEvent.setup();
     mockApi.passkeys.mockResolvedValue(page([]));
     mountPage();
-    userEvent.click(within(await rowOf('taro')).getByRole('button', { name: 'パスキー' }));
+    await user.click(within(await rowOf('taro')).getByRole('button', { name: 'パスキー' }));
     const dialog = await screen.findByRole('dialog', { name: '『taro』のパスキー' });
     expect(await within(dialog).findByText('パスキーはまだありません')).toBeInTheDocument();
   });

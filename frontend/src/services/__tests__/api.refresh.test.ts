@@ -5,13 +5,14 @@
  * インターセプタの流れを実際の経路で通して確かめる（window.location は書き換えない）。
  * TC 詳細: docs/tests/open/I502_auto_test.md
  */
+import type { Mock } from 'vitest';
 import axios from 'axios';
 import MockAdapter from 'axios-mock-adapter';
 
 import { ApiClient, TOKEN_REFRESH_URL } from '../api';
 
-jest.mock('react-hot-toast', () => ({
-  toast: { error: jest.fn() },
+vi.mock('react-hot-toast', () => ({
+  toast: { error: vi.fn() },
 }));
 
 const refreshCalls = (mock: MockAdapter) =>
@@ -21,13 +22,13 @@ const bodyOf = (request: { data?: unknown }) => JSON.parse(request.data as strin
 
 describe('api client の延長（I502）', () => {
   let mock: MockAdapter;
-  let redirect: jest.Mock;
+  let redirect: Mock;
   let client: ApiClient;
 
   beforeEach(() => {
     const instance = axios.create();
     mock = new MockAdapter(instance);
-    redirect = jest.fn();
+    redirect = vi.fn();
     client = new ApiClient(instance, redirect);
     localStorage.clear();
     localStorage.setItem('accessToken', 'old-access');
@@ -38,7 +39,7 @@ describe('api client の延長（I502）', () => {
 
   afterEach(() => {
     mock.restore();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     window.history.pushState({}, '', '/');
   });
 
@@ -100,7 +101,7 @@ describe('api client の延長（I502）', () => {
   it('I502 TC-04: 延長も 401 なら延長をやり直さず、トークンを消してログイン画面へ 1 回移る', async () => {
     mock.onGet('/api/subjects/').reply(401);
     mock.onPost('/api/auth/refresh/').reply(401);
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     await expect(client.get('/api/subjects/')).rejects.toMatchObject({ response: { status: 401 } });
 
@@ -132,7 +133,7 @@ describe('api client の延長（I502）', () => {
   it('I502 TC-06: 延長の失敗の記録にトークンを出さない', async () => {
     mock.onGet('/api/subjects/').reply(401);
     mock.onPost('/api/auth/refresh/').reply(401);
-    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     await expect(client.get('/api/subjects/')).rejects.toBeTruthy();
 
@@ -146,7 +147,7 @@ describe('api client の延長（I502）', () => {
     window.history.pushState({}, '', '/login');
     mock.onGet('/api/settings/').reply(401);
     mock.onPost('/api/auth/refresh/').reply(401);
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     await expect(client.get('/api/settings/')).rejects.toBeTruthy();
 
