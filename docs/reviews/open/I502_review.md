@@ -30,5 +30,7 @@
 - [plan-review] 誤って `git add docs/` で他イシューの未コミットのファイル 22 件をコミットに入れたので、push の前に `git rm --cached` と amend で外した（手元のファイルは残した） — 他の作業の未コミットのファイルをこのブランチに入れない
 - [design-security-review] 期限切れのアクセストークンでのログアウトの穴（S1）を計画に入れ、受け入れ条件を 1 つ足したので、計画レビューを通り直してからこの段階を締める — workflow.md「ゲート」（受け入れ条件を変えたら plan-review を通り直す）
 
+- [plan-review] TC-13 の直す前の失敗は、手元で E2E が流せないときは手動 No.0（同じ操作）を根拠にし、CI の E2E は直した後の通る記録（run の URL）をテスト結果に残す — 計画レビュー（2 回目）の Warning P4
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
