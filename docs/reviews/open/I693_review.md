@@ -26,5 +26,6 @@
 - [plan] `as Mock` → `vi.mocked` のそろえと `userEvent.setup()` の共通の補助は行わない — 規約に決まりが無く、動きの変わらない書き換えで差分が広がるだけ
 - [plan] 必須のチェックの食い違い（E2E・API Types が GitHub で必須になっていない）は、手順書を「登録すべきもの」の正として残し、close で管理者に登録を頼む — GitHub の保護の設定は管理者だけが変えられる
 - [plan-review] Warning 3 件（文言・debugLog の確かめ・App.test.tsx）を直し、再レビューしない — 方式・範囲・受け入れ条件を変えない対応だけ
+- [implement] `Suspense` に画面の鍵（ID を伏せた道筋）を付ける方式に計画を直した — React Router 7 の遷移でメニューの移動の間に印が出ず、AC 3 を満たさなかった。React の公式の書き方。計画レビューを通し直す
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
