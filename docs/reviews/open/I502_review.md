@@ -24,3 +24,5 @@
 - [plan] 戻り先は読み込み直しの道筋のクエリ `?reason=session_expired&next=` で渡す — 読み込み直しをまたぐのでルーターの状態は使えない。読み込み直しは前の利用者の取得の控えを捨てるために残す
 - [plan] 失敗の記録からトークン・パスワードを外す範囲を、本イシューで触るファイルの失敗の記録と `ErrorToast.showErrorToast` の `console.log` まで広げた — 調べたら axios のエラーを丸ごと出していて refresh トークン・パスワードが出ていた（規約 §11）
 - [plan] テストは Jest＋axios-mock-adapter — 規約 §16 で Vitest・MSW への移行は #551・#511 が受け持つ
+
+STAGE_DONE: plan NEXT: plan-review
