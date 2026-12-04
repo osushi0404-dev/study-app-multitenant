@@ -10,6 +10,7 @@
 - Backend/Frontend/DB/Config: Frontend だけ（計画書 3）
 
 ## テスト結果
+- develop（PR #690・Vite・Vitest）の取り込みの後: 手元の Vitest 全体 266 件・型チェック・ESLint が通る。CI（27e314a7）成功。手動 No.1〜No.5 を 741bb78c で確かめ直して OK
 - 自動（手元・implement）: 関係する Jest 7 ファイル 40 件が通る（`services/__tests__`・`utils/__tests__/redirect`・`pages/__tests__/Login`・`contexts/__tests__`）。全体は CI
 - Red（直す前のコード）: TC-08・TC-10・TC-12・TC-15 が落ち、`redirect.test.ts`・`api.refresh.test.ts` は直した後にしか無い名前を読むので読み込みで止まった。延長の振る舞いの失敗は下の FG と手動 No.0 で確かめた
 - 失敗の注入（FG・計画 §6）: 直したコードを 1 か所ずつ壊して、対応するテストが落ちることを確かめた（すべて元に戻した）
@@ -122,6 +123,8 @@
 - [review-gate] 延長の 1 周（`I502_adversarial_review_20261204_1934.md`）は HIGH。3 観点とも NEW_CRITICAL・NEW_HIGH 0・未検証 0 だが、延長の承認をこの記録に書いたままコミットせずに流したため、スクリプトが「実験の後に作業ツリーが変わった」（`DIRTY_ANY`）と見て HIGH にした（実害は Claude の手順の誤り）。延長を使い切ったので止めて聞く — review-gate「上限到達」・止める条件 3（受け入れは Claude だけで決めない）
 
 - [review-gate] ユーザーの「受け入れて進む」（2026-12-04）で受け入れの記録 `I502_adversarial_review_20261204_1938.md` を作った（ROUNDS: 0・VERDICT: OK）。最終判定 OK — review-gate 3-2 の選択肢 3
+
+- [test-gate] develop の取り込みで組み立ての仕組みが変わったので、手動 No.1〜No.5 をレビュー済みの 741bb78c で確かめ直した（No.0 は直す前の再現なので再実施しない） — 取り込みで画面の開発サーバーと環境変数の読み方が変わったため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review

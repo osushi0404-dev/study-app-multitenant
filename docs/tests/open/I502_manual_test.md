@@ -33,7 +33,12 @@
 | 2026-12-04 17:08 | 387b8220 | 両方のトークンを壊して `/settings?i502=2` → ログインし直す（No.2） | e2e_user_c | 期限切れの知らせ 1 つ・元の画面へ戻る | `/login?reason=session_expired&next=%2Fsettings%3Fi502%3D2`・知らせ 1 つ → ログインの後 `/settings?i502=2` | login-session-expired-c-2.png,settings-after-relogin-c-2.png |
 | 2026-12-04 17:09 | 387b8220 | ログアウトの API を 500 にしてログアウト（No.3） | e2e_user_c | 「ログアウトしました」・手元が消える・記録は status だけ | 知らせ 1 つ・`/login`・3 つとも null・`Logout API call failed: 500` | 理由: 通知と localStorage・コンソールを文字で確かめた |
 | 2026-12-04 17:09 | 387b8220 | No.1〜No.3 のコンソールの記録（No.5） | e2e_user_c | トークン・パスワードが記録に無い | トークン 4 つの値は 0 件・認証の通信の記録 16 行はすべて中身を隠した・記録ファイルに `password` の文字が 0 件 | 理由: 記録を文字で確かめた |
+| 2026-12-04 19:39 | 741bb78c（develop の Vite・Vitest の取り込みの後） | ログイン → `accessToken` を壊して `/statistics`（No.1） | e2e_user_c | 統計の画面のまま・延長 200・refresh が入れ替わる | `/statistics` のまま・`/api/auth/me/`・`/api/settings/` 401 → `POST /api/auth/refresh/` 200×1 → 200・refresh が入れ替わった | statistics-c-3.png |
+| 2026-12-04 19:39 | 741bb78c | 両方のトークンを壊して `/settings?i502=3` → ログインし直す（No.2） | e2e_user_c | 期限切れの知らせ 1 つ・元の画面へ戻る | `/login?reason=session_expired&next=%2Fsettings%3Fi502%3D3`・知らせ 1 つ・3 つとも null → ログインの後 `/settings?i502=3` | login-session-expired-c-3.png,settings-after-relogin-c-3.png |
+| 2026-12-04 19:40 | 741bb78c | ログアウトの API を 500 にしてログアウト（No.3） | e2e_user_c | 「ログアウトしました」・手元が消える・記録は status だけ | 「ログアウトしました」・`/login`・3 つとも null・`Logout API call failed: 500` | 理由: 通知と localStorage・コンソールを文字で確かめた |
+| 2026-12-04 19:40 | 741bb78c | `/login?reason=session_expired&next=%2F.%2F%2Fevil.example` でログイン（No.4） | e2e_user_c | `/dashboard`・よそへ移らない | `/dashboard` | 理由: URL を文字で確かめた |
+| 2026-12-04 19:40 | 741bb78c | No.1〜No.4 のコンソールの記録（No.5） | e2e_user_c | トークン・パスワードが記録に無い | 記録 203 行にトークンの形（`eyJ`）0 件・`password` 0 件・認証の通信の記録 26 行はすべて中身を隠した | 理由: 記録を文字で確かめた |
 
 eb8a3193 の直前の作業ツリーとは、/simplify の整理（定数 `REFRESH_TOKEN_REQUEST`・`LOGIN_PATH`・`getRefreshToken` の削除）とテストの ESLint の直しの前。どれも振る舞いを変えないので、test-gate で最新の版を確かめ直す。
 
-結論: OK（implement の画面の確認と、test-gate でレビュー済みの 387b8220 で確かめ直した結果）
+結論: OK（implement の画面の確認と、test-gate でレビュー済みの 387b8220 で確かめ直した結果。develop〔PR #690・Vite・Vitest〕の取り込みの後、741bb78c の Vite の開発サーバーで No.1〜No.5 を確かめ直した）
