@@ -15,8 +15,8 @@
 - Backend/Frontend/DB/Config: Backend は依存の版（redis 5.0.1 → 8.1.0。ほかは今の版のまま固定）とテスト 1 本。Frontend・DB はなし。Config は compose の healthcheck。Dockerfile・CI・Dependabot の設定は変えていない。取り込んだ後は `docker compose up -d --build` でイメージの作り直しが要る
 
 ## テスト結果
-- 自動: CI 緑（PR #697・`5b258837`）。TC-01（ワーカーの往復）は implement で Red→Green・失敗の注入で `1 failed` を確認。TC-03 の監査・TC-04 の作り直しの一致も OK（`docs/tests/open/I499_auto_test.md`）
-- 手動: No.1〜No.5 すべて OK（Claude・2026-12-05）。起動して healthy・Redis を止めると unhealthy・戻すと healthy・本番イメージは kombu 5.7.0／redis 8.1.0・固定の漏れ 0 とハッシュの無い行で pip が止まる・`/health/` 200（`docs/tests/open/I499_manual_test.md`）
+- 自動: CI 緑（PR #697・`5b258837`）。TC-01（ワーカーの往復）は implement で Red→Green・失敗の注入で `1 failed` を確認。TC-03 の監査・TC-04 の作り直しの一致も OK（`docs/tests/closed/I499_auto_test.md`）
+- 手動: No.1〜No.5 すべて OK（Claude・2026-12-05）。起動して healthy・Redis を止めると unhealthy・戻すと healthy・本番イメージは kombu 5.7.0／redis 8.1.0・固定の漏れ 0 とハッシュの無い行で pip が止まる・`/health/` 200（`docs/tests/closed/I499_manual_test.md`）
 
 ## 計画との差分
 - あり: 手順書の作り直しのコマンドを、土台のイメージを写した `docker run python:3.11-slim@sha256:…` から `docker compose run --rm --no-deps -T backend` に替えた（`/simplify` の指摘・出力は同じ。計画変更記録に記載）。計画レビューの Warning 3 件の反映（TC-04・手動 No.4・R2）
@@ -41,7 +41,7 @@
 
 #### 良かった点
 - grill-me でツール（pip の試し解決・pip-audit）を実際に流し、AC と版の条件（kombu の `redis>=6.4,<9`）を確定した
-- 計画前のスパイク（`docs/plans/open/plan_I499.md` の調査結果 7）で、固定・ハッシュ・`celery[redis]` の効き方・テストの形・healthcheck のコマンド・失敗の注入まで確かめ、implement での計画変更は手順書のコマンドの形 1 件だけだった
+- 計画前のスパイク（`docs/plans/closed/plan_I499.md` の調査結果 7）で、固定・ハッシュ・`celery[redis]` の効き方・テストの形・healthcheck のコマンド・失敗の注入まで確かめ、implement での計画変更は手順書のコマンドの形 1 件だけだった
 - `.github/` を変えない設計を選び、止める条件 2 に当たらずに最後まで進んだ
 
 #### 是正処置（Corrective）
@@ -83,11 +83,12 @@
 - [plan-review] 計画レビューの Warning 3 件（TC-04・手動 No.4・R2）を文書に反映し、再レビューはしない — 方式・範囲・受け入れ条件を変えない追記のため（計画変更記録に記載）
 - [implement] `/simplify` の指摘のうち、テストの二重の import と長い説明・入力のファイルの説明の重複・手順書のイメージの指紋の写しを直した — 重複を減らし、Dockerfile と手順書の食い違いをなくすため（計画変更記録に記載）
 - [implement] `/simplify` の指摘のうち次は直さない: `requirements.in` から `redis` を外す（外すと公開から 2 週間たっていない 8.2.0 が選ばれ、計画の版の決まりに反する）／入力と固定のずれの CI の確かめ（計画の R3 で受け入れ。`.github`・pre-commit の安全装置の変更が要る）／Redis のサービスの healthcheck と beat の見方の変更・healthcheck の間隔を延ばす・compose のアンカー（範囲の外か、計画で決めた値と既存の書き方にそろえたもの。beat の確かめは kombu の部品を通るので、今回の VersionMismatch も見つける）／テストに印を付けて普段の実行から外す（計画どおり CI で毎回流す）／Redis が無いときの再試行の短縮（R7 で受け入れ）
-- [review-gate] コードレビュー OK（CI 緑・敵対的レビューは不要）。台帳の F1（Medium・R7 で受け入れ済み・止めない）・F2〜F4（Low）は直さず retro に回す — スクリプトが止める指摘なしと判定したため（`docs/reviews/I499_code_review_20261205_0256.md`）
+- [review-gate] コードレビュー OK（CI 緑・敵対的レビューは不要）。台帳の F1（Medium・R7 で受け入れ済み・止めない）・F2〜F4（Low）は直さず retro に回す — スクリプトが止める指摘なしと判定したため（`docs/reviews/closed/I499_code_review_20261205_0256.md`）
 - [test-gate] 手動テスト No.1〜No.5 を Claude が行い全部 OK。人の手動テストは無いので retro へ — No.2 の待ちの繰り返しはサンドボックスの中で docker に届かず空振りしたので、`docker compose ps` を単体で流し直して確かめた
 - [retro] 台帳の残り: F1・F2・F3・F4 → #698（I698・後続のイシュー。スクリプトの振り分けはすべて「アプリ本体」で後続イシュー。判定の仕組み・SECURITY=yes の行は無いので最優先の書き込みは無い）。一覧（backlog）に回す行は 0 件
 - [retro] 計画の後に回した項目: Dependabot のマージ後の確認 → #698（台帳の残りと同じイシューにまとめた）
 - [retro] 改善案: P1（スキルの例が外に出られない書き方）→ #538 にコメントで同梱／P2（docker をつないだ形がその場で止まらない）→ #613 にコメントで同梱／スパイクのファイルの一時的な置き場所・計画レビューで捕まった Warning → 見送り（実害なし・その場で捕まった）
+- [close] develop の取り込みは不要（`pr-base-sync.sh sync` が「追従不要」）。gate-check OK の後に記録を closed へ移し、計画書・レビュー文書の記録への参照を closed 向きに直した — 記録の場所だけの変更のため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
@@ -95,3 +96,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
