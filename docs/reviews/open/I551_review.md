@@ -25,3 +25,4 @@
 - [plan] CI と定期の監査から `--omit=dev` も外す — 移行の後は組み立ての道具が devDependencies にあり、受け入れ条件（全部で 0 件）と範囲をそろえるため（強める向き）
 - [plan] `@testing-library/react` を 16、`@types/node` を 24 にする — user-event 14 と同じ dom 10 にそろえ、TypeScript 4.9 で型チェックが通る組み合わせにするため（写しで確かめた）
 - [plan] CI の変更（テストの手順・監査の水準・本番の組み立てのジョブ）は、イシューの実装対象と grill-me の決定の範囲の承認に当たるとみなし、この 3 つだけにする — 「止めて聞く条件」2 の GitHub Actions の変更の扱い（I683 と同じ）
+STAGE_DONE: plan NEXT: plan-review
