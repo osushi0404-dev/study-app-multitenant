@@ -33,6 +33,7 @@
 - [implement] 組み立ての「500 kB を超える塊」の警告はこのイシューでは直さない — 画面の大きさは CRA のときと同じ（約 1.5 MB）で、分割は道具の入れ替えの範囲外のため。振り返りで行き先を決める
 - [implement] /simplify で直したもの: vi.mock の `__esModule: true`（23 か所・Vitest では意味が無い）を消す・Statistics のスパイを変数で持つ・`vite-env.d.ts` の `ImportMeta` の重複を消す・巻き上げの注記を直す・`.dockerignore` に `.claude` を足す・監査のテストのジョブの取り出しを test_i204 と同じ yaml の読み方にする・画面のコードで `process` を ESLint で止める（TypeScript では no-undef が切れているので `no-restricted-globals` に足す。標準入力で止まるのを確かめた） — 意図した動きを変えない整理と、移行で消えた守りの補い
 - [implement] /simplify で直さないもの: モックの型の付け方を `vi.mocked` にそろえる（約 70 か所）・`react-router-dom` の差し替えの共通化・`userEvent.setup()` の共通の描画の補助・`clearMocks`/`mockReset` の設定（計画の「`mockReset` を設定しない」判断どおり）・`confusing-browser-globals` を依存に足す・CI の Docker の層のキャッシュ（計画の「docker build だけ」の範囲外）・組み立ての中の型チェックの重複（組み立て自体が型の誤りを止める形を保つ）・`api.ts` の基点と時間切れの重複（もとからある） — 範囲を大きく広げる書き換え、または計画で決めたことに反するため。振り返りで行き先を決める
+- [fix-loop] CI の Harness Tests の失敗（test_fix_review.sh の TC-23 が fix-loop の手順に「Jest」の語を求めていた）は案 A（確かめの語を Vitest にする）で直す — 確かめの数と反証を保ったまま、手順の実態にそろえる最小の直し。道具に依らない形（案 B）は退行を見逃すので採らない
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement

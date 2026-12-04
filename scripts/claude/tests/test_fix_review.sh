@@ -154,7 +154,7 @@ ck_absent TC-30-decoy-origin  '原因調査結果'
 echo "== TC-23/24: 既存手順1〜7 の非後退（回帰）＋反証 =="
 regress_ok() { # $1=file : 既存 lint/scan キーワードが全て残っているか
   local f="$1"
-  for kw in pytest flake8 bandit Jest ESLint 'npm audit'; do
+  for kw in pytest flake8 bandit Vitest ESLint 'npm audit'; do
     grep -qF "$kw" "$f" || return 1
   done
   return 0

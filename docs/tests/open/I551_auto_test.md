@@ -31,3 +31,10 @@ TC-05 の失敗の注入（実装の後に行い、結果をここに書く。�
 ```bash
 bash scripts/claude/tests/test_i109_dependency_audit.sh
 ```
+
+## 再発防止記録（fix-loop 2026-12-04・CI の Harness Tests）
+- なぜ失敗したか: `.claude/skills/fix-loop/SKILL.md` の「Jest」を「Vitest」に直したが、その語を確かめる `scripts/claude/tests/test_fix_review.sh:157`（TC-23 の回帰の確かめ）を計画の消費箇所に挙げていなかった
+- 何を変えたか: TC-23 の語の一覧の `Jest` を `Vitest` に（確かめの数と TC-24 の反証は変えない）
+- セキュリティ上の考慮点: なし（テストの期待の語だけ）
+- 次回どう防ぐか: 文書・スキルの語を書き換えるときは、その語を `scripts/claude/tests/` で grep して、読んでいるテストを消費箇所に入れる（振り返りで手順への反映を決める）
+- 確かめた結果: `bash scripts/claude/tests/test_fix_review.sh` → `pass=67 fail=0`。失敗の注入（スキルを「Jest」に戻した写しで `regress_ok`）→ 終了コード 1。古い名前で `scripts/claude`・`.claude/agents`・`.pre-commit-config.yaml`・`e2e` を grep し、ほかに変えたファイルの中身を読む確かめが無いことを確かめた（診断メモ docs/reviews/I551_fix_diagnosis_20261204_1233.md）
