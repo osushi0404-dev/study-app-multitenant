@@ -2,6 +2,7 @@
  * QuizSession の開始経路（id なし）のテスト
  * I158: StrictMode でも開始リクエストは 1 回だけ・Idempotency-Key 付きで送る
  */
+import type { Mock } from 'vitest';
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
@@ -9,18 +10,18 @@ import { toast } from 'react-hot-toast';
 import QuizSessionPage from '../QuizSession';
 import apiClient from '../../services/api';
 
-jest.mock('../../services/api');
+vi.mock('../../services/api');
 
-jest.mock('react-hot-toast', () => ({
+vi.mock('react-hot-toast', () => ({
   toast: {
-    error: jest.fn(),
-    success: jest.fn(),
+    error: vi.fn(),
+    success: vi.fn(),
   },
 }));
 
-const mockNavigate = jest.fn();
-jest.mock('react-router-dom', () => ({
-  ...jest.requireActual('react-router-dom'),
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', async () => ({
+  ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),
   useNavigate: () => mockNavigate,
   useParams: () => ({}),
   useSearchParams: () => [new URLSearchParams('subject=1')],
@@ -38,7 +39,7 @@ const renderInStrictMode = () =>
   );
 
 const startCalls = () =>
-  (apiClient.post as jest.Mock).mock.calls.filter(([url]) => url === '/api/quiz/');
+  (apiClient.post as Mock).mock.calls.filter(([url]) => url === '/api/quiz/');
 
 describe('QuizSession 開始経路', () => {
   const mockSession = {
@@ -65,12 +66,12 @@ describe('QuizSession 開始経路', () => {
   };
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('StrictMode でも開始 POST は 1 回だけで Idempotency-Key が付く（TC-30）', async () => {
-    (apiClient.post as jest.Mock).mockResolvedValue({ data: mockSession });
-    (apiClient.get as jest.Mock).mockResolvedValue({ data: mockProblem });
+    (apiClient.post as Mock).mockResolvedValue({ data: mockSession });
+    (apiClient.get as Mock).mockResolvedValue({ data: mockProblem });
 
     renderInStrictMode();
 
@@ -86,7 +87,7 @@ describe('QuizSession 開始経路', () => {
   });
 
   it('開始に失敗したらトーストを出してダッシュボードへ戻る（TC-31）', async () => {
-    (apiClient.post as jest.Mock).mockRejectedValue({ response: { status: 409 } });
+    (apiClient.post as Mock).mockRejectedValue({ response: { status: 409 } });
 
     renderInStrictMode();
 

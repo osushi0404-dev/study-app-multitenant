@@ -124,7 +124,7 @@ export class ApiResponseUtils {
    * @param data ログに出力するデータ
    */
   static debugLog(label: string, data: any): void {
-    if (process.env.NODE_ENV === 'development') {
+    if (import.meta.env.DEV) {
       console.group(`🔍 ${label}`);
       console.log('Type:', typeof data);
       console.log('Is Array:', Array.isArray(data));

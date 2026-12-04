@@ -8,7 +8,8 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install dependencies
-RUN npm ci --only=production
+# 組み立ての道具（Vite・TypeScript）は devDependencies にあるので全部入れる。出来上がりの nginx の段には build だけを写す
+RUN npm ci
 
 # Copy app source
 COPY . .

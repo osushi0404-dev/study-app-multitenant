@@ -8,15 +8,15 @@ import { MemoryRouter } from 'react-router-dom';
 import Layout from '../Layout';
 
 let mockUser: Record<string, unknown> = {};
-jest.mock('../../contexts/AuthContext', () => ({
-  useAuth: () => ({ user: mockUser, logout: jest.fn() }),
+vi.mock('../../contexts/AuthContext', () => ({
+  useAuth: () => ({ user: mockUser, logout: vi.fn() }),
 }));
 
-jest.mock('../../contexts/ThemeContext', () => ({
-  useTheme: () => ({ darkMode: false, toggleDarkMode: jest.fn() }),
+vi.mock('../../contexts/ThemeContext', () => ({
+  useTheme: () => ({ darkMode: false, toggleDarkMode: vi.fn() }),
 }));
 
-jest.mock('../AccessibilityProvider', () => ({
+vi.mock('../AccessibilityProvider', () => ({
   AccessibilityToggleButton: () => null,
 }));
 

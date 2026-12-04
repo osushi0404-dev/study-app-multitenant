@@ -122,10 +122,10 @@ services:
       context: ./frontend
       dockerfile: Dockerfile.dev
     environment:
-      - REACT_APP_API_BASE_URL=
+      # 空にして frontend/.env.development の値より優先させ、画面の通信を Vite の代理（/api → BACKEND_URL）に通す
+      - VITE_API_BASE_URL=
       - BACKEND_URL=http://backend:8000
       - CHOKIDAR_USEPOLLING=true
-      - WATCHPACK_POLLING=true
     volumes:
       - ./frontend:/app
       - /app/node_modules

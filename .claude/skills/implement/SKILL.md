@@ -28,7 +28,7 @@ user-invocable: false
 - `docs/tests/open/$ARGUMENTS_auto_test.md` を読み、対象の振る舞いに対応するテストコードを先に実装する
 - 認証・認可・テナント境界を検証するテストも必ずこの時点で実装する
 - Backend（ローカル）: `python -m pytest <対象テストファイル> --tb=short` を実行し、テストが失敗することを確認する
-- Frontend（ローカル）: `npm test -- --watchAll=false --testPathPattern=<対象テスト>` を実行し、テストが失敗することを確認する
+- Frontend（ローカル）: `npm test -- <対象テストのファイル>` を実行し、テストが失敗することを確認する
 - テストが失敗しない場合は、テストが仕様を確かめていない（false-green）ので、テストを直して失敗することを確かめ直す。直し方が計画のテスト方針から外れるときは計画書を直して `plan-review` を通す
 
 [Green フェーズ]
@@ -88,7 +88,7 @@ DB変更なし・外部API/非同期処理なし・フロントエンド変更�
 1.5) 組み込みの `/simplify` で整理する: commit の前に、Skill ツールで `simplify` を呼ぶ（引数なし。push していない変更とコミットしていない変更が対象になる）。`/simplify` は重複・無駄の整理だけを自動で書き換え、正しさのバグは扱わない（それは review-gate の組み込み `/code-review` が見る）。書き換えが計画の範囲を外れていないかを差分で確かめ、外れていれば戻す
 2) ビルド・型チェック・リント・セキュリティスキャンを実行してクリーンを確認:
    - lint・セキュリティスキャン・依存関係 CVE チェックは pre-commit（commit 時）と CI（PR 時）が自動実行する。手動実行は不要。
-   - ビルド確認: react-scripts build（型エラーが出た場合は修正してから次のステップへ）
+   - ビルド確認: `npm run build`（型チェック＋`vite build`。型エラーが出た場合は修正してから次のステップへ）
    - 修正対象の警告・エラーがある場合は修正してから次のステップへ
    - **例外 — 新規 pre-commit フックを `.pre-commit-config.yaml` に追加した場合**: `pre-commit run <hook-id> --all-files` を実行し、スコープ内の既存ファイル全体が hook を PASS することを確認してからコミットする（commit 時の自動実行はステージ済みファイルのみを対象とするため、既存ファイルの違反は自動では検出されない）
 3) commit する（push しない・`docs/runbooks/workflow.md`「GitHub への書き込みの時点」）

@@ -50,7 +50,7 @@ user-invocable: false
 6) 決定論のテストを流す:
    - 手元では、直したところに関係するテストだけを流す（全体は push の後に CI が流し、review-gate がその合格を待つ。手元で全体を流しても重なるだけ）
    - Backend: pytest / flake8（全エラー修正）/ bandit（MEDIUM 以上を修正対象。LOW は # nosec で抑制・理由記載必須）
-   - Frontend: Jest / ESLint（error を修正対象、warning は記録）/ npm audit（high/critical を修正対象、moderate は記録・期限設定）
+   - Frontend: Vitest / ESLint（error を修正対象、warning は記録）/ npm audit（high/critical を修正対象、moderate は記録・期限設定）
    - 成功（修正対象の警告・エラーなし）: 手順 7) へ
    - 失敗: 手順 1) に戻る（ループ）
 

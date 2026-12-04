@@ -13,12 +13,19 @@
 | TC-05 | PR の監査（`ci.yml`）と定期の監査（`dependency-audit.yml`）が同じ新しい条件（`npm audit --audit-level=high`・`--audit-level=critical` と `--omit=dev` なし）で、ずれると落ちる | 下の「決定論ゲート」の `bash scripts/claude/tests/test_i109_dependency_audit.sh` | 終了コード 0・`NG:` の行が無い |
 
 TC-05 の失敗の注入（実装の後に行い、結果をここに書く。本物のファイルは書き換えない）:
-- (a) `dependency-audit.yml` を一時の写しにして監査の行を古い `npm audit --audit-level=critical --omit=dev` に戻し、`I109_TEST_WF=<写し>` で流す → `NG: frontend 監査コマンドの CI 同一性（ペア検証）` が出て終了コードが 0 以外
+- (a) `dependency-audit.yml` を一時の写しにして監査の行を古い `npm audit --audit-level=critical --omit=dev` に戻し、`I109_TEST_WF=<写し>` で流す → `NG: frontend 監査コマンドの CI 同一性（ペア検証・high 以上）` が出て終了コードが 0 以外
 - (b) `ci.yml` を一時の写しにして画面の監査の行だけを古い条件に戻し（API の型のジョブの `npm audit --audit-level=high` は残す）、`I109_TEST_CI_WF=<写し>` で流す → 古い条件の不在の確かめが `NG:` になり終了コードが 0 以外
 
 結果:
-- frontend: 実装前のため未実行（写しでの試しの結果は計画書の調査結果 2）
-- TC-05: 実装前のため未実行（テストを新しい条件に直すのは実装のステップ 6）
+- 2026-12-04 implement（frontend コンテナ・`--renew-anon-volumes` で作り直した後）:
+  - TC-01: OK（`npm run build` の中の `tsc --noEmit` も含め終了コード 0）
+  - TC-02: OK（`build/index.html`・`build/assets/index-*.js` が出た。500 kB を超える塊の警告だけ）
+  - TC-03: OK（`Test Files  33 passed (33)`・`Tests  234 passed (234)`・`Unhandled Errors` の節なし）
+  - TC-04: OK（終了コード 0・出力なし）
+- 2026-12-04 implement（ホスト）:
+  - TC-05: OK（17 項目すべて `OK:`・`RESULT: OK`・終了コード 0。確かめの名前は「frontend 監査コマンドの CI 同一性（ペア検証・high 以上）」と「frontend 監査に --audit-level=critical・--omit=dev が残っていない」）
+  - 失敗の注入 (a): `NG:` が 2 行（ペア検証・古い条件の不在）・`RESULT: NG`・終了コード 1
+  - 失敗の注入 (b): `NG:` が 2 行（同上）・`RESULT: NG`・終了コード 1（`api-types` の `npm audit --audit-level=high` は残したまま）
 
 ## 決定論ゲート（自動実走）
 ```bash

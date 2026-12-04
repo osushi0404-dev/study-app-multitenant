@@ -1,26 +1,27 @@
 /**
  * I609: クイズの画面の出典の表示と、解説が無い問題を解いたときの表示（TC-24〜TC-26）
  */
+import type { Mock } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import QuizSessionPage from '../QuizSession';
 import apiClient from '../../services/api';
 
-jest.mock('../../services/api');
+vi.mock('../../services/api');
 
 // 画像の取得はしない（フックを差し替え、渡された API の URL を src に出す・I587）
-jest.mock('../../hooks/useMediaImage');
+vi.mock('../../hooks/useMediaImage');
 
-jest.mock('react-hot-toast', () => ({
+vi.mock('react-hot-toast', () => ({
   toast: {
-    error: jest.fn(),
-    success: jest.fn(),
+    error: vi.fn(),
+    success: vi.fn(),
   },
 }));
 
-const mockNavigate = jest.fn();
-jest.mock('react-router-dom', () => ({
-  ...jest.requireActual('react-router-dom'),
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', async () => ({
+  ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),
   useNavigate: () => mockNavigate,
   useParams: () => ({ id: 'test-session-id' }),
   useSearchParams: () => [new URLSearchParams('')],
@@ -63,8 +64,8 @@ const precedes = (a: Element, b: Element) =>
   Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 const renderWith = (current: Record<string, unknown>) => {
-  (apiClient.get as jest.Mock).mockResolvedValueOnce({ data: session });
-  (apiClient.get as jest.Mock).mockResolvedValueOnce({ data: current });
+  (apiClient.get as Mock).mockResolvedValueOnce({ data: session });
+  (apiClient.get as Mock).mockResolvedValueOnce({ data: current });
   render(
     <BrowserRouter>
       <QuizSessionPage />
@@ -74,7 +75,7 @@ const renderWith = (current: Record<string, unknown>) => {
 
 describe('QuizSession の出典と解説（I609）', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   it('TC-24: 答える前から、出典を問題画像の後・選択肢の前に出す', async () => {
@@ -94,7 +95,7 @@ describe('QuizSession の出典と解説（I609）', () => {
 
   it('TC-26: 解説が空の問題に答えると、正誤と正解の印は出て「解説:」は出ない', async () => {
     renderWith({ ...problem, source: '' });
-    (apiClient.post as jest.Mock).mockResolvedValueOnce({
+    (apiClient.post as Mock).mockResolvedValueOnce({
       data: {
         is_correct: true,
         explanation: '',

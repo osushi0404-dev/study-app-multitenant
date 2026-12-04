@@ -1,6 +1,7 @@
 /**
  * 運営の利用者の編集画面の「パスキーと登録用リンク」の欄（I620・TC-26）
  */
+import type { Mock } from 'vitest';
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -8,28 +9,26 @@ import StaffCredentialsCard from '../StaffCredentialsCard';
 import { credentialApi } from '../../../services/member.service';
 import passkeyService from '../../../services/passkey.service';
 
-jest.mock('react-hot-toast', () => ({
-  __esModule: true,
-  default: { error: jest.fn(), success: jest.fn() },
+vi.mock('react-hot-toast', () => ({
+  default: { error: vi.fn(), success: vi.fn() },
 }));
 
-jest.mock('qrcode.react', () => ({ QRCodeSVG: () => null }));
+vi.mock('qrcode.react', () => ({ QRCodeSVG: () => null }));
 
-jest.mock('../../../contexts/AuthContext', () => ({
+vi.mock('../../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'staff-1', is_staff: true } }),
 }));
 
-jest.mock('../../../services/member.service', () => ({
+vi.mock('../../../services/member.service', () => ({
   MEMBERS_BASE: '/api/members/',
   ADMIN_USERS_BASE: '/api/admin/users/',
-  credentialApi: jest.fn(),
+  credentialApi: vi.fn(),
 }));
 
-jest.mock('../../../services/passkey.service', () => ({
-  __esModule: true,
-  default: { list: jest.fn(), reauthWithPassword: jest.fn(), reauthOptions: jest.fn(), reauthWithPasskey: jest.fn() },
-  createPasskeyCredential: jest.fn(),
-  getPasskeyAssertion: jest.fn(),
+vi.mock('../../../services/passkey.service', () => ({
+  default: { list: vi.fn(), reauthWithPassword: vi.fn(), reauthOptions: vi.fn(), reauthWithPasskey: vi.fn() },
+  createPasskeyCredential: vi.fn(),
+  getPasskeyAssertion: vi.fn(),
 }));
 
 const BASE_TARGET = {
@@ -47,10 +46,10 @@ const mountCard = (target: typeof BASE_TARGET) => {
 
 describe('StaffCredentialsCard', () => {
   beforeEach(() => {
-    (credentialApi as jest.Mock).mockReturnValue({
-      passkeys: jest.fn(), deletePasskey: jest.fn(), issueLink: jest.fn(), revokeLink: jest.fn(),
+    (credentialApi as Mock).mockReturnValue({
+      passkeys: vi.fn(), deletePasskey: vi.fn(), issueLink: vi.fn(), revokeLink: vi.fn(),
     });
-    (passkeyService.list as jest.Mock).mockResolvedValue([]);
+    (passkeyService.list as Mock).mockResolvedValue([]);
   });
 
   it('TC-26: 一般の利用者には［登録用リンク］［パスキー］を出し、運営の API を使う', () => {

@@ -5,9 +5,9 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import ProblemImageList from '../ProblemImageList';
 
 // 画像の取得はしない（フックを差し替え、渡された API の URL を src に出す・I587）
-jest.mock('../../hooks/useMediaImage');
+vi.mock('../../hooks/useMediaImage');
 
-const renderList = (images: string[], onImageClick = jest.fn()) =>
+const renderList = (images: string[], onImageClick = vi.fn()) =>
   render(<ProblemImageList images={images} alt="解説画像" onImageClick={onImageClick} />);
 
 describe('ProblemImageList', () => {
@@ -38,7 +38,7 @@ describe('ProblemImageList', () => {
   });
 
   it('クリック・Enter・スペースで画像の API の URL を渡し、ほかのキーでは渡さない', () => {
-    const onImageClick = jest.fn();
+    const onImageClick = vi.fn();
     renderList(['/api/media/a/'], onImageClick);
     const image = screen.getByAltText('解説画像 1');
 
