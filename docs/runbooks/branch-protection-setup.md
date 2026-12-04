@@ -84,13 +84,15 @@ Frontend Type Check
 Frontend Lint & Security
 Frontend Tests
 API Types Up To Date
+Frontend Production Build
 Harness Tests
 E2E Tests (Playwright)
 ```
 
-- 上の 7 つは `.github/workflows/ci.yml`、`E2E Tests (Playwright)` は `.github/workflows/e2e.yml` のジョブ
+- 上の 8 つは `.github/workflows/ci.yml`、`E2E Tests (Playwright)` は `.github/workflows/e2e.yml` のジョブ
 - `Harness Tests`（I193）は、ハーネス（スキル・スクリプト・見張り）の回帰テスト `scripts/claude/tests/run-all.sh` を流す
 - `API Types Up To Date`（I493）は、画面の型（`frontend/src/types/api/schema.d.ts`）が API のスキーマ（`backend/openapi.yaml`）と同じかを見る
+- `Frontend Production Build`（I551）は、本番の画面の画像（`frontend/Dockerfile`）を組み立てられるかを見る。テスト・リントが通っても組み立てで落ちるものを止める
 - `E2E Tests (Playwright)`（I546）は、画面の通しのテスト。Claude の review-gate はもともと E2E の結果を待つが、GitHub でも赤いままのマージを止めるために必須にする。E2E が不安定でマージが止まったときは、fix-loop で直す（必須から外さない）
 - 登録はリポジトリ管理者（`oshui0404`）が設定画面で行う（bot には権限が無い）
 - status checks の名前は `jobs.<job_id>.name` の値。候補が出ないときは §6 を見る

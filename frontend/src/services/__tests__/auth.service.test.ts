@@ -28,7 +28,6 @@ describe('AuthService.logout（I502）', () => {
 
   afterEach(() => {
     mock.restore();
-    vi.restoreAllMocks();
   });
 
   it('I502 TC-08: ログアウトの API が失敗しても手元のトークンを消し、記録にトークンを出さない', async () => {

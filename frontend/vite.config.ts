@@ -28,11 +28,32 @@ export default defineConfig(({ mode }) => {
       },
     },
     // 本番の Dockerfile・nginx・.gitignore と同じ置き場所。build.target は Vite の既定（I551 の設計確認メモ）
-    build: { outDir: 'build' },
+    build: {
+      outDir: 'build',
+      rolldownOptions: {
+        output: {
+          // 画面は App.tsx の lazy で分ける。どの画面も使う React 系と MUI 系は別の塊にして、
+          // 入口の塊を 500 kB の警告の内に収める（I693）。警告の上限（chunkSizeWarningLimit）は上げない
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-react',
+                test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/,
+              },
+              { name: 'vendor-mui', test: /node_modules[\\/](@mui|@emotion)[\\/]/ },
+            ],
+          },
+        },
+      },
+    },
     test: {
       globals: true,
       environment: 'jsdom',
       setupFiles: ['./src/setupTests.ts'],
+      // 各テストの前にモックを片付ける（I693）。mockReset は呼び出しの記録と一度だけの値・後から付けた実装を消す
+      // （CRA の Jest の既定 resetMocks に当たる）。restoreMocks は vi.spyOn の差し替えを元に戻す
+      mockReset: true,
+      restoreMocks: true,
     },
   };
 });

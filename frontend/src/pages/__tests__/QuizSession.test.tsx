@@ -56,9 +56,6 @@ describe('QuizSession Component', () => {
     ],
   };
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
 
   it('問題文が正しく表示される（バグ修正の検証）', async () => {
     // モックAPIレスポンスの設定

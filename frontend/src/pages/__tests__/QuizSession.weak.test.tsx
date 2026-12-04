@@ -71,7 +71,6 @@ const renderPage = () =>
 
 describe('苦手を優先のクイズ', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockSearch = 'subject=1&mode=weak';
     mockParams = {};
   });

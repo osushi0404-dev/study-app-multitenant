@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
   AppBar,
@@ -38,6 +38,8 @@ import { MEMBER_MANAGEMENT_PATH } from '../constants/routes';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { AccessibilityToggleButton } from './AccessibilityProvider';
+import PageLoading from './PageLoading';
+import RouteErrorBoundary from './RouteErrorBoundary';
 
 const drawerWidth = 240;
 
@@ -238,7 +240,12 @@ const Layout: React.FC = () => {
           mt: 8,
         }}
       >
-        <Outlet />
+        {/* 画面を読み込む間・読み込めなかったときも、上のバーと左のメニューは残す（I693） */}
+        <RouteErrorBoundary resetKey={location.pathname}>
+          <Suspense fallback={<PageLoading />}>
+            <Outlet />
+          </Suspense>
+        </RouteErrorBoundary>
       </Box>
     </Box>
   );

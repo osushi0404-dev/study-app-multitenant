@@ -94,7 +94,6 @@ const rowOf = (userId: string) =>
 
 describe('MemberManagement', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockUser = { id: 'viewer-1', role: 'admin', can_manage_members: true };
     // 各テストの前に差し替えの中身を決め直す（テストごとに同じ出発点にする）
     (credentialApi as Mock).mockReturnValue(mockApi);

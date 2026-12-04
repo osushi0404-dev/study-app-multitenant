@@ -4,7 +4,7 @@
 
 結果:
 - backend: 変更なし
-- frontend: 実装前のため未実行
+- frontend: 2026-12-05 implement（コンテナの中・`npx vitest run`）39 ファイル 271 件 合格。新しい TC-01〜TC-06 は合格。型チェック（`tsc --noEmit`）合格
 
 ## テストケース
 
@@ -18,6 +18,7 @@
 | TC-06 | 同上 | `vi.stubEnv('MODE', 'development')` の後に同じく呼ぶ（後で `vi.unstubAllEnvs()`） | `console.group` が `'🔍 x'` で 1 回呼ばれる |
 
 - 失敗の注入の確かめ（実装のとき）: TC-05 は変更前の条件（`import.meta.env.DEV`）のままで落ちることを先に確かめる（テストを先に書く）。TC-01・TC-02 は `PAGE_LOADING_DELAY_MS` の待ちを外した（すぐ表示する）写しで TC-01 が落ちることを、TC-04 は `componentDidUpdate` の戻しを外した写しで落ちることを、一時的に書き換えて確かめ、結果をこの文書に書く（書き換えは戻す）
+  - 結果（2026-12-05 implement）: TC-05 は直す前の条件（`DEV`）で `expected "group" to be called +0 times, but got 1 times` で落ちた（Red）。`PageLoading` の `useState(false)` を `useState(true)` にした写しで TC-01 が `expected <span …> to be null` で落ちた。`componentDidUpdate` の `setState` を外した写しで TC-04 が `queryByRole('alert')` が null でなく落ちた。書き換えは戻し、戻した後は合格
 - 既存のテスト: Vitest 全部（36 ファイル）・E2E 全部は CI が流す
 
 ## 決定論ゲート（自動実走）

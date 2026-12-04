@@ -43,7 +43,6 @@ const mount = () => render(<AuthProvider><Probe /></AuthProvider>);
 
 describe('AuthContext.loginWithPasskey', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     localStorage.clear();
     service.loginOptions.mockResolvedValue({ challenge_id: 'c-1', options: { challenge: 'abc' } });
     mockAssertion.mockResolvedValue({ id: 'cred' });

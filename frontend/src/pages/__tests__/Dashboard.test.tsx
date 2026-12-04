@@ -189,7 +189,6 @@ const SUBJECTS = [{ id: 5, name: '英語', problem_count: 3 }, { id: 6, name: '�
 
 describe('Dashboard', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     localStorage.clear();
     mockFreshNotificationFunctions = false;
     mockBarOptions = null;
