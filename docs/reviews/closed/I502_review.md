@@ -126,6 +126,10 @@
 
 - [test-gate] develop の取り込みで組み立ての仕組みが変わったので、手動 No.1〜No.5 をレビュー済みの 741bb78c で確かめ直した（No.0 は直す前の再現なので再実施しない） — 取り込みで画面の開発サーバーと環境変数の読み方が変わったため
 
+- [retro] 取り込みの後の振り返りの追記: 敵対的レビューの延長の周を、記録を書きかけのまま（コミットせず）流し、スクリプトが作業ツリーの変化で HIGH にした。仕組みは安全側に倒れて働いた（害は延長の 1 周を使い切ったことと、ユーザーへの確認が 1 回増えたこと）。手順は review-gate 3-1 の「コミットしてから流す」で足りるので新しい決まりは足さない — retro 2.7 の問 2
+- [retro] ユーザーが、延長の周の結果より前に PR #692（27e314a7）をマージした。マージされたコードは取り込みの後に確かめたものと同じで、その後のコミットは記録だけ。記録の仕上げは、ユーザーの「作って」（2026-12-04）で、記録だけの PR（feature/I502-finish-records）にした
+- [close] 記録を closed に移し、記録だけの PR を作る（コードの変更なし）
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -138,3 +142,6 @@ STAGE_DONE: retro NEXT: close
 STAGE_DONE: close NEXT: merge
 STAGE_DONE: close NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro
+STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
