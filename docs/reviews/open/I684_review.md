@@ -103,3 +103,6 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 - [test-gate] 2 回目: 設計書は前の手動テストの時点（0cbf0c38）から変わっていない（git diff が空。fix-loop 3 回目は一覧の 1 行だけ）ので、手動 No.1〜9 の結果をそのまま使う。人の手動テストは無いので retro へ — 同じ中身を確かめ直しても結果は変わらない
 STAGE_DONE: test-gate NEXT: retro
+- [retro] 2 回目: 台帳の残りの振り分けは 1 回目と同じ（後続イシュー 0 件・一覧は docs/reviews/backlog/I684.md・新しい指摘なし）。計画の後に回した項目は 3 行とも行き先あり（check-plan-followups.sh exit 0）
+- [retro] 改善案「一覧のファイルの見出しに「- F」で始まる説明の行を書いて、CI の形の確認に落ちた」→ 見送り — close の最後の確認（CI）がその場で捕まえ、手戻りは記録の 1 行と流れの一巡で済んだ。形の確認そのものが決定論のチェックで、足すものが無い
+STAGE_DONE: retro NEXT: close
