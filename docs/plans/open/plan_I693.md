@@ -33,7 +33,7 @@
 - [ ] `npm run build` の出力に「500 kB を超える塊」の警告が出ない
 - [ ] `frontend/index.html` と `frontend/public/manifest.json` が参照するファイルがすべて組み立ての結果（`build/`）にあり、React のロゴ（`logo192.png`・`logo512.png` と React のロゴの `favicon.ico`）がどこにも残っていない
 - [ ] ログインの後の画面を初めて開くとき、上のバーと左のメニューは表示されたまま、中身の場所の中央に読み込み中の印（「画面を読み込んでいます」と読み上げられる回る印）が出る。300 ミリ秒より早く読み終わるときは印が出ない
-- [ ] 画面のファイルを読み込めなかったとき、白い画面にならず、その場所に「画面を読み込めませんでした。通信の状態を確かめてから、再読み込みしてください。」と「再読み込み」のボタンが出る。ログインの後なら上のバーと左のメニューは残る。別の画面へ移るとその表示は消える
+- [ ] 画面のファイルを読み込めなかったとき、白い画面にならず、その場所に「画面を表示できませんでした。再読み込みしてください。」と「再読み込み」のボタンが出る。ログインの後なら上のバーと左のメニューは残る。別の画面へ移るとその表示は消える
 - [ ] ログインの前の画面（登録・パスワードの再設定など）を開くときも、読み込み中の印と読み込めなかったときの表示が、画面全体の中央に出る
 - [ ] Vitest でモックが各テストの前に片付けられ（`mockReset`・`restoreMocks`）、`npm test` が全部通る
 - [ ] 開発だけの出力（`debugLog`）がテストの実行中（mode が `test`）に出ない。開発のサーバー（mode が `development`）では今までどおり出る
@@ -42,7 +42,7 @@
 
 ## 3. 影響範囲
 - Backend: なし（アイコンを作るときに、バックエンドのコンテナの Pillow を一時的に使うだけ。コードは変えない）
-- Frontend: 画面の読み込み方（`App.tsx`・`Layout.tsx`）・新しい部品 2 つ・組み立ての設定（`vite.config.ts`）・`index.html`・`public/` のアイコンと `manifest.json`・`apiResponseUtils.ts`・テストの設定とテストのファイル 21 個
+- Frontend: 画面の読み込み方（`App.tsx`・`Layout.tsx`）・新しい部品 2 つ・組み立ての設定（`vite.config.ts`）・`index.html`・`public/` のアイコンと `manifest.json`・`apiResponseUtils.ts`・テストの設定とテストのファイル 21 個（片付けの重複を消す）・既存の `frontend/src/App.test.tsx`（`render(<App />)` を同期で呼ぶ。画面を分けると読み込み待ちの更新がテストの後に残り `act` の警告が出うる。実装のときに警告を見て、出れば `findBy` で待つ形に直す）・新しいテストのファイル 3 個
 - DB: なし
 - Config/Infra: `docs/runbooks/branch-protection-setup.md`（一覧の 1 行と説明）。依存のファイル（`package.json`）は変えない
 
@@ -64,7 +64,7 @@
 - React の Error Boundary はクラスの部品でしか書けない（`getDerivedStateFromError`）ので、この部品だけクラスにする（依存は足さない）
 - props: `children: ReactNode`・`resetKey: string`（今の道筋。変わったら失敗の表示を消す）・`fullScreen?: boolean`・`onRetry?: () => void`（既定は `() => window.location.reload()`。公開し直しで塊の名前が変わったときに新しい `index.html` を読み直すため、再描画でなく読み直しにする。テストでは差し替えを渡す）
 - state: `{ hasError: boolean }`。`static getDerivedStateFromError()` で `{ hasError: true }`。`componentDidCatch(error)` で `console.error('画面の表示に失敗しました:', error)`（個人情報は含まない・規約 §11）。`componentDidUpdate(prevProps)` で `resetKey` が変わり `hasError` なら `{ hasError: false }`
-- 失敗の表示: `Box`（中央寄せ・`fullScreen` なら `minHeight: '100vh'`）の中に `<Alert severity="error" action={<Button color="inherit" onClick={onRetry}>再読み込み</Button>}>画面を読み込めませんでした。通信の状態を確かめてから、再読み込みしてください。</Alert>`
+- 失敗の表示: `Box`（中央寄せ・`fullScreen` なら `minHeight: '100vh'`）の中に `<Alert severity="error" action={<Button color="inherit" onClick={onRetry}>再読み込み</Button>}>画面を表示できませんでした。再読み込みしてください。</Alert>`
 - 道筋が変わったときに部品を作り直す（`key`）方式は採らない。`/quiz/1` から `/quiz/2` のような同じ画面の中の移動で、今は保たれている画面の状態を失うため
 
 ### 変更点 3: `frontend/src/App.tsx` 画面を分けて読み込む
@@ -92,7 +92,7 @@
 
 ### 変更点 7: `frontend/src/utils/apiResponseUtils.ts` 開発だけの出力の条件
 - 達成すること: テストの実行中は出さず、開発のサーバーでだけ出す（#551 の前の `NODE_ENV === 'development'` と同じ範囲）
-- 127 行の `import.meta.env.DEV` を `import.meta.env.MODE === 'development'` にする
+- 127 行の `import.meta.env.DEV` を `import.meta.env.MODE === 'development'` にする。先に TC-05（変更前の条件で落ちる）を書いてから直す
 
 ### 変更点 8: アイコン `frontend/public/`
 - 達成すること: React のロゴを、アプリの「学」のアイコンに替える。参照されるファイルを全部そろえる
@@ -136,7 +136,7 @@
 
 ## 6. テスト計画
 ### 自動
-- Vitest（新規 `frontend/src/components/__tests__/PageLoading.test.tsx`・`RouteErrorBoundary.test.tsx`）: TC-01〜TC-04（`docs/tests/open/I693_auto_test.md`）。部品の単体のテストにする（利用者に見える振る舞いの要＝印の出る時機と、失敗の表示・やり直し・道筋が変わったときの戻り。画面を通す流れは E2E と画面の確かめで見る）
+- Vitest（新規 `frontend/src/components/__tests__/PageLoading.test.tsx`・`RouteErrorBoundary.test.tsx`・`frontend/src/utils/__tests__/apiResponseUtils.test.ts`）: TC-01〜TC-06（TC-05 はテストの実行中に `debugLog` が出ないことの再発防止）（`docs/tests/open/I693_auto_test.md`）。部品の単体のテストにする（利用者に見える振る舞いの要＝印の出る時機と、失敗の表示・やり直し・道筋が変わったときの戻り。画面を通す流れは E2E と画面の確かめで見る）
 - 既存の Vitest 全部（CI の Frontend Tests）・E2E（CI の E2E Tests）: 変更点 3〜7 で既存の振る舞いが変わらないこと
 - 決定論ゲート: 無し（設定値の写しの照合は作らない・`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」）
 ### 手動
@@ -161,7 +161,7 @@
 - 同梱: `docs/runbooks/branch-protection-setup.md` に `Frontend Production Build` を足す
 Claude が決めた（技術的な選択と理由。要件・基本設計・UI/UX の仮定は計画レビューの前にユーザーに確認する）:
 - 遅れは 300 ミリ秒（0.1 秒より短い待ちは気づかれず、1 秒を超えると待ちを示す必要がある、という応答の時間の目安の間。ちらつきを防ぎつつ、遅いときにはすぐ出す）。読み上げの名前は「画面を読み込んでいます」— ユーザーの委任（「BP の観点で最善の方法で」）の範囲の細部
-- 読み込みの失敗の表示を足す（変更点 2）。文言「画面を読み込めませんでした。通信の状態を確かめてから、再読み込みしてください。」とボタン「再読み込み」— イシューには書かれていないが、画面を分けると新しく起きうる失敗で、規約 §10（ルートごとの Error Boundary とやり直しの操作）と ux-rules §1（同じ画面で何が起きたかと次にすることを出す）に従う形。ユーザーの委任（BP で）の範囲として決め、止めない
+- 読み込みの失敗の表示を足す（変更点 2）。文言「画面を表示できませんでした。再読み込みしてください。」とボタン「再読み込み」— イシューには書かれていないが、画面を分けると新しく起きうる失敗で、規約 §10（ルートごとの Error Boundary とやり直しの操作）と ux-rules §1（同じ画面で何が起きたかと次にすることを出す）に従う形。ユーザーの委任（BP で）の範囲として決め、止めない
 - Error Boundary はクラスの部品で自作する（`react-error-boundary` を足さない）— 1 か所だけで使い、依存を増やすほどの機能が要らない。React の公式の書き方（https://react.dev/reference/react/Component#catching-rendering-errors-with-an-error-boundary）
 - 道筋が変わったら失敗の表示を戻す方式は `componentDidUpdate` の `resetKey` の比較にする（`key` で作り直すと同じ画面の中の移動で画面の状態を失う）
 - 塊の分け方は Vite 8（rolldown）の `build.rolldownOptions.output.codeSplitting.groups` で React 系と MUI 系の 2 つ。警告の上限は上げない（警告の役目を保つ）。グラフのライブラリは Statistics・Dashboard の塊に入ったままにする（その画面でしか使わない）
@@ -192,4 +192,7 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 - アクセシビリティ: 回る印に `aria-label`。`Alert` は `role="alert"` で読み上げられる。ボタンはキーボードで押せる（MUI の `Button`）。白の字と #1976d2 の明るさの比は 4.6:1
 
 ## 計画変更記録
--
+- 2026-12-04 plan-review: 計画書の記載: [失敗の表示の文言「画面を読み込めませんでした。通信の状態を…」・手動 No.6 の `grep -c`・App.test.tsx に触れない] → 採った方法: 文言を描画の例外にも合う「画面を表示できませんでした。再読み込みしてください。」に、`debugLog` の確かめを単体テスト TC-05・TC-06（`vi.stubEnv`）に、`App.test.tsx` の `act` の警告の扱いを影響範囲に書いた — 理由: 計画レビュー（判定 OK）の Warning 3 件。計画レビューのやり直し: 不要（findings への対応の追記だけで、方式・範囲・受け入れ条件は変えない）
+
+## レビュー結果
+- [20261204_2001 判定: ✅ 完了](../../reviews/I693_plan_review_20261204_2001.md)
