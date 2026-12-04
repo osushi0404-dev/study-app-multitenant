@@ -10,8 +10,8 @@
 - Backend/Frontend/DB/Config: （実装後に書く）
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: CI 緑（PR #697・`5b258837`）。TC-01（ワーカーの往復）は implement で Red→Green・失敗の注入で `1 failed` を確認。TC-03 の監査・TC-04 の作り直しの一致も OK（`docs/tests/open/I499_auto_test.md`）
+- 手動: No.1〜No.5 すべて OK（Claude・2026-12-05）。起動して healthy・Redis を止めると unhealthy・戻すと healthy・本番イメージは kombu 5.7.0／redis 8.1.0・固定の漏れ 0 とハッシュの無い行で pip が止まる・`/health/` 200（`docs/tests/open/I499_manual_test.md`）
 
 ## 計画との差分
 - なし / あり（理由）
@@ -33,3 +33,4 @@ STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro

@@ -16,4 +16,8 @@
 | TC-03 | 依存の監査 | `backend/requirements.txt`・`backend/requirements-dev.txt` | CI の `pip-audit -r requirements.txt`。実装のときに手元の使い捨てのコンテナで `pip-audit -r requirements.txt`・`pip-audit -r requirements-dev.txt` | どちらも `No known vulnerabilities found`・終了コード 0 | 手元 OK（2026-12-05 implement・両方 `No known vulnerabilities found`）。CI は review-gate で確かめる |
 | TC-04 | 作り直しの一致 | 入力のファイルと固定したファイル | 実装のとき、コミットした `requirements.in`・`requirements-dev.in` から、作業用の場所にコミットした `requirements.txt`・`requirements-dev.txt` の写しを置き（出力先に今の版がある状態）、手順書の作り直しのコマンド（backend のイメージ）でもう一度作り、コミットしたファイルと `diff` する | 差分なし（`diff` の終了コード 0） | OK（2026-12-05 implement・`python:3.11-slim` と backend のイメージの両方で作り直して差分なし） |
 
+## 実行記録
+- 2026-12-05 review-gate: CI（PR #697・`5b258837`）が緑（`CI_WAIT: OK`。TC-01・TC-02・TC-03 の CI の段を含む）
+- 2026-12-05 test-gate: test-gate に回した重いテスト・決定論ゲートは無い（`code-review.sh` の委譲なし）。手元では流し直していない（CI が正）
+
 決定論ゲート（review-gate で流すもの）は置かない（計画書 6「自動」の通り。守りはハッシュ付きの固定と TC-01）。
