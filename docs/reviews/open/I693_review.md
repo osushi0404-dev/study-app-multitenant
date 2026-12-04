@@ -30,5 +30,6 @@
 - [implement] /simplify の指摘で、画面の鍵をやめて `Router` に `useTransitions={false}` を付ける方式に計画を直した — 道筋の表と別の推測が要らない公式の指定。計画レビューを通し直す
 - [implement] /simplify の指摘のうち、MUI のアイコンを vendor-mui から外す案は見送った — 一時の設定で組み立てて比べ、最初に読む量が約 8 kB しか減らなかった（744 kB → 736 kB）
 - [implement] /simplify の指摘のうち、読み込み中と失敗の表示の中央寄せの箱を共通の部品にまとめる案は見送った — 計画に無い部品を増やすほどの重複でない（各 6 行）
+- [plan-review] 計画レビュー（4 回目・OK）の Warning: 失敗の表示（`RouteErrorBoundary`）と `useTransitions={false}` はイシューに無い挙動の追加なので、close の報告でユーザーに明示する。手動 No.1 の警告の判定を `! grep -q` の形に直した
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
