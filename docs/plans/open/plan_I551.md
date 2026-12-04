@@ -36,6 +36,7 @@
    - Docker: `docker-compose.yml:125-128`（`REACT_APP_API_BASE_URL`・`CHOKIDAR_USEPOLLING`・`WATCHPACK_POLLING`）・`frontend/Dockerfile:11`（`npm ci --only=production`）・`frontend/docker-entrypoint.sh:4-5`（webpack のキャッシュ `node_modules/.cache` を消す）。`frontend/` に `.dockerignore` が無く、手元で組み立てると `COPY . .` がホストの `node_modules` を持ち込む
    - CI: `.github/workflows/ci.yml:128`（監査 `--audit-level=critical --omit=dev`）・`:144-145`（`Jest`・`CI=true npm test`）・`.github/workflows/dependency-audit.yml:76`（PR の監査と同じ条件の定期の監査）
    - 文書・スキル: `docs/runbooks/dependency-audit.md:11`・`docs/runbooks/common-commands.md:79`（「react-scripts 5 の制約で TypeScript 4.9」）・`docs/runbooks/frontend-verify.md:29,80`（型エラーのオーバーレイ。Vite の開発サーバーは型を見ない）・`.claude/skills/implement/SKILL.md:31`（`--watchAll=false --testPathPattern`）・`:91`（`react-scripts build`）・`.claude/skills/fix-loop/SKILL.md:53`・`.claude/skills/test-gate/SKILL.md:3,30`（「Jest」）・`rules/react-coding-standards-integrated.md:208`（§16 の #551 の行）
+   - ハーネスのテスト: `scripts/claude/tests/test_i109_dependency_audit.sh:49` が、`dependency-audit.yml` と `ci.yml` の両方に `--audit-level=critical --omit=dev` がそのまま入っていることを確かめている（PR の監査と定期の監査の条件が同じかのペアの確かめ・I109）。条件を変えると落ちるので、新しい条件に直す（変更点 10）。`scripts/claude/tests/test_pretooluse_container_guard.sh:577` の `npm audit --audit-level=critical --omit=dev` は見張りが通すかを確かめる見本のコマンドで、監査の条件とは関係しないので変えない
    - 変えないもの: `docs/runbooks/common-commands.md:43`（`CI=true frontend npm test -- <ファイル>` は Vitest でもそのまま動く）・`scripts/claude/lint-frontend.sh`（`npm run lint` を呼ぶだけ）・`.pre-commit-config.yaml`（同じ）・`e2e/`（別の道具）・閉じた記録
 5. **E2E の入口**: CI の E2E は `http://localhost:3000`（`.github/workflows/e2e.yml:55`）、手元の e2e コンテナは `http://frontend:3000`（`docker-compose.yml:217`）で画面を開く。Vite 6 以降の開発サーバーは、`localhost`・IP 以外の名前（Host ヘッダー）を既定で 403 で断る（`server.allowedHosts`・DNS リバインディングの対策）。そのため `frontend` を許す名前に足す。手元で開発サーバーを起こして確かめる試しは、自動の承認の判定で止められたので、test-gate の手動テスト No.6（手元の e2e コンテナ）で確かめる
 6. **規約との照合**: §0（Vite 8.3・Vitest 5.1）・§1（ビルドは Vite・テストは Vitest＋RTL＋user-event 14）・§11（`VITE_` の値は誰でも読める。今の 3 つ〔API の基点・時間切れ・通信のログ〕に秘密は無い）・§14（`userEvent.setup()`）・§16（#551 の行）。TypeScript 4.9 は #560 の範囲で、このイシューでは上げない（調査結果 2 で 4.9 のまま型チェックが通ることを確かめた）。MSW（§14）は #511
@@ -60,7 +61,7 @@
 - DB: なし
 - Config/Infra:
   - `docker-compose.yml`（画面の環境変数）・`frontend/Dockerfile`（`npm ci` で全部入れる）・`frontend/Dockerfile.dev`（変えない。入口だけ）・`frontend/docker-entrypoint.sh`（Vite のキャッシュを消して `npm start`）
-  - `.github/workflows/ci.yml`（テストの手順・監査の水準・本番の組み立てのジョブ）・`.github/workflows/dependency-audit.yml`（監査の水準）
+  - `.github/workflows/ci.yml`（テストの手順・監査の水準・本番の組み立てのジョブ）・`.github/workflows/dependency-audit.yml`（監査の水準）・`scripts/claude/tests/test_i109_dependency_audit.sh`（監査の条件のペアの確かめを新しい条件に）
   - 依存の変更の波及: 開発の Docker（`Dockerfile.dev` の `npm install`）と本番の Docker（`Dockerfile` の `npm ci`）が `package*.json` を読む。開発の Docker は `node_modules` を名前の無い保存領域に置く（`docker-compose.yml:131`）ので、標準の起動（`docker compose up -d --build --renew-anon-volumes`・`docs/runbooks/frontend-verify.md` 3）で入れ替わる。取り込んだ後、ほかのワークツリーも同じ起動で入れ替わる
 - 文書・スキル: `rules/react-coding-standards-integrated.md`（§16）・`docs/runbooks/dependency-audit.md`・`docs/runbooks/common-commands.md`・`docs/runbooks/frontend-verify.md`・`.claude/skills/implement/SKILL.md`・`.claude/skills/fix-loop/SKILL.md`・`.claude/skills/test-gate/SKILL.md`・軽い指摘の一覧（`docs/reviews/backlog/I432.md`・`docs/reviews/backlog/I659.md`）
 
@@ -114,6 +115,7 @@
 10. **CI**（`.github/workflows/ci.yml`・`.github/workflows/dependency-audit.yml`）: イシューの実装対象に書かれた 3 つだけを変える（`docs/runbooks/workflow.md`「止めて聞く条件」2 の GitHub Actions の変更は、grill-me でユーザーが決めたこの範囲の承認に当たるとみなす）
     - `ci.yml` の `frontend-test`: 手順の名前 `Jest` を `Vitest` に、`run: CI=true npm test` を `run: npm test`（`vitest run`）に
     - `ci.yml` の `frontend-lint` と `dependency-audit.yml:76`: `npm audit --audit-level=critical --omit=dev` を `npm audit --audit-level=high` に（定期の監査は PR の監査と同じ条件という決まり・`docs/runbooks/dependency-audit.md:9-12`）
+    - 上の監査の条件を確かめるハーネスのテスト `scripts/claude/tests/test_i109_dependency_audit.sh` を新しい条件に直す（確かめの数は減らさない）: 49 行のペアの確かめを「`dependency-audit.yml` と `ci.yml` の両方に `npm audit --audit-level=high` がある」にし、続けて「どちらにも `--audit-level=critical` と `--omit=dev` が無い」を 1 つ足す（`ci.yml` には API の型のジョブの `npm audit --audit-level=high` もあり、文字列があるだけでは画面の行を直し忘れても通るため、古い条件の不在で直し忘れを止める）。`ci.yml` の場所も `I109_TEST_CI_WF` で一時の写しに差し替えられるようにする（`I109_TEST_WF` と同じ形。失敗の注入の確かめのため・TC-05）
     - `ci.yml` にジョブ `frontend-build`（`name: Frontend Production Build`）を足す: `actions/checkout`（ほかのジョブと同じ SHA）の後に `docker build --tag frontend-production-check frontend` を流すだけ。secrets・`permissions` の追加・push・登録先へのログインはしない（ワークフロー全体の `permissions: contents: read` のまま）
 11. **文書・スキル**
     - `rules/react-coding-standards-integrated.md` §16: 「Create React App・Jest・user-event 13（§1・§14）| #551」の行を消す
@@ -122,7 +124,7 @@
     - `docs/runbooks/frontend-verify.md:29,80`: 型の誤りは Vite の開発サーバーでは画面を覆わない（実行時の誤りだけが出る）ので、「型チェックを通す」理由を「型の誤りを画面の確かめの前に見つけるため」に直す
     - `.claude/skills/implement/SKILL.md:31`: `npm test -- --watchAll=false --testPathPattern=<対象テスト>` を `npm test -- <対象テストのファイル>` に。`:91`: `react-scripts build` を `npm run build`（型チェック＋`vite build`）に
     - `.claude/skills/fix-loop/SKILL.md:53`・`.claude/skills/test-gate/SKILL.md:3,30`: 「Jest」を「Vitest」に
-    - `frontend/README.md`: CRA のひな形の説明を、Vite の `npm start`・`npm test`・`npm run build`・`npm run lint`・`npm run typecheck` の短い説明に置き換える
+    - `frontend/README.md`: CRA のひな形の説明を、Vite の `npm start`・`npm test`・`npm run build`・`npm run lint`・`npm run typecheck` の短い説明に置き換える。「環境変数」の節を設け、画面の値は `VITE_` で始まる名前（`VITE_API_BASE_URL`・`VITE_API_TIMEOUT`・`VITE_ENABLE_API_LOGGING`。I551 で `REACT_APP_` から変えた）で、誰でも読めるので秘密を入れないこと（規約 §11）と、手元の `.env.local` などに `REACT_APP_` の名前で置いた値は名前を変えないと効かないことを書く（R7 の案内の置き場。PR の説明にも同じことを書く）
 12. **`ExplanationText.test.tsx` の 2 件**（I652 の F1・F2）
     - F1: TC-03 の入力を、区切りの無い長い英数字（`'A'.repeat(200)`）にする（名前のとおり長い英数字で折り返しの指定を持つことを確かめる）
     - F2: TC-02 の `expect(el).not.toContainHTML('<b>太字</b>')` を消し、`getByText` が守り（読み込まれると見つからない）であることは今の注記（22 行）に残す（`docs/runbooks/plan-writing-rules.md`「作らない」のフレームワークが既定で守ることだけの確かめ）
@@ -134,7 +136,7 @@
 3. テストを Vitest の書き方にする（変更点 7・12）（ステップ 1 の後） → TC-03
 4. ESLint を flat config にする（変更点 8）（ステップ 1 の後・3 と並行してよい） → TC-04
 5. 本番の Dockerfile・`.dockerignore`・入口のスクリプト（変更点 9）（ステップ 1 の後） → 手動 No.4
-6. CI（変更点 10）（ステップ 1〜5 の後）
+6. CI とハーネスのテスト（変更点 10）（ステップ 1〜5 の後） → TC-05
 7. 文書・スキル・一覧（変更点 11・13）（ステップ 1〜6 の後）
 8. `/simplify` で整理し、commit（push は review-gate の最初）
 9. 画面の確かめと手元の E2E は test-gate で行う。開発の Docker は標準の起動（`--renew-anon-volumes`）で作り直す（**実装後にサービスの再起動〔作り直し〕が必要**。`setupProxy.js` を消し、依存が入れ替わるため）
@@ -143,7 +145,7 @@
 ### 自動
 - テストのレベル: 画面の部品・画面のテスト（Vitest＋RTL・既存の 33 ファイル）は中身を変えず道具だけを替え、CI の `Frontend Tests` が流す。画面を通す流れは E2E（CI の `E2E Tests`・手元の e2e コンテナ）。新しい振る舞いは無いので新しいテストは作らない
 - 本番の組み立ては、新しい CI のジョブ `Frontend Production Build` が PR ごとに確かめる（I662 で 3 年近く見つからなかった不具合の再発を止める。常設にする理由: 普通の変更〔組み立てに要る部品を devDependencies に置く〕で気づかずに壊れ、CI のほかのジョブでは気づけない）
-- 決定論ゲート（review-gate で 1 回流すもの）は作らない: 消したもの（`react-scripts`・`jest` の欄・`browserslist`）の不在は意図的な変更でしか戻らず、レビューで見る（`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」）
+- 決定論ゲート（review-gate で 1 回流すもの）は、直す既存のハーネスのテスト `scripts/claude/tests/test_i109_dependency_audit.sh` だけ（TC-05・失敗の注入つき）。PR の監査と定期の監査の条件がずれると、どちらかだけが止める状態に気づきにくい（常設のテストで CI も流す）。消したもの（`react-scripts`・`jest` の欄・`browserslist`）の不在は意図的な変更でしか戻らず、レビューで見る（`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」）
 - 実装中に流す（手元・本物の `frontend/`）: 型チェック・組み立て・Vitest・ESLint（auto_test の TC-01〜TC-04）
 ### 手動
 - すべて Claude が test-gate で行う（`docs/tests/open/I551_manual_test.md`）: 監査 0 件・ESLint が違反を本当に止めるか（標準入力で違反を流す）・本番の組み立ての中身と環境変数・開発の Docker でのログイン〜ダッシュボード（Playwright MCP）・手元の e2e コンテナでの E2E・CI の結果の数
@@ -162,7 +164,7 @@
 | R4: Windows のフォルダを WSL の Docker で開くと、ファイルの変更が開発サーバーに届かない | `CHOKIDAR_USEPOLLING` で `watch.usePolling` を有効にする（変更点 2）。届かないときは開発者がすぐ気づく（画面が変わらない）ので、手動のテストにはしない | 回避 |
 | R5: `react`・`jsx-a11y`・`jest` の ESLint の規則（13＋17＋10＝40 個）が一時的に効かなくなる | ESLint 10 に対応をうたうプラグインが無い（調査結果 3）。今の違反は 0。#517（`jsx-a11y`・`react` の推奨を入れる）・#560（TypeScript 6 の後に `@vitest/eslint-plugin`）に引き継ぐ。その間はレビュー（規約 §13・§14）で見る | 受け入れ |
 | R6: `vite.config.ts` が型チェックの外になる（設定の型の誤りに CI の型チェックで気づけない） | 設定を誤ると `npm run build`・`npm test`・開発の Docker がすぐ落ちる。#560 で `tsconfig.node.json` を足す | 受け入れ |
-| R7: 手元に `REACT_APP_` の名前で値を置いている人（`frontend/.env.local` など）の設定が効かなくなる | 今の値は `docker-compose.yml` と `.env.development`・`.env.production` だけ（調査結果 4）。PR の説明に名前の変更を書く。データは失わない | 受け入れ |
+| R7: 手元に `REACT_APP_` の名前で値を置いている人（`frontend/.env.local` など）の設定が効かなくなる | リポジトリで値を置く場所は `docker-compose.yml` と `.env.development`・`.env.production` だけで、どれもこの PR で直す（調査結果 4）。手元の上書きは `frontend/README.md` の「環境変数」の節と PR の説明で名前の変更を知らせる（変更点 11）。データは失わず、名前を変えれば戻る（効かない間も既定値〔代理を通る空の基点・時間切れ 10 秒〕で動く）。イシューの「制約・引き継ぎ情報」に、名前が変わるので案内の置き場を計画で決めると書かれている | 受け入れ |
 | R8: 本番の Dockerfile が devDependencies まで入れるので、組み立ての段が大きくなる | 最後の nginx の段には組み立ての結果だけが入る（多段の組み立て）。配る画面の大きさは変わらない | 受け入れ |
 
 ## 9. 確定事項と自律判断
@@ -185,6 +187,8 @@ Claude が決めた（技術的な選択と理由）:
 - 開発サーバーの許す名前は `frontend` だけ — `true`（全部許す）は DNS リバインディングの守りを外すため使わない
 - 新しい CI のジョブは `docker build` だけ（secrets・push なし）— 本番の Dockerfile そのものを通すことが目的（I662 の 4）。必須のチェックに加えるかは GitHub の設定（ブランチ保護）で、ユーザーの操作が要る（下の「後に回す項目」）
 - `.dockerignore` を足す — 手元の組み立てでホストの `node_modules` が `COPY . .` で入るのを防ぐ（本番の組み立てを確かめる手動 No.4 の前提）
+- Node.js の版を 1 か所で決める形（`.nvmrc` と `node-version-file`・I432 のコメント）は入れない — I683 で 7 か所すべてを 26 にそろえ済み。土台のイメージは指紋で固定するため `.nvmrc` から読めず、1 か所にはならない（CI の 5 か所だけが減る）。次に上げるときは I683 の調査結果 3 の grep で全件を拾える。このイシューの目的（道具の入れ替え）とも関係しない
+- 新しい CI のジョブ `Frontend Production Build` を必須のチェック（ブランチ保護）に加えるかは、GitHub の設定でユーザーの操作が要る（`docs/runbooks/branch-protection-setup.md`）。起票せず、close の報告でユーザーに頼む
 
 セキュリティ・BP の確認:
 - 入力の検証・認証・認可・テナントの境界: 変えない（画面の通信の道筋〔`services/api.ts` の axios のインスタンス・トークンの扱い〕は同じ）
@@ -218,19 +222,21 @@ Danger Ops（有無）:
 |---|---|---|
 | ESLint の `react`・`jsx-a11y` の規則（30 個）を ESLint 10 に対応した形で入れ直す | #517 | #517 が `jsx-a11y`・`react` の推奨を入れる範囲。ESLint 10 に対応をうたうプラグインが今は無い（調査結果 3） |
 | Vitest 用の ESLint の規則（`@vitest/eslint-plugin`・CRA の `jest` 10 個の代わり）と、`vite.config.ts` の型チェック（`tsconfig.node.json`・`moduleResolution: bundler`）と `@types/node` 26 | #560 | どれも TypeScript 5〜6 が要る（調査結果 2・3） |
-| 画面ごとの分割の読み込み（規約 §10 の `lazy`。組み立ての 500KB を超える警告） | | 今の CRA でも同じ大きさで、道具の入れ替えと関係しない。画面の読み込み方を変えるので別に確かめる |
-| `index.html` が `public/` に無いアイコン（`icon-192x192.png` など 6 つ）を参照している | | 前からの名残で、道具の入れ替えと関係しない |
-| 新しい CI のジョブ `Frontend Production Build` を必須のチェック（ブランチ保護）に加えるか | | GitHub の設定でユーザーの操作が要る（`docs/runbooks/branch-protection-setup.md`）。close の報告で頼む |
+| 画面ごとの分割の読み込み（規約 §10 の `lazy`。組み立ての 500KB を超える警告） | | 今の CRA でも同じ大きさで、道具の入れ替えと関係しない。画面の読み込み方を変えるので別に確かめる。行き先は retro で起票して番号を書く |
+| `index.html` が `public/` に無いアイコン（`icon-192x192.png` など 6 つ）を参照している | | 前からの名残で、道具の入れ替えと関係しない。行き先は retro で決める（上の分割のイシューへの同梱か起票） |
 
 ## 必ず確かめる項目（高リスク時の敵対的レビューが判定に使う）
 | 項目 | 観点 | 確かめ方 | 内容 |
 |---|---|---|---|
 | V1 | 1 | 読んで可 | `.github/workflows/ci.yml`・`dependency-audit.yml` の変更が変更点 10 の 3 つだけで、新しいジョブが secrets・`permissions` の追加・push・登録先へのログインを使わず、action がほかのジョブと同じ SHA で固定されている |
-| V2 | 3 | 読んで可 | PR の監査（`ci.yml`）と定期の監査（`dependency-audit.yml`）と `docs/runbooks/dependency-audit.md` の条件が同じ（`--audit-level=high`・`--omit=dev` なし） |
+| V2 | 3 | 読んで可 | PR の監査（`ci.yml`）と定期の監査（`dependency-audit.yml`）と `docs/runbooks/dependency-audit.md` の条件が同じ（`--audit-level=high`・`--omit=dev` なし）。TC-05（`test_i109_dependency_audit.sh`）が、片方だけを古い条件に戻すと落ちる（失敗の注入の記録） |
 | V3 | 2 | 読んで可 | ESLint の設定が `src/` のコードとテストに当たり、違反で落ちることを手動 No.2 が確かめている（標準入力の場所の名乗りが `src/` の中・違反の種類がコード・フック・セキュリティ・テストの 4 つ） |
 | V4 | 1 | 読んで可 | 画面に埋め込まれる値が `VITE_` の 3 つだけで、`BACKEND_URL` など設定の中だけの値が画面の組み立ての結果に入らない（手動 No.3） |
 | V5 | 3 | 読んで可 | 開発サーバーの `allowedHosts` が `true` でなく名前を絞っていて、代理が `/api` だけ |
 | V6 | 1 | 読んで可 | 本番の Dockerfile の最後の段に写すのが組み立ての結果（`/app/build`）だけで、`.dockerignore` が `.env.local` などの手元の設定を持ち込まない |
 
 ## 計画変更記録
--
+- 2026-12-04 plan-review: 計画書の記載: [監査の条件を変える（変更点 10）。決定論ゲートは作らない] → 採った方法: 監査の条件を確かめる既存のテスト `scripts/claude/tests/test_i109_dependency_audit.sh` を新しい条件に直し（古い条件の不在の確かめを 1 つ足す・`ci.yml` も写しに差し替えられるように）、決定論ゲート TC-05（失敗の注入つき）にする。あわせて R7 の案内の置き場（`frontend/README.md`・PR の説明）・手動 No.3 の合否を終了コードの形に・後に回す項目の行き先の決め方・`.nvmrc` を入れない理由・必須のチェックの依頼を確定事項へ — 理由: 計画レビューの Blocker（テストの消費箇所の漏れ）と Warning・Info。計画レビューのやり直し: 要（変更の範囲にファイルを足した）
+
+## レビュー結果
+- [20261204_0917 判定: 差し戻し（Blocker 1件）](../../reviews/I551_plan_review_20261204_0917.md)
