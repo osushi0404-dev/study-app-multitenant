@@ -1,18 +1,20 @@
 import { AxiosResponse } from 'axios';
-import apiClient from './api';
+import apiClient, { ApiClient, describeError, REFRESH_TOKEN_REQUEST } from './api';
 import {
   LoginRequest,
   LoginResponse,
   RegisterRequest,
   User,
-  TokenRefreshResponse,
 } from './types';
 
-class AuthService {
+export class AuthService {
   private readonly AUTH_BASE_URL = '/api/auth';
 
+  // 使う通信の土台（テストでは差し替えたインスタンスを持つ ApiClient を渡す・I502）
+  constructor(private readonly client: ApiClient = apiClient) {}
+
   async login(credentials: LoginRequest): Promise<LoginResponse> {
-    const response: AxiosResponse<LoginResponse> = await apiClient.post(
+    const response: AxiosResponse<LoginResponse> = await this.client.post(
       `${this.AUTH_BASE_URL}/login/`,
       credentials
     );
@@ -24,7 +26,7 @@ class AuthService {
       ? `${this.AUTH_BASE_URL}/register/${organizationSlug}/`
       : `${this.AUTH_BASE_URL}/register/`;
 
-    const response: AxiosResponse<{ message: string }> = await apiClient.post(
+    const response: AxiosResponse<{ message: string }> = await this.client.post(
       endpoint,
       userData
     );
@@ -35,12 +37,16 @@ class AuthService {
     const refreshToken = localStorage.getItem('refreshToken');
     if (refreshToken) {
       try {
-        await apiClient.post(`${this.AUTH_BASE_URL}/logout/`, {
-          refresh: refreshToken,
-        });
+        // 窓口は refresh そのもので確かめる（AllowAny）。アクセストークンを付けると、期限切れのとき 401 → 延長で
+        // refresh が入れ替わり、古い refresh でログアウトすることになるので、延長もヘッダーも無しで送る（I502）
+        await this.client.post(
+          `${this.AUTH_BASE_URL}/logout/`,
+          { refresh: refreshToken },
+          REFRESH_TOKEN_REQUEST
+        );
       } catch (error) {
-        console.error('Logout API call failed:', error);
-        // Continue with local logout even if API call fails
+        // 失敗しても手元のログアウトは続ける。記録にはトークンを出さない（I502）
+        console.error('Logout API call failed:', describeError(error));
       }
     }
 
@@ -48,19 +54,11 @@ class AuthService {
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('user');
-    apiClient.removeAuthToken();
-  }
-
-  async refreshToken(refreshToken: string): Promise<TokenRefreshResponse> {
-    const response: AxiosResponse<TokenRefreshResponse> = await apiClient.post(
-      `${this.AUTH_BASE_URL}/token/refresh/`,
-      { refresh: refreshToken }
-    );
-    return response.data;
+    this.client.removeAuthToken();
   }
 
   async verifyEmail(token: string): Promise<{ message: string }> {
-    const response: AxiosResponse<{ message: string }> = await apiClient.post(
+    const response: AxiosResponse<{ message: string }> = await this.client.post(
       `${this.AUTH_BASE_URL}/verify-email/`,
       { token }
     );
@@ -68,7 +66,7 @@ class AuthService {
   }
 
   async resendEmailVerification(email: string): Promise<{ message: string }> {
-    const response: AxiosResponse<{ message: string }> = await apiClient.post(
+    const response: AxiosResponse<{ message: string }> = await this.client.post(
       `${this.AUTH_BASE_URL}/resend-verification/`,
       { email }
     );
@@ -76,7 +74,7 @@ class AuthService {
   }
 
   async requestPasswordReset(email: string): Promise<{ message: string }> {
-    const response: AxiosResponse<{ message: string }> = await apiClient.post(
+    const response: AxiosResponse<{ message: string }> = await this.client.post(
       `${this.AUTH_BASE_URL}/password-reset/`,
       { email }
     );
@@ -87,7 +85,7 @@ class AuthService {
     token: string,
     newPassword: string
   ): Promise<{ message: string }> {
-    const response: AxiosResponse<{ message: string }> = await apiClient.post(
+    const response: AxiosResponse<{ message: string }> = await this.client.post(
       `${this.AUTH_BASE_URL}/password-reset/confirm/`,
       { token, new_password: newPassword }
     );
@@ -98,7 +96,7 @@ class AuthService {
     currentPassword: string,
     newPassword: string
   ): Promise<{ message: string }> {
-    const response: AxiosResponse<{ message: string }> = await apiClient.post(
+    const response: AxiosResponse<{ message: string }> = await this.client.post(
       `${this.AUTH_BASE_URL}/change-password/`,
       {
         current_password: currentPassword,
@@ -109,12 +107,12 @@ class AuthService {
   }
 
   async getCurrentUser(): Promise<User> {
-    const response: AxiosResponse<User> = await apiClient.get('/api/auth/me/');
+    const response: AxiosResponse<User> = await this.client.get('/api/auth/me/');
     return response.data;
   }
 
   async updateProfile(userData: Partial<User>): Promise<User> {
-    const response: AxiosResponse<User> = await apiClient.patch('/api/auth/me/', userData);
+    const response: AxiosResponse<User> = await this.client.patch('/api/auth/me/', userData);
     return response.data;
   }
 
@@ -140,10 +138,6 @@ class AuthService {
 
   getAccessToken(): string | null {
     return localStorage.getItem('accessToken');
-  }
-
-  getRefreshToken(): string | null {
-    return localStorage.getItem('refreshToken');
   }
 }
 

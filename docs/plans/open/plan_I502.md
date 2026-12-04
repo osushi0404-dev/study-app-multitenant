@@ -104,6 +104,7 @@
   ```
 - `describeError(error: unknown): number | string`（このファイルの中の関数・export して auth.service.ts・AuthContext.tsx・Login.tsx からも使う）: axios のエラーで応答があれば `error.response.status`、応答が無ければ `error.code ?? 'network'`、axios のエラーでなければ `'unknown'`。トークン・本文・ヘッダーを返さない
 - `handleAuthFailure()`: `accessToken`・`refreshToken`・`user` を消す。今の公開の画面（`/login`・`/register`・`PASSKEY_SETUP_PATH`）の判定はそのまま。公開の画面でなければ、`redirectingToLogin` が false のときだけ true にして `this.redirect(buildSessionExpiredLoginPath(window.location.pathname + window.location.search))` を呼ぶ（同時の失敗で 1 回だけ移る）。`toast.error('セッションが期限切れです…')` はここから消す（ログイン画面が出す）
+- 開発の通信の記録（`REACT_APP_ENABLE_API_LOGGING` が `'true'` のとき・`frontend/.env.development`）の 3 か所（要求・応答・失敗）で、URL に `/auth/` を含む通信は `data` を出さず `'(認証の通信は中身を出さない)'` にする（`const loggableData = (url: string | undefined, data: unknown) => …` をこのファイルの中に置く）。延長を共通のインスタンスに移すと、延長で送る refresh と返る新しいトークンがこの記録に出るため。ログインのパスワードも同じく出なくなる
 - `handleApiError` は変えない（`/auth/` を含む URL は通知しないので、延長の失敗の 401 も通知しない）
 
 ### 4-2. `frontend/src/services/types.ts`
@@ -283,9 +284,11 @@ Danger Ops（有無）:
 
 ## 計画変更記録
 - 2026-12-04 plan-review: 計画書の記載: [ステップ 1「直す前の develop の画面で」・ステップ 6「E2E に足す」] → 採った方法: ステップ 1 は変更前の作業ツリーで起動すると明記・ステップ 6 に E2E の直す前の失敗の確かめ方を足した — 理由: 計画レビューの Warning（P4・P7）への対応。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+- 2026-12-04 implement: 計画書の記載: [4-1 に開発の通信の記録の扱いが無い] → 採った方法: 開発の通信の記録で `/auth/` の通信の `data` を出さない — 理由: 画面の確認（手動 No.5 の準備）で、延長を共通のインスタンスに移したことで、`.env.development` の通信の記録に延長の refresh と新しいトークンが出ると分かった（ログインのパスワードは前から出ていた）。受け入れ条件「記録にトークン・パスワードを出さない」の中の直しで、方式・範囲・受け入れ条件は変えない。計画レビューのやり直し: 不要（受け入れ条件を満たすための実装の追記だけ）
 - 2026-12-04 design-security-review: 計画書の記載: [ログアウトの通信は今のまま（アクセストークンのヘッダー付き・401 で延長）] → 採った方法: ログアウトの通信と延長の通信に `_retry`・`skipAuthHeader` を付け、受け入れ条件に「期限切れでのログアウトは延長を起こさず、ヘッダー無しで今の refresh を送る」を足した。`safeNextPath` がログイン画面自身を戻り先にしないようにした — 理由: セキュリティ設計レビューで、期限切れのログアウトで新しい refresh がサーバーで無効にならない穴（S1）を見つけた。ログアウトの窓口は refresh そのもので本人を確かめるので、ヘッダーを外すのが最小の直し。計画レビューのやり直し: 要（受け入れ条件を変える）
 - 2026-12-04 plan-review（2 回目）: 計画書の記載: [R3・§9「タブ間の鍵は #553」・「ほかのファイルの `console` は本イシューの外」が後に回す項目の表に無い] → 採った方法: 表に 2 行足した — 理由: 計画レビューの Blocker（P1）と Warning（P1・P2）への対応。計画レビューのやり直し: 要（Blocker の解消を確かめる）
 - 2026-12-04 plan-review（3 回目）: 計画書の記載: [FG の結果の残し方が無い・読み込み直しが効かないときの扱いが無い] → 採った方法: テスト計画に FG の記録の形を足し、§13・R10 に読み込み直しが効かないときの扱いを書いた — 理由: 計画レビューの Warning（P4・P6）への対応。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+- 2026-12-04 implement（/simplify）: 計画書の記載: [延長とログアウトで `{ _retry: true, skipAuthHeader: true }` を直接書く] → 採った方法: `services/api.ts` に定数 `REFRESH_TOKEN_REQUEST` を置いて両方から使う。あわせて、使われなくなった `authService.getRefreshToken()` を消し、`handleAuthFailure` の `'/login'` を `LOGIN_PATH` に、延長の本文に既存の型 `TokenRefreshRequest` を使った — 理由: 2 つの印は必ず一緒に使うので、片方の付け忘れ（ログアウトの穴 S1 が戻る）を防ぐ。どれも振る舞いを変えない整理。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件は変えない）
 
 ## レビュー結果
 - [20261204_1307 判定: ✅ 完了](../../reviews/I502_plan_review_20261204_1307.md)

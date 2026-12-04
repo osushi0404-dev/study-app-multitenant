@@ -10,11 +10,6 @@ interface ErrorData {
 }
 
 export const showErrorToast = (error: any) => {
-  // エラーレスポンスの構造を確認
-  console.log('showErrorToast called with:', error);
-  console.log('error.response:', error?.response);
-  console.log('error.response.data:', error?.response?.data);
-
   const errorData = error?.response?.data as ErrorData;
 
   if (errorData?.error) {
@@ -51,6 +46,13 @@ export const showErrorToast = (error: any) => {
       duration: 5000,
     });
   }
+};
+
+/** 延長もできずにログイン画面へ移ったときの知らせ（I502）。id で 1 つにまとめる（開発の StrictMode の 2 回の実行でも 1 つ） */
+export const SESSION_EXPIRED_MESSAGE = 'セッションが期限切れです。再度ログインしてください。';
+
+export const showSessionExpiredToast = () => {
+  toast.error(SESSION_EXPIRED_MESSAGE, { id: 'session-expired', duration: 5000 });
 };
 
 export const showSuccessToast = (message: string) => {

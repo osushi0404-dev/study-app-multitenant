@@ -1,21 +1,53 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse, AxiosError } from 'axios';
 import { toast } from 'react-hot-toast';
 import { userActionLogger } from '../utils/userActionLogger';
-import { PASSKEY_SETUP_PATH } from '../constants/routes';
+import { buildSessionExpiredLoginPath } from '../utils/redirect';
+import { LOGIN_PATH, PASSKEY_SETUP_PATH } from '../constants/routes';
+import { TokenRefreshRequest, TokenRefreshResponse } from './types';
 
 declare module 'axios' {
   interface AxiosRequestConfig {
     /** true なら失敗しても共通の通知（トースト）を出さない。呼ぶ側が画面の中に出す（I587: 画像の取得） */
     skipErrorToast?: boolean;
+    /** true なら 401 でトークンの延長をしない（延長そのもの・延長の後のやり直し・ログアウト。I502） */
+    _retry?: boolean;
+    /** true ならアクセストークンのヘッダーを付けない（refresh そのもので確かめる窓口。I502） */
+    skipAuthHeader?: boolean;
   }
 }
 
+/** トークンの延長の窓口（backend/accounts/urls.py の auth/refresh/。I502） */
+export const TOKEN_REFRESH_URL = '/api/auth/refresh/';
+
+/**
+ * refresh トークンそのもので確かめる窓口（延長・ログアウト）に送るときの設定。
+ * アクセストークンのヘッダーを付けず、401 でも延長しない（2 つは必ず一緒に使う・I502）
+ */
+export const REFRESH_TOKEN_REQUEST = { _retry: true, skipAuthHeader: true } as const;
+
+/**
+ * 失敗の記録に出してよい中身だけを返す（HTTP の status か短い文）。
+ * axios のエラーは送った本文・ヘッダー（トークン・パスワード）を持つので、丸ごと console に出さない（規約 §11・I502）
+ */
+export function describeError(error: unknown): number | string {
+  if (axios.isAxiosError(error)) {
+    return error.response?.status ?? error.code ?? 'network';
+  }
+  return 'unknown';
+}
+
+/** 開発の通信の記録に出す中身。認証の通信（パスワード・トークンを運ぶ）は出さない（規約 §11・I502） */
+const loggableData = (url: string | undefined, data: unknown): unknown =>
+  url?.includes('/auth/') ? '(認証の通信は中身を出さない)' : data;
+
 export class ApiClient {
   private instance: AxiosInstance;
-  private refreshingToken = false;
   private refreshPromise: Promise<string> | null = null;
+  private redirectingToLogin = false;
+  private readonly redirect: (url: string) => void;
 
-  constructor(instance?: AxiosInstance) {
+  constructor(instance?: AxiosInstance, redirect: (url: string) => void = (url) => window.location.assign(url)) {
+    this.redirect = redirect;
     this.instance =
       instance ??
       axios.create({
@@ -33,9 +65,14 @@ export class ApiClient {
     // Request interceptor to add auth token
     this.instance.interceptors.request.use(
       (config) => {
-        const token = localStorage.getItem('accessToken');
-        if (token) {
-          config.headers.Authorization = `Bearer ${token}`;
+        if (config.skipAuthHeader) {
+          // setAuthToken が既定に入れたヘッダーも外す（I502）
+          config.headers.delete('Authorization');
+        } else {
+          const token = localStorage.getItem('accessToken');
+          if (token) {
+            config.headers.Authorization = `Bearer ${token}`;
+          }
         }
 
         // ユーザー操作履歴をヘッダーに追加
@@ -49,7 +86,7 @@ export class ApiClient {
         // Log requests in development
         if (process.env.REACT_APP_ENABLE_API_LOGGING === 'true') {
           console.log(`🚀 API Request: ${config.method?.toUpperCase()} ${config.url}`, {
-            data: config.data,
+            data: loggableData(config.url, config.data),
             params: config.params,
           });
         }
@@ -69,63 +106,33 @@ export class ApiClient {
         if (process.env.REACT_APP_ENABLE_API_LOGGING === 'true') {
           console.log(`✅ API Response: ${response.config.method?.toUpperCase()} ${response.config.url}`, {
             status: response.status,
-            data: response.data,
+            data: loggableData(response.config.url, response.data),
           });
         }
 
         return response;
       },
       async (error: AxiosError) => {
-        const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
+        const originalRequest = error.config;
 
         // Log errors in development
         if (process.env.REACT_APP_ENABLE_API_LOGGING === 'true') {
           console.error(`❌ API Error: ${originalRequest?.method?.toUpperCase()} ${originalRequest?.url}`, {
             status: error.response?.status,
-            data: error.response?.data,
+            data: loggableData(originalRequest?.url, error.response?.data),
           });
         }
 
-        // Handle 401 errors (token expired)
-        if (error.response?.status === 401 && !originalRequest._retry) {
-          if (this.refreshingToken) {
-            // If already refreshing, wait for the promise
-            try {
-              const newToken = await this.refreshPromise;
-              if (newToken && originalRequest.headers) {
-                originalRequest.headers.Authorization = `Bearer ${newToken}`;
-                return this.instance(originalRequest);
-              }
-            } catch (refreshError) {
-              return Promise.reject(refreshError);
-            }
-          }
-
+        // アクセストークンの期限切れ（401）: 延長して 1 回だけやり直す。同時の 401 は 1 回の延長を待つ（I502）
+        if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
           originalRequest._retry = true;
-          this.refreshingToken = true;
-
           try {
-            const refreshToken = localStorage.getItem('refreshToken');
-            if (!refreshToken) {
-              throw new Error('No refresh token available');
-            }
-
-            this.refreshPromise = this.refreshAccessToken(refreshToken);
-            const newToken = await this.refreshPromise;
-
-            // Update the authorization header
-            if (originalRequest.headers) {
-              originalRequest.headers.Authorization = `Bearer ${newToken}`;
-            }
-
+            const newToken = await this.refreshAccessTokenOnce();
+            originalRequest.headers.Authorization = `Bearer ${newToken}`;
             return this.instance(originalRequest);
           } catch (refreshError) {
-            // Refresh failed, redirect to login
             this.handleAuthFailure();
             return Promise.reject(refreshError);
-          } finally {
-            this.refreshingToken = false;
-            this.refreshPromise = null;
           }
         }
 
@@ -136,42 +143,60 @@ export class ApiClient {
     );
   }
 
-  private async refreshAccessToken(refreshToken: string): Promise<string> {
-    try {
-      const response = await axios.post(
-        `${process.env.REACT_APP_API_BASE_URL ?? ''}/api/auth/token/refresh/`,
-        { refresh: refreshToken },
-        {
-          headers: { 'Content-Type': 'application/json' },
-          timeout: parseInt(process.env.REACT_APP_API_TIMEOUT || '10000'),
-        }
-      );
+  /** 延長を 1 回にまとめる（走っている延長があればそれを待つ） */
+  private refreshAccessTokenOnce(): Promise<string> {
+    if (!this.refreshPromise) {
+      this.refreshPromise = this.refreshAccessToken().finally(() => {
+        this.refreshPromise = null;
+      });
+    }
+    return this.refreshPromise;
+  }
 
-      const { access } = response.data;
-      localStorage.setItem('accessToken', access);
-      return access;
+  /** refresh で延長し、新しい access と refresh を保存する（ROTATE_REFRESH_TOKENS で refresh も入れ替わる） */
+  private async refreshAccessToken(): Promise<string> {
+    const usedRefresh = localStorage.getItem('refreshToken');
+    if (!usedRefresh) {
+      throw new Error('No refresh token available');
+    }
+    try {
+      const body: TokenRefreshRequest = { refresh: usedRefresh };
+      const { data } = await this.instance.post<TokenRefreshResponse>(TOKEN_REFRESH_URL, body, REFRESH_TOKEN_REQUEST);
+      localStorage.setItem('accessToken', data.access);
+      if (data.refresh) {
+        localStorage.setItem('refreshToken', data.refresh);
+      }
+      return data.access;
     } catch (error) {
-      console.error('Token refresh failed:', error);
+      // 別のタブが先に延長して refresh を入れ替えていたら、そのタブが保存した access を使う
+      const currentRefresh = localStorage.getItem('refreshToken');
+      const currentAccess = localStorage.getItem('accessToken');
+      if (currentRefresh && currentRefresh !== usedRefresh && currentAccess) {
+        return currentAccess;
+      }
+      console.error('Token refresh failed:', describeError(error));
       throw error;
     }
   }
 
+  /** ログイン画面への読み込み直しを始めたか（読み込み直しの直後の初期化がルーターで移らないように。I502） */
+  public get isRedirectingToLogin(): boolean {
+    return this.redirectingToLogin;
+  }
+
   private handleAuthFailure() {
-    // Clear tokens
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('user');
 
-    // Only show error and redirect if not already on login page
-    // 登録用リンクで開く画面（I620）もログインの前に開くので、ここから移さない
-    const publicPaths = ['/login', '/register', PASSKEY_SETUP_PATH];
-    if (!publicPaths.some((path) => window.location.pathname.includes(path))) {
-      // Show error message
-      toast.error('セッションが期限切れです。再度ログインしてください。');
-
-      // Redirect to login (you might want to use React Router for this)
-      window.location.href = '/login';
+    // ログインの前に開く画面では移らない（登録用リンクで開く画面〔I620〕も）
+    const publicPaths = [LOGIN_PATH, '/register', PASSKEY_SETUP_PATH];
+    if (publicPaths.some((path) => window.location.pathname.includes(path)) || this.redirectingToLogin) {
+      return;
     }
+    // 読み込み直しで画面の状態と取得の控えを捨てる。期限切れの知らせはログイン画面が reason を見て出す
+    this.redirectingToLogin = true;
+    this.redirect(buildSessionExpiredLoginPath(window.location.pathname + window.location.search));
   }
 
   private handleApiError(error: AxiosError) {

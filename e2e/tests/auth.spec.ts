@@ -34,6 +34,50 @@ test.describe('ログインフロー（未認証）', () => {
   });
 });
 
+// I502: アクセストークンの延長と、延長もできないときの知らせ・戻り先（未認証のプロジェクトで動く）。
+// テストの中で新しくログインし、ほかのテストと共有する .auth/*.json の refresh トークンを入れ替えない
+test.describe('トークンの延長と期限切れ（I502）', () => {
+  const loginAsUserC = async (page: import('@playwright/test').Page) => {
+    await page.fill('[data-testid="email-input"]', 'e2e_user_c@example.com');
+    await page.fill('[data-testid="password-input"]', process.env.E2E_TEST_PASSWORD || '');
+    await page.click('[data-testid="login-button"]');
+  };
+
+  test('I502 TC-13: アクセストークンが無効でも /api/auth/refresh/ で延長して画面が続き、refresh が入れ替わる', async ({ page }) => {
+    await page.goto('/login');
+    await loginAsUserC(page);
+    await expect(page).toHaveURL(/dashboard/);
+
+    const refreshBefore = await page.evaluate(() => localStorage.getItem('refreshToken'));
+    await page.evaluate(() => localStorage.setItem('accessToken', 'invalid-access'));
+    const refreshResponse = page.waitForResponse((response) => response.url().endsWith('/api/auth/refresh/'));
+    await page.goto('/dashboard');
+
+    expect((await refreshResponse).status()).toBe(200);
+    await expect(page).toHaveURL(/\/dashboard$/);
+    const refreshAfter = await page.evaluate(() => localStorage.getItem('refreshToken'));
+    expect(refreshAfter).toBeTruthy();
+    expect(refreshAfter).not.toBe(refreshBefore);
+  });
+
+  test('I502 TC-14: 延長もできないと期限切れを知らせ、ログインし直すと元の画面に戻る', async ({ page }) => {
+    await page.goto('/login');
+    await loginAsUserC(page);
+    await expect(page).toHaveURL(/dashboard/);
+
+    await page.evaluate(() => {
+      localStorage.setItem('accessToken', 'invalid');
+      localStorage.setItem('refreshToken', 'invalid');
+    });
+    await page.goto('/settings');
+
+    await expect(page).toHaveURL(/\/login\?reason=session_expired&next=%2Fsettings$/);
+    await expect(page.getByText('セッションが期限切れです。再度ログインしてください。')).toBeVisible();
+    await loginAsUserC(page);
+    await expect(page).toHaveURL(/\/settings$/);
+  });
+});
+
 // I539: 招待リンクなしの会員登録 → ログイン → 科目と問題を作る → クイズを始める（未認証のプロジェクトで動く）。
 // 登録のたびに本人ひとりの組織ができるので、ユーザー ID・科目名は時刻で毎回変える
 test.describe('招待なしの会員登録（I539）', () => {

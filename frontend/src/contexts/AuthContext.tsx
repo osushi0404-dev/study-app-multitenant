@@ -3,7 +3,7 @@ import authService from '../services/auth.service';
 import passkeyService, { CredentialJSON, getPasskeyAssertion } from '../services/passkey.service';
 import { registrationLinkService } from '../services/member.service';
 import { PASSKEY_LOGIN_FAILED } from '../utils/passkeyErrors';
-import apiClient from '../services/api';
+import apiClient, { describeError } from '../services/api';
 import { User } from '../services/types';
 import { toast } from 'react-hot-toast';
 import { showErrorToast, showSuccessToast } from '../components/ErrorToast';
@@ -16,7 +16,6 @@ interface AuthContextType {
   completeRegistrationLink: (args: { token: string; challengeId: string; credential: CredentialJSON }) => Promise<void>;
   register: (email: string, userId: string, password: string, firstName?: string, lastName?: string, organizationSlug?: string, subjectIds?: number[]) => Promise<void>;
   logout: () => Promise<void>;
-  refreshToken: () => Promise<void>;
   verifyEmail: (token: string) => Promise<void>;
   resendEmailVerification: (email: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
@@ -62,7 +61,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           setUser(currentUser);
           localStorage.setItem('user', JSON.stringify(currentUser));
         } catch (error) {
-          console.error('Token validation failed:', error);
+          // 延長もできずにログイン画面への読み込み直しが始まっている。ここでログアウトの状態にすると
+          // ProtectedRoute がルーターで先に移り、期限切れの知らせと戻り先が消えるので、読み込み中のまま待つ（I502）
+          if (apiClient.isRedirectingToLogin) return;
+          console.error('Token validation failed:', describeError(error));
           // Silent logout without showing error message
           localStorage.removeItem('accessToken');
           localStorage.removeItem('refreshToken');
@@ -234,23 +236,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
-  const refreshToken = async () => {
-    try {
-      const refreshTokenValue = authService.getRefreshToken();
-      if (!refreshTokenValue) {
-        throw new Error('No refresh token available');
-      }
-
-      const response = await authService.refreshToken(refreshTokenValue);
-      localStorage.setItem('accessToken', response.access);
-      apiClient.setAuthToken(response.access);
-    } catch (error) {
-      console.error('Token refresh failed:', error);
-      await handleLogout();
-      throw error;
-    }
-  };
-
   const verifyEmail = async (token: string) => {
     try {
       await authService.verifyEmail(token);
@@ -381,7 +366,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       completeRegistrationLink,
       register,
       logout,
-      refreshToken,
       verifyEmail,
       resendEmailVerification,
       requestPasswordReset,
