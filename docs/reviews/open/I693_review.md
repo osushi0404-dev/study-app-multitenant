@@ -27,5 +27,8 @@
 - [plan] 必須のチェックの食い違い（E2E・API Types が GitHub で必須になっていない）は、手順書を「登録すべきもの」の正として残し、close で管理者に登録を頼む — GitHub の保護の設定は管理者だけが変えられる
 - [plan-review] Warning 3 件（文言・debugLog の確かめ・App.test.tsx）を直し、再レビューしない — 方式・範囲・受け入れ条件を変えない対応だけ
 - [implement] `Suspense` に画面の鍵（ID を伏せた道筋）を付ける方式に計画を直した — React Router 7 の遷移でメニューの移動の間に印が出ず、AC 3 を満たさなかった。React の公式の書き方。計画レビューを通し直す
+- [implement] /simplify の指摘で、画面の鍵をやめて `Router` に `useTransitions={false}` を付ける方式に計画を直した — 道筋の表と別の推測が要らない公式の指定。計画レビューを通し直す
+- [implement] /simplify の指摘のうち、MUI のアイコンを vendor-mui から外す案は見送った — 一時の設定で組み立てて比べ、最初に読む量が約 8 kB しか減らなかった（744 kB → 736 kB）
+- [implement] /simplify の指摘のうち、読み込み中と失敗の表示の中央寄せの箱を共通の部品にまとめる案は見送った — 計画に無い部品を増やすほどの重複でない（各 6 行）
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement

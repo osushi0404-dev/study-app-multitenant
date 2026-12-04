@@ -32,9 +32,9 @@
 ## 2. 受け入れ条件
 - [ ] `npm run build` の出力に「500 kB を超える塊」の警告が出ない
 - [ ] `frontend/index.html` と `frontend/public/manifest.json` が参照するファイルがすべて組み立ての結果（`build/`）にあり、React のロゴ（`logo192.png`・`logo512.png` と React のロゴの `favicon.ico`）がどこにも残っていない
-- [ ] ログインの後の画面を初めて開くとき（メニューなどで別の画面へ移ったとき・直接開いたとき）、上のバーと左のメニューは表示されたまま、中身の場所の中央に読み込み中の印（「画面を読み込んでいます」と読み上げられる回る印）が出る。300 ミリ秒より早く読み終わるときは印が出ない。同じ画面の中の移動（ID や `?mode=` だけが違う）では画面の状態を保つ
+- [ ] ログインの後の画面を初めて開くとき（メニューなどで別の画面へ移ったとき・直接開いたとき）、上のバーと左のメニューは表示されたまま、中身の場所の中央に読み込み中の印（「画面を読み込んでいます」と読み上げられる回る印）が出る。300 ミリ秒より早く読み終わるときは印が出ない。同じ画面の中の移動（ID の有無や `?mode=` だけが違う）では画面の状態を保つ
 - [ ] 画面のファイルを読み込めなかったとき、白い画面にならず、その場所に「画面を表示できませんでした。再読み込みしてください。」と「再読み込み」のボタンが出る。ログインの後なら上のバーと左のメニューは残る。別の画面へ移るとその表示は消える
-- [ ] ログインの前の画面（登録・パスワードの再設定など）を直接開くとき・読み直したときも、読み込み中の印と読み込めなかったときの表示が、画面全体の中央に出る
+- [ ] ログインの前の画面（登録・パスワードの再設定など）を開くとき（直接開く・ログインの画面のリンクから移る）も、読み込み中の印と読み込めなかったときの表示が、画面全体の中央に出る
 - [ ] Vitest でモックが各テストの前に片付けられ（`mockReset`・`restoreMocks`）、`npm test` が全部通る
 - [ ] 開発だけの出力（`debugLog`）がテストの実行中（mode が `test`）に出ない。開発のサーバー（mode が `development`）では今までどおり出る
 - [ ] ログイン → ダッシュボード → 各画面の移動が今までどおり動く（E2E が全部通る）
@@ -42,7 +42,7 @@
 
 ## 3. 影響範囲
 - Backend: なし（アイコンを作るときに、バックエンドのコンテナの Pillow を一時的に使うだけ。コードは変えない）
-- Frontend: 画面の読み込み方（`App.tsx`・`Layout.tsx`）・新しい部品 2 つ・組み立ての設定（`vite.config.ts`）・`index.html`・`public/` のアイコンと `manifest.json`・`apiResponseUtils.ts`・テストの設定とテストのファイル 21 個（片付けの重複を消す）・既存の `frontend/src/App.test.tsx`（`render(<App />)` を同期で呼ぶ。画面を分けると読み込み待ちの更新がテストの後に残り `act` の警告が出うる。実装のときに警告を見て、出れば `findBy` で待つ形に直す）・新しいテストのファイル 4 個・新しい `utils/screenKey.ts`
+- Frontend: 画面の読み込み方（`App.tsx`・`Layout.tsx`）・新しい部品 2 つ・組み立ての設定（`vite.config.ts`）・`index.html`・`public/` のアイコンと `manifest.json`・`apiResponseUtils.ts`・テストの設定とテストのファイル 21 個（片付けの重複を消す）・既存の `frontend/src/App.test.tsx`（`render(<App />)` を同期で呼ぶ。画面を分けると読み込み待ちの更新がテストの後に残り `act` の警告が出うる。実装のときに警告を見て、出れば `findBy` で待つ形に直す）・新しいテストのファイル 3 個
 - DB: なし
 - Config/Infra: `docs/runbooks/branch-protection-setup.md`（一覧の 1 行と説明）。依存のファイル（`package.json`）は変えない
 
@@ -75,16 +75,15 @@
 
 ### 変更点 4: `frontend/src/components/Layout.tsx` 中身の場所だけを待たせる
 - 達成すること: ログインの後の画面を読み込む間、上のバーと左のメニューを出したままにする
-- `<Outlet />`（241 行）を `<RouteErrorBoundary resetKey={location.pathname}><Suspense key={toScreenKey(location.pathname)} fallback={<PageLoading />}><Outlet /></Suspense></RouteErrorBoundary>` にする（`location` は既に `useLocation()` で持っている）。中の `Suspense` が先に受けるので、外（`App.tsx`）の画面全体の印には切り替わらない
-- `Suspense` の `key`（実装中に分かったこと・計画変更記録）: React Router 7 は画面の移動を React の遷移（`startTransition`）として行い、遷移の間、React は表示済みの中身を待ち表示に替えない。そのままだと、メニューで別の画面へ移ると、読み込みが終わるまで前の画面が出たままになり、印が出ない（実測: ダッシュボードから「学習統計」へ。読み込みを 2.5 秒遅らせても印は 0 個で、前の画面が残った）。React の公式の書き方（https://react.dev/reference/react/Suspense#resetting-suspense-boundaries-on-navigation ）どおり、別の画面へ移るときは `key` を替えて新しい境界にし、待ち表示を出させる。同じ画面の中の移動（`/quiz/1` から `/quiz/2`・`?mode=review` の付け替え）で画面の状態を失わないよう、鍵は道筋そのものでなく、ID の部分を伏せた「画面の鍵」（変更点 12）にする
+- `<Outlet />`（241 行）を `<RouteErrorBoundary resetKey={location.pathname}><Suspense fallback={<PageLoading />}><Outlet /></Suspense></RouteErrorBoundary>` にする（`location` は既に `useLocation()` で持っている）。中の `Suspense` が先に受けるので、外（`App.tsx`）の画面全体の印には切り替わらない
+- 画面の移動を React の遷移にしない（変更点 12・実装中に分かったこと・計画変更記録）: React Router 7 の `BrowserRouter` は既定で画面の移動を `React.startTransition` で包み、遷移の間、React は表示済みの中身を待ち表示に替えない。そのままだと、メニューで別の画面へ移ると、読み込みが終わるまで前の画面が出たままになり、印が出ない（実測: ダッシュボードから「学習統計」へ。読み込みを 2.5 秒遅らせても印は 0 個で、前の画面が残った）
 - `Layout.tsx` は 247 行で規約 §4 の 200 行を超えているが、この変更は数行で、分けるのは範囲外（後に回す項目）
 
-### 変更点 12: `frontend/src/utils/screenKey.ts`（新規）画面の鍵
-- 達成すること: 道筋から、どの画面かだけを表す鍵を作る（ID が違っても同じ画面なら同じ鍵）
-- `export function toScreenKey(pathname: string): string`: `pathname` を `/` で分け、数字だけの部分と UUID の形（`/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i`）の部分を `:id` に置き換えてつなぎ直す。末尾の `/` は落とす（`/statistics/` と `/statistics` は同じ鍵）
-- 例: `/quiz/12` と `/quiz/34` → `/quiz/:id`／`/subject-management` → `/subject-management`、`/subject-management/5` → `/subject-management/:id`（一覧から詳細へ移るときは印が出る）／`/admin/users/7/edit` → `/admin/users/:id/edit`
-- 今の画面の ID は数字（`SubjectManagement.tsx:186`・`UserManagement.tsx:254`）。UUID は今は使わないが、ID の形を変えたときに同じ画面の中の移動で状態を失わないよう、伏せる対象に入れる
-- ログインの前の画面（`App.tsx` の外の `Suspense`）には鍵を付けない。外の `Suspense` は `Layout` を含む道筋全体を包むので、鍵を替えると `Layout` ごと作り直してしまう。ログインの前の画面の間の移動（ログインから登録へ）では、読み込みが終わるまで前の画面が出たままになる（React の既定の振る舞い・R6）。直接開いたとき・読み直したときは画面全体の中央に印が出る
+### 変更点 12: `frontend/src/App.tsx` の `Router` に `useTransitions={false}`
+- 達成すること: メニューなどで別の画面へ移るときも、読み込みの間は待ち表示（印）を出す
+- `<Router>`（`BrowserRouter`）に `useTransitions={false}` を付ける。React Router 7.18 の公式の指定で、「`false` のとき、画面の移動と状態の更新に `React.startTransition` を使わない」（`node_modules/react-router` の型の説明・https://reactrouter.com/explanation/react-transitions ）。React Router 6（#551 の前）の既定と同じ動きに戻る
+- これで、ログインの後（`Layout` の中の `Suspense`）もログインの前（`App.tsx` の外の `Suspense`）も、別の画面へ移るときに印が出る。同じ画面の中の移動（`/quiz` と `/quiz/12`・`?mode=review` の付け替え）は同じ部品のままなので待ちが起きず、画面の状態も保たれる
+- 遷移を前提にした書き方（`useTransition`・`startTransition`・`useDeferredValue`・`useSuspenseQuery`）はアプリに無い（`grep` で 0 件）ので、ほかの画面の動きは変わらない
 
 ### 変更点 5: `frontend/vite.config.ts` ライブラリの塊と、Vitest のモックの片付け
 - 達成すること: どの塊も 500 kB を超えないようにする／テストのモックを毎回片付ける
@@ -137,14 +136,14 @@
 1. アイコンを作る（変更点 8）。作った PNG を Read で見て、字が欠けていないか・中央にあるかを確かめる → 手動 No.2
 2. `index.html`・`manifest.json` を直す（変更点 9・10）。ステップ 1 の後
 3. 部品 2 つとテストを書く（変更点 1・2）→ TC-01〜TC-04。ステップ 1・2 と並行してよい
-4. `App.tsx`・`Layout.tsx` で画面を分ける（変更点 3・4・12）→ TC-07。ステップ 3 の後
+4. `App.tsx`・`Layout.tsx` で画面を分ける（変更点 3・4・12）→ 手動 No.3〜No.5。ステップ 3 の後
 5. `vite.config.ts` の塊の分け方とモックの片付け（変更点 5）、テストのファイルの片付け（変更点 6）、`apiResponseUtils.ts`（変更点 7）。ステップ 4 と並行してよい。テストの片付けは変更点 5 の `test` の設定と同じコミットにする（片付けの無い時点を作らない）
 6. 手順書（変更点 11）。いつでもよい
 7. 組み立ての確かめ → 手動 No.1。ステップ 1〜5 の後
 
 ## 6. テスト計画
 ### 自動
-- Vitest（新規 `frontend/src/components/__tests__/PageLoading.test.tsx`・`RouteErrorBoundary.test.tsx`・`frontend/src/utils/__tests__/apiResponseUtils.test.ts`・`frontend/src/utils/__tests__/screenKey.test.ts`）: TC-01〜TC-07（TC-05 はテストの実行中に `debugLog` が出ないことの再発防止。TC-07 は画面の鍵）（`docs/tests/open/I693_auto_test.md`）。部品の単体のテストにする（利用者に見える振る舞いの要＝印の出る時機と、失敗の表示・やり直し・道筋が変わったときの戻り。画面を通す流れは E2E と画面の確かめで見る）
+- Vitest（新規 `frontend/src/components/__tests__/PageLoading.test.tsx`・`RouteErrorBoundary.test.tsx`・`frontend/src/utils/__tests__/apiResponseUtils.test.ts`）: TC-01〜TC-06（TC-05 はテストの実行中に `debugLog` が出ないことの再発防止）。`useTransitions={false}` は 1 つの指定で、画面の移動の間に印が出ることは画面の確かめ（手動 No.3〜No.5）で見る（設定値の写しのテストは作らない）（`docs/tests/open/I693_auto_test.md`）。部品の単体のテストにする（利用者に見える振る舞いの要＝印の出る時機と、失敗の表示・やり直し・道筋が変わったときの戻り。画面を通す流れは E2E と画面の確かめで見る）
 - 既存の Vitest 全部（CI の Frontend Tests）・E2E（CI の E2E Tests）: 変更点 3〜7 で既存の振る舞いが変わらないこと
 - 決定論ゲート: 無し（設定値の写しの照合は作らない・`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」）
 ### 手動
@@ -161,8 +160,7 @@
 | R3: 本番の nginx が png・ico を 1 年キャッシュするので、一度アイコンを見た端末は古い React のロゴを出し続ける | 本番の環境はまだ無く、見た端末が無い。アイコンを今後変えるときの扱い（名前を変える）は後に回す項目 | 受け入れ |
 | R4: ライブラリの塊の分け方が、依存の版上げ（#560〜#562）で合わなくなり、また 500 kB を超える | 警告の上限は上げないので、超えたら組み立ての出力に警告が出て気づける。分け方の注釈に理由を書く | 受け入れ |
 | R5: 読み込み中の印が E2E の待ち方と合わず、E2E が不安定になる | 印は 300 ミリ秒の後に出るだけで、画面の要素の出る順は変わらない。Playwright は要素が出るまで待つ。CI の E2E で確かめる | 回避 |
-| R6: ログインの前の画面の間の移動（ログインから登録へなど）では、React の遷移の既定で、読み込みが終わるまで前の画面が出たままになり、印が出ない | ログインの前の画面は小さい（登録 13.5 kB・パスワードの再設定 4.8 kB）ので待ちは短い。外の `Suspense` に鍵を付けると `Layout` ごと作り直すので付けない（変更点 12） | 受け入れ |
-| R7: 画面の鍵が ID の形（数字・UUID）以外の値を含む道筋で、同じ画面の中の移動のたびに画面を作り直す | 今の道筋の値は数字の ID だけ（変更点 12）。新しい形の値を道筋に足すときは `toScreenKey` を直す（TC-07 に例を足す）。`quiz/:id?` の ID の有無（`/quiz` と `/quiz/12`）は別の鍵になるが、今は `/quiz` から `/quiz/<id>` へ移る箇所が無い（`grep -rn "navigate(\`/quiz/" frontend/src` が 0 件） | 回避 |
+| R6: 画面の移動が遷移でなくなり、移動のたびに前の画面がすぐ消える（遅い回線では印が出る） | 設計確認メモ（中身の場所に印を出す）どおりの動き。300 ミリ秒の遅れで、速いときはちらつかない。React Router 6 のときと同じ | 受け入れ |
 
 ## 9. 確定事項と自律判断
 イシューに明記されている（設計確認メモ）:
@@ -203,6 +201,7 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 - アクセシビリティ: 回る印に `aria-label`。`Alert` は `role="alert"` で読み上げられる。ボタンはキーボードで押せる（MUI の `Button`）。白の字と #1976d2 の明るさの比は 4.6:1
 
 ## 計画変更記録
+- 2026-12-05 implement（/simplify の Altitude の指摘）: 計画書の記載: [変更点 4・12 の画面の鍵 `toScreenKey`（道筋の ID を正規表現で伏せる）を `Suspense` の `key` にする] → 採った方法: `toScreenKey` をやめ、`Router` に `useTransitions={false}` を付ける（変更点 12 を差し替え。TC-07・R7 を消し、AC 5 と R6 を直した） — 理由: 鍵の方式は道筋の表と別に「どれが同じ画面か」を推測し、`/quiz` と `/quiz/12` で別の鍵になる・数字や UUID 以外の値で画面を作り直す、と表とずれうる。React Router 7.18 の公式の指定 `useTransitions={false}` なら遷移そのものを使わず、推測が要らない。ログインの前の画面の間の移動でも印が出る（前の R6 を解消）。アプリに遷移を前提にした書き方は無い。比べた案: 道筋ごとに `Suspense` を置き `key` に道筋の型を使う — 16 の道筋すべてを包む書き換えが要り、`useTransitions={false}` より大きい。計画レビューのやり直し: 要（方式を変える）
 - 2026-12-05 plan-review（3 回目）: 計画書の記載: [手動 No.1・No.2 の確かめ方・R7・後に回す項目の表] → 採った方法: No.1 の対象と不在の判定を exit 0 の形に、No.2 に `textbbox` の測定を、TC-07 と R7 に `/quiz` と `/quiz/12` が別の鍵になることを、表に必須のチェックの登録の行を足した — 理由: 計画レビュー（判定 OK）の Warning 4 件。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 - 2026-12-05 implement: 計画書の記載: [変更点 4 は `Suspense` で `Outlet` を包むだけ] → 採った方法: `Suspense` に画面の鍵（`toScreenKey`・変更点 12）を付け、AC 3・5 の文言と R6・R7・TC-07 を足した — 理由: 画面での確かめで、React Router 7 の画面の移動が React の遷移になり、メニューで移ると前の画面が残って印が出なかった（AC 3 を満たさない）。比べた案: (a) 道筋そのものを鍵にする — `/quiz/1` から `/quiz/2` のような同じ画面の中の移動で状態を失う (b) 鍵を付けず React の既定（前の画面を残す）を受け入れる — 設計確認メモ（中身の場所に印を出す）と ux-rules §2（処理中を必ず見せる）に合わない (c) ID の部分を伏せた画面の鍵 — React の公式の書き方で、同じ画面の中の状態も保てる。(c) を採った。計画レビューのやり直し: 要（方式を変え、受け入れ条件の文言を足す）
 - 2026-12-04 plan-review: 計画書の記載: [失敗の表示の文言「画面を読み込めませんでした。通信の状態を…」・手動 No.6 の `grep -c`・App.test.tsx に触れない] → 採った方法: 文言を描画の例外にも合う「画面を表示できませんでした。再読み込みしてください。」に、`debugLog` の確かめを単体テスト TC-05・TC-06（`vi.stubEnv`）に、`App.test.tsx` の `act` の警告の扱いを影響範囲に書いた — 理由: 計画レビュー（判定 OK）の Warning 3 件。計画レビューのやり直し: 不要（findings への対応の追記だけで、方式・範囲・受け入れ条件は変えない）
