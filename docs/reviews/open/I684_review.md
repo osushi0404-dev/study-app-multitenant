@@ -10,8 +10,8 @@
 - Backend/Frontend/DB/Config: なし（設計書の直し・台帳の一覧の削除・GitHub の後続イシューへのコメントだけ）
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: 決定論ゲートなし。CI は全部合格（2026-12-04・HEAD 0cbf0c38）
+- 手動: No.1〜9 すべて Claude が実施して OK（docs/tests/open/I684_manual_test.md）
 
 ## 計画との差分
 -
@@ -46,3 +46,4 @@ STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] 3 回目は FINAL_VERDICT OK（F8 resolved・高リスクでないので敵対的レビューなし）。台帳に残る止めない指摘（1 回目の F3〜F7 など）は retro が回す
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] 台帳の F14（計画書 R6 の件数）・F15（手動 No.6 の軸に 14.3・14.4 が無い）を記録の場所なので直してから手動テストを流した。人の手動テストは無いので retro へ — どちらも記録の食い違いで、設計書は変えない
