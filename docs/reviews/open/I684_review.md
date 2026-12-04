@@ -36,3 +36,5 @@ STAGE_DONE: plan-review NEXT: implement
 - [implement] /simplify はレビュー役を起こさずに終えた — 差分が文書だけで、使い回し・簡素化・効率・直す深さの観点で見るコードが無いため（I663 と同じ）
 - [implement] 後続イシュー 11 件（#622・#666・#667・#669・#670・#671・#672・#673・#674・#675・#677）にコメントした（push の前なので PR #689 の設計書を正と書いた。計画変更記録に記載） — 計画書のステップ 4
 STAGE_DONE: implement NEXT: review-gate
+- [review-gate] 1 回目は FINAL_VERDICT HIGH（止める指摘 F1・F2・どちらも設計書の節どうしの食い違い）。fix-loop へ回す（review-gate ⇄ fix-loop の 1 回目）
+STAGE_DONE: review-gate NEXT: fix-loop
