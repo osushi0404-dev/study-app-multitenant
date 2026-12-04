@@ -47,3 +47,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] 3 回目は FINAL_VERDICT OK（F8 resolved・高リスクでないので敵対的レビューなし）。台帳に残る止めない指摘（1 回目の F3〜F7 など）は retro が回す
 STAGE_DONE: review-gate NEXT: test-gate
 - [test-gate] 台帳の F14（計画書 R6 の件数）・F15（手動 No.6 の軸に 14.3・14.4 が無い）を記録の場所なので直してから手動テストを流した。人の手動テストは無いので retro へ — どちらも記録の食い違いで、設計書は変えない
+STAGE_DONE: test-gate NEXT: retro
