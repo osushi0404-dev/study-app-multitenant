@@ -38,3 +38,7 @@ bash scripts/claude/tests/test_i109_dependency_audit.sh
 - セキュリティ上の考慮点: なし（テストの期待の語だけ）
 - 次回どう防ぐか: 文書・スキルの語を書き換えるときは、その語を `scripts/claude/tests/` で grep して、読んでいるテストを消費箇所に入れる（振り返りで手順への反映を決める）
 - 確かめた結果: `bash scripts/claude/tests/test_fix_review.sh` → `pass=67 fail=0`。失敗の注入（スキルを「Jest」に戻した写しで `regress_ok`）→ 終了コード 1。古い名前で `scripts/claude`・`.claude/agents`・`.pre-commit-config.yaml`・`e2e` を grep し、ほかに変えたファイルの中身を読む確かめが無いことを確かめた（診断メモ docs/reviews/I551_fix_diagnosis_20261204_1233.md）
+
+## 実行記録（test-gate）
+- 2026-12-04 12:49 `bash scripts/claude/tests/test_i109_dependency_audit.sh`（TC-05・決定論ゲート）→ 終了コード 0・`RESULT: OK`（コミット 5556db6c）
+- Vitest・型チェック・ESLint・E2E は CI（run 47260253710・コミット 045c94d8）が流し、review-gate が成功を確かめた。手元では流し直していない
