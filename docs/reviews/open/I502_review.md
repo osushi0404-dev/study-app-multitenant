@@ -117,6 +117,10 @@
 
 - [close] マージの前に develop（PR #690・I551 の Vite・Vitest への移行）とぶつかったので取り込んだ（15a220e8）。`api.ts` は I502 の延長の作りを残し、develop 側の古い延長の関数を捨てた。I502 で足したテスト 3 本を Vitest の書き方に、Login.test の I502 の操作を user-event 14 の待つ書き方に直した。手元で型チェック・ESLint・画面のテスト 266 件が通る。記録の場所の外を直したので、記録を open に戻して review-gate からやり直す — close の手順 0 の exit 1（どちらの変更を残すかで仕様や画面は変わらないので止めない）
 
+- [review-gate] develop の取り込みの後、基本レビュー OK（CI OK）・敵対的レビューが REQUIRED。2 周を使い切っていたので止めて聞き、ユーザーの「延長して」（2026-12-04）で `--round-limit 3` の 1 周を流す — review-gate 3-3「上限を使い切った後のコードの変更」
+
+- [review-gate] 延長の 1 周（`I502_adversarial_review_20261204_1934.md`）は HIGH。3 観点とも NEW_CRITICAL・NEW_HIGH 0・未検証 0 だが、延長の承認をこの記録に書いたままコミットせずに流したため、スクリプトが「実験の後に作業ツリーが変わった」（`DIRTY_ANY`）と見て HIGH にした（実害は Claude の手順の誤り）。延長を使い切ったので止めて聞く — review-gate「上限到達」・止める条件 3（受け入れは Claude だけで決めない）
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: plan-review NEXT: design-security-review
