@@ -39,3 +39,4 @@ STAGE_DONE: implement NEXT: review-gate
 - [review-gate] 1 回目は FINAL_VERDICT HIGH（止める指摘 F1・F2・どちらも設計書の節どうしの食い違い）。fix-loop へ回す（review-gate ⇄ fix-loop の 1 回目）
 STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] 止める指摘 F1・F2 を、診断レビューを通した案 A で直した（F1: 6.5 の理由の文を日の数の話と明示し、6.1 に止められたまま消えた組織の枠も空くのは意図した設計と書いた／F2: 12.4 の対象をリンクの前の画面に書き分けた） — 案 B（止めたアドレスを持ち続ける）は保持期間と食い違い、範囲も越えるため。後続イシューへのコメントの内容とは食い違わないので書き足さない
+STAGE_DONE: fix-loop NEXT: review-gate
