@@ -86,6 +86,17 @@ describe('api client の延長（I502）', () => {
     expect(refreshCalls(mock)).toHaveLength(1);
   });
 
+  it('I502 TC-16: 延長の後のやり直しがまた 401 なら、延長を繰り返さずに失敗する', async () => {
+    mock.onGet('/api/subjects/').reply(401);
+    mock.onPost('/api/auth/refresh/').reply(200, { access: 'new-access', refresh: 'new-refresh' });
+
+    await expect(client.get('/api/subjects/')).rejects.toMatchObject({ response: { status: 401 } });
+
+    expect(refreshCalls(mock)).toHaveLength(1);
+    expect(mock.history.get).toHaveLength(2);
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
   it('I502 TC-04: 延長も 401 なら延長をやり直さず、トークンを消してログイン画面へ 1 回移る', async () => {
     mock.onGet('/api/subjects/').reply(401);
     mock.onPost('/api/auth/refresh/').reply(401);

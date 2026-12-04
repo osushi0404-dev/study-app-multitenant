@@ -289,6 +289,7 @@ Danger Ops（有無）:
 - 2026-12-04 plan-review（2 回目）: 計画書の記載: [R3・§9「タブ間の鍵は #553」・「ほかのファイルの `console` は本イシューの外」が後に回す項目の表に無い] → 採った方法: 表に 2 行足した — 理由: 計画レビューの Blocker（P1）と Warning（P1・P2）への対応。計画レビューのやり直し: 要（Blocker の解消を確かめる）
 - 2026-12-04 plan-review（3 回目）: 計画書の記載: [FG の結果の残し方が無い・読み込み直しが効かないときの扱いが無い] → 採った方法: テスト計画に FG の記録の形を足し、§13・R10 に読み込み直しが効かないときの扱いを書いた — 理由: 計画レビューの Warning（P4・P6）への対応。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 - 2026-12-04 implement（/simplify）: 計画書の記載: [延長とログアウトで `{ _retry: true, skipAuthHeader: true }` を直接書く] → 採った方法: `services/api.ts` に定数 `REFRESH_TOKEN_REQUEST` を置いて両方から使う。あわせて、使われなくなった `authService.getRefreshToken()` を消し、`handleAuthFailure` の `'/login'` を `LOGIN_PATH` に、延長の本文に既存の型 `TokenRefreshRequest` を使った — 理由: 2 つの印は必ず一緒に使うので、片方の付け忘れ（ログアウトの穴 S1 が戻る）を防ぐ。どれも振る舞いを変えない整理。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件は変えない）
+- 2026-12-04 review-gate（敵対的レビュー 1 周目の Medium 2 件）: 計画書の記載: [`safeNextPath` は入り口の文字列だけ `//` を確かめる・延長の後のやり直しが 401 のときのテストが無い] → 採った方法: `new URL` で畳んだ後の `pathname` が `//` で始まるときも null にし、TC-09 に `/.//evil.example`・`/./\\evil.example`・`/a/..//evil.example` を足した。TC-16（延長は 200 でもやり直しがまた 401 なら延長を繰り返さない）を足した — 理由: 敵対的レビューの指摘（R1 の不変条件・元の要求の `_retry` の false-green）。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 
 ## レビュー結果
 - [20261204_1307 判定: ✅ 完了](../../reviews/I502_plan_review_20261204_1307.md)

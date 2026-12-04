@@ -25,6 +25,8 @@
   - TC-10: `reason` を見ない → I502 TC-10 が落ちた
   - TC-11: `next` を `safeNextPath` に通さない → I502 TC-11 の 3 件が落ちた
   - TC-12: `state.from` の `search` を捨てる → I502 TC-12 が落ちた
+  - TC-09（敵対的レビューの後に追加）: 畳んだ後の `//` の確かめを外す → `/.//evil.example`・`/./\\evil.example`・`/a/..//evil.example` の 3 件が落ちた
+  - TC-16（敵対的レビューの後に追加）: 元の要求の `_retry = true` を外す → 延長とやり直しが止まらずに繰り返され、Jest がメモリ切れ（`JavaScript heap out of memory`）で落ちた
   - TC-13・TC-14（E2E）: 直す前の画面で同じ操作をして、`/api/auth/token/refresh/` が 404 → `/login`（クエリなし）に移ることを手動 No.0 で確かめた。直した後は CI の E2E で通ることを確かめる
 - 手動: `docs/tests/open/I502_manual_test.md`（No.0〜No.5 は implement の画面の確認で実施）
 
@@ -50,6 +52,8 @@
 - [implement] 手動 No.2 の戻り先の画面を `/quiz?subject=1` から `/settings?i502=1` に替えて確かめた — 一般の利用者の科目 1 は問題が 0 問で、ログインの後に `/quiz?subject=1` に移った後（`POST /api/quiz/` 201）、クイズ画面の今の決まりでダッシュボードへ戻るため。戻り先の振る舞いはクエリ付きの設定画面で確かめられる
 - [implement] 開発の通信の記録（`.env.development` で有効）で `/auth/` の通信の中身を出さないようにした（計画変更記録に記載） — 延長を共通のインスタンスに移すと、延長の refresh と新しいトークンがこの記録に出ると画面の確認で分かったため
 - [implement] /simplify の指摘のうち、2 つの印を 1 つの定数にまとめる・使われなくなった `getRefreshToken` を消す・`LOGIN_PATH` を使う・`TokenRefreshRequest` を使う、を入れた。見送ったもの: 印を 1 つの名前に作り替えてログイン・登録の窓口にも広げる案／AuthContext が ApiClient の知らせを受ける作りに替える案／`ProtectedRoute` も `?next=` にする案（どれも計画の外の作り替えで、計画で決めた範囲を超える）・テストの文言を定数から読む案（テストは利用者に見える文言そのものを確かめる）
+
+- [review-gate] 敵対的レビュー 1 周目は OK だったが、変えた行の Medium 2 件（`safeNextPath` が畳んだ後の `//` を通す・元の要求の `_retry` を確かめるテストが無い）を直し、基本レビューと 2 周目で確かめる — review-gate の「アプリ本体のイシューに関係する Medium は上限が残っていれば直す」（2 周のうち 1 周を使用）。Low 3 件（AuthContext.logout と要求インターセプタの `console.error` に error を丸ごと出す箇所・TC-04 の落ち方の記録）は retro に回す
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review

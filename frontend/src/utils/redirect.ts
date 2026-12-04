@@ -16,6 +16,8 @@ export function safeNextPath(value: string | null | undefined): string | null {
     // タブ・改行を混ぜた形（/\t/evil.example）は URL の読み取りで //evil.example になるので、origin で比べて落とす
     const url = new URL(value, window.location.origin);
     if (url.origin !== window.location.origin) return null;
+    // `.` の区間を畳むと `/.//evil.example` が `//evil.example` になるので、畳んだ後のパスも確かめ直す
+    if (url.pathname.startsWith('//')) return null;
     if (url.pathname === LOGIN_PATH) return null; // ログインの後にログイン画面へ戻さない
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {

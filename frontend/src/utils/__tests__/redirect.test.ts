@@ -20,6 +20,10 @@ describe('safeNextPath（I502 TC-09）', () => {
     ['https://evil.example'],
     ['/\\evil.example'],
     ['/\t/evil.example'],
+    // `.` の区間を畳むと `//evil.example` になる形（敵対的レビューの指摘）
+    ['/.//evil.example'],
+    ['/./\\evil.example'],
+    ['/a/..//evil.example'],
     // スキーム付きの値（join で組むのは、文字のまま書くと no-script-url の警告になるため）
     [['javascript', 'alert(1)'].join(':')],
     ['quiz'],
