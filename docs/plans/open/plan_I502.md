@@ -178,12 +178,12 @@ useEffect(() => {
 - `e2e/tests/auth.spec.ts`（追記）: TC-13・TC-14
 
 ## 5. 実装手順（ステップ）
-1. 再現（未知の確かめ）: 直す前の develop の画面で、ログインした後に `localStorage.accessToken` を壊して保護された画面を開き、`POST /api/auth/token/refresh/` が 404 になってログイン画面に移ることを Playwright MCP で確かめ、結果をレビュー文書に書く（→ 手動テスト No.0）。再現しなければ計画を見直す
+1. 再現（未知の確かめ）: コードを変える前の作業ツリー（feature ブランチ・画面のコードは develop と同じ）でアプリを起動し、ログインした後に `localStorage.accessToken` を壊して保護された画面を開き、`POST /api/auth/token/refresh/` が 404 になってログイン画面に移ることを Playwright MCP で確かめ、結果をレビュー文書に書く（→ 手動テスト No.0）。再現しなければ計画を見直す
 2. 戻り先の関数: `constants/routes.ts`・`utils/redirect.ts` とテストを先に書いて通す（→ TC-09）
 3. 延長の直し（縦の一本）: `services/types.ts`・`services/api.ts` を直し、テストを先に書いてから直す（直す前のコードで TC-01・TC-02・TC-04 が落ちることを確かめる）（→ TC-01〜TC-07）。ステップ 2 の後
 4. 認証のサービスと状態: `auth.service.ts`・`AuthContext.tsx` を直す（→ TC-08）。ステップ 3 の後（`describeError` と `isRedirectingToLogin` を使う）
 5. ログイン画面と通知: `ErrorToast.tsx`・`Login.tsx` を直す（→ TC-10〜TC-12）。ステップ 2 の後（ステップ 3・4 と並行してよい）
-6. E2E: `e2e/tests/auth.spec.ts` に足す（→ TC-13・TC-14）。ステップ 3〜5 の後
+6. E2E: `e2e/tests/auth.spec.ts` に足す（→ TC-13・TC-14）。ステップ 3〜5 の後。直す前のコードで落ちることは、ステップ 1 で TC-13・TC-14 と同じ操作（手動 No.0。アクセストークンだけ壊す・両方壊す）を直す前の画面で行い、`/login`（クエリなし）に移ることで確かめる。手元で E2E が流せるときは、直した後に `services/api.ts` の `TOKEN_REFRESH_URL` を一時的に `/api/auth/token/refresh/` に戻して TC-13 が落ちることも 1 回流して確かめ、レビュー文書に書く
 7. 画面の確認（Claude・Playwright MCP）: 手動テスト No.1〜No.5。ステップ 6 の後（test-gate）
 
 ## 6. テスト計画
@@ -272,4 +272,7 @@ Danger Ops（有無）:
 | V4 | 1 | 読んで可 | 画面とサーバーの宛先の一致を、本物のサーバーで確かめているのが TC-13 で、TC-13 が延長の応答 200 と refresh の入れ替わりを見ているか |
 
 ## 計画変更記録
--
+- 2026-12-04 plan-review: 計画書の記載: [ステップ 1「直す前の develop の画面で」・ステップ 6「E2E に足す」] → 採った方法: ステップ 1 は変更前の作業ツリーで起動すると明記・ステップ 6 に E2E の直す前の失敗の確かめ方を足した — 理由: 計画レビューの Warning（P4・P7）への対応。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+
+## レビュー結果
+- [20261204_1301 判定: ✅ 完了](../../reviews/I502_plan_review_20261204_1301.md)

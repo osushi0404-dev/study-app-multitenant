@@ -14,7 +14,7 @@
 - 手動:
 
 ## 計画との差分
-- なし
+- イシューとの差: 受け入れ条件に「失敗の記録にトークン・パスワードを出さない」を足し、`ErrorToast.tsx` の `console.log` 削除と `Login.tsx` の `console.error` の変更を含めた。イシューの範囲を超えるが、規約 §11 の是正（計画レビューの Warning P1）
 
 ## ロールバック
 - PR を revert する（画面だけ・DB の変更なし）
@@ -25,4 +25,7 @@
 - [plan] 失敗の記録からトークン・パスワードを外す範囲を、本イシューで触るファイルの失敗の記録と `ErrorToast.showErrorToast` の `console.log` まで広げた — 調べたら axios のエラーを丸ごと出していて refresh トークン・パスワードが出ていた（規約 §11）
 - [plan] テストは Jest＋axios-mock-adapter — 規約 §16 で Vitest・MSW への移行は #551・#511 が受け持つ
 
+- [plan-review] Warning 3 件（P1・P4・P7）は計画書・テスト文書・レビュー文書に反映し、方式・範囲・受け入れ条件を変えないので再レビューしない — 計画書の書き方の「Warning・Info は直せるものは直す」
+
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: design-security-review
