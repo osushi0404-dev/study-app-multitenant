@@ -27,7 +27,9 @@
 - [plan-review] 計画レビューの Warning 3 件（TC-04・手動 No.4・R2）を文書に反映し、再レビューはしない — 方式・範囲・受け入れ条件を変えない追記のため（計画変更記録に記載）
 - [implement] `/simplify` の指摘のうち、テストの二重の import と長い説明・入力のファイルの説明の重複・手順書のイメージの指紋の写しを直した — 重複を減らし、Dockerfile と手順書の食い違いをなくすため（計画変更記録に記載）
 - [implement] `/simplify` の指摘のうち次は直さない: `requirements.in` から `redis` を外す（外すと公開から 2 週間たっていない 8.2.0 が選ばれ、計画の版の決まりに反する）／入力と固定のずれの CI の確かめ（計画の R3 で受け入れ。`.github`・pre-commit の安全装置の変更が要る）／Redis のサービスの healthcheck と beat の見方の変更・healthcheck の間隔を延ばす・compose のアンカー（範囲の外か、計画で決めた値と既存の書き方にそろえたもの。beat の確かめは kombu の部品を通るので、今回の VersionMismatch も見つける）／テストに印を付けて普段の実行から外す（計画どおり CI で毎回流す）／Redis が無いときの再試行の短縮（R7 で受け入れ）
+- [review-gate] コードレビュー OK（CI 緑・敵対的レビューは不要）。台帳の F1（Medium・R7 で受け入れ済み・止めない）・F2〜F4（Low）は直さず retro に回す — スクリプトが止める指摘なしと判定したため（`docs/reviews/I499_code_review_20261205_0256.md`）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
