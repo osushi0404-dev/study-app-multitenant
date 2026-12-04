@@ -4,6 +4,9 @@
  */
 import { QuizMode } from '../types/quiz';
 
+/** ログイン画面への道筋（期限切れのときの移り先・I502） */
+export const LOGIN_PATH = '/login';
+
 /** 設定画面の「学ぶ科目」のカードの目印（カードの id・URL のハッシュ） */
 export const LEARNING_SUBJECTS_ANCHOR = 'learning-subjects';
 

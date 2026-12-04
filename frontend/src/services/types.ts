@@ -56,6 +56,8 @@ export interface TokenRefreshRequest {
 
 export interface TokenRefreshResponse {
   access: string;
+  /** サーバーが ROTATE_REFRESH_TOKENS=True のときだけ返す新しい refresh（I502） */
+  refresh?: string;
 }
 
 // Problem Types
