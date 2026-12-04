@@ -28,3 +28,4 @@
 - [plan-review] 2 回続けて BLOCKER だったが止めずに 3 回目を流す — 1 回目（監査の条件のテストの漏れ）と 2 回目（No.3 の確かめ方）は別の指摘で、どちらも計画を直して解消でき、範囲を広げずに済んだため（止める条件 3 に当たらない）
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement
