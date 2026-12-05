@@ -120,8 +120,8 @@
 - TC-06（CI）: PR の CI の backend-lint で、`pip-audit` の段と `Lock files match inputs` の段が成功する。CI の上で落ちることは、元ファイルだけを変えた一時のコミットを push しないと見られないので、TC-03 の失敗の注入（CI と同じスクリプト・同じ比べ方）で代える
 - テストの選び方: 常設のテストは足さない。設定の値（5 秒）をテストに写して照合するテストは作らない（`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」の「作らない」）。ずれの確かめと監査は CI の段そのものが常設の守り。ペアの確かめ（TC-05）は既存のテストの探す文字列を直すだけ
 ### 手動
-- No.1（Claude）: イメージとコンテナを作り直した後、celery・celery-beat が healthy になり、celery のワーカーのログにブローカーへの接続（`Connected to redis://:**@redis:6379/0`）が出る
-- No.2（Claude）: PR の CI の backend-lint のログに `Lock files match inputs` の段があり、`pip-audit` が `-r requirements-dev.txt` も読んでいる
+- No.1・No.2（Claude）: イメージとコンテナを作り直した後、celery・celery-beat が healthy になり、celery のワーカーのログにブローカーへの接続（`Connected to redis://:**@redis:6379/0`）が出る。タスクを送らずに 5 分以上動かしたままにした後も、celery・celery-beat のログに `Timeout reading from socket`・`OperationalError` が無く、healthy のまま（ワーカーが長く無音の接続を持っても上限で切れないこと）
+- No.3（Claude）: PR の CI の backend-lint のログに `Lock files match inputs` の段があり、`pip-audit` が `-r requirements-dev.txt` も読んでいる
 
 ## 7. ロールバック
 - PR を revert する（設定の 1 か所・スクリプト・依存の 1 行・ワークフローの段の追加だけで、DB・データの変更は無い）。revert の後は手元のイメージを作り直す
@@ -178,4 +178,7 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 | V4 | 3 | 読んで可 | ワークフローの変更が守りを弱めないこと: `ci.yml`・`dependency-audit.yml` の `permissions`・トリガー・secrets・`SKIP` が変わっていない。足した段は PR の中身のスクリプト（`backend/scripts/compile-requirements.sh`）を動かすが、トークンは `contents: read` のまま |
 
 ## 計画変更記録
--
+- 2026-12-06 plan-review: 計画書の記載: イシューの影響範囲「Backend: テスト 1 本」「依存のファイルは変えない」 → 採った方法: `backend/core/settings.py` の `CELERY_BROKER_TRANSPORT_OPTIONS`・`backend/requirements-dev.in`／`requirements-dev.txt` への pip-tools の追加・`backend/scripts/compile-requirements.sh` の新規作成まで広げる（理由と比べた案は 9 の「Claude が決めた」） — 理由: 計画レビューの Warning（`docs/reviews/I698_plan_review_20261206_0253.md`）への対応で、イシューより広がった点を明記する。手動 No.1 も、5 分以上無音で動かした後のログの確認を足した（同じレビューの Warning）。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+
+## レビュー結果
+- [20261206_0253 判定: ✅ 完了](../../reviews/I698_plan_review_20261206_0253.md)
