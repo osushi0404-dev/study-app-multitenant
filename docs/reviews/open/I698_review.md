@@ -1,0 +1,27 @@
+# I698 レビュー: I499 のレビューの残り（celery のテストの待ちの上限・開発用の依存の監査・入力と固定のずれの確かめ）
+
+## 変更概要
+-
+
+## 変更点
+-
+
+## 影響範囲
+- Backend/Frontend/DB/Config:
+
+## テスト結果
+- 自動:
+- 手動:
+
+## 計画との差分
+- なし / あり（理由）
+
+## ロールバック
+-
+
+## 自律判断の記録
+<!-- 各段階が、止めずに自分で決めたことを `- [段階] 決めたこと — 理由` で足す。段階の結線の行（STAGE_DONE:）はこのファイルの末尾に足す -->
+- [plan] F1 をテストでなく本番の設定（`CELERY_BROKER_TRANSPORT_OPTIONS` の `socket_timeout`・`socket_connect_timeout` 5 秒）で直す — 実測で原因が再試行でなくソケットの上限の無さと分かり、本番の送り手・ワーカーにも同じ穴がある（規約 §14）
+- [plan] 作り直しのコマンドを `backend/scripts/compile-requirements.sh` の 1 か所にし、pip-tools 7.7.0 を開発用の依存に固定する — 手順書と CI の食い違いを無くし、CI で固定していない道具を入れない
+- [plan] 監査は `pip-audit -r requirements.txt -r requirements-dev.txt` の 1 つのコマンドにする — 開発用を本番用の版と一緒に解決して監査でき、ペアの確かめも 1 つの文字列で済む
+- [plan] F3（healthcheck）は変えない — 実測 0.6〜0.8 秒で上限 20 秒に十分の余裕がある
