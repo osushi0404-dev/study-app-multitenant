@@ -50,3 +50,6 @@ TC の番号は本イシューの文書の中の番号（`api.test.ts` の I132 
 - 2026-12-04 review-gate（手元）: `... --testPathPattern "api.refresh|utils/__tests__/redirect"` → exit 0（2 ファイル・21 件。TC-16 と TC-09 の追加の後）
 - 2026-12-04 CI（PR #692・b4d6c493）: Jest・E2E（TC-13・TC-14 を含む）すべて成功（code-review.sh の `CI_WAIT: OK`）
 - test-gate: このテスト計画に test-gate で流す決定論ゲートは無い（`gate-check.sh I502` は 2026-12-04 17:07 に exit 0）
+- 2026-12-04 close（develop の取り込み・手元）: `docker compose exec -T -e CI=true frontend npm test`（Vitest）→ exit 0（36 ファイル・266 件）・`npx tsc --noEmit` → exit 0・`npm run lint` → exit 0
+- 2026-12-04 CI（PR #692・27e314a7）: すべて成功（code-review.sh の `CI_WAIT: OK`）
+- 2026-12-04 test-gate（取り込みの後）: `gate-check.sh I502` → exit 0（19:38）

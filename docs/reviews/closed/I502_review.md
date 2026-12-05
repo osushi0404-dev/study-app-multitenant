@@ -10,6 +10,7 @@
 - Backend/Frontend/DB/Config: Frontend だけ（計画書 3）
 
 ## テスト結果
+- develop（PR #690・Vite・Vitest）の取り込みの後: 手元の Vitest 全体 266 件・型チェック・ESLint が通る。CI（27e314a7）成功。手動 No.1〜No.5 を 741bb78c で確かめ直して OK
 - 自動（手元・implement）: 関係する Jest 7 ファイル 40 件が通る（`services/__tests__`・`utils/__tests__/redirect`・`pages/__tests__/Login`・`contexts/__tests__`）。全体は CI
 - Red（直す前のコード）: TC-08・TC-10・TC-12・TC-15 が落ち、`redirect.test.ts`・`api.refresh.test.ts` は直した後にしか無い名前を読むので読み込みで止まった。延長の振る舞いの失敗は下の FG と手動 No.0 で確かめた
 - 失敗の注入（FG・計画 §6）: 直したコードを 1 か所ずつ壊して、対応するテストが落ちることを確かめた（すべて元に戻した）
@@ -117,6 +118,18 @@
 
 - [close] マージの前に develop（PR #690・I551 の Vite・Vitest への移行）とぶつかったので取り込んだ（15a220e8）。`api.ts` は I502 の延長の作りを残し、develop 側の古い延長の関数を捨てた。I502 で足したテスト 3 本を Vitest の書き方に、Login.test の I502 の操作を user-event 14 の待つ書き方に直した。手元で型チェック・ESLint・画面のテスト 266 件が通る。記録の場所の外を直したので、記録を open に戻して review-gate からやり直す — close の手順 0 の exit 1（どちらの変更を残すかで仕様や画面は変わらないので止めない）
 
+- [review-gate] develop の取り込みの後、基本レビュー OK（CI OK）・敵対的レビューが REQUIRED。2 周を使い切っていたので止めて聞き、ユーザーの「延長して」（2026-12-04）で `--round-limit 3` の 1 周を流す — review-gate 3-3「上限を使い切った後のコードの変更」
+
+- [review-gate] 延長の 1 周（`I502_adversarial_review_20261204_1934.md`）は HIGH。3 観点とも NEW_CRITICAL・NEW_HIGH 0・未検証 0 だが、延長の承認をこの記録に書いたままコミットせずに流したため、スクリプトが「実験の後に作業ツリーが変わった」（`DIRTY_ANY`）と見て HIGH にした（実害は Claude の手順の誤り）。延長を使い切ったので止めて聞く — review-gate「上限到達」・止める条件 3（受け入れは Claude だけで決めない）
+
+- [review-gate] ユーザーの「受け入れて進む」（2026-12-04）で受け入れの記録 `I502_adversarial_review_20261204_1938.md` を作った（ROUNDS: 0・VERDICT: OK）。最終判定 OK — review-gate 3-2 の選択肢 3
+
+- [test-gate] develop の取り込みで組み立ての仕組みが変わったので、手動 No.1〜No.5 をレビュー済みの 741bb78c で確かめ直した（No.0 は直す前の再現なので再実施しない） — 取り込みで画面の開発サーバーと環境変数の読み方が変わったため
+
+- [retro] 取り込みの後の振り返りの追記: 敵対的レビューの延長の周を、記録を書きかけのまま（コミットせず）流し、スクリプトが作業ツリーの変化で HIGH にした。仕組みは安全側に倒れて働いた（害は延長の 1 周を使い切ったことと、ユーザーへの確認が 1 回増えたこと）。手順は review-gate 3-1 の「コミットしてから流す」で足りるので新しい決まりは足さない — retro 2.7 の問 2
+- [retro] ユーザーが、延長の周の結果より前に PR #692（27e314a7）をマージした。マージされたコードは取り込みの後に確かめたものと同じで、その後のコミットは記録だけ。記録の仕上げは、ユーザーの「作って」（2026-12-04）で、記録だけの PR（feature/I502-finish-records）にした
+- [close] 記録を closed に移し、記録だけの PR を作る（コードの変更なし）
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -128,3 +141,7 @@ STAGE_DONE: retro NEXT: close
 
 STAGE_DONE: close NEXT: merge
 STAGE_DONE: close NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro
+STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
