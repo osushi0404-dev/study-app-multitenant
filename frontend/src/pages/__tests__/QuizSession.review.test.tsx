@@ -86,7 +86,6 @@ const answerCurrent = async () => {
 
 describe('今日の復習のクイズ', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockSearch = 'mode=review&subject=1';
   });
 

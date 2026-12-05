@@ -133,7 +133,6 @@ const openTab = async (name: string) => {
 describe('Statistics', () => {
   let consoleError: MockInstance;
   beforeEach(() => {
-    vi.clearAllMocks();
     consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 

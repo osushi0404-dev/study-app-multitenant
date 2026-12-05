@@ -65,9 +65,6 @@ describe('QuizSession 開始経路', () => {
     ],
   };
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
 
   it('StrictMode でも開始 POST は 1 回だけで Idempotency-Key が付く（TC-30）', async () => {
     (apiClient.post as Mock).mockResolvedValue({ data: mockSession });

@@ -36,7 +36,6 @@ const mount = () =>
 
 describe('Login のパスキー', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockSupported.mockReturnValue(true);
   });
 
@@ -106,7 +105,6 @@ const submitLogin = async () => {
 
 describe('Login の期限切れの知らせと戻り先（I502）', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockSupported.mockReturnValue(true);
     mockLogin.mockResolvedValue(undefined);
   });

@@ -21,10 +21,6 @@ const URL = '/api/study/spaced-repetition/review_summary/';
 const mockGet = apiClient.get as Mock;
 
 describe('TodayReviewCard', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
   it('読み込み中の表示を出す', () => {
     mockGet.mockReturnValue(new Promise(() => {}));
     render(<TodayReviewCard subjectId="all" />);
