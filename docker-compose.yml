@@ -94,6 +94,13 @@ services:
     networks:
       - app-network
     command: celery -A core worker -l info
+    healthcheck:
+      # I499: ワーカーが Redis（ブローカー）越しに ping に答えるか。止まっている・Redis に届かないと unhealthy
+      test: ["CMD-SHELL", "celery -A core inspect ping -d celery@$$HOSTNAME --timeout 5"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+      start_period: 30s
 
   # Celery Beat (Scheduler)
   celery-beat:
@@ -115,6 +122,13 @@ services:
     networks:
       - app-network
     command: celery -A core beat -l info
+    healthcheck:
+      # I499: beat は ping に答えないので、タスクを送る先（Redis のブローカー）につながるかを見る
+      test: ["CMD", "python", "-c", "from core.celery import app; app.connection_for_write().ensure_connection(max_retries=1, timeout=5)"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+      start_period: 30s
 
   # React Frontend (Development)
   frontend:
