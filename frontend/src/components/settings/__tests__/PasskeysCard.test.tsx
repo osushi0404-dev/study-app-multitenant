@@ -70,7 +70,6 @@ const confirmWithPassword = async () => {
 
 describe('PasskeysCard', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockSupported.mockReturnValue(true);
     service.list.mockResolvedValue([WINDOWS, IPHONE]);
     service.registerOptions.mockResolvedValue(OPTIONS);

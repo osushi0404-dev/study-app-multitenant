@@ -58,7 +58,6 @@ const checkbox = (name: string) => screen.findByRole('checkbox', { name });
 
 describe('LearningSubjectsCard', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockGetAvailable.mockResolvedValue(AVAILABLE);
     mockGetUserSubjects.mockResolvedValue([{ id: 1, name: '数学' }]);
   });

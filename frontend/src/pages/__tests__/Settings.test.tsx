@@ -76,7 +76,6 @@ const renderSettings = (queryClient = new QueryClient({ defaultOptions: { querie
 
 describe('Settings', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     // 各テストの前にモックの実装を決め直す（テストごとに同じ出発点にする）
     (SubjectService.getUserSubjects as Mock).mockResolvedValue([]);
     (SubjectService.getAvailableSubjects as Mock).mockResolvedValue([]);

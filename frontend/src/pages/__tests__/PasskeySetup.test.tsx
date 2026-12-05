@@ -67,7 +67,6 @@ const mountAt = (hash: string) => {
 
 describe('PasskeySetup', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockSupported.mockReturnValue(true);
     service.options.mockResolvedValue(OPTIONS);
     mockCreate.mockResolvedValue(CREDENTIAL);

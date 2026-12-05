@@ -85,10 +85,6 @@ const fillRequired = (dialog: HTMLElement) => {
 };
 
 describe('QuizManagement の出典と解説（I609）', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
   it('TC-20: 出典の欄は問題用画像の後・科目の前にあり、ラベルと入力例が出る', async () => {
     await renderPage();
     const dialog = await openCreateDialog();

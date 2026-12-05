@@ -124,7 +124,8 @@ export class ApiResponseUtils {
    * @param data ログに出力するデータ
    */
   static debugLog(label: string, data: any): void {
-    if (import.meta.env.DEV) {
+    // 開発のサーバーでだけ出す。DEV はテストの実行中（mode が test）も真になるので使わない（I693）
+    if (import.meta.env.MODE === 'development') {
       console.group(`🔍 ${label}`);
       console.log('Type:', typeof data);
       console.log('Is Array:', Array.isArray(data));
