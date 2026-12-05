@@ -96,3 +96,6 @@ STAGE_DONE: test-gate NEXT: retro
 - [retro] 計画の後に回した項目: Layout の分割 → #700・GitHub の必須のチェックの登録 → #576（コメントで同梱）・静的ファイルのキャッシュ → #700
 - [retro] P1（自作の前に依存の公式の指定を確かめる）→ #509 にコメントで同梱。C1 はこのイシューで直した。開発のサーバーの再起動・サンドボックスの複合のコマンドは見送り（理由は振り返りの節）
 STAGE_DONE: retro NEXT: close
+- [close] develop を取り込んだ（I502 の記録の移動だけ・アプリの変更なし）。gate-check OK
+- [close] マージの後に、管理者が GitHub の必須のチェックに E2E Tests (Playwright)・API Types Up To Date を登録するよう依頼する（#576）
+STAGE_DONE: close NEXT: merge
