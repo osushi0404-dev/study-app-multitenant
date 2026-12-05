@@ -189,9 +189,9 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 ### 後に回す項目
 | 項目 | 行き先（#番号） | 理由 |
 |---|---|---|
-| `Layout.tsx`（247 行）を規約 §4 の 200 行以内に分ける | | このイシューの変更は数行で、部品の分け方の見直しは範囲外 |
-| GitHub の必須のチェックに `API Types Up To Date`・`E2E Tests (Playwright)` を登録する（管理者の操作。close で依頼し、`gh pr checks <PR> --required` で確かめる） | I546 F10（`docs/reviews/backlog/I546.md`） | GitHub の保護の設定は管理者だけが変えられる。手順書の一覧はすでに登録すべきものとして書いてある |
-| 名前に指紋の無い静的ファイル（アイコン・`manifest.json`）のキャッシュの扱い（nginx の 1 年の `immutable`） | | 本番の環境を作るときに決める（R3）。今は見た端末が無い |
+| `Layout.tsx`（247 行）を規約 §4 の 200 行以内に分ける | #700 | このイシューの変更は数行で、部品の分け方の見直しは範囲外 |
+| GitHub の必須のチェックに `API Types Up To Date`・`E2E Tests (Playwright)` を登録する（管理者の操作。close で依頼し、`gh pr checks <PR> --required` で確かめる） | #576 | GitHub の保護の設定は管理者だけが変えられる。手順書の一覧はすでに登録すべきものとして書いてある |
+| 名前に指紋の無い静的ファイル（アイコン・`manifest.json`）のキャッシュの扱い（nginx の 1 年の `immutable`） | #700 | 本番の環境を作るときに決める（R3）。今は見た端末が無い |
 
 ## 13. 性能・UX設計
 - 性能: 最初に読む JavaScript は入口 162 kB＋vendor-react 179 kB＋vendor-mui 401 kB（計 約 742 kB・gzip 約 232 kB）。今の 1,567 kB（gzip 470 kB）の半分。統計・ダッシュボードのグラフの部品は、その画面を開いたときだけ読む
