@@ -23,3 +23,8 @@
 
 ## 決定論ゲート（自動実走）
 <!-- 決定論ゲートは無い（設定値の写しの照合・手順書の文言はゲートにしない。docs/runbooks/plan-writing-rules.md「決定論テストの対象の選び方」） -->
+
+## 実行記録
+- 2026-12-05 implement（フロントのコンテナ・`npx vitest run`）: exit 0・39 ファイル 271 件 合格。`npx tsc --noEmit` exit 0
+- 2026-12-05 review-gate（CI・コミット ad5fb923）: `code-review.sh` が CI の完了と成功を確かめた（`CI_WAIT: OK`）
+- 2026-12-06 test-gate: 決定論ゲートは無く、レビューから回された重いテストも無いので、手元では流し直さない（CI が正）

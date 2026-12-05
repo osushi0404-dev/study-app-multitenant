@@ -10,8 +10,8 @@
 - Backend/Frontend/DB/Config:
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: Vitest 39 ファイル 271 件 合格（手元・implement）・CI 成功（ad5fb923・review-gate）
+- 手動: No.1〜No.6（すべて Claude）合格（2026-12-06・ad5fb923）。画面確認 4 行・画像 7 枚
 
 ## 計画との差分
 - なし / あり（理由）
@@ -38,3 +38,7 @@ STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 - [review-gate] コードレビュー OK（Low 4 件 F1〜F4 は台帳に残し retro で振り分ける）・敵対的レビューは対象外
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] 手動 No.6 の手順の前提（ダッシュボードで debugLog が出る）が違ったので、実際に呼ぶ招待つきの登録画面で確かめ、手順を直した — debugLog の呼び出し元は usePublicSubjects だけ。retro で、計画の段階で呼び出し元を確かめなかったことを扱う
+- [test-gate] 手動 No.5 はコミット前にも確かめていたが、レビュー済みの中身（ad5fb923）で流し直した
+- [test-gate] favicon の 16px の層は上下差 1 画素（6.2%）。No.2 の対象（32px）外で、16px では 1 画素が 6.25% なので基準を当てない
+STAGE_DONE: test-gate NEXT: retro
