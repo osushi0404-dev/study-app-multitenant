@@ -25,3 +25,5 @@
 - [plan] 作り直しのコマンドを `backend/scripts/compile-requirements.sh` の 1 か所にし、pip-tools 7.7.0 を開発用の依存に固定する — 手順書と CI の食い違いを無くし、CI で固定していない道具を入れない
 - [plan] 監査は `pip-audit -r requirements.txt -r requirements-dev.txt` の 1 つのコマンドにする — 開発用を本番用の版と一緒に解決して監査でき、ペアの確かめも 1 つの文字列で済む
 - [plan] F3（healthcheck）は変えない — 実測 0.6〜0.8 秒で上限 20 秒に十分の余裕がある
+
+STAGE_DONE: plan NEXT: plan-review
