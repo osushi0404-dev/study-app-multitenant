@@ -99,3 +99,4 @@ STAGE_DONE: retro NEXT: close
 - [close] develop を取り込んだ（I502 の記録の移動だけ・アプリの変更なし）。gate-check OK
 - [close] マージの後に、管理者が GitHub の必須のチェックに E2E Tests (Playwright)・API Types Up To Date を登録するよう依頼する（#576）
 STAGE_DONE: close NEXT: merge
+- [close] マージの依頼の後に develop が I499 で進み、GitHub で out-of-date になった。I499 を取り込んだ（バックエンドの依存・docker-compose・手順書・記録で、I693 のファイルとは重ならない）。gate-check OK。承認が出ていれば、取り直しを依頼する
