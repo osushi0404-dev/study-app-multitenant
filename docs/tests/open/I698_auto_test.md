@@ -18,6 +18,13 @@
 | TC-06 | CI | `.github/workflows/ci.yml` の backend-lint | PR の CI | `pip-audit` の段と `Lock files match inputs` の段が成功（Backend Lint & Security が pass） | OK（2026-12-07・PR #702 の CI〔d62ea826〕。手動 No.3 でログも確かめた） |
 | TC-07 | 結合（pytest・常設・CI の backend-test） | `backend/core/tests/test_I698_broker_socket_timeout.py`（`backend/core/settings.py` の `CELERY_BROKER_TRANSPORT_OPTIONS`） | テストの中で `127.0.0.1` の空いているポートに受け付けるだけの TCP の待ち受けを立て、`app.connection_for_write("redis://127.0.0.1:<port>/0")` の `default_channel` を別のスレッドで開き、30 秒まで待つ。失敗の注入: 使い捨ての backend コンテナで `/app` を `/tmp/app` に写し、写しの `core/settings.py` から `CELERY_BROKER_TRANSPORT_OPTIONS` を外して同じテストを流す | スレッドが 30 秒以内に終わり、`kombu.exceptions.OperationalError` で終わる（`1 passed`）。失敗の注入では `AssertionError: ブローカーへの接続が 30 秒たっても終わらない（上限が無い）`・`1 failed` | OK（2026-12-07・手元の使い捨てのコンテナで `1 passed in 5.21s`。失敗の注入は `1 failed in 30.05s`。CI は review-gate で確かめる） |
 
+## 再発防止記録（fix-loop・2026-12-07）
+- なぜ失敗したか: 直したバグ（返事をしない Redis でブローカーへの接続が止まり続ける）を確かめるテストを、実装のときの 1 回（TC-01）だけにして、常設しなかった。計画で「設定の値を写すテスト」と見なして作らないと決めたが、実際は振る舞いのテストで、`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」の「作る」（直す前のコードで落ちる再発防止のテスト）に当たった
+- 何を変えたか: `backend/core/tests/test_I698_broker_socket_timeout.py`（TC-07）を足した。テストの中で返事をしない TCP の待ち受けを立て、app の設定を使うブローカーへの接続が 30 秒以内に `OperationalError` で終わることを確かめる
+- セキュリティ上の考慮点: なし（127.0.0.1 の空いているポートだけを使い、外へつながない）
+- 次回どう防ぐか: 「止まり続けない」「上限で失敗に変わる」のような振る舞いの直しは、値の照合ではなく振る舞いのテストとして常設する（決まりはもう手順書にある。今回は当てはめの誤り）
+- 確かめた結果: 手元の使い捨ての backend コンテナで `1 passed in 5.21s`。失敗の注入（写しの設定から上限を外す）で `1 failed in 30.05s`。ruff は commit のときの pre-commit。全体は CI が正
+
 ## 実行記録
 - 2026-12-07 review-gate: CI（PR #702・`d62ea826`）が緑（`CI_WAIT: OK`）。決定論ゲート `bash scripts/claude/tests/test_i109_dependency_audit.sh` は code-review.sh が実走（委譲なし）
 - 2026-12-07 test-gate: test-gate に回された重いテスト・決定論ゲートは無い（code-review の記録に委譲なし）。手元では流し直していない（CI が正）

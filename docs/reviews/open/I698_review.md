@@ -75,6 +75,7 @@
 - [retro] 残余リスク処遇（design-security-review の Low 7 件）: すべて受け入れ（High 以上なし。守る条件は V4 と TC-01・03・04・05 で確かめた）
 - [close] develop（I693 の画面の変更・別のファイル）を取り込んだ後も gate-check は OK（取り込みはこのブランチの変えたファイルに触れていない）。記録を closed へ移し、計画書のレビューのリンクを closed 向きに直した
 - [close の後] マージ依頼の後、ユーザーの BP の確認で、再発防止のテストを常設していない判断の誤りを見つけた。ユーザーの「BP の観点でベストなやり方で進めて」で、この PR に `backend/core/tests/test_I698_broker_socket_timeout.py`（TC-07）を足す。PR を下書きに戻し、記録を open へ戻して fix-loop → review-gate からやり直す
+- [fix-loop] 案 A（テストの中で返事をしない待ち受けを立て、`app.connection_for_write` の `default_channel` が 30 秒以内に `OperationalError` で終わることを確かめる）で直した — 差し替えが要らず、本物の Redis・DB も要らない。案 B（app の設定の差し替え）・案 C（pytest-timeout の追加）は採らない。診断レビュー PASS（`docs/reviews/I698_fix_diagnosis_review_20261207_0219.md`）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
