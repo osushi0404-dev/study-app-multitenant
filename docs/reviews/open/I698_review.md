@@ -86,3 +86,4 @@ STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
 STAGE_DONE: close NEXT: merge
 STAGE_DONE: close NEXT: fix-loop
+STAGE_DONE: fix-loop NEXT: review-gate
