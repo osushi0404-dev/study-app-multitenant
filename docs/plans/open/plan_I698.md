@@ -167,7 +167,7 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 ### 後に回す項目
 | 項目 | 行き先（#番号） | 理由 |
 |---|---|---|
-| Redis のほかの接続（Celery の結果の保存先〔`CELERY_RESULT_BACKEND`・`redis_socket_connect_timeout` が既定で上限なし・`redis_socket_timeout` 120 秒〕と django-redis のキャッシュ〔`CACHES` の `OPTIONS` に `SOCKET_TIMEOUT`・`SOCKET_CONNECT_TIMEOUT` が無い〕）にも、返事をしない Redis で止まらない上限を付ける（規約 §14） |  | implement の `/simplify`（直す深さの観点）で見つかった。Web のリクエストとキャッシュの振る舞いを変えるので、F1（ブローカー）と分けて確かめる。このイシューの受け入れ条件（テストが止まらない）はブローカーの上限で満たせる |
+| Redis のほかの接続（Celery の結果の保存先〔`CELERY_RESULT_BACKEND`・`redis_socket_connect_timeout` が既定で上限なし・`redis_socket_timeout` 120 秒〕と django-redis のキャッシュ〔`CACHES` の `OPTIONS` に `SOCKET_TIMEOUT`・`SOCKET_CONNECT_TIMEOUT` が無い〕）にも、返事をしない Redis で止まらない上限を付ける（規約 §14） | #703 | implement の `/simplify`（直す深さの観点）で見つかった。Web のリクエストとキャッシュの振る舞いを変えるので、F1（ブローカー）と分けて確かめる。このイシューの受け入れ条件（テストが止まらない）はブローカーの上限で満たせる |
 
 ## 必ず確かめる項目（高リスク時の敵対的レビューが判定に使う）
 | 項目 | 観点 | 確かめ方 | 内容 |
