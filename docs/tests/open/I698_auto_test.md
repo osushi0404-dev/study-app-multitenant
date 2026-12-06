@@ -33,3 +33,4 @@
 ```bash
 bash scripts/claude/tests/test_i109_dependency_audit.sh
 ```
+- 2026-12-07（test-gate・2 回目）: TC-07 を CI の Backend Tests（run 47678553088・commit 1657abc1）で確認。`tests/test_I698_broker_socket_timeout.py .`・全体 `964 passed`。決定論ゲート（`bash scripts/claude/tests/test_i109_dependency_audit.sh`）の対象ファイルは 1 回目の後に変えていない（CI の Harness Tests も合格）

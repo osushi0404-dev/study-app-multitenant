@@ -12,6 +12,7 @@
 ## テスト結果
 - 自動: TC-01〜TC-06 OK（TC-01・03・04・05 は implement で 1 回・TC-02・06 は PR #702 の CI）
 - 手動: No.1〜No.3 OK（Claude・2026-12-07 test-gate）
+- 2 回目（再発防止のテスト TC-07 の追加後）: CI 全部合格（Backend Tests 964 passed・TC-07 を含む）。手元でも TC-07 は今の設定で `1 passed in 5.21s`、上限を外した写しで `1 failed in 30.05s`
 
 ## 計画との差分
 - あり: スクリプトの 2 行を繰り返しにまとめた・`.secrets.baseline` の行番号の更新（計画変更記録と自律判断の記録）
@@ -77,6 +78,7 @@
 - [close の後] マージ依頼の後、ユーザーの BP の確認で、再発防止のテストを常設していない判断の誤りを見つけた。ユーザーの「BP の観点でベストなやり方で進めて」で、この PR に `backend/core/tests/test_I698_broker_socket_timeout.py`（TC-07）を足す。PR を下書きに戻し、記録を open へ戻して fix-loop → review-gate からやり直す
 - [fix-loop] 案 A（テストの中で返事をしない待ち受けを立て、`app.connection_for_write` の `default_channel` が 30 秒以内に `OperationalError` で終わることを確かめる）で直した — 差し替えが要らず、本物の Redis・DB も要らない。案 B（app の設定の差し替え）・案 C（pytest-timeout の追加）は採らない。診断レビュー PASS（`docs/reviews/I698_fix_diagnosis_review_20261207_0219.md`）
 - [review-gate] 2 回目: 差分のコードレビュー OK（CI 緑・止める指摘なし。台帳 F4・F5 は Low → retro）。敵対的レビュー 2 周目 OK（通算 2 周を使い切った。この後にコードを変えると上限到達で止まる）
+- [test-gate] 2 回目: 手動テスト（No.1〜No.3）はやり直さない — 足したのはテスト 1 本だけで、アプリ・CI の設定・依存は 1 回目の確認の後に変えていない。TC-07 は CI のログで流れて合格したことを確かめた
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -89,3 +91,4 @@ STAGE_DONE: close NEXT: merge
 STAGE_DONE: close NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro
