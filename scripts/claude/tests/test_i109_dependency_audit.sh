@@ -52,7 +52,9 @@ check "手動トリガー（workflow_dispatch）" grep -qF "workflow_dispatch" "
 check "テスト用 simulate 分岐の存在" grep -qF "inputs.simulate_failure" "$WF"
 
 # CI 同一性（ペア検証）: 監査コマンドが scheduled 側と PR ゲート側の両方に存在すること
-if grep -qF "pip-audit -r requirements.txt" "$WF" 2>/dev/null && grep -qF "pip-audit -r requirements.txt" "$CI_WF" 2>/dev/null; then
+# I698: 本番用と開発用の両方を監査する（片方が本番用だけに戻ると落ちる）
+BACKEND_AUDIT="pip-audit -r requirements.txt -r requirements-dev.txt"
+if grep -qF "$BACKEND_AUDIT" "$WF" 2>/dev/null && grep -qF "$BACKEND_AUDIT" "$CI_WF" 2>/dev/null; then
   ok "backend 監査コマンドの CI 同一性（ペア検証）"
 else
   ng "backend 監査コマンドの CI 同一性（ペア検証）"

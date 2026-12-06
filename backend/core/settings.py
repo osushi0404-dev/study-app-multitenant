@@ -247,6 +247,12 @@ CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = TIME_ZONE
+# I698: Redis（ブローカー）が接続したまま返事をしないとき、送る側・ワーカー・テストが永遠に待たないよう上限を付ける
+# （kombu の Redis の転送は既定で上限なし。ワーカーの BRPOP の待ち〔1 秒〕より長くする）
+CELERY_BROKER_TRANSPORT_OPTIONS = {
+    'socket_timeout': 5,
+    'socket_connect_timeout': 5,
+}
 
 # Cache Configuration
 CACHES = {

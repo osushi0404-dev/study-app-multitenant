@@ -28,7 +28,15 @@ jobs:
         env:
           SKIP: eslint
       - name: pip-audit
-        run: pip-audit -r requirements.txt
+        # I698: 本番用と開発用の両方の依存を監査する（dependency-audit.yml と同じコマンド）
+        run: pip-audit -r requirements.txt -r requirements-dev.txt
+        working-directory: backend
+      - name: Lock files match inputs
+        # I698: 入力（requirements*.in）を変えて固定（requirements*.txt）を作り直していない変更を止める。
+        # 今の固定を出力先に置いたまま作り直すので、新しく公開された版では差分が出ない
+        run: |
+          sh scripts/compile-requirements.sh
+          git diff --exit-code -- requirements.txt requirements-dev.txt
         working-directory: backend
       - name: Check migration drift
         # makemigrations --check は DB 接続不要の静的チェック（モデルと migration の乖離を検出）
