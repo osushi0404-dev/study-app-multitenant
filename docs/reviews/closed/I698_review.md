@@ -1,23 +1,23 @@
 # I698 レビュー: I499 のレビューの残り（celery のテストの待ちの上限・開発用の依存の監査・入力と固定のずれの確かめ）
 
 ## 変更概要
--
+- I499 のレビューの残り: celery のブローカーに 5 秒の待ちの上限・開発用の依存の監査・依存の入力と固定のずれの確かめ（CI）。healthcheck は実測で変えない。Dependabot の初回は成功（#701）
 
 ## 変更点
--
+- `backend/core/settings.py`・`backend/scripts/compile-requirements.sh`（新規）・`backend/requirements-dev.in`／`.txt`・`.github/workflows/ci.yml`・`.github/workflows/dependency-audit.yml`・`scripts/claude/tests/test_i109_dependency_audit.sh`・`docs/runbooks/dependency-audit.md`・`.secrets.baseline`（行番号だけ）
 
 ## 影響範囲
-- Backend/Frontend/DB/Config:
+- Backend/Frontend/DB/Config: Backend（Celery のブローカーの設定・開発用の依存）／Frontend なし／DB なし／Config（CI の 2 つのワークフロー）
 
 ## テスト結果
 - 自動: TC-01〜TC-06 OK（TC-01・03・04・05 は implement で 1 回・TC-02・06 は PR #702 の CI）
 - 手動: No.1〜No.3 OK（Claude・2026-12-07 test-gate）
 
 ## 計画との差分
-- なし / あり（理由）
+- あり: スクリプトの 2 行を繰り返しにまとめた・`.secrets.baseline` の行番号の更新（計画変更記録と自律判断の記録）
 
 ## ロールバック
--
+- PR を revert し、手元の backend・celery・celery-beat のイメージを作り直す
 
 ## 振り返り
 
@@ -73,6 +73,7 @@
 - [retro] 改善案「イシューの根本原因の見立て（再試行の既定）が外れていた」→ 見送り（受け入れ条件の「実測してから直し方を決める」でその場で捕まり、手戻りが無かった。今の決まりが効いた例）
 - [retro] 改善案「試し用のフォルダに `cd` したまま作業フォルダが移り、空のフォルダが残って消すのに手間がかかった」→ 見送り（実害は数回の手戻りだけで、ハーネスの見張りが正しく止めた。試しは `$TMPDIR` かコンテナの `/tmp` で行えば起きない）
 - [retro] 残余リスク処遇（design-security-review の Low 7 件）: すべて受け入れ（High 以上なし。守る条件は V4 と TC-01・03・04・05 で確かめた）
+- [close] develop（I693 の画面の変更・別のファイル）を取り込んだ後も gate-check は OK（取り込みはこのブランチの変えたファイルに触れていない）。記録を closed へ移し、計画書のレビューのリンクを closed 向きに直した
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -81,3 +82,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
