@@ -167,7 +167,7 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 ### 後に回す項目
 | 項目 | 行き先（#番号） | 理由 |
 |---|---|---|
-| なし | なし | F1〜F4・Dependabot の確認はこのイシューで全部済む。Dependabot の PR #701 は、このイシューのマージの後にふだんの受け取り方で通す（Dependabot が作り直す） |
+| Redis のほかの接続（Celery の結果の保存先〔`CELERY_RESULT_BACKEND`・`redis_socket_connect_timeout` が既定で上限なし・`redis_socket_timeout` 120 秒〕と django-redis のキャッシュ〔`CACHES` の `OPTIONS` に `SOCKET_TIMEOUT`・`SOCKET_CONNECT_TIMEOUT` が無い〕）にも、返事をしない Redis で止まらない上限を付ける（規約 §14） |  | implement の `/simplify`（直す深さの観点）で見つかった。Web のリクエストとキャッシュの振る舞いを変えるので、F1（ブローカー）と分けて確かめる。このイシューの受け入れ条件（テストが止まらない）はブローカーの上限で満たせる |
 
 ## 必ず確かめる項目（高リスク時の敵対的レビューが判定に使う）
 | 項目 | 観点 | 確かめ方 | 内容 |
@@ -179,6 +179,7 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 
 ## 計画変更記録
 - 2026-12-06 plan-review: 計画書の記載: イシューの影響範囲「Backend: テスト 1 本」「依存のファイルは変えない」 → 採った方法: `backend/core/settings.py` の `CELERY_BROKER_TRANSPORT_OPTIONS`・`backend/requirements-dev.in`／`requirements-dev.txt` への pip-tools の追加・`backend/scripts/compile-requirements.sh` の新規作成まで広げる（理由と比べた案は 9 の「Claude が決めた」） — 理由: 計画レビューの Warning（`docs/reviews/I698_plan_review_20261206_0253.md`）への対応で、イシューより広がった点を明記する。手動 No.1 も、5 分以上無音で動かした後のログの確認を足した（同じレビューの Warning）。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+- 2026-12-07 implement: 計画書の記載: 変更点 2 のスクリプトの `pip-compile` 2 行 → 採った方法: 同じ旗を 1 回だけ書く `for name in requirements requirements-dev` の繰り返し（本番用が先）。手順書の `--upgrade` の案内は「共有のスクリプトを書き換えずに同じ `pip-compile` を流す」に直した — 理由: `/simplify`（簡潔さの観点）の指摘。作った固定ファイルと見出しは 2 行のときと同じ（作り直して差分なしを確認）。Redis のほかの接続の上限は 9 の「後に回す項目」へ。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件は変えない）
 
 ## レビュー結果
 - [20261206_0253 判定: ✅ 完了](../../reviews/I698_plan_review_20261206_0253.md)
