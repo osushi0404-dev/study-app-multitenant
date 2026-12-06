@@ -75,7 +75,6 @@ const validOrg = () =>
 
 describe('Register', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockRegister.mockResolvedValue(undefined);
   });
 

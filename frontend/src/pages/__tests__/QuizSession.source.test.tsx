@@ -74,10 +74,6 @@ const renderWith = (current: Record<string, unknown>) => {
 };
 
 describe('QuizSession の出典と解説（I609）', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
   it('TC-24: 答える前から、出典を問題画像の後・選択肢の前に出す', async () => {
     renderWith({ ...problem, source: '出典X', question_images: [questionImage] });
 

@@ -39,7 +39,6 @@ describe('api client の延長（I502）', () => {
 
   afterEach(() => {
     mock.restore();
-    vi.restoreAllMocks();
     window.history.pushState({}, '', '/');
   });
 
