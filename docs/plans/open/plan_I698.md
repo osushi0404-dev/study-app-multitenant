@@ -45,7 +45,7 @@
 - [x] マージ後の最初の Dependabot（pip・`/backend`）の成否を確かめた（2026-12-06・成功・PR #701。調査結果 5）
 
 ## 3. 影響範囲
-- Backend: `backend/core/settings.py`（Celery のブローカーのソケットの上限）・`backend/requirements-dev.in`／`requirements-dev.txt`（pip-tools を開発用の依存に足す）・`backend/scripts/compile-requirements.sh`（新規・作り直しのコマンドの正）。テスト `backend/core/tests/test_I499_celery_worker_redis.py` は変えない（設定の直しで止まらなくなる）
+- Backend: `backend/core/settings.py`（Celery のブローカーのソケットの上限）・`backend/requirements-dev.in`／`requirements-dev.txt`（pip-tools を開発用の依存に足す）・`backend/scripts/compile-requirements.sh`（新規・作り直しのコマンドの正）。テスト `backend/core/tests/test_I499_celery_worker_redis.py` は変えない（設定の直しで止まらなくなる）。再発防止のテスト `backend/core/tests/test_I698_broker_socket_timeout.py` を足す（計画変更記録 2026-12-07 close の後）
 - Frontend: なし
 - DB: なし
 - Config/Infra: `.github/workflows/ci.yml`（開発用の監査・ずれの確かめ）・`.github/workflows/dependency-audit.yml`（開発用の監査）・`scripts/claude/tests/test_i109_dependency_audit.sh`（ペアの確かめを新しい監査のコマンドに合わせる）・`docs/runbooks/dependency-audit.md`（監査の対象・作り直しのコマンド・ずれの確かめ）。`docker-compose.yml` は変えない
@@ -118,7 +118,8 @@
 - TC-04（実装のときに 1 回）: pip-tools を足した固定で `pip-audit -r requirements.txt -r requirements-dev.txt` が通り、既知の弱点のある版を足した開発用の写しでは落ちる（失敗の注入）
 - TC-05（決定論ゲート・CI の Harness Tests でも流れる）: `bash scripts/claude/tests/test_i109_dependency_audit.sh` が合格し、片方のワークフローを本番用だけの監査に戻した写しでは不合格（失敗の注入）
 - TC-06（CI）: PR の CI の backend-lint で、`pip-audit` の段と `Lock files match inputs` の段が成功する。CI の上で落ちることは、元ファイルだけを変えた一時のコミットを push しないと見られないので、TC-03 の失敗の注入（CI と同じスクリプト・同じ比べ方）で代える
-- テストの選び方: 常設のテストは足さない。設定の値（5 秒）をテストに写して照合するテストは作らない（`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」の「作らない」）。ずれの確かめと監査は CI の段そのものが常設の守り。ペアの確かめ（TC-05）は既存のテストの探す文字列を直すだけ
+- TC-07（CI・常設の再発防止）: `backend/core/tests/test_I698_broker_socket_timeout.py`。テストの中で受け付けるだけで返事をしない TCP の待ち受けを立て、`app.connection_for_write(<その宛先>)` の `default_channel`（start_worker が起動の前に行うのと同じつなぎ方）を別のスレッドで開き、30 秒以内に `OperationalError` で終わることを確かめる。失敗の注入: 設定を外した写しで流すと 30 秒で落ちる
+- テストの選び方: 設定の値（5 秒）をテストに写して照合するテストは作らない。返事をしない相手で止まらないという振る舞いは、直す前のコードで落ちる再発防止のテストとして常設する（TC-07）（`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」の「作らない」）。ずれの確かめと監査は CI の段そのものが常設の守り。ペアの確かめ（TC-05）は既存のテストの探す文字列を直すだけ
 ### 手動
 - No.1・No.2（Claude）: イメージとコンテナを作り直した後、celery・celery-beat が healthy になり、celery のワーカーのログにブローカーへの接続（`Connected to redis://:**@redis:6379/0`）が出る。タスクを送らずに 5 分以上動かしたままにした後も、celery・celery-beat のログに `Timeout reading from socket`・`OperationalError` が無く、healthy のまま（ワーカーが長く無音の接続を持っても上限で切れないこと）
 - No.3（Claude）: PR の CI の backend-lint のログに `Lock files match inputs` の段があり、`pip-audit` が `-r requirements-dev.txt` も読んでいる
@@ -176,10 +177,13 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 | V2 | 2 | 読んで可 | 開発用の監査が本当に開発用の依存を見ていること: TC-04 の失敗の注入（既知の弱点のある版を開発用の写しに足すと `pip-audit` が非 0）と、TC-05 の失敗の注入（片方のワークフローを本番用だけの監査に戻すとペアの確かめが不合格） |
 | V3 | 1 | 読んで可 | Redis が返事をしないときに止まらないこと: TC-01（返事をしない・断る・名前の引けない宛先のどれでも 60 秒以内に失敗）と、設定を足す前は同じ手順で 300 秒止まったこと（調査結果 1） |
 | V4 | 3 | 読んで可 | ワークフローの変更が守りを弱めないこと: `ci.yml`・`dependency-audit.yml` の `permissions`・トリガー・secrets・`SKIP` が変わっていない。足した段は PR の中身のスクリプト（`backend/scripts/compile-requirements.sh`）を動かすが、トークンは `contents: read` のまま |
+| V5 | 2 | 読んで可 | 再発防止のテストが本当に上限の無さで落ちること: TC-07 の失敗の注入（`CELERY_BROKER_TRANSPORT_OPTIONS` を外した写しで流すと、30 秒で `ブローカーへの接続が 30 秒たっても終わらない` で落ちる）と、テストの中の宛先が app の設定の転送のオプションを使う接続（`app.connection_for_write`）か |
 
 ## 計画変更記録
 - 2026-12-06 plan-review: 計画書の記載: イシューの影響範囲「Backend: テスト 1 本」「依存のファイルは変えない」 → 採った方法: `backend/core/settings.py` の `CELERY_BROKER_TRANSPORT_OPTIONS`・`backend/requirements-dev.in`／`requirements-dev.txt` への pip-tools の追加・`backend/scripts/compile-requirements.sh` の新規作成まで広げる（理由と比べた案は 9 の「Claude が決めた」） — 理由: 計画レビューの Warning（`docs/reviews/I698_plan_review_20261206_0253.md`）への対応で、イシューより広がった点を明記する。手動 No.1 も、5 分以上無音で動かした後のログの確認を足した（同じレビューの Warning）。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 - 2026-12-07 implement: 計画書の記載: 変更点 2 のスクリプトの `pip-compile` 2 行 → 採った方法: 同じ旗を 1 回だけ書く `for name in requirements requirements-dev` の繰り返し（本番用が先）。手順書の `--upgrade` の案内は「共有のスクリプトを書き換えずに同じ `pip-compile` を流す」に直した — 理由: `/simplify`（簡潔さの観点）の指摘。作った固定ファイルと見出しは 2 行のときと同じ（作り直して差分なしを確認）。Redis のほかの接続の上限は 9 の「後に回す項目」へ。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件は変えない）
+
+- 2026-12-07 close の後（ユーザーの「BP の観点でベストなやり方で進めて」）: 計画書の記載: 「常設の失敗の注入のテスト（返事をしない待ち受けを立てて上限を確かめる）は作らない（設定の値を写すだけになり、「決定論テストの対象の選び方」の「作らない」に当たる）」 → 採った方法: 再発防止のテスト `backend/core/tests/test_I698_broker_socket_timeout.py`（TC-07）を足す — 理由: このテストが確かめるのは設定の値ではなく「返事をしない相手で止まらない」という振る舞いで、`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」の「作る」の例（直す前のコードで落ちる再発防止のテスト）と規約 §13（バグを直すときは再現するテスト）に当たる。計画のときの判断の誤り。直しと守りを同じ PR に入れるため、#703 に回さずこの PR で足す。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件は変えない。テスト計画の追加だけ）
 
 ## レビュー結果
 - [20261206_0253 判定: ✅ 完了](../../reviews/closed/I698_plan_review_20261206_0253.md)
