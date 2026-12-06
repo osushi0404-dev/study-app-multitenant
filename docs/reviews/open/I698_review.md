@@ -76,6 +76,7 @@
 - [close] develop（I693 の画面の変更・別のファイル）を取り込んだ後も gate-check は OK（取り込みはこのブランチの変えたファイルに触れていない）。記録を closed へ移し、計画書のレビューのリンクを closed 向きに直した
 - [close の後] マージ依頼の後、ユーザーの BP の確認で、再発防止のテストを常設していない判断の誤りを見つけた。ユーザーの「BP の観点でベストなやり方で進めて」で、この PR に `backend/core/tests/test_I698_broker_socket_timeout.py`（TC-07）を足す。PR を下書きに戻し、記録を open へ戻して fix-loop → review-gate からやり直す
 - [fix-loop] 案 A（テストの中で返事をしない待ち受けを立て、`app.connection_for_write` の `default_channel` が 30 秒以内に `OperationalError` で終わることを確かめる）で直した — 差し替えが要らず、本物の Redis・DB も要らない。案 B（app の設定の差し替え）・案 C（pytest-timeout の追加）は採らない。診断レビュー PASS（`docs/reviews/I698_fix_diagnosis_review_20261207_0219.md`）
+- [review-gate] 2 回目: 差分のコードレビュー OK（CI 緑・止める指摘なし。台帳 F4・F5 は Low → retro）。敵対的レビュー 2 周目 OK（通算 2 周を使い切った。この後にコードを変えると上限到達で止まる）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -87,3 +88,4 @@ STAGE_DONE: retro NEXT: close
 STAGE_DONE: close NEXT: merge
 STAGE_DONE: close NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
