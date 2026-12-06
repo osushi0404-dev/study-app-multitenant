@@ -4,7 +4,7 @@
 - I499 のレビューの残り: celery のブローカーに 5 秒の待ちの上限・開発用の依存の監査・依存の入力と固定のずれの確かめ（CI）。healthcheck は実測で変えない。Dependabot の初回は成功（#701）
 
 ## 変更点
-- `backend/core/settings.py`・`backend/scripts/compile-requirements.sh`（新規）・`backend/requirements-dev.in`／`.txt`・`.github/workflows/ci.yml`・`.github/workflows/dependency-audit.yml`・`scripts/claude/tests/test_i109_dependency_audit.sh`・`docs/runbooks/dependency-audit.md`・`.secrets.baseline`（行番号だけ）
+- `backend/core/settings.py`・`backend/core/tests/test_I698_broker_socket_timeout.py`（新規・再発防止のテスト）・`backend/scripts/compile-requirements.sh`（新規）・`backend/requirements-dev.in`／`.txt`・`.github/workflows/ci.yml`・`.github/workflows/dependency-audit.yml`・`scripts/claude/tests/test_i109_dependency_audit.sh`・`docs/runbooks/dependency-audit.md`・`.secrets.baseline`（行番号だけ）
 
 ## 影響範囲
 - Backend/Frontend/DB/Config: Backend（Celery のブローカーの設定・開発用の依存）／Frontend なし／DB なし／Config（CI の 2 つのワークフロー）
@@ -94,6 +94,7 @@
 - [retro] 2 回目・台帳の残り: F1〜F3 は #703（1 回目で起票済み）、F4・F5（2 回目のレビュー・Low・テストの後始末と待つ時間の上限の文）は #703 にコメントで同梱。一覧（backlog）は 0 件
 - [retro] 2 回目・計画の後に回した項目: check-plan-followups OK（#703）
 - [retro] 2 回目・改善案「再発防止のテストを『設定の値を写すテスト』と見誤って作らなかった」: 既存イシューに同梱（#594 にコメント）— 実害あり（マージ依頼の後にユーザーが気づき、やり直しに約 1 時間）・流れの中では捕まらなかった・決定論のチェックでは見分けにくい（値の照合か振る舞いかは読んで決める）ので、手順書の例の書き足しと計画レビュー役の観点、問題集の 1 問として #594 に入れる
+- [close] 2 回目: develop への追従は不要（BLOCKED＝承認待ち）・gate-check OK。記録を closed へ移した。PR の説明に TC-07 を足した
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -108,3 +109,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
