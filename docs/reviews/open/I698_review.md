@@ -10,8 +10,8 @@
 - Backend/Frontend/DB/Config:
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: TC-01〜TC-06 OK（TC-01・03・04・05 は implement で 1 回・TC-02・06 は PR #702 の CI）
+- 手動: No.1〜No.3 OK（Claude・2026-12-07 test-gate）
 
 ## 計画との差分
 - なし / あり（理由）
