@@ -29,8 +29,10 @@
 - [design-security-review] Blocker・High なし（Low 7 件）で実装へ進む — API・権限・データの変更が無く、ワークフローは `contents: read`・secrets なしのまま。守る条件は V4 と TC-01・03・04・05 で確かめる
 - [implement] `/simplify` の指摘のうち、スクリプトの 2 行の繰り返し化と手順書の `--upgrade` の案内だけを直した — 結果のファイルは同じ。見送り: `pip-audit --disable-pip`・CI のキャッシュの鍵・ずれの確かめをパスで絞る・`pip install` の 1 本化（効率の観点）は、監査のコマンドと CI の動きを計画から変えるため（ずれの確かめは Python の版のずれも拾うので毎回流す）。結果の保存先とキャッシュの Redis の上限（直す深さの観点）は計画の「後に回す項目」へ
 - [implement] `.secrets.baseline` の行番号の更新を一緒にコミットした — `ci.yml` に段を足して既存の行（CI のテスト用 DB のパスワード）が 50 行目から 58 行目に動き、detect-secrets のフックが控えを書き直したため（新しい秘密は足していない）
+- [review-gate] 基本レビュー OK（CI 緑・止める指摘なし。台帳の F1 Medium〔固定済みの版に後から wheel が増えるとハッシュ行が増え、ずれの確かめが関係の無い PR を落としうる〕・F2・F3 Low は再現なしで止めない → retro）。敵対的レビュー 1 周目 OK（V1〜V4 確認済み・Low 2 件は retro）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
