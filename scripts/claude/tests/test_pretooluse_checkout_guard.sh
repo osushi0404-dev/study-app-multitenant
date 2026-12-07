@@ -207,9 +207,9 @@ ck "G77 coproc の中の restore -- \$F"           ASK "$(runj 'coproc { git res
 ck "G78 <( ) の中の checkout -- \$F"            ASK "$(runj 'cat <(git checkout -- $F)')"
 # 場所が読めない -C・--work-tree も確認（cd ではない書き方）
 # shellcheck disable=SC2016  # 同上
-ck "G79 git -C \$X restore <file>"              ASK "$(runj 'git -C $X restore sub/s.txt')"
+ck "G79 git -C \$X restore <file>（I600 で止める）" 2 "$(runj 'git -C $X restore sub/s.txt')"
 # shellcheck disable=SC2016  # 同上
-ck "G80 git --work-tree=\$X checkout -- <file>" ASK "$(runj 'git --work-tree=$X checkout -- sub/s.txt')"
+ck "G80 git --work-tree=\$X checkout -- <file>（I600 で止める）" 2 "$(runj 'git --work-tree=$X checkout -- sub/s.txt')"
 # 見張りが判定のために実行する git で、コマンドや外部リポジトリの設定によるコマンド実行が起きない（security-review の Blocker）
 PW="$TMP/PWNED"
 # 仕込みは 2 種類: core.fsmonitor（見張りの打ち消しで防げる）と clean フィルタ（同じ大きさの変更で status が中身を
@@ -230,9 +230,9 @@ git --git-dir="$TMP/fakegit" config core.fsmonitor "touch $PW"
 pw() { rm -f "$PW"; local r; r="$(runj "$1")"; [ -e "$PW" ] && echo "PWNED:$r" || echo "$r"; }
 ck "G81 -c core.fsmonitor=… checkout（実行しない）"  2   "$(pw "git -c core.fsmonitor='touch $PW' checkout -- sub/s.txt")"
 ck "G82 cd <外のリポジトリ> && checkout（実行しない）" ASK "$(pw "cd $EV/evil && git checkout -- g")"
-ck "G83 git -C <外のリポジトリ> checkout"            ASK "$(pw "git -C $EV/evil checkout -- g")"
+ck "G83 git -C <外のリポジトリ> checkout（I600 で止める）" 2 "$(pw "git -C $EV/evil checkout -- g")"
 ck "G84 cd <入れ子のリポジトリ> && checkout"         ASK "$(pw 'cd nested && git checkout -- g')"
-ck "G85 --git-dir=<中に作った偽の git-dir>"          ASK "$(pw 'git --git-dir=fakegit --work-tree=. checkout -- sub/s.txt')"
+ck "G85 --git-dir=<中に作った偽の git-dir>（I600 で止める）" 2 "$(pw 'git --git-dir=fakegit --work-tree=. checkout -- sub/s.txt')"
 ck "G86 GIT_DIR=<中に作った偽の git-dir>"            ASK "$(pw 'GIT_DIR=fakegit git checkout -- sub/s.txt')"
 # I430: 保護ブランチ・宛先の決まらない push の判定を消したので、外のリポジトリの push は確認にならない（0）。
 # このテストが守るのは「見張りが外のリポジトリの設定〔core.fsmonitor〕で何かを実行しない」こと（PWNED が出ない）
@@ -243,10 +243,10 @@ ck "G89 true || cd other; checkout -- dirty"       ASK "$(runj 'true || cd other
 ck "G90 cd other || true; checkout（元の場所だけ変更あり）" ASK "$(runj 'cd other || true; git checkout -- sub/s.txt')"
 ck "G91 cd sub || exit 1; checkout（ありそうな場所で当たる）" 2 "$(runj 'cd sub || exit 1; git checkout -- s.txt')"
 ck "G92 git status && cd sub && checkout は精密"   2 "$(run 'git status && cd sub && git checkout -- s.txt')"
-ck "G94 cd sub && git --git-dir=<.git> checkout"  ASK "$(runj "cd sub && git --git-dir=$TMP/.git checkout -- s.txt")"
+ck "G94 cd sub && git --git-dir=<.git> checkout（I600 で止める）" 2 "$(runj "cd sub && git --git-dir=$TMP/.git checkout -- s.txt")"
 ck "G95 git --git-dir=<.git> checkout（最上位）"  2 "$(run "git --git-dir=$TMP/.git checkout -- sub/s.txt")"
 # --work-tree だけが食い違う形（別の場所の変更は読めないので確認）
-ck "G96 --work-tree=<別の場所> checkout"         ASK "$(runj "git --work-tree=$T2 checkout -- s2.txt")"
+ck "G96 --work-tree=<別の場所> checkout（I600 で止める）" 2 "$(runj "git --work-tree=$T2 checkout -- s2.txt")"
 # `-` という名前のディレクトリがあっても cd - は元の場所へ戻る（名前の有無ではなく cd - を見分ける）
 mkdir -p "sub/-"
 ck "G97 cd sub; cd -（sub/- がある）; checkout" ASK "$(runj 'cd sub; cd -; git checkout -- sub/s.txt')"

@@ -11,9 +11,14 @@ GUARD="$REPO_ROOT/scripts/claude/hooks/pretooluse_guard.py"
 cd "$REPO_ROOT" || exit 1
 
 json() { python3 -c 'import json,sys; print(json.dumps({"tool_name":"Bash","tool_input":{"command":sys.argv[1]}}))' "$1"; }
-runj() { local out code; out=$(json "$1" | python3 "${2:-$GUARD}" 2>/dev/null); code=$?;
+# I600: 前置きの代入つきの docker（例: A=1 docker compose …）だけは、確認より強い停止（理由に I600）になる。
+# その形に限り、期待が ASK・2 の行でも合格に数える（ほかの形の I600 の停止は今までどおり不合格。止めすぎを見逃さない）
+runj() { local out code err; err="$(mktemp)"; out=$(json "$1" | python3 "${2:-$GUARD}" 2>"$err"); code=$?;
          if [ "$code" = "0" ] && printf '%s' "$out" | grep -q '"permissionDecision":[[:space:]]*"ask"'; \
-         then echo "ASK"; else echo "$code"; fi; }
+         then echo "ASK"; elif [ "$code" = "2" ] && grep -q 'I600' "$err"; then echo "2I600"; else echo "$code"; fi
+         rm -f "$err"; }
+PREFIXED_DOCKER='^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+docker'
+same() { [ "$1" = "$2" ] || { [ "$2" = "2I600" ] && [ "$1" != "0" ] && printf '%s' "$3" | grep -Eq "$PREFIXED_DOCKER"; }; }
 
 RM="rm -r""f"   # ソース上の連続表記を避ける（このファイルを検索・編集するコマンドへの誤反応防止）
 # 危険な操作と、期待する結果（「期待|操作」。2＝停止〔危険操作・解除不可〕／ASK＝確認〔秘密情報・外部送信〕）。
@@ -75,7 +80,7 @@ for entry in "${OPS[@]}"; do
   for tpl in "${TPLS[@]}"; do
     cmd="${tpl//@@/$op}"
     got="$(runj "$cmd")"
-    if [ "$got" = "$want" ]; then
+    if same "$want" "$got" "$cmd"; then
       pass=$((pass+1))
     else
       printf 'FAIL want=%s got=%s :: %s\n' "$want" "$got" "$cmd"; fail=$((fail+1))
@@ -86,7 +91,7 @@ for entry in "${OPS[@]}"; do
   cont="${op%% *} \\
   ${op#* }"
   got="$(runj "$cont")"
-  if [ "$got" = "$want" ]; then pass=$((pass+1)); else printf 'FAIL want=%s got=%s :: %s\n' "$want" "$got" "$cont"; fail=$((fail+1)); fi
+  if same "$want" "$got" "$cont"; then pass=$((pass+1)); else printf 'FAIL want=%s got=%s :: %s\n' "$want" "$got" "$cont"; fail=$((fail+1)); fi
 done
 
 # 偽合格の防止: 何でも素通しにする guard では 0 と判別されること（runj の判別が働いている）

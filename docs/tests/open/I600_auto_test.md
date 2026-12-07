@@ -5,7 +5,7 @@
 結果:
 - backend: 対象外（コードの変更なし）
 - frontend: 対象外（コードの変更なし）
-- harness: 実装前のため未実行 → 下の「実行記録」
+- harness: 実装で全部合格 → 下の「実行記録」
 
 ## テストケース
 合否は入口のスクリプトの終了コード（合格=exit 0）。見張りの TC は「止める」= `guard()` が exit 2 で理由に `I600` を含む、「通る」= 理由に `I600` を含まない（ほかの判定の確認・止めは見ない）。FG は、本体の写し（見張り・起動役・設定・`lint-frontend.sh`）を一時フォルダで壊し、その TC が不合格になることを確かめる（置き換え元が無ければ FG 自体が落ちる＝ `assert old in src`）。作業ツリーの最上位は一時のリポジトリにし、`TMPDIR` は一時フォルダの下の別のフォルダにする。
@@ -67,3 +67,4 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 
 ## 実行記録
 - 2026-12-07 plan: 新しい TC はすべて実装の後でないと動かない（見張り・起動役・設定を変える前）ため、実装前のため未実行
+- 2026-12-07 implement: `test_i600_git_docker_configs.sh` pass=47 fail=0（TC-D1〜D10・TC-G1〜G7 と FG・ヒアドキュメントの本文と compose の設定ファイルが無いときのケースを足した。TC-D3 の通る形は `--env-file base.env`〔サンドボックスの中では `.env` を読めない〕）／`test_settings_permissions.sh` pass=39／`test_i599_unreviewed_scripts.sh` pass=66（TC-L1・TC-L2）／`test_i468_lint_frontend.sh` pass=21（TC-L3・TC-L4）／TC-R1 は下の行

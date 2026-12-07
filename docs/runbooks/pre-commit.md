@@ -23,17 +23,16 @@
 
 ## ESLint のフックの流し方（I468）
 
-ワークツリーのホストには `frontend/node_modules` が無い（依存は frontend コンテナの中だけ・`docs/runbooks/worktree.md` §5）。そのため ESLint のフックは `scripts/claude/lint-frontend.sh` が、次の順で流せるところで `npm run lint` を流す。
+ワークツリーのホストには `frontend/node_modules` が無い（依存は frontend コンテナの中だけ・`docs/runbooks/worktree.md` §5）。そのため ESLint のフックは `scripts/claude/lint-frontend.sh` が、次の順で流せるところで `npm run lint` を流す。フックの入口は起動役（`python3 -I .claude/hooks/unreviewed.py run lint-frontend.sh`）で、`git commit` から外で動くので、ブランチで `lint-frontend.sh` を変えていても develop から分かれた時点の写しの版で流す（変えた版はマージの後に効く・I600）。
 
 | 順 | 条件 | 流す場所 | かかる時間 |
 |---:|------|----------|-----------|
 | 1 | Docker が使えて、このワークツリーの frontend コンテナが起動中 | 起動中のコンテナ（`docker compose exec -T frontend npm run lint`） | 数秒 |
 | 2 | Docker が使えて、コンテナが起動していない | 使い捨てのコンテナ（`docker compose run --rm --no-deps -T --build --entrypoint npm frontend run lint`。終わったら消える） | 15〜30 秒ほど（初回はイメージの準備で数分） |
-| 3 | Docker が使えない（`docker` が無い・Docker が起動していない）で、ホストに `frontend/node_modules/.bin/eslint` がある | ホスト | 数秒 |
-| 4 | どれでもない | 流さずにコミットを止める（理由と対処を表示） | — |
+| 3 | Docker が使えない（`docker` が無い・Docker が起動していない） | 流さずにコミットを止める（理由と対処を表示）。ホストの `frontend/` では流さない（ホストの `node_modules` は外で動く人の見ていない中身・I600） | — |
 
-- 止まったとき（4）は Docker（Docker Desktop）を起動してからコミットし直す。`SKIP=eslint` で飛ばさない
-- Claude の Bash から `pre-commit run eslint …` を直接流すと、サンドボックスの中で動いて Docker に届かず 4 で止まる（`git commit` と `docker` はサンドボックスの外で動くので届く・I468）。ESLint だけ確かめたいときは `git commit` に任せるか、`docker compose exec -T frontend npm run lint` を単体で流す
+- 止まったとき（3）は Docker（Docker Desktop）を起動してからコミットし直す。`SKIP=eslint` で飛ばさない
+- Claude の Bash から `pre-commit run eslint …` を直接流すと、サンドボックスの中で動いて Docker に届かず 3 で止まる（`git commit` と `docker` はサンドボックスの外で動くので届く・I468）。ESLint だけ確かめたいときは `git commit` に任せるか、`docker compose exec -T frontend npm run lint` を単体で流す
 - 使い捨てのコンテナに `--entrypoint npm` を付けるのは、`frontend/Dockerfile.dev` の入口が引数を無視して開発サーバーを起動するため。`--build` は `package*.json` が変わったときに依存を作り直すため（変わっていなければ層の再利用で数秒）
 - 起動中のコンテナ（1）の依存は、起動したときのまま。`package*.json` を変えたら `docker compose up -d --build --renew-anon-volumes` で作り直す（作り直さずに食い違っても、CI の ESLint が止める）
 - `--build` のたびに、使われなくなったイメージ（`docker image ls` で `<none>` と出るもの・数 MB）が残る。溜まったら `docker image prune` で消せる（任意。コンテナ・データは消えない）

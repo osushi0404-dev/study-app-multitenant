@@ -91,7 +91,7 @@ ck "XP27 --prune と glob の refspec"        ASK "$(runj "git push --prune orig
 ck "XP36 -c remote.origin.push=HEAD:main" 2   "$(runj 'git -c remote.origin.push=HEAD:main push origin')"
 ck "XP37 git config remote.origin.push"   2   "$(runj 'git config remote.origin.push HEAD:main')"
 ck "XP38 git config push.default matching" 2  "$(runj 'git config push.default matching')"
-ck "XP39 git config user.name は通す"      0   "$(runj 'git config user.name x')"
+ck "XP39 git config user.name → I600 で止める" 2 "$(runj 'git config user.name x')"
 ck "XP40 xargs grep \"git push\" は通す"   0   "$(runj 'git diff --name-only | xargs grep -n "git push"')"
 ck "XP41 bash -c grep \"git push\" は通す" 0   "$(runj "bash -c 'grep -rn \"git push\" docs'")"
 ck "XP42 bash -c の普通の push は通す"     0   "$(runj "bash -c 'git push -u origin feature/x'")"
@@ -102,9 +102,9 @@ ck "XP54 cd <develop> && git status は通す"   0   "$(runj "cd $W && git statu
 # 強制 push になる設定・安全な push の設定（code-review 20261021_0905 第 1 周）
 ck "XP55 -c remote.origin.mirror=true push"   2   "$(runj 'git -c remote.origin.mirror=true push origin')"
 ck "XP56 git config remote.origin.mirror true" 2  "$(runj 'git config remote.origin.mirror true')"
-ck "XP57 git config push.default simple は通す" 0 "$(runj 'git config push.default simple')"
-ck "XP58 remote.origin.push を feature に は通す" 0 "$(runj 'git config remote.origin.push refs/heads/feature/x:refs/heads/feature/x')"
-ck "XP59 -c push.default=simple push は通す"  0   "$(runj 'git -c push.default=simple push -u origin feature/x')"
+ck "XP57 git config push.default simple → I600 で止める" 2 "$(runj 'git config push.default simple')"
+ck "XP58 remote.origin.push を feature に → I600 で止める" 2 "$(runj 'git config remote.origin.push refs/heads/feature/x:refs/heads/feature/x')"
+ck "XP59 -c push.default=simple push → I600 で止める" 2 "$(runj 'git -c push.default=simple push -u origin feature/x')"
 # code-review 20261021_0905 第 2 周: 上流へ push する設定・: の push・値を省いた設定・git config -f
 ck "XP61 -c push.default=upstream push"     2   "$(runj 'git -c push.default=upstream push')"
 ck "XP62 git config push.default upstream"  2   "$(runj 'git config push.default upstream')"
@@ -112,7 +112,7 @@ ck "XP63 -c push.default=tracking push"     2   "$(runj 'git -c push.default=tra
 ck "XP65 -c remote.origin.push=: push"      2   "$(runj 'git -c remote.origin.push=: push origin')"
 ck "XP66 -c remote.origin.mirror（値なし）"  2   "$(runj 'git -c remote.origin.mirror push origin')"
 ck "XP67 git config -f … remote.origin.push HEAD:develop" 2 "$(runj 'git config -f .git/config remote.origin.push HEAD:develop')"
-ck "XP68 git config -f … user.name は通す"   0   "$(runj 'git config -f .git/config user.name x')"
+ck "XP68 git config -f … user.name → I600 で止める" 2 "$(runj 'git config -f .git/config user.name x')"
 ck "XP69 git config remote.origin.push +<feature>（強制）" 2 "$(runj 'git config remote.origin.push +refs/heads/feature/x:refs/heads/feature/x')"
 ck "XP70 -c remote.origin.push=+HEAD:feature/x push"  2 "$(runj 'git -c remote.origin.push=+HEAD:feature/x push origin')"
 ck "XP71 git config remote.origin.mirror yes"        2 "$(runj 'git config remote.origin.mirror yes')"
@@ -125,7 +125,7 @@ ck "XP95 commit -m 'env -C … export GIT_DIR=…' && push は通す" 0 "$(runj 
 ck "XP96 cd <feature> && rg env -C 3 && push は通す" 0 "$(runj "cd $TMP && rg env -C 3 a.txt && git push")"
 ck "XP86 cd && commit -m \"\$(cat <<'EOF' …)\" && push は通す" 0 "$(runj "$(printf 'cd %s && git commit -m "$(cat <<%sEOF%s\nfix: x\n\nbody\nEOF\n)" && git push -u origin feature/x' "$TMP" "'" "'")")"
 # push の宛先（今のブランチ）は git-dir の HEAD で決まり、作業ディレクトリに依らない（主の .git は feature/x）
-ck "XP78 cd <develop の worktree> && git --git-dir=<主の .git> push は通す" 0 "$(runj "cd $W && git --git-dir=$TMP/.git push")"
+ck "XP78 cd <develop の worktree> && git --git-dir=<主の .git> push → I600 で止める" 2 "$(runj "cd $W && git --git-dir=$TMP/.git push")"
 # 引用符の中（コミットメッセージ）の ( や eval は場所の範囲に関係しない（第 2 周 要件観点）
 ck "XP79 cd && commit -m \"fix(I1): eval\" && push は通す" 0 "$(runj "cd $TMP && git commit -m \"fix(I1): eval の説明\" && git push -u origin feature/x")"
 ck "XP80 cd && commit -m \"fix(I1): eval\" && 宛先なし push は通す" 0 "$(runj "cd $TMP && git commit -m \"fix(I1): eval の説明\" && git push")"
@@ -148,7 +148,7 @@ ck "F7 eval hidden force"              2 "$(runj 'eval "git push --force origin 
 ck "W1 branch bash-feature"            0   "$(runj 'git push origin bash-feature')"
 ck "W2 branch sh-fix"                  0   "$(runj 'git push origin sh-fix')"
 ck "W3 remote eval-remote"             0   "$(runj 'git push eval-remote feature')"
-ck "W4 non-alias -c config"            0   "$(runj 'git -c user.name=x push origin feature')"
+ck "W4 non-alias -c config → I600 で止める" 2 "$(runj 'git -c user.name=x push origin feature')"
 # DANGER_OK escape（force / eval-force）
 ck "DOK2 DANGER_OK -f"                 ASK "$(runj 'DANGER_OK=1 git push -f origin x')"
 ck "DOK3 DANGER_OK eval force"         ASK "$(runj 'DANGER_OK=1 eval "git push --force origin x"')"
