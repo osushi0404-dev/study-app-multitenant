@@ -30,8 +30,12 @@
 - [implement] TC-03 を `transactional_db` にし、スレッドの DB 接続を閉じる — 要求を別のスレッドで流すと、コミットしていないデータが見えず空の一覧になったため
 - [implement] /simplify の指摘のうち採った: 使われない `elapsed` の削除・`url` を `port` から作る・`pytest.raises` に・空の引数の確かめを `-d` だけに・空の引数のテストを添字の parametrize に・`make_problem` の使い回し・conftest.py と重なる `API_THROTTLE_ENABLED=False` の削除・TC-02 を `settings.CACHES` の全部で回す
 - [implement] /simplify の指摘のうち見送った: 待ちのテストを 1 本にまとめて並行に流す（失敗の場所が分かりにくくなるため。全体で約 100 秒）・pytest-xdist（新しい依存）・`server.shutdown` で accept を起こす（今の 0.2 秒の見回りで十分）・作り直しと比べるのを 1 本のスクリプトにまとめる（計画で CI の段に書くと決めた形で、比べる処理はネットワーク無しでテストできている。ファイル名の一覧は CI と 2 つのスクリプトの 3 か所にあるが、固定ファイルを足すのはまれで、CI の `cp` に足し忘れると写しで作り直すときに入力が無くて段が落ちるので気づける）・キャッシュの設定を関数で作る（TC-02 が `settings.CACHES` の全部を回すようにして、上限の書き忘れを止める側で受けた）
+- [fix-loop] F2 は診断メモの案 A（ハッシュの行・注釈・空の行を除いた全部を比べる）で直した — 除くものを決めて残りを比べるので、新しい種類の行も比べる側に倒れる。直す前の比べ方では `--extra-index-url` の行を見逃す（exit 0）ことを写しで確かめた
+- [fix-loop] F1 は案 A（キャッシュ 4 つの上限だけ 0.5 秒・ブローカーと結果の保存先は 5 秒のまま）に決めた — grill-me の値を変えるのでユーザーに確かめた（「BP の観点でベストなやり方で進めて」）。受け入れ条件を変えたので計画レビューを通し直した（HIGHRISK・Blocker なし）
+- [plan-review] 2 回目の Warning のうち、`print` の言い回しを直し、イシューの写しの受け入れ条件とセキュリティレビューの表に追記した。テストの結果欄の 2 件は、実装の後に新しい実測で書き直す
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
+STAGE_DONE: plan-review NEXT: design-security-review
