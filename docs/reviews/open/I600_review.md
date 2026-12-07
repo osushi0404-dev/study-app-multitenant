@@ -36,8 +36,10 @@ STAGE_DONE: plan-review NEXT: design-security-review
 - [implement] /simplify の指摘のうち、ヒアドキュメントの読み方を既存の `_cut_heredocs` に寄せた・ファイルの読み込みを `_read_limited` に寄せた・git も docker も含まないコマンドでは I600 の判定を飛ばす・最上位の探し直しをやめた・compose の別名のファイルは 1 回の一覧で見る・YAML は速い読み方（CSafeLoader）・同じ文言の分岐をまとめた・マトリクスのテストの特例を前置きの代入つきの docker の形だけに絞った — 振る舞いを変えない整理だけ。`_docker_parts`・`_git_find` との読み方の共通化（オプションの読み進めの共通の関数・`_parse` に外で動く印を付ける形）と `unreviewed.py` の特例の表へのまとめは、今までの判定の作りを広く変える・安全装置の承認が要るので見送った（retro で後続を判断）
 - [review-gate] CI の Harness Tests が失敗（CI_WAIT: FAIL・run 47739715008）したので fix-loop に回す — review-gate の決まり（CI の失敗は fix-loop）
 - [fix-loop] CI の A43 の失敗は案 A（`-C` の行き先をテストの最上位 `$REPO_ROOT` にする）で直した — 見張りは設計どおりで、テストが手元のパスを決め打ちしていたため。診断レビュー PASS（docs/reviews/I600_fix_diagnosis_review_20261207_1213.md）
+- [review-gate] 2 回目: CI OK・FINAL_VERDICT: HIGH（止める指摘 F1〜F5・docs/reviews/I600_code_review_20261207_1216.md）なので fix-loop に回す — review-gate の決まり
 
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
+STAGE_DONE: review-gate NEXT: fix-loop
