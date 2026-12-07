@@ -70,6 +70,7 @@
 - [retro] 計画の後に回した項目 0 件（fix-loop で表を「なし」にした・check-plan-followups.sh exit 0）
 - [retro] 改善案「待ちの上限を決めるとき、1 回の処理でその上限を何回待つかを数え、画面・サーバーの打ち切りと比べる手順を計画の決まりに足す」は見送り — 既存のコードレビューがその場で捕まえた（手戻りは fix-loop 1 回）。数えるのは読む手順で決定論のチェックにできず、待ちの上限を決めるイシューはまれなので、毎回の計画に手順を足す重さに見合わない。教訓は auto_test の再発防止記録に残した
 - [retro] 改善案「サンドボックスの中で gh の鍵を読めず、PR コメントの投稿と、パイプでつないだ gh・issue-review.sh が失敗する」は見送り — コマンドを単独で流せば通る（手順書のとおり）。PR コメントは投稿しなくても進む決まりで、記録はリポジトリにある
+- [close] develop への追従は不要だった（BLOCKED＝承認待ち）。記録を closed へ移し、計画書・記録の中のレビューの記録へのパスを closed に直した。PR の説明をテンプレートで埋めた
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
@@ -81,3 +82,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
