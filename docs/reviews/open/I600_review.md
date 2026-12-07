@@ -40,6 +40,7 @@ STAGE_DONE: plan-review NEXT: design-security-review
 - [fix-loop] F1〜F5 は案 A（今の判定の流れの中で一般化して塞ぐ）で直した。許す形の一覧に寄せる案 B は方式が変わるので retro で後続として検討する — 診断レビュー PASS（docs/reviews/I600_fix_diagnosis_review_20261207_1229.md）
 - [review-gate] 3 回目: CI OK・FINAL_VERDICT: HIGH（止める指摘 F10・F11・docs/reviews/I600_code_review_20261207_1248.md）なので fix-loop に回す（review-gate→fix-loop は実装の後 3 回目・上限 5）— review-gate の決まり
 - [fix-loop] F10・F11 は案 A（cd を追う・無い行き先と bare の形も止める）で直した。同じ種類（文字列の読み方で場所を求める判定の漏れ）が 3 周目なので、次の review-gate で同じ種類の止める指摘が出たら、方式の見直し（外に出る形だけに当てる・許す形の一覧）を止めて聞く — 診断レビュー PASS（docs/reviews/I600_fix_diagnosis_review_20261207_1321.md）
+- [review-gate] 4 回目: CI OK・FINAL_VERDICT: HIGH（止める指摘 F16・F17・docs/reviews/I600_code_review_20261207_1329.md）。同じ種類（文字列から git の動く場所を読む判定の漏れ）が 3 周続いたので止めて聞いた。ユーザーの選択: 「外で動く形だけ見る（推奨）」— I600 の判定を、1 回の呼び出しが外で動く形（git・gh・docker だけで、ほかのコマンドとのつなぎ・振り向け・$()・前置きが無い）のときだけ当てる。方式の変更なので計画を直して計画レビューを通し直す
 
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
@@ -49,3 +50,4 @@ STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
+STAGE_DONE: review-gate NEXT: fix-loop
