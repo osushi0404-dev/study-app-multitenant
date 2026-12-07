@@ -25,3 +25,4 @@
 - [plan] 無視したキャッシュの失敗をログに残す（`DJANGO_REDIS_LOG_IGNORED_EXCEPTIONS = True`）— 規約 §14 の例外の握りつぶしを避けるため。grill-me の「キャッシュ無しで続ける」は変えない
 - [plan] F2・敵対的レビューの Low・F4・F5 はすべてこのイシューで直す — どれも小さく、新しいテストで同じ部品を使うため
 - [plan] PyPI の配布ファイルの後からの追加の確かめは省いた — サンドボックスが pypi.org への通信を止めていて、比べ方がハッシュを見ないので結果に関係しないため（grill-me で記録）
+STAGE_DONE: plan NEXT: plan-review
