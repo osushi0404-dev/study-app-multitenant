@@ -300,13 +300,17 @@ G9_STOP = ["git -c x=y log && git status", "git -c x=y log > out.txt", "git -C s
            # F17: 同じ呼び出しで作るリポジトリ・--template
            "git init --template=t new", "git clone --template t https://x/y.git y",
            "git init new && git -C new log", "git clone https://x/y.git y && git -C y log"]
-G9_PASS_ONE = ["git clone https://x/y.git y", "time git status", "# note\ngit status"]
+G9_PASS_ONE = ["git clone https://x/y.git y", "time git status", "# note\ngit status",
+               "cd backend && git status # c", "# git -c x=y log\ngit status"]   # F28: # があれば判定するが、止める理由が無ければ通る
+# F28: コメントの中の ;・&& の後ろの語を中の証拠にしない（# があれば中の証拠を使わない）
+G9_STOP_COMMENT = ["git -c core.fsmonitor=x log # note; ls", "git -c x=y log;# a; ls",
+                   "echo $'\\' #' ; git -c x=y log"]
 
 
 def scope(guard):
     """4-2b: 外に出す型でないコマンドがはっきり読める呼び出しは中で動くので止めない。読めない形は判定する。"""
     r = scope_repo()
-    return (all_pass(r, G9_PASS + G9_PASS_ONE, guard=guard) and all_stop(r, G9_STOP, guard=guard)
+    return (all_pass(r, G9_PASS + G9_PASS_ONE, guard=guard) and all_stop(r, G9_STOP + G9_STOP_COMMENT, guard=guard)
             and stops(r, "git status", cwd=os.path.join(r, "sub"), guard=guard))
 
 
@@ -459,9 +463,9 @@ ck("FG TC-G3: config を何でも通すと不合格",
 ck("FG TC-G4: 参照の書き換えの判定を外すと不合格",
    not all_stop(R, G4_STOP[:1], guard=fg("g4", [('if sub in ("update-ref", "replace"):', "if False:")])))
 ck("FG TC-G6: 最初のコマンドだけを見ると不合格",
-   not g6(fg("g6", [("for toks, _op in _segments_ops(_i600_heredocs_cut(cmd)):", "for toks, _op in _segments_ops(_i600_heredocs_cut(cmd))[:1]:")])))
+   not g6(fg("g6", [("for toks, _op in _segments_ops(body):", "for toks, _op in _segments_ops(body)[:1]:")])))
 ck("FG TC-G6: ヒアドキュメントの本文を外さないと不合格",
-   not heredoc(fg("hd", [("_segments_ops(_i600_heredocs_cut(cmd))", "_segments_ops(cmd)")])))
+   not heredoc(fg("hd", [("    body = _i600_heredocs_cut(cmd)\n", "    body = cmd\n")])))
 ck("FG F1: remote の先頭だけを見ると不合格",
    not all_stop(R, F1_STOP[:1], guard=fg("f1", [("if pos[:1] and pos[0] in _GIT_REMOTE_WRITE:",
                                                 "if args[:1] and args[0] in _GIT_REMOTE_WRITE:")])))
@@ -474,15 +478,15 @@ ck("FG F4: --config を見ないと不合格",
 ck("FG F5: 入れ子のリポジトリを見ないと不合格",
    not nested(fg("f5", [('    if not os.path.isdir(where):\n',
                          '    return None\n    if not os.path.isdir(where):\n')])))
+ck("FG F28: # の判定を外すと不合格",
+   not scope(fg("f28", [("    outside = not inside or \"#\" in body\n", "    outside = not inside\n")])))
 ck("FG TC-G9: 外で動く形の判定を「常に中」にすると不合格",
-   not scope(fg("g9in", [("    outside = not inside\n", "    outside = False\n")])))
+   not scope(fg("g9in", [("    outside = not inside or \"#\" in body\n", "    outside = False\n")])))
 ck("FG TC-G9: 外で動く形の判定を「常に外」にすると不合格",
-   not scope(fg("g9out", [("    outside = not inside\n", "    outside = True\n")])))
+   not scope(fg("g9out", [("    outside = not inside or \"#\" in body\n", "    outside = True\n")])))
 ck("FG F23・F25: 包みの語・書き方の語を中の証拠にすると不合格",
    not scope(fg("f25", [("        if first not in _I600_OUTSIDE_HEADS and first not in _I600_WRAPPERS:",
                          "        if first not in _I600_OUTSIDE_HEADS:")])))
-ck("FG F24: コメントの区間を数えると不合格",
-   not scope(fg("f24", [('        if not toks or toks[0].startswith("#"):', "        if not toks:")])))
 ck("FG F17: 同じ呼び出しの init・clone を見ないと不合格",
    not scope(fg("f17", [("    out = []\n    for n, t in enumerate(gits):", "    out = []\n    return out\n    for n, t in enumerate(gits):")])))
 ck("FG TC-G6: GIT_ の前置きを見ないと不合格",

@@ -63,3 +63,4 @@ STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] 4-2b の後の 2 回目: CI OK・FINAL_VERDICT: HIGH（止める指摘 F28・docs/reviews/I600_code_review_20261207_1546.md）なので fix-loop に回す（実装の後 2 回目・上限 5）
 STAGE_DONE: review-gate NEXT: fix-loop
+- [fix-loop] F28 は案 A'（`#` があれば中の証拠を使わない）で直した。案 A（コメントを取り除く）は診断レビューで差し戻し（docs/reviews/I600_fix_diagnosis_review_20261207_1600.md）、A' で PASS（..._1601.md）。`_segments_ops` のほかの呼び出し元（I174・I615）はコメントの読み違えで止める側に倒れるので変えない — 診断メモの影響調査

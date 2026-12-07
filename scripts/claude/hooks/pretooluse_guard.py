@@ -1209,14 +1209,15 @@ def _i600_reasons(cmd: str) -> list:
     sess = os.path.realpath(sess) if sess else cwd
     project = _i600_project(_i600_root(sess) or sess)
     segs, inside = [], False
-    for toks, _op in _segments_ops(_i600_heredocs_cut(cmd)):
+    body = _i600_heredocs_cut(cmd)
+    for toks, _op in _segments_ops(body):
         toks = list(toks)
         while toks and toks[0] in ("(", "{", "!"):
             toks = toks[1:]
         if toks and toks[0].startswith("(") and len(toks[0]) > 1:
             toks[0] = toks[0].lstrip("(")
-        if not toks or toks[0].startswith("#"):
-            continue                                  # コメントだけの区間はシェルが捨てる（F24）
+        if not toks:
+            continue                                  # コメント（F24）は下の F28 の判定が受け持つ
         k = 0
         while k < len(toks) and _ENV_ASSIGN_RE.match(toks[k]):
             k += 1
@@ -1231,7 +1232,9 @@ def _i600_reasons(cmd: str) -> list:
             segs.append((toks, k, j, os.path.basename(toks[j])))
     # 4-2b: 呼び出しが外で動かないと言えるのは、外に出す型でないコマンドがはっきり読めるときだけ（読めない形は
     # 判定する側に倒す・F23〜F25。公式は前置きの代入・包みの語・コメントを取り除いて照合する〔実測〕）
-    outside = not inside
+    # F28: `#`（コメント）が 1 文字でもあれば中の証拠を使わない（コメントの中の語を証拠に拾わない。取り除く読み方は
+    # 引用符の読み違えで逆向きの漏れになるので、粗く判定する側に倒す）
+    outside = not inside or "#" in body
     out, repo_done = [], set()
     if outside:
         out += _git_multi_stop([toks[j:] for toks, _k, j, head in segs if head in ("git", "git.exe")])
