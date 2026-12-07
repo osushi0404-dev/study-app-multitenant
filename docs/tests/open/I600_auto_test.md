@@ -68,3 +68,4 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 ## 実行記録
 - 2026-12-07 plan: 新しい TC はすべて実装の後でないと動かない（見張り・起動役・設定を変える前）ため、実装前のため未実行
 - 2026-12-07 implement: `test_i600_git_docker_configs.sh` pass=47 fail=0（TC-D1〜D10・TC-G1〜G7 と FG・ヒアドキュメントの本文と compose の設定ファイルが無いときのケースを足した。TC-D3 の通る形は `--env-file base.env`〔サンドボックスの中では `.env` を読めない〕）／`test_settings_permissions.sh` pass=39／`test_i599_unreviewed_scripts.sh` pass=66（TC-L1・TC-L2）／`test_i468_lint_frontend.sh` pass=21（TC-L3・TC-L4）／TC-R1 は下の行
+- 2026-12-07 fix-loop（CI の Harness Tests の失敗・run 47739715008）: なぜ: `test_pretooluse_container_guard.sh` A43 が `-C` の行き先を手元の primary の絶対パスで決め打ちしていて、CI ではプロジェクトの外になり I600 で止まった（見張りは設計どおり）。何を変えた: 行き先を `$REPO_ROOT` にした（A43 の目的は変えない）。セキュリティ: 見張りは変えていない。次回: テストの git の行き先は決め打ちせずテストの最上位から作る（同型は grep で 0 件）。確かめた結果: `test_pretooluse_container_guard.sh` pass=785 fail=0

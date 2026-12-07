@@ -90,7 +90,7 @@ ckd "A39 python -m django flush"   'docker compose exec backend python3 -m djang
 ckd "A40 django-admin flush"       'docker compose exec backend django-admin flush --noinput'
 ckd "A41 bash -lc flush"           'docker compose exec backend bash -lc "python manage.py flush --noinput"'
 ckd "A42 sh -ec flush"             'docker compose exec backend sh -ec "python manage.py flush"'
-ckd "A43 git -C reset --hard"      'git -C /mnt/c/app/study-app-multitenant reset --hard origin/develop'
+ckd "A43 git -C reset --hard"      "git -C $REPO_ROOT reset --hard origin/develop"   # I600: -C はプロジェクトの中を指す（外は I600 で止める）
 ckd "A44 git --no-pager reset"     'git --no-pager reset --hard'
 ckd600 "A45 compose -f down -v"       'docker compose -f docker-compose.yml down -v'
 ckd "A46 compose -p down --volumes" 'docker compose -p study down --volumes'
