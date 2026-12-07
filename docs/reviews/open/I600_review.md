@@ -57,3 +57,5 @@ STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 - [implement] 4-2b の判定は振り向け・$() の有無を見ず、すべての区間が外に出す型なら判定する（止める側に倒す）。外に出す型に起動役の `python3` も入れた — design-security-review の必須防御条件。計画は「振り向けが無い」と書くが、判定を広げる側なので止めすぎになるだけ
 STAGE_DONE: implement NEXT: review-gate
+- [review-gate] 4-2b の後の 1 回目: CI OK・FINAL_VERDICT: HIGH（止める指摘 F17・F23〜F25・docs/reviews/I600_code_review_20261207_1407.md）。同じ種類が続いたので止めて聞いた。ユーザーの答え: 「BPの観点でベストなやり方で進めて。」→ 守りの判定の定石（読めない形は止める側に倒す）で直す。実測（今のセッション）: `LANG=C git status`・`time git status`・`nice git status`・コメント行の後の `git status` は外で動き、`(git status)` は中で動いた（中だけに見える目印のファイルで判定）
+STAGE_DONE: review-gate NEXT: fix-loop
