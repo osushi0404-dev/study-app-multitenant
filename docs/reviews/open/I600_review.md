@@ -29,3 +29,6 @@
 - [plan-review] 2 回目の Warning（V8 の塞がない道・R7 の根拠）に、`include`/`extends`・ホストを開くオプション・`--env-file` の外のパス・`docker build` の外の文脈を見張りで止める方へ直し（TC-D8・D9）、`--volumes-from`・`--network=host` は R10 で受け入れた（ホストのファイルに届かない）。TC-S2 は要の値だけを見るので今の形のまま — 範囲を広げたので計画レビューをやり直す
 
 STAGE_DONE: plan NEXT: plan-review
+- [plan-review] 3 回目は HIGHRISK・Warning 4 件。primary の定義を明確にし（ワークツリーの下の `.git` フォルダは止める）、一時フォルダに `/tmp` を含め（今の FG-01e の確認を変えない）、後に回す項目に auto モードの ask の実測を足し、最上位の `.env` に書くものが無いことを grep で確かめた。方式・範囲は変えないので再レビューしない — plan-review スキルの「Warning の直しが方式・範囲・AC を変えないなら再レビューしない」
+
+STAGE_DONE: plan-review NEXT: design-security-review

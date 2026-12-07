@@ -31,7 +31,7 @@
 ## 2. 受け入れ条件
 - [ ] AC1: Claude が `.pre-commit-config.yaml`・`docker-compose.yml` を Edit で書き換えようとすると、auto モードでも人に承認の画面が出る（`ask`）。Bash（サンドボックスの中）からはこの 2 つと最上位の `.env` に書けない
 - [ ] AC2: 人の見ていない compose の設定で `docker compose …` が動かない。最上位に `compose.yaml`・`compose.yml`・`docker-compose.yaml`・`docker-compose.override.yml`・`docker-compose.override.yaml`・`compose.override.yml`・`compose.override.yaml` のどれかがある、`-f`・`--file`・`--project-directory` を付けた、`--env-file` のファイルに `COMPOSE_` で始まる変数がある、のどれかなら見張りが止める（承認の選択肢なし）
-- [ ] AC3: `docker compose run|exec|cp`・`docker run|create|cp`（`docker container …` を含む）で、作業ツリーと一時フォルダ（`$TMPDIR`）の外のホストのパスをコンテナに見せる・書く（`-v`・`--volume`・`--mount` のホスト側、`cp` のホスト側）と見張りが止める。写しの置き場所・鍵の置き場所・ほかのワークツリーはこの「外」に入る。サービス名・イメージ名より後ろ（コンテナの中のコマンドの引数）は判定しない
+- [ ] AC3: `docker compose run|exec|cp`・`docker run|create|cp`（`docker container …` を含む）で、作業ツリーと一時フォルダ（`$TMPDIR` と `/tmp`）の外のホストのパスをコンテナに見せる・書く（`-v`・`--volume`・`--mount` のホスト側、`cp` のホスト側）と見張りが止める。写しの置き場所・鍵の置き場所・ほかのワークツリーはこの「外」に入る。サービス名・イメージ名より後ろ（コンテナの中のコマンドの引数）は判定しない
 - [ ] AC4: 外で動く git が、人の見ていない設定で動かない。`git -c`・`--config-env`・`--exec-path`・`--git-dir`・`--work-tree`・プロジェクト（共有の `.git` の親）の外を指す `-C`、設定を書く `git config`、`git remote add|set-url|rename|remove|rm`、ワークツリーの `.git` の行き先・管理フォルダの `commondir`・`gitdir` が信頼の基準（primary の `.git` フォルダ）と違う状態での git、を見張りが止める（承認の選択肢なし）。`git config --get`・`--list` などの読み取りと、自分・別のワークツリーへの `git -C` は通る
 - [ ] AC5: 基準の参照 `refs/remotes/origin/develop` を、人の操作なしに書き換え・消せない。サンドボックスの中からは `refs/remotes/`・`packed-refs` に書けない。外で動く git では `git update-ref`・`git replace`・`git symbolic-ref` の書き込み・`git branch` の `-r` での消す/名前を変える/強制・`git fetch|pull` の書き先が `refs/remotes/` か `origin/` の取り込み指定を見張りが止める。起動役は基準を `refs/remotes/origin/develop` の完全な名前で求め、ローカルのブランチ `origin/develop` に惑わされない
 - [ ] AC6: pre-commit の ESLint のフックは、作業ツリーで書き換えた `scripts/claude/lint-frontend.sh` を外で動かさない（BASE の写しの版で動く）。Docker が使えないときにホストの `frontend/` のコード（`package.json` の scripts・eslint の設定）を外で動かさない（流さずにコミットを止める）
@@ -66,7 +66,7 @@
   - 最上位（`_current_worktree_root()`）に差し替えのファイル（`_COMPOSE_ALT_FILES` = `compose.yaml`・`compose.yml`・`docker-compose.yaml`・`docker-compose.override.yml`・`docker-compose.override.yaml`・`compose.override.yml`・`compose.override.yaml`）のどれかがある
   - グローバルのオプションに `-f`・`--file`・`--project-directory` がある（`=` で値を付けた形・まとめた短い形を含む）
   - `--env-file` の各ファイル（相対は作業フォルダから）が読めない、または `^\s*(export\s+)?COMPOSE_[A-Z_]*\s*=` の行がある（`COMPOSE_PROJECT_NAME` も止める。外から名前を変えると別のワークツリーのコンテナを動かせるため）。ファイルの中身は判定だけに使い、出力に値を出さない
-  - `run`・`exec`・`create` の `-v`・`--volume`・`--mount` の値のホスト側（`-v` は最初の `:` の前・`--mount` は `source=`/`src=` の値。`type=volume` や名前だけの値は名前付きボリュームなので通す）が、作業ツリーの最上位と一時フォルダ（`$TMPDIR`、無ければ `/tmp/claude-<uid>`）の外（`realpath` で `..`・リンクを解いて比べる。`~`・`$` を含む値は外とみなす）
+  - `run`・`exec`・`create` の `-v`・`--volume`・`--mount` の値のホスト側（`-v` は最初の `:` の前・`--mount` は `source=`/`src=` の値。`type=volume` や名前だけの値は名前付きボリュームなので通す）が、作業ツリーの最上位と一時フォルダ（`$TMPDIR` と `/tmp`。`/tmp` を含めるのは、`docker compose cp backend:/app/.env /tmp/x` の今の確認〔`test_i200_guard_narrowing.sh` FG-01e〕を変えないためで、鍵・写し・ほかのワークツリーは `/tmp` に無い）の外（`realpath` で `..`・リンクを解いて比べる。`~`・`$` を含む値は外とみなす）
   - `cp` のホスト側（コンテナの指定 `<サービス>:<パス>` でない位置引数）が、作業ツリーの最上位と一時フォルダの外。ホスト側が `-`（標準入出力）のときはホストのパスではないので I600 では止めない（今の「コンテナからの取り出し」の確認のまま）
   - オプションを読むのは**サービス名の前だけ**（`_docker_parts` が `service` を決める位置まで）。サービス名より後ろ（`run --rm backend ls -v /home` の `-v`）はコンテナの中のコマンドの引数で、判定しない。`exec` の `-v` は compose に無いオプションだが、今の `_EXEC_VALUE` と同じく値を取るものとして読み、ホスト側が外なら止める（compose はどのみち失敗する。読み方を run と分けない）
 - `run`・`create`（compose と compose でない docker の両方）の、コンテナにホストを開くオプション `--privileged`・`--device`・`--cap-add`・`--security-opt`・`--pid=host`・`--userns=host`・`--ipc=host` は止める（ホストのディスク・プロセスに届く）。`--env-file` のホストのパスが作業ツリーと一時フォルダの外なら止める（ホストのファイルの中身がコンテナの環境変数になる）
@@ -86,7 +86,7 @@
     - `branch` で `-r`・`--remotes` と、消す/名前を変える/強制（`-d`・`-D`・`--delete`・`-m`・`-M`・`--move`・`-f`・`--force`・`-c`・`-C`）が一緒のときは止める。ローカルのブランチの作成・消すは今までどおり（`-D` は今の危険操作の判定のまま）
     - `fetch`・`pull` の取り込み指定（位置引数のうち `:` を含むもの）の書き先（`:` の後ろ。先頭の `+` を除く）が `refs/remotes/` で始まるか `origin/` で始まるときは止める
 - 新しい関数 `_git_layout_stop() -> str | None`（R4 を受け入れにせず塞ぐ）。`git …`（前置きの代入なし）を判定するとき、作業ツリーの最上位（`_current_worktree_root()`）の `.git` を見る:
-  - `.git` がフォルダ（primary）なら通す（中の `config`・`hooks/` はサンドボックスから書けない）
+  - 最上位が共有の `.git` の親そのもの（primary）で `.git` がフォルダなら通す（中の `config`・`hooks/` はサンドボックスから書けない）。`.claude/worktrees/` の下の最上位に `.git` がフォルダとしてあれば止める（ワークツリーの `.git` を消してフォルダを作り、中に `config`・`hooks/` を置く形。新しく作ったフォルダには `denyWrite` が効かない）
   - `.git` がファイル（リンクされたワークツリー）なら、信頼の基準を「最上位の 3 つ上（`<primary>/.claude/worktrees/<名前>` の `<primary>`）の `.git` フォルダ」とし、(1) `.git` の中身が `gitdir: <primary>/.git/worktrees/<x>` の 1 行で、`<x>` に `/`・`..` が無い (2) その管理フォルダの `commondir` の中身が `../..` (3) 管理フォルダの `gitdir` の中身が `<最上位>/.git`、のどれかが違えば止める（`realpath` で比べる。読めないときも止める）。最上位が `<primary>/.claude/worktrees/<名前>` の形でないときも止める（ワークツリーはこの置き場所だけ・`docs/runbooks/worktree.md`）
   - ワークツリーの管理フォルダの `config.worktree` は、共有の `config` の `extensions.worktreeConfig` が無ければ git が読まない。共有の `config` はサンドボックスから書けないので見ない
 - 理由に `I600` を入れ、4-2 と同じ経路で exit 2。止めたときの案内: 「人の見ていない設定・基準の参照を外で動かす形（I600）。一時のリポジトリでの git はスクリプトの中（`bash <ファイル>`）で流す・どうしても要るときは人が `!` で流す」
@@ -184,7 +184,7 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 ### 後に回す項目
 | 項目 | 行き先（#番号） | 理由 |
 |---|---|---|
-| マージの後に、見張りの新しい判定（止める形と AC8 の通る形）を本物のセッションで実測する | | 見張りは写しで動くので、マージの前はこのブランチの見張りが効かない（R3）。起票はせず、retro が次のハーネスのイシューに同梱して行き先を書く |
+| マージの後に、見張りの新しい判定（止める形と AC8 の通る形）と、auto モードで `docker-compose.yml`・`.pre-commit-config.yaml` の Edit に承認の画面が出ることを、本物のセッションで実測する | | 見張りは写しで動くので、マージの前はこのブランチの見張りが効かない（R3）。起票はせず、retro が次のハーネスのイシューに同梱して行き先を書く |
 
 ## 必ず確かめる項目（高リスク時の敵対的レビューが判定に使う）
 | 項目 | 観点 | 確かめ方 | 内容 |
@@ -202,7 +202,9 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 ## 計画変更記録
 - 2026-12-07 plan-review: 計画書の記載: [R4・R5 は受け入れ] → 採った方法: R4 は見張りがワークツリーの `.git` の行き先を信頼の基準と比べて止める（`_git_layout_stop`・TC-G7）、R5 は compose と同じホスト側の判定を `docker run|create|cp` にも当てる（TC-D7）。あわせて `cp` の `-` の扱い・サービス名の後ろを読まないこと・`pass_filenames: false` で引数が届く経路を書いた — 理由: 計画レビューの Warning（ほかの環境に及ぶリスクの受け入れに grill-me の根拠が無い）。受け入れより、見張りで塞ぐほうが安全で、判定は今の関数の使い回しで済む。計画レビューのやり直し: 要（範囲を広げる）
 - 2026-12-07 plan-review（2 回目）: 計画書の記載: [R7 は受け入れ・ホスト側の判定は `-v`・`--mount`・`cp` だけ] → 採った方法: `include`・`extends` の `file` を見張りで止める（TC-D8）。`--privileged` などホストを開くオプション・`--env-file` の外のパス・`docker build` の外の文脈を止める（TC-D9）。`--volumes-from`・`--network=host` は R10 で受け入れ。§7 の「後続のイシュー」の言い方を外した。イシューの AC の「compose の別ファイルを `denyWrite`」は、WSL2 でまだ無いパスに効かないため見張りで止める形にした（調査結果 3） — 理由: 計画レビューの Warning（V8 の塞がない道の一覧・R7 の根拠）。計画レビューのやり直し: 要（範囲を広げる）
+- 2026-12-07 plan-review（3 回目）: 計画書の記載: [primary は `.git` がフォルダなら通す・一時フォルダは `$TMPDIR`] → 採った方法: primary を「最上位が共有の `.git` の親そのもの」と定め、ワークツリーの下の `.git` フォルダは止める（TC-G7 (f)）。一時フォルダに `/tmp` を含める（今の FG-01e の確認を変えない）。後に回す項目に auto モードの `ask` の実測を足した。最上位の `.env` に書くものを `grep` で調べた: `scripts/claude/wt-ports.sh:129-131`（起動役で外で動くので影響なし）と、テストが一時フォルダの `.env` に書くもの（`test_i469_guard_optspec_leftovers.sh:24`・`test_pretooluse_container_guard.sh:387`・`test_wt_lifecycle.sh:203`。最上位でないので影響なし）だけ。TC-S2 は要の値（ask の 2 つ・denyWrite の `.env` と refs）だけを見る — 理由: 計画レビューの Warning。計画レビューのやり直し: 不要（findings への対応の追記・判定の明確化で、方式・範囲・受け入れ条件は変えない）
 
 ## レビュー結果
+- [20261207_1107 判定: ✅ 完了](../../reviews/I600_plan_review_20261207_1107.md)
 - [20261207_1105 判定: ✅ 完了](../../reviews/I600_plan_review_20261207_1105.md)
 - [20261207_1102 判定: ✅ 完了](../../reviews/I600_plan_review_20261207_1102.md)
