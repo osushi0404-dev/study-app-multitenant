@@ -25,3 +25,4 @@
 - [plan] コードレビュー役・敵対的レビュー役は、後に回した項目で止めうると確かめたので観点を足す — 計画書の調査結果 3・4
 - [plan-review] 計画レビューの Warning 2 件（混在の扱い・TC-01 のまとめた grep）は計画書とテスト文書に入れ、Info 2 件は対応不要とした（grill-me は 1 文の追加で 500 行を超えない・効き目の測定は retro の中の確認）— 方式・範囲・受け入れ条件を変えないので再レビューしない
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: implement
