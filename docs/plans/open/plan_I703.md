@@ -30,9 +30,9 @@
 8. **規約の照合**: 規約 §14（`rules/ultimate_django_coding_standards.md:221`「外部の I/O（OpenAI・SendGrid・Redis）には必ずタイムアウトを付ける」・`:200-219`「例外の握りつぶし」）。依存は変えない（`backend/requirements*.txt` を触らないので、`backend/Dockerfile`・`docker-compose.yml` への波及なし）
 
 ## 2. 受け入れ条件
-- [ ] CI のずれの確かめが `名前==版`（環境の条件を含む）の行だけを比べる。固定した版に PyPI で配布ファイルが後から足されても（ハッシュの行だけが変わっても）、依存を触っていない PR で落ちない。入力を変えて固定を作り直していない変更（`名前==版` の違い・足りない／余計な部品）は今までどおり落ちる（→ TC-04・手動 No.2）
-- [ ] Redis が接続したまま返事をしないとき、Celery の結果の保存先とキャッシュ 4 つの読み書きが 5 秒の上限で失敗に変わり、止まり続けない（→ TC-01・TC-02）
-- [ ] そのとき、`default`・`problems`・`analytics` のキャッシュはエラーにならずキャッシュ無しで続き、問題の一覧の API は 200 と問題の一覧を返す。`sessions`（管理画面）はエラーになる。無視した失敗はログに残る（→ TC-02・TC-03）
+- [ ] CI のずれの確かめが、ハッシュの行と注釈を除いて比べる（`名前==版`〔環境の条件を含む〕の行と、行の頭から書くオプションの行〔`--extra-index-url` など〕を比べる）。固定した版に PyPI で配布ファイルが後から足されても（ハッシュの行だけが変わっても）、依存を触っていない PR で落ちない。入力を変えて固定を作り直していない変更（`名前==版` の違い・足りない／余計な部品・オプションの行の違い）は今までどおり落ちる（→ TC-04・手動 No.2）
+- [ ] Redis が接続したまま返事をしないとき、Celery の結果の保存先の読み書きが 5 秒、キャッシュ 4 つの読み書きが 0.5 秒の上限で失敗に変わり、止まり続けない（→ TC-01・TC-02）
+- [ ] そのとき、`default`・`problems`・`analytics` のキャッシュはエラーにならずキャッシュ無しで続き、問題の一覧の API は、画面の通信の打ち切り（10 秒・`frontend/src/services/api.ts:55`）より短い時間で 200 と問題の一覧を返す。`sessions`（管理画面）はエラーになる。無視した失敗はログに残る（→ TC-02・TC-03）
 - [ ] F2・敵対的レビューの Low・F4・F5 について、直したか・直さない理由が計画書に書いてある（→ 9。どれも直す）
 
 ## 3. 影響範囲
@@ -50,9 +50,9 @@
 
 ### 4-1. F1: 依存の固定のずれを `名前==版` の行だけで比べる
 - 達成すること: ハッシュの行だけが違うときは合格（exit 0）、`名前==版` の行が違う・足りない・余計なときは不合格（exit 1）で、違う行を出す
-- `backend/scripts/check-lock-pins.sh`（新規・POSIX sh）: 引数 `<今の固定のフォルダ> <作り直した固定のフォルダ>`。どちらかが空・フォルダでないときは exit 2。`requirements.txt`・`requirements-dev.txt` ごとに、行の頭が英数字の行（`pip-compile` の出力で部品の行。ハッシュの行は空白、注釈は `#` で始まる）を取り出し、行末の ` \` を外して比べる（`diff -u`）。片方のファイルが無いときは exit 2。どちらかの固定から取り出した部品の行が 0 行のときも exit 2（形が変わって何も比べずに合格するのを防ぐ・R6）。どちらかのファイルで違いがあれば exit 1
+- `backend/scripts/check-lock-pins.sh`（新規・POSIX sh）: 引数 `<今の固定のフォルダ> <作り直した固定のフォルダ>`。どちらかが空・フォルダでないときは exit 2。`requirements.txt`・`requirements-dev.txt` ごとに、字下げした行（ハッシュ）・`#` で始まる行（注釈）・空の行を除いた全部（部品の行とオプションの行）を取り出し、行末の ` \` を外して比べる（`diff -u`）。片方のファイルが無いときは exit 2。どちらかの固定から取り出した行に部品の行（英数字で始まる）が 0 行のときも exit 2（形が変わって何も比べずに合格するのを防ぐ・R6）。どちらかのファイルで違いがあれば exit 1
   ```sh
-  pins() { grep -E '^[A-Za-z0-9]' "$1" | sed 's/[[:space:]]*\\$//'; }
+  pins() { grep -vE '^[[:space:]]|^#|^$' "$1" | sed 's/[[:space:]]*\\$//'; }
   ```
 - `.github/workflows/ci.yml` の `Lock files match inputs`: 次の形にする（`run` の中だけ。`working-directory: backend` はそのまま。`permissions`・トリガー・secrets は触らない）
   ```yaml
@@ -70,11 +70,11 @@
 - `backend/scripts/compile-requirements.sh:7`: `${1:-…}` を `${1-…}` に変え、`[ -n "$dir" ]` で空を拒んで exit 2（標準エラーに理由）。引数の省略（未設定）は今までどおり backend のフォルダ
 
 ### 4-3. Redis のほかの接続の待ちの上限と、失敗したときの振る舞い
-- 達成すること: 返事をしない Redis で、結果の保存先とキャッシュ 4 つが 5 秒で失敗に変わる。`default`・`problems`・`analytics` は失敗を無視してキャッシュ無しで続け、無視した失敗をログに残す。`sessions` はエラーにする
+- 達成すること: 返事をしない Redis で、結果の保存先が 5 秒、キャッシュ 4 つが 0.5 秒で失敗に変わる。`default`・`problems`・`analytics` は失敗を無視してキャッシュ無しで続け、無視した失敗をログに残す。`sessions` はエラーにする
 - `backend/core/settings.py`:
   - Celery: `CELERY_REDIS_SOCKET_TIMEOUT = REDIS_SOCKET_TIMEOUT_SECONDS`・`CELERY_REDIS_SOCKET_CONNECT_TIMEOUT = REDIS_SOCKET_TIMEOUT_SECONDS`（`core/celery.py` の `config_from_object(..., namespace='CELERY')` で `redis_socket_timeout`・`redis_socket_connect_timeout` になる）
   - 上限の値は定数 1 つ `REDIS_SOCKET_TIMEOUT_SECONDS = 5` にまとめ、I698 の `CELERY_BROKER_TRANSPORT_OPTIONS`（`settings.py:252-255`）もこの定数を使う（ハードコードの重複をなくす。値は 5 のまま）
-  - `CACHES` の 4 つの `OPTIONS` に `'SOCKET_TIMEOUT': REDIS_SOCKET_TIMEOUT_SECONDS`・`'SOCKET_CONNECT_TIMEOUT': REDIS_SOCKET_TIMEOUT_SECONDS` を足す
+  - `CACHES` の 4 つの `OPTIONS` に `'SOCKET_TIMEOUT': REDIS_CACHE_SOCKET_TIMEOUT_SECONDS`・`'SOCKET_CONNECT_TIMEOUT': REDIS_CACHE_SOCKET_TIMEOUT_SECONDS` を足す（定数 `REDIS_CACHE_SOCKET_TIMEOUT_SECONDS = 0.5`。キャッシュは 1 回の要求で 8〜10 回呼ぶので、1 回で済むブローカー・結果の保存先より短くする・fix-loop F1）
   - `problems`・`analytics` の `OPTIONS` に `'IGNORE_EXCEPTIONS': True` を足す。`sessions` には足さない（理由をコメントに書く: 無視するとログインしたのにすぐ外れる、分かりにくい壊れ方になる）
   - `DJANGO_REDIS_LOG_IGNORED_EXCEPTIONS = True` を足す（無視した失敗を django-redis のロガー〔既定は `django_redis.cache`〕に `exception` で出す。ロガーの設定は `core/enhanced_logging.py` の既定のまま）
   - スロットリングのコメント（`settings.py:330-331`）は `default` のままなので変えない
@@ -120,17 +120,17 @@
 ## 8. Risk & 回避策
 | リスク | 回避策 | 処遇 |
 |---|---|---|
-| R1: 5 秒の上限で、ふだんの重い Redis の処理（`delete_pattern` の SCAN・`clear`）が途中で切れる | キャッシュのデータは小さく、I698 でブローカーに同じ 5 秒を付けて 6 分以上エラーが無かった。手動 No.1 で作り直した後のログを見る。キャッシュの失敗は `IGNORE_EXCEPTIONS`／`_delete_by_pattern` の `try/except` で続く | 回避 |
+| R1: 上限（キャッシュは 0.5 秒・ブローカーと結果の保存先は 5 秒）で、ふだんの重い Redis の処理（`delete_pattern` の SCAN・`clear`）が途中で切れる | キャッシュのデータは小さく、I698 でブローカーに同じ 5 秒を付けて 6 分以上エラーが無かった。手動 No.1 で作り直した後のログを見る。キャッシュの失敗は `IGNORE_EXCEPTIONS`／`_delete_by_pattern` の `try/except` で続く | 回避 |
 | R2: ハッシュの行を比べないので、手で書き換えたハッシュの行（消した・足した）を CI のずれの確かめで止められない | 固定ファイルは手で直さない決まり（`dependency-audit.md:51`）。ハッシュの行の差分はコードレビューで見え、消したハッシュは `pip install --require-hashes`（Dockerfile・CI）が、その配布ファイルを使う環境で止める。PyPI は同じ配布ファイル名の中身の差し替えを許さないので、別のハッシュで別の中身が入ることはない | 受け入れ |
 | R3: Redis が返事をしない間に問題を直すと、キャッシュの消し込みが失敗し、Redis が戻った後に古い一覧が最大 1 時間（`problems` の `TIMEOUT`）見える | 今も `_delete_by_pattern` は失敗を無視して続く（この変更で増えない）。Redis が返事をしない間はキャッシュの読み出しも失敗するので古い一覧は出ない。無視した失敗はログに残るようになる | 受け入れ |
 | R4: Redis が返事をしない間、無視した失敗のログが 1 回の要求ごとに出て増える | 返事をしない状態そのものが異常で、記録が要る（規約 §14）。ログの量の上限は `core/enhanced_logging.py` の今の設定のまま | 受け入れ |
-| R5: Redis が返事をしないとき、問題の一覧の応答が、1 回の要求のキャッシュの呼び出しの回数×5 秒遅くなる（実装で測った値: スロットリングを止めて約 40 秒。problems の get・set に加え、監視の記録〔`core/monitoring.py` の利用者の活動・遅い要求の記録〕が要求ごとに default を何度も読み書きする） | 止まり続けるよりよい（grill-me で「遅くなるが使える」と決めた）。ただし 40 秒は画面の待ちとしては長いので、障害の間の要求ごとの待ちを短くする直し（キャッシュの上限を短くする・失敗が続いたら早く諦める・監視の記録の Redis の呼び出しを減らす）を後に回す項目にする。どれも上限の値（grill-me で 5 秒と決めた）か仕組みを変えるので、ユーザーの判断を経てから行う | 受け入れ |
+| R5: Redis が返事をしないとき、問題の一覧の応答が、1 回の要求のキャッシュの呼び出しの回数（8〜10 回。problems の get・set、監視の記録〔`core/monitoring.py` の利用者の活動・遅い要求の記録〕、本番ではスロットリング）×キャッシュの上限だけ遅くなる。上限が 5 秒だと約 40〜50 秒で、画面（10 秒）・gunicorn（既定 30 秒）で打ち切られて 502 になる（コードレビュー F1） | キャッシュの上限を 0.5 秒にする（ブローカー・結果の保存先は 5 秒のまま）。障害の間も約 5〜10 秒で返る（TC-03 で実測）。ふだんの Redis は同じネットワークの中で数ミリ秒なので切れない（手動 No.1） | 回避 |
 | R6: `pip-compile` が出力の形を変え、部品の行が英数字で始まらなくなると、`check-lock-pins.sh` が何も比べず合格する | `check-lock-pins.sh` は、どちらかの固定から取り出した部品の行が 0 行なら exit 2 にする（TC-04 で確かめる） | 回避 |
 
 ## 9. 確定事項と自律判断
 イシューに明記されている（設計確認メモ）:
 - F1 は `名前==版` の行だけを比べる（ユーザー「BP の観点でベストなやり方で」・2026-12-07。`.github/workflows/ci.yml` の変更の確認はこれで得た）
-- 上限は 5 秒（結果の保存先の `CELERY_REDIS_SOCKET_TIMEOUT`・`CELERY_REDIS_SOCKET_CONNECT_TIMEOUT`、キャッシュ 4 つの `SOCKET_TIMEOUT`・`SOCKET_CONNECT_TIMEOUT`）
+- 上限は、結果の保存先（`CELERY_REDIS_SOCKET_TIMEOUT`・`CELERY_REDIS_SOCKET_CONNECT_TIMEOUT`）が 5 秒、キャッシュ 4 つ（`SOCKET_TIMEOUT`・`SOCKET_CONNECT_TIMEOUT`）が 0.5 秒（grill-me では両方 5 秒と決めたが、fix-loop でコードレビュー F1〔障害の間の応答が約 40〜50 秒で 502〕を受けてキャッシュを 0.5 秒にした。ユーザー「BP の観点でベストなやり方で進めて」・2026-12-07）
 - `problems`・`analytics` は `IGNORE_EXCEPTIONS: True`、`sessions` は今のままエラー、スロットリング・django-ratelimit は `default` のまま
 - PyPI の配布ファイルの後からの追加の確かめは省く（サンドボックスが pypi.org への通信を止めているため）
 Claude が決めた（技術的な選択と理由）:
@@ -160,10 +160,10 @@ Danger Ops（有無）:
 ### 後に回す項目
 | 項目 | 行き先（#番号） | 理由 |
 |---|---|---|
-| Redis が返事をしない間の要求ごとの待ちを短くする（キャッシュの上限を短くする・失敗が続いたら早く諦める・監視の記録の Redis の呼び出しを減らすのどれか。R5 の実測で約 40 秒） |  | 上限の値（grill-me で 5 秒）か仕組みを変える判断が要り、このイシューの受け入れ条件（止まり続けない）は満たしているため |
+| なし | なし | イシューの項目は全部このイシューで直す（障害の間の要求ごとの待ちは、キャッシュの上限を 0.5 秒にして直した・R5） |
 
 ## 11. 運用設計
-- タイムアウト: Celery の結果の保存先・キャッシュ 4 つ・ブローカー（I698）の読み書きと接続を、定数 `REDIS_SOCKET_TIMEOUT_SECONDS = 5` でそろえる
+- タイムアウト: Celery の結果の保存先・ブローカー（I698）の読み書きと接続を、定数 `REDIS_SOCKET_TIMEOUT_SECONDS = 5` でそろえる。キャッシュ 4 つは定数 `REDIS_CACHE_SOCKET_TIMEOUT_SECONDS = 0.5`（1 回の要求で何度も呼ぶため）
 - リトライ: 足さない（`default` の `retry_on_timeout: True` は今のまま。スパイクで 5 秒のまま 2 倍にならないことを確かめた。結果の保存先の `redis_retry_on_timeout` は既定の False のまま）
 - フォールバック: `default`・`problems`・`analytics` はキャッシュ無しで DB から読む。`sessions` はエラー（管理画面）。Celery の結果を書けないときはワーカーがログに出して次のタスクへ進む（アプリは結果を取り出さない）
 - 構造化ログ: 無視した Redis の失敗は `DJANGO_REDIS_LOG_IGNORED_EXCEPTIONS` で django-redis のロガーに例外として出る（項目は `core/enhanced_logging.py` の今の形のまま）
@@ -182,6 +182,7 @@ Danger Ops（有無）:
 - 2026-12-07 plan-review: 計画書の記載: [4-1 に 0 行のときの扱いなし・4-4 はジョブの `run` 全体を探す] → 採った方法: [4-1 に部品の行が 0 行なら exit 2 を明記・4-4 は `run` からシェルのコメントの行を除いて探す・TC-06 の注入を `run: |` の中のコメントに] — 理由: 計画レビューの Warning 2 件（R6 の回避策の書き漏れ・`run` の中のコメントで合格する false-green）。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 - 2026-12-07 implement: 計画書の記載: [R5「約 20 秒遅くなる」・TC-03 の待つ上限 60 秒・TC-03 の DB は通常の `db`] → 採った方法: [R5 を実測の約 40 秒に直して後に回す項目に 1 行足す・TC-03 の待つ上限を 90 秒に・TC-03 は `transactional_db`（`django_db(transaction=True)`）にしてスレッドの DB 接続を閉じる] — 理由: 実装で測ると監視の記録（`core/monitoring.py`）も要求ごとに default のキャッシュを読み書きし、待ちが約 40 秒だった（受け入れ条件「止まり続けない」は満たす）。TC-03 は要求を別のスレッド（別の DB 接続）で流すため、コミットしていないデータが見えず空の一覧になった。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件を変えない。リスクの値の訂正とテストの組み方の直し）
 - 2026-12-07 implement（/simplify）: 計画書の記載: [TC-02 は 4 つの別名を並べる・TC-03 は `API_THROTTLE_ENABLED=False` を渡す] → 採った方法: [TC-02 は `settings.CACHES` の全部を回し、sessions だけはエラーを期待する・TC-03 は conftest.py の autouse の fixture に任せ、問題は `make_problem` で作る] — 理由: キャッシュを足して上限を書き忘れたときも落ちるようにするため（/simplify の直す深さの指摘）と、既存の部品の使い回し。計画レビューのやり直し: 不要（テストの組み方の整理だけ）
+- 2026-12-07 fix-loop: 計画書の記載: [キャッシュ 4 つの上限も 5 秒（`REDIS_SOCKET_TIMEOUT_SECONDS`）・R5 は受け入れ・後に回す項目 1 行・F2 前の比べ方は英数字で始まる行だけ] → 採った方法: [キャッシュ 4 つは `REDIS_CACHE_SOCKET_TIMEOUT_SECONDS = 0.5`（ブローカー・結果の保存先は 5 秒のまま）・R5 は回避・後に回す項目はなし・受け入れ条件 2・3 を値と画面の打ち切り（10 秒）に合わせて直す・`check-lock-pins.sh` はハッシュの行・注釈・空の行を除いた全部を比べる（4-1・TC-04 に場合を足す）] — 理由: コードレビュー F1（障害の間の応答が約 40〜50 秒で gunicorn の 30 秒・画面の 10 秒を超え 502）と F2（`--extra-index-url` などのオプションの行を見逃す・SECURITY）。比べた案は診断メモ `docs/reviews/I703_fix_diagnosis_20261207_1128.md`（B: 早く諦める仕組みの自作・C: gunicorn の打ち切りを延ばす・D: 監視の呼び出しを減らす）。キャッシュの値は grill-me の決定を変えるのでユーザーに確かめた（「BP の観点でベストなやり方で進めて」）。計画レビューのやり直し: 要（受け入れ条件を変える）
 
 ## レビュー結果
 - [20261207_1056 判定: ✅ 完了](../../reviews/I703_plan_review_20261207_1056.md)
