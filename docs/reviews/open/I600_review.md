@@ -36,3 +36,4 @@ STAGE_DONE: plan-review NEXT: design-security-review
 - [implement] /simplify の指摘のうち、ヒアドキュメントの読み方を既存の `_cut_heredocs` に寄せた・ファイルの読み込みを `_read_limited` に寄せた・git も docker も含まないコマンドでは I600 の判定を飛ばす・最上位の探し直しをやめた・compose の別名のファイルは 1 回の一覧で見る・YAML は速い読み方（CSafeLoader）・同じ文言の分岐をまとめた・マトリクスのテストの特例を前置きの代入つきの docker の形だけに絞った — 振る舞いを変えない整理だけ。`_docker_parts`・`_git_find` との読み方の共通化（オプションの読み進めの共通の関数・`_parse` に外で動く印を付ける形）と `unreviewed.py` の特例の表へのまとめは、今までの判定の作りを広く変える・安全装置の承認が要るので見送った（retro で後続を判断）
 
 STAGE_DONE: design-security-review NEXT: implement
+STAGE_DONE: implement NEXT: review-gate
