@@ -135,7 +135,7 @@ printf 'orig\n' > "$T2/s2.txt"
 git -C "$T2" add s2.txt
 git -C "$T2" commit -qm i
 printf 'x\n' >> "$T2/s2.txt"
-ck "G43 GIT_DIR=<別> GIT_WORK_TREE=<別> checkout" ASK "$(runj "GIT_DIR=$T2/.git GIT_WORK_TREE=$T2 git checkout -- s2.txt")"
+ck "G43 GIT_DIR=<別> GIT_WORK_TREE=<別> checkout（I600: GIT_ の前置きは外で効くので止める）" 2 "$(runj "GIT_DIR=$T2/.git GIT_WORK_TREE=$T2 git checkout -- s2.txt")"
 ck "G44 env GIT_DIR=<別> … checkout"             ASK "$(runj "env GIT_DIR=$T2/.git GIT_WORK_TREE=$T2 git checkout -- s2.txt")"
 ck "G45 bash -c 'env GIT_DIR=<別> … checkout'"   ASK "$(runj "bash -c 'env GIT_DIR=$T2/.git GIT_WORK_TREE=$T2 git checkout -- s2.txt'")"
 # 作業記録の再判定で見つかった余計な停止: まとめ書きの -qb（ブランチ作成）・場所が変数の cd の後
@@ -233,7 +233,7 @@ ck "G82 cd <外のリポジトリ> && checkout（実行しない）" ASK "$(pw "
 ck "G83 git -C <外のリポジトリ> checkout（I600 で止める）" 2 "$(pw "git -C $EV/evil checkout -- g")"
 ck "G84 cd <入れ子のリポジトリ> && checkout"         ASK "$(pw 'cd nested && git checkout -- g')"
 ck "G85 --git-dir=<中に作った偽の git-dir>（I600 で止める）" 2 "$(pw 'git --git-dir=fakegit --work-tree=. checkout -- sub/s.txt')"
-ck "G86 GIT_DIR=<中に作った偽の git-dir>"            ASK "$(pw 'GIT_DIR=fakegit git checkout -- sub/s.txt')"
+ck "G86 GIT_DIR=<中に作った偽の git-dir>（I600: GIT_ の前置きは外で効くので止める）" 2 "$(pw 'GIT_DIR=fakegit git checkout -- sub/s.txt')"
 # I430: 保護ブランチ・宛先の決まらない push の判定を消したので、外のリポジトリの push は確認にならない（0）。
 # このテストが守るのは「見張りが外のリポジトリの設定〔core.fsmonitor〕で何かを実行しない」こと（PWNED が出ない）
 ck "G87 cd <外のリポジトリ> && git push（実行しない）" 0   "$(pw "cd $EV/evil && git push")"

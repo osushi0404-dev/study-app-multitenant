@@ -59,3 +59,4 @@ STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 - [review-gate] 4-2b の後の 1 回目: CI OK・FINAL_VERDICT: HIGH（止める指摘 F17・F23〜F25・docs/reviews/I600_code_review_20261207_1407.md）。同じ種類が続いたので止めて聞いた。ユーザーの答え: 「BPの観点でベストなやり方で進めて。」→ 守りの判定の定石（読めない形は止める側に倒す）で直す。実測（今のセッション）: `LANG=C git status`・`time git status`・`nice git status`・コメント行の後の `git status` は外で動き、`(git status)` は中で動いた（中だけに見える目印のファイルで判定）
 STAGE_DONE: review-gate NEXT: fix-loop
+- [fix-loop] F17・F23〜F25 は案 A（読めない形は判定する側に倒す）で直した — 診断レビュー PASS（docs/reviews/I600_fix_diagnosis_review_20261207_1529.md）。AC7 の案内の文は「外に出ず失敗する」が実測と合わないので「前置きの代入つきの docker は使わない」に直した（止める動きは同じ）

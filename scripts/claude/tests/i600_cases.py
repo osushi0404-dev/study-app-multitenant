@@ -246,7 +246,8 @@ G5_PASS = ["git fetch origin", "git fetch origin develop", "git fetch --prune or
 
 def g6(guard):
     r = repo()
-    return (passes(r, "GIT_DIR=/tmp/r git status", guard=guard)
+    return (passes(r, "LANG=C git status", guard=guard)                     # 前置きの代入つきも外で動く（実測）ので判定する
+            and stops(r, "GIT_DIR=/tmp/r git status", guard=guard)         # GIT_ の前置きは起動のオプションと同じ働き
             and all_stop(r, ["git status && git update-ref refs/remotes/origin/develop HEAD",
                              "git status; git update-ref refs/remotes/origin/develop HEAD"], guard=guard)
             and passes(r, "ls; git update-ref refs/remotes/origin/develop HEAD", guard=guard))   # 4-2b: 中で動く
@@ -291,13 +292,21 @@ def scope_repo():
 G9_PASS = ["cd sub && git log", "(cd sub && git log)", "{ cd sub; git log; }", "mkdir x && git -C x log",
            "echo $(git -c x=y log)", "ls; git -c x=y log"]
 G9_STOP = ["git -c x=y log && git status", "git -c x=y log > out.txt", "git -C sub log",
-           "docker compose -f x.yml ps && git status", "git status && gh pr view && git -c x=y log"]
+           "docker compose -f x.yml ps && git status", "git status && gh pr view && git -c x=y log",
+           # F23〜F25: 読めない形（かっこ・コメント・前置きの代入・包みの語・書き方の語）は判定する側に倒す
+           "(git status; git -c core.fsmonitor=x log)", "# note\ngit -c core.fsmonitor=x log",
+           "LANG=C git status && git -c x=y log", "time git status && git -c x=y log", "nice git -c x=y log",
+           "timeout 5 git -c x=y log", "{ git -c x=y log; }", "if git status; then git -c x=y log; fi",
+           # F17: 同じ呼び出しで作るリポジトリ・--template
+           "git init --template=t new", "git clone --template t https://x/y.git y",
+           "git init new && git -C new log", "git clone https://x/y.git y && git -C y log"]
+G9_PASS_ONE = ["git clone https://x/y.git y", "time git status", "# note\ngit status"]
 
 
 def scope(guard):
-    """4-2b: 呼び出しが外で動く形（すべてが外に出す型）のときだけ判定する。git 以外とのつなぎは中で動くので止めない。"""
+    """4-2b: 外に出す型でないコマンドがはっきり読める呼び出しは中で動くので止めない。読めない形は判定する。"""
     r = scope_repo()
-    return (all_pass(r, G9_PASS, guard=guard) and all_stop(r, G9_STOP, guard=guard)
+    return (all_pass(r, G9_PASS + G9_PASS_ONE, guard=guard) and all_stop(r, G9_STOP, guard=guard)
             and stops(r, "git status", cwd=os.path.join(r, "sub"), guard=guard))
 
 
@@ -437,7 +446,7 @@ ck("FG TC-D8: include の判定を外すと不合格",
 ck("FG TC-D9: ホストを開くオプションの判定を外すと不合格",
    not all_stop(R, D9_STOP[:1], guard=fg("d9", [("if name in _HOST_OPEN_FLAGS or name in _HOST_OPEN_VALUE:", "if False:")])))
 ck("FG TC-D6: 前置きの判定を外すと不合格",
-   not d6(fg("d6", [('if head in _DOCKER_CLIS and k > 0 and toks[:k] != ["DANGER_OK=1"]:', "if False:")])))
+   not d6(fg("d6", [('if head in _DOCKER_CLIS and j == k and k > 0 and toks[:k] != ["DANGER_OK=1"]:', "if False:")])))
 ck("FG TC-D10: 作業フォルダの判定を外すと不合格",
    not d10(fg("d10", [("if _path_key(cwd) != _path_key(root):", "if False:")])))
 ck("FG TC-G1: 起動のオプションの判定を外すと不合格",
@@ -466,9 +475,18 @@ ck("FG F5: 入れ子のリポジトリを見ないと不合格",
    not nested(fg("f5", [('    if not os.path.isdir(where):\n',
                          '    return None\n    if not os.path.isdir(where):\n')])))
 ck("FG TC-G9: 外で動く形の判定を「常に中」にすると不合格",
-   not scope(fg("g9in", [("    outside = all(", "    outside = False and all(")])))
+   not scope(fg("g9in", [("    outside = not inside\n", "    outside = False\n")])))
 ck("FG TC-G9: 外で動く形の判定を「常に外」にすると不合格",
-   not scope(fg("g9out", [("    outside = all(", "    outside = True or all(")])))
+   not scope(fg("g9out", [("    outside = not inside\n", "    outside = True\n")])))
+ck("FG F23・F25: 包みの語・書き方の語を中の証拠にすると不合格",
+   not scope(fg("f25", [("        if first not in _I600_OUTSIDE_HEADS and first not in _I600_WRAPPERS:",
+                         "        if first not in _I600_OUTSIDE_HEADS:")])))
+ck("FG F24: コメントの区間を数えると不合格",
+   not scope(fg("f24", [('        if not toks or toks[0].startswith("#"):', "        if not toks:")])))
+ck("FG F17: 同じ呼び出しの init・clone を見ないと不合格",
+   not scope(fg("f17", [("    out = []\n    for n, t in enumerate(gits):", "    out = []\n    return out\n    for n, t in enumerate(gits):")])))
+ck("FG TC-G6: GIT_ の前置きを見ないと不合格",
+   not g6(fg("g6env", [('bad = [a.split("=", 1)[0] for a in toks[:k] if a.startswith("GIT_")]', "bad = []")])))
 ck("FG TC-G9: 外に出す型から gh を外すと不合格",
    not scope(fg("g9gh", [('"git", "git.exe", "gh", "docker"', '"git", "git.exe", "docker"')])))
 ck("FG F11a: 無い行き先を見ないと不合格",

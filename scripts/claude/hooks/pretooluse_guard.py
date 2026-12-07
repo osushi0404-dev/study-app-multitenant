@@ -1174,6 +1174,24 @@ def _docker_stop(toks: list, cwd: str, root: str) -> list:
 
 
 _I600_OUTSIDE_HEADS = frozenset({"git", "git.exe", "gh", "docker", "docker-compose", "python3"})  # 外に出す型（excludedCommands。python3 は起動役を含むので止める側に倒す）
+# 中で動く証拠にしない語（包みの語・シェルの書き方の語）。後ろの git・docker を読み、判定する側に倒す（F23・F25）
+_I600_WRAPPERS = frozenset({"time", "nice", "nohup", "timeout", "env", "command", "builtin", "exec", "stdbuf",
+                            "ionice", "sudo", "xargs", "then", "else", "elif", "do", "if", "while", "until",
+                            "fi", "done", "esac", "for", "case", "select", "}", ")", "{", "(", "!"})
+
+
+def _git_multi_stop(gits: list) -> list:
+    """F17: 外で動く呼び出しの git init・clone。--template は人の見ていない中身を新しいリポジトリへ写す。
+    同じ呼び出しで作ったリポジトリを後ろの git が使う形は、判定の時点で中身を確かめられない。"""
+    out = []
+    for n, t in enumerate(gits):
+        si = 1 + _skip_opts(t[1:], _GIT_GLOBAL_VALUE)
+        if t[si:si + 1] and t[si] in ("init", "clone"):
+            if any(a == "--template" or a.startswith("--template=") for a in t[si + 1:]):
+                out.append(f"git {t[si]} --template（人の見ていない中身を新しいリポジトリに写す）")
+            elif n + 1 < len(gits):
+                out.append(f"同じ呼び出しで git {t[si]} の後に git が続く（作るリポジトリを確かめられない）")
+    return out
 
 
 def _i600_heredocs_cut(cmd: str) -> str:
@@ -1190,25 +1208,46 @@ def _i600_reasons(cmd: str) -> list:
     sess = os.environ.get("CLAUDE_PROJECT_DIR")       # 入れ子のリポジトリに cd していても、基準はセッションの最上位
     sess = os.path.realpath(sess) if sess else cwd
     project = _i600_project(_i600_root(sess) or sess)
-    segs = []
+    segs, inside = [], False
     for toks, _op in _segments_ops(_i600_heredocs_cut(cmd)):
+        toks = list(toks)
+        while toks and toks[0] in ("(", "{", "!"):
+            toks = toks[1:]
+        if toks and toks[0].startswith("(") and len(toks[0]) > 1:
+            toks[0] = toks[0].lstrip("(")
+        if not toks or toks[0].startswith("#"):
+            continue                                  # コメントだけの区間はシェルが捨てる（F24）
         k = 0
         while k < len(toks) and _ENV_ASSIGN_RE.match(toks[k]):
             k += 1
-        if k < len(toks):
-            segs.append((toks, k, os.path.basename(toks[k])))
-    # 4-2b: 呼び出しが外で動くのは、すべての区間が外に出す型（前置きの代入なし）のときだけ。
-    # 振り向け・$(…) の有無は見ない（止める側に倒す）。それ以外は呼び出し全体が中で動き、外の設定・鍵・写しを使わない
-    outside = all(k == 0 and head in _I600_OUTSIDE_HEADS for _t, k, head in segs)
+        if k >= len(toks):
+            continue
+        first = os.path.basename(toks[k])
+        if first not in _I600_OUTSIDE_HEADS and first not in _I600_WRAPPERS:
+            inside = True                             # 外に出す型でないコマンドがはっきり読める＝呼び出し全体が中で動く
+        # 判定する位置: 前置きの代入・包みの語の引数の後ろも含め、最初の git・docker の語（F25）
+        j = next((i for i in range(k, len(toks)) if os.path.basename(toks[i]) in ("git", "git.exe", *_DOCKER_CLIS)), None)
+        if j is not None and (j == k or first in _I600_WRAPPERS):
+            segs.append((toks, k, j, os.path.basename(toks[j])))
+    # 4-2b: 呼び出しが外で動かないと言えるのは、外に出す型でないコマンドがはっきり読めるときだけ（読めない形は
+    # 判定する側に倒す・F23〜F25。公式は前置きの代入・包みの語・コメントを取り除いて照合する〔実測〕）
+    outside = not inside
     out, repo_done = [], set()
-    for toks, k, head in segs:
-        if head in _DOCKER_CLIS and k > 0 and toks[:k] != ["DANGER_OK=1"]:
-            out.append("前置きの代入つきの docker は、サンドボックスの外に出ず .env を読めずに失敗する。値は前置きでなく、"
+    if outside:
+        out += _git_multi_stop([toks[j:] for toks, _k, j, head in segs if head in ("git", "git.exe")])
+    for toks, k, j, head in segs:
+        if head in _DOCKER_CLIS and j == k and k > 0 and toks[:k] != ["DANGER_OK=1"]:
+            out.append("前置きの代入つきの docker は使わない。値は前置きでなく、"
                        "上書きのファイルを --env-file .env --env-file <ファイル> で重ねて渡す")
             continue
         if not outside:
-            continue                                  # 中で動く（前置きの代入つきの git・ほかのコマンドとのつなぎ）
-        t = toks[k:]
+            continue                                  # 中で動く（ほかのコマンドとのつなぎ）
+        if head in ("git", "git.exe"):
+            bad = [a.split("=", 1)[0] for a in toks[:k] if a.startswith("GIT_")]
+            if bad:
+                out.append(f"前置きの git の環境変数（{', '.join(bad)}）は git の起動のオプションと同じ働き")
+                continue
+        t = toks[j:]
         if head in ("git", "git.exe"):
             why, si, where = _git_global_stop(t, cwd, project)
             if why:
