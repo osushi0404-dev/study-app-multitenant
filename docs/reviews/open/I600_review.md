@@ -53,3 +53,5 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 - [plan-review] 4-2b の計画レビュー 2 回目は HIGHRISK（Blocker なし）。Warning 3 件は直した（No.4 の実測を実装の前に済ませた・R10 の根拠・後に回す項目の行き先）— 方式・範囲を変えないので再レビューしない
 STAGE_DONE: plan-review NEXT: design-security-review
+- [design-security-review] 4-2b の追加レビュー: Blocker 0。外で動く形の判定は止める側に倒す・`gh` を混ぜた形も判定する（TC-G9 に足した）— 計画書「4-2b の追加レビュー」
+STAGE_DONE: design-security-review NEXT: implement
