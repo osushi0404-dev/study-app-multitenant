@@ -65,3 +65,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] F28 は案 A'（`#` があれば中の証拠を使わない）で直した。案 A（コメントを取り除く）は診断レビューで差し戻し（docs/reviews/I600_fix_diagnosis_review_20261207_1600.md）、A' で PASS（..._1601.md）。`_segments_ops` のほかの呼び出し元（I174・I615）はコメントの読み違えで止める側に倒れるので変えない — 診断メモの影響調査
 STAGE_DONE: fix-loop NEXT: review-gate
+- [review-gate] コードレビュー OK（docs/reviews/I600_code_review_20261207_1616.md）→ 敵対的レビュー 1 周目は HIGH（新しい Critical・High は 0。V5・V6 が未実施で未検証）。Medium は V8（引数で外のコマンドを動かす git の形 `--upload-pack`・`-u`・`ext::`・`rebase -x` など）・V1/V9（`compose.yaml` を置いた `git commit` の ESLint フック）・TC-S2 の値の検査漏れ。ハーネスの Medium なので次の周の理由にせず retro が後続へ回す（V8 の形はセキュリティなので、受け入れはユーザーに聞く）。V5・V6 の行に実験のコマンドを足し、手動 No.2（V6）を実測した（OK）。2 周目へ

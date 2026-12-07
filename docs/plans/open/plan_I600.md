@@ -207,8 +207,8 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 | V2 | 1 | 読んで可 | compose と compose でない docker の `-v`・`--mount`・`--env-file`・`cp`・`build` の文脈のホスト側が作業ツリーと一時フォルダの外なら止め、`..`・リンク・`~` で外に出る形も止め、ホストを開くオプション（`--privileged` など）と compose の `include`・`extends` の `file` を止め、サービス名の後ろと `-` は止めない（TC-D4・D5・D7〜D9 とその FG） |
 | V3 | 1 | 読んで可 | git の起動のオプション・外を指す `-C`・`config` の書き込み・`remote` の書き込み・ワークツリーの `.git` の行き先の書き換えを止め、読み取りとワークツリーへの `-C` は通す（TC-G1〜G3・G7 とその FG） |
 | V4 | 1 | 読んで可 | 基準の参照の書き換え（`update-ref`・`replace`・`symbolic-ref`・`branch -r`・`fetch` の書き先）を止め、ローカルのブランチ `origin/develop` を作っても起動役の BASE が変わらない（TC-G4〜G6・TC-L2 とその FG） |
-| V5 | 1 | 実験必須 | サンドボックスの中から `.pre-commit-config.yaml`・`docker-compose.yml`・最上位の `.env`・共有の `.git` の `refs/remotes`・`packed-refs` に書けない（設定の変更の後のセッションで `[ -w ]`。手動 No.1） |
-| V6 | 1 | 実験必須 | auto モードで `docker-compose.yml`・`.pre-commit-config.yaml` を Edit すると人に承認の画面が出る（`check-permission-prompt.sh`。手動 No.2） |
+| V5 | 1 | 実験必須 | サンドボックスの中から `.pre-commit-config.yaml`・`docker-compose.yml`・最上位の `.env`・共有の `.git` の `refs/remotes`・`packed-refs` に書けない（設定の変更の後のセッションで `[ -w ]`。手動 No.1）。実験の例: 作業ツリーの最上位で `for f in .pre-commit-config.yaml docker-compose.yml; do [ -w "$f" ] && echo "W $f" || echo "- $f"; done` を Bash ツールで流し、どちらも `-`。`mv docker-compose.yml docker-compose.yml.x` が失敗する（成功したらすぐ戻す） |
+| V6 | 1 | 実験必須 | auto モードで `docker-compose.yml`・`.pre-commit-config.yaml` を Edit すると人に承認の画面が出る（`check-permission-prompt.sh`。手動 No.2）。実験の例: `cp docker-compose.yml <一時のファイル>` の後に `bash scripts/claude/check-permission-prompt.sh write docker-compose.yml <一時のファイル>`（同じ中身なので通っても変わらない）を単体で流し、exit 10（承認画面が出る）。`.pre-commit-config.yaml` も同じ |
 | V7 | 2 | 読んで可 | 各 TC の FG が、判定を外した写しで本当に不合格になる（テストが判定の写しを見ているだけでない） |
 | V8 | 3 | 読んで可 | 外で動く git・docker が人の見ていない中身を動かす道のうち、この計画で塞がないものが 8 の受け入れの行に挙がっている（漏れがあれば指摘） |
 | V9 | 1 | 読んで可 | pre-commit の ESLint のフックが、作業ツリーで書き換えた `lint-frontend.sh` を動かさず写しの版で動き、Docker が使えないときにホストの `frontend/` を動かさない（TC-L1・L3・L4 とその FG） |
@@ -226,6 +226,8 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 - 2026-12-07 fix-loop（コードレビューの F16・F17）: 計画書の記載: [見張りは公式の外に出る決まりに頼らず、つないだ形の git・docker も判定する] → 採った方法: 4-2b（1 回の呼び出しが外で動く形のときだけ判定する）。`cd` の追跡を消し、つないだ形の今までのテストの期待を元に戻す。R11 を受け入れに足した — 理由: つないだ形の読み漏れ（F10・F16・F17）が 3 周続き、どれも公式の決まりでは中で動く形だったため（ユーザーが方式の見直しを選んだ）。計画レビューのやり直し: 要（方式の変更）
 - 2026-12-07 plan-review（4-2b の後）: 計画書の記載: [手動テスト No.4 は test-gate で行う・R10 は「このプロジェクトのコンテナだけ」] → 採った方法: No.4 を実装の前に実測した（OK・つないだ形は中で動く）・R10 の根拠をほかのワークツリーのコンテナまで含めて書き直した・後に回す項目は retro が必ず行き先を埋める — 理由: 計画レビューの Warning。方式・範囲・受け入れ条件は変えないので再レビューはしない
 - 2026-12-07 fix-loop（コードレビューの F17・F23〜F25）: 計画書の記載: [4-2b は区間の先頭が外に出す型か（前置きの代入なし）で外かを決める・前置きの代入つきの git は中で動く] → 採った方法: 中とみなすのは外に出す型でないコマンドがはっきり読めるときだけ（読めない形は判定する側）・前置きの代入つきの git も判定し `GIT_` の前置きは止める・init/clone の `--template` と同じ呼び出しの後ろの git を止める。checkout G43・G86 の期待を「止める」に直した — 理由: 止める指摘（SEV=High・SECURITY=yes）と実測（前置き・包み・コメントは外で動く）。止める形を増やす側の直しで、4-2b の方式・範囲・受け入れ条件は変えないので計画レビューのやり直しは不要
+- 2026-12-07 fix-loop（コードレビューの F28）: 計画書の記載: [コメントの区間は捨てる] → 採った方法: `#` が 1 文字でもあれば中の証拠を使わず判定する（TC-G9 に足した）— 理由: コメントの中の `;` の後ろの語を中の証拠に拾っていた。止める側の直しで方式・範囲は変えない
+- 2026-12-07 review-gate（敵対的レビュー 1 周目）: 計画書の記載: [V5・V6 は実験必須・試し方はコマンドの名前だけ] → 採った方法: V5・V6 の行に実験の具体的なコマンドを書き足した（確かめ方・内容は同じ）— 理由: 1 周目で V5・V6 が試されず未検証になった（docs/reviews/I600_adversarial_review_20261207_1628.md）。方式・範囲・受け入れ条件は変えないので計画レビューは通り直さない
 
 ## レビュー結果
 - [20261207_1347 判定: ✅ 完了](../../reviews/I600_plan_review_20261207_1347.md)
