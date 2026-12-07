@@ -10,8 +10,8 @@
 - Backend/Frontend/DB/Config:
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: CI（Harness Tests ほか）合格。手元: `test_i600_git_docker_configs.sh` pass=71・checkout pass=140・push pass=93・ほかの見張りのテスト 14 本と起動役のテスト rc=0・過去のコマンドの比べ直しで新しく止まる 71 件（上限 221）。gate-check OK
+- 手動: No.1（中から書けない・新しいセッション）・No.2（承認の画面）・No.3（pre-commit の ESLint の入口）・No.4（つないだ形は中で動く）すべて Claude で OK。人の分は無し
 
 ## 計画との差分
 - なし / あり（理由）
