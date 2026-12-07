@@ -261,12 +261,16 @@ CELERY_REDIS_SOCKET_TIMEOUT = REDIS_SOCKET_TIMEOUT_SECONDS
 CELERY_REDIS_SOCKET_CONNECT_TIMEOUT = REDIS_SOCKET_TIMEOUT_SECONDS
 
 # Cache Configuration
-# I703: どのキャッシュも上限（REDIS_SOCKET_TIMEOUT_SECONDS）で失敗に変える（部品の既定に頼らない）。
+# I703: どのキャッシュも上限（REDIS_CACHE_SOCKET_TIMEOUT_SECONDS）で失敗に変える（部品の既定に頼らない）。
+# キャッシュは 1 回の要求で何度も呼ぶ（問題の一覧・監視の記録・スロットリングで 8〜10 回）ので、
+# 1 回で済むブローカー・結果の保存先（5 秒）より短くし、障害の間も画面の通信の打ち切り（10 秒）の中で返す。
+# ふだんの Redis は同じネットワークの中で数ミリ秒で返る
+REDIS_CACHE_SOCKET_TIMEOUT_SECONDS = 0.5
 # default・problems・analytics は失敗を無視してキャッシュ無しで続ける（IGNORE_EXCEPTIONS）。
 # sessions（管理画面のログイン）は無視しない: 無視すると、ログインしたのにすぐ外れる分かりにくい壊れ方になる
 _REDIS_CACHE_TIMEOUT_OPTIONS = {
-    'SOCKET_TIMEOUT': REDIS_SOCKET_TIMEOUT_SECONDS,
-    'SOCKET_CONNECT_TIMEOUT': REDIS_SOCKET_TIMEOUT_SECONDS,
+    'SOCKET_TIMEOUT': REDIS_CACHE_SOCKET_TIMEOUT_SECONDS,
+    'SOCKET_CONNECT_TIMEOUT': REDIS_CACHE_SOCKET_TIMEOUT_SECONDS,
 }
 # I703: 無視した失敗を django-redis のロガーに例外として残す（握りつぶさない・規約 §14）
 DJANGO_REDIS_LOG_IGNORED_EXCEPTIONS = True

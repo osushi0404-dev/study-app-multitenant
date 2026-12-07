@@ -1,6 +1,7 @@
 """
 I703: Redis が接続を受け付けたまま返事をしないとき、Celery の結果の保存先とキャッシュが
-上限の時間（5 秒・settings.REDIS_SOCKET_TIMEOUT_SECONDS）で失敗に変わり、止まり続けない。
+上限の時間（結果の保存先は 5 秒・settings.REDIS_SOCKET_TIMEOUT_SECONDS、キャッシュは 0.5 秒・
+settings.REDIS_CACHE_SOCKET_TIMEOUT_SECONDS）で失敗に変わり、止まり続けない。
 sessions 以外のキャッシュは失敗を無視してキャッシュ無しで続け（無視した失敗はログに残す）、
 sessions（管理画面）はエラーにする（TC-01〜TC-03・docs/tests/open/I703_auto_test.md）。
 
@@ -27,11 +28,14 @@ from problems.tests.i466_data import make_problem
 
 User = get_user_model()
 
-# 上限（5 秒）に余裕を足した、待つ時間の上限。上限が無い（結果の保存先の既定は 120 秒）と超える
+# 結果の保存先の上限（5 秒）に余裕を足した、待つ時間の上限。上限が無い（celery の既定は 120 秒）と超える
 WAIT_LIMIT_SECONDS = 30
-# 問題の一覧は、1 回の要求でキャッシュを何度も読み書きし（problems の get・set と監視の記録の default）、
-# 1 回ごとに 5 秒待つ（手元で約 40 秒）ので長めに取る
-API_WAIT_LIMIT_SECONDS = 90
+# キャッシュの読み書き（get・set の 2 回×0.5 秒。default は再試行〔retry_on_timeout〕で約 2 秒）に
+# 余裕を足した上限。上限を書き忘れて部品の既定（redis-py 8 は 5 秒）になると超える
+CACHE_WAIT_LIMIT_SECONDS = 4
+# 問題の一覧は、1 回の要求でキャッシュを何度も読み書きする（problems の get・set と監視の記録の default）。
+# 障害の間も、画面の通信の打ち切り（frontend/src/services/api.ts の既定 10 秒）より短く返す
+API_WAIT_LIMIT_SECONDS = 10
 # 失敗を無視しないキャッシュ（管理画面のログイン。無視するとログインの状態を取り違える）
 RAISING_ALIASES = {"sessions"}
 
@@ -72,9 +76,9 @@ def test_cache_fails_within_limit_and_ignores_except_sessions(alias, caplog):
     with silent_redis() as redis, override_settings(CACHES=_caches_pointing_to(redis.url, [alias])):
         cache = caches[alias]
         with caplog.at_level(logging.ERROR, logger="django_redis"):
-            run = run_with_limit(lambda: (cache.get("i703"), cache.set("i703", 1)), WAIT_LIMIT_SECONDS)
+            run = run_with_limit(lambda: (cache.get("i703"), cache.set("i703", 1)), CACHE_WAIT_LIMIT_SECONDS)
 
-    assert run.finished, _not_finished_message(f"キャッシュ {alias} の読み書き", WAIT_LIMIT_SECONDS)
+    assert run.finished, _not_finished_message(f"キャッシュ {alias} の読み書き", CACHE_WAIT_LIMIT_SECONDS)
     if alias in RAISING_ALIASES:
         assert run.error is not None, f"キャッシュ {alias} は失敗を無視せずエラーにする"
         return
