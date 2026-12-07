@@ -85,7 +85,7 @@ ck "G16 git -C . checkout -- dirty"        2 "$(run 'git -C . checkout -- sub/s.
 ck "G17 git -C sub restore dirty"          2 "$(run 'git -C sub restore s.txt')"
 ck "G18 cd sub && checkout -- dirty"       2 "$(run 'cd sub && git checkout -- s.txt')"
 ck "G19 cd -- sub && checkout -- dirty"    2 "$(run 'cd -- sub && git checkout -- s.txt')"
-ck "G20 pushd other && restore（元の場所だけ変更あり）" ASK "$(runj 'pushd other && git restore sub/s.txt')"
+ck "G20 pushd other && restore（元の場所だけ変更あり）（I600: cd の後の git の場所を確かめて止める）" 2 "$(runj 'pushd other && git restore sub/s.txt')"
 ck "G21 bash -c cd sub && restore dirty（ありそうな場所で当たる）" 2 "$(runj "bash -c 'cd sub && git restore s.txt'")"
 ck "G22 --work-tree=. checkout -- dirty"   2 "$(run 'git --work-tree=. checkout -- sub/s.txt')"
 # I615: cd とつないだ git の更新はサンドボックスの中で動くので、checkout の判定が通しても見張りが止める（2）
@@ -154,7 +154,7 @@ mkdir -p "$C2/sub"
 printf 'orig\n' > "$C2/sub/s.txt"
 git -C "$C2" add sub/s.txt
 git -C "$C2" commit -qm c2
-ck "G51 cd <別> && checkout -- sub/s.txt は通す"  0 "$(run "cd $C2 && git checkout -- sub/s.txt")"
+ck "G51 cd <別> && checkout -- sub/s.txt（I600: cd の後の git の場所を確かめて止める）"  2 "$(run "cd $C2 && git checkout -- sub/s.txt")"
 ck "G52 (cd <別> && ls) && checkout（元の場所で当たる）" 2 "$(runj "(cd $C2 && ls) && git checkout -- sub/s.txt")"
 # 未コミットの変更を消す別のコマンド（第 2 周 Low）
 ck "G53 git checkout-index -f <dirty>"           2 "$(run 'git checkout-index -f sub/s.txt')"
@@ -169,21 +169,21 @@ ck "G59 find -exec git log -- {} + は通す"       0 "$(run 'find sub -name s.t
 # shellcheck disable=SC2016  # $( ) を展開せず、そのまま guard に渡すのが目的
 ck "G60 cd \$(git rev-parse --show-toplevel) && checkout" ASK "$(runj "sh -c 'cd \$(git rev-parse --show-toplevel) && git checkout -- sub/s.txt'")"
 # shellcheck disable=SC2016  # 同上
-ck "G61 cd \$(mktemp -d) && … checkout -- . は通す" 0 "$(run 'cd $(mktemp -d) && git init -q && git checkout -- .')"
+ck "G61 cd \$(mktemp -d) && … checkout -- .（I600: cd の後の git の場所を確かめて止める）" 2 "$(run 'cd $(mktemp -d) && git init -q && git checkout -- .')"
 # 新しいブランチ名が変数のまとめ書き（-qb）は作成で、変更のある作業場所でも止めない（第 2 周 テスト観点）
 # shellcheck disable=SC2016  # $BR を展開せず、そのまま guard に渡すのが目的
 ck "G62 git checkout -qb \$BR は通す"             0 "$(run 'git checkout -qb $BR')"
 # 場所が 1 つに決まらない（元へ戻る cd・失敗する cd・読めない cd の先・パイプの中の cd）は確認（I174 0-15・第 3 周 H1・H3）
 # shellcheck disable=SC2016  # $OLDPWD・$X・$( ) を展開せず、そのまま guard に渡すのが目的
-ck "G63 cd sub; cd - ; checkout -- dirty"          ASK "$(runj 'cd sub; ls; cd -; git checkout -- sub/s.txt')"
+ck "G63 cd sub; cd - ; checkout -- dirty（I600: cd の後の git の場所を確かめて止める）"          2 "$(runj 'cd sub; ls; cd -; git checkout -- sub/s.txt')"
 # shellcheck disable=SC2016  # 同上
-ck "G64 cd sub; cd \$OLDPWD; restore dirty"       ASK "$(runj 'cd sub; cd $OLDPWD; git restore sub/s.txt')"
-ck "G65 cd sub; cd ~-; checkout -- dirty"          ASK "$(runj 'cd sub; cd ~-; git checkout -- sub/s.txt')"
-ck "G66 cd <無い場所>; checkout -- dirty"          ASK "$(runj 'cd nosuchdir; git checkout -- sub/s.txt')"
+ck "G64 cd sub; cd \$OLDPWD; restore dirty（I600: cd の後の git の場所を確かめて止める）"       2 "$(runj 'cd sub; cd $OLDPWD; git restore sub/s.txt')"
+ck "G65 cd sub; cd ~-; checkout -- dirty（I600: cd の後の git の場所を確かめて止める）"          2 "$(runj 'cd sub; cd ~-; git checkout -- sub/s.txt')"
+ck "G66 cd <無い場所>; checkout -- dirty（I600: cd の後の git の場所を確かめて止める）"          2 "$(runj 'cd nosuchdir; git checkout -- sub/s.txt')"
 # shellcheck disable=SC2016  # 同上
-ck "G67 cd \$X && checkout -- dirty"               ASK "$(runj 'cd $X && git checkout -- sub/s.txt')"
+ck "G67 cd \$X && checkout -- dirty（I600: cd の後の git の場所を確かめて止める）"               2 "$(runj 'cd $X && git checkout -- sub/s.txt')"
 # shellcheck disable=SC2016  # 同上
-ck "G68 cd \$(git rev-parse …)/sub && checkout"    ASK "$(runj 'cd $(git rev-parse --show-toplevel)/sub && git checkout -- s.txt')"
+ck "G68 cd \$(git rev-parse …)/sub && checkout（I600: cd の後の git の場所を確かめて止める）"    2 "$(runj 'cd $(git rev-parse --show-toplevel)/sub && git checkout -- s.txt')"
 ck "G69 cd sub | true; checkout -- dirty"          ASK "$(runj 'cd sub | true; git checkout -- sub/s.txt')"
 # 対象が読めない checkout（-- なしでも）は変更があれば確認（第 3 周 H2）
 # shellcheck disable=SC2016  # 同上
@@ -229,14 +229,14 @@ cp -r "$TMP/.git/." "$TMP/fakegit/"
 git --git-dir="$TMP/fakegit" config core.fsmonitor "touch $PW"
 pw() { rm -f "$PW"; local r; r="$(runj "$1")"; [ -e "$PW" ] && echo "PWNED:$r" || echo "$r"; }
 ck "G81 -c core.fsmonitor=… checkout（実行しない）"  2   "$(pw "git -c core.fsmonitor='touch $PW' checkout -- sub/s.txt")"
-ck "G82 cd <外のリポジトリ> && checkout（実行しない）" ASK "$(pw "cd $EV/evil && git checkout -- g")"
+ck "G82 cd <外のリポジトリ> && checkout（実行しない）（I600: cd の後の git の場所を確かめて止める）" 2 "$(pw "cd $EV/evil && git checkout -- g")"
 ck "G83 git -C <外のリポジトリ> checkout（I600 で止める）" 2 "$(pw "git -C $EV/evil checkout -- g")"
-ck "G84 cd <入れ子のリポジトリ> && checkout"         ASK "$(pw 'cd nested && git checkout -- g')"
+ck "G84 cd <入れ子のリポジトリ> && checkout（I600: cd の後の git の場所を確かめて止める）"         2 "$(pw 'cd nested && git checkout -- g')"
 ck "G85 --git-dir=<中に作った偽の git-dir>（I600 で止める）" 2 "$(pw 'git --git-dir=fakegit --work-tree=. checkout -- sub/s.txt')"
 ck "G86 GIT_DIR=<中に作った偽の git-dir>"            ASK "$(pw 'GIT_DIR=fakegit git checkout -- sub/s.txt')"
 # I430: 保護ブランチ・宛先の決まらない push の判定を消したので、外のリポジトリの push は確認にならない（0）。
 # このテストが守るのは「見張りが外のリポジトリの設定〔core.fsmonitor〕で何かを実行しない」こと（PWNED が出ない）
-ck "G87 cd <外のリポジトリ> && git push（実行しない）" 0   "$(pw "cd $EV/evil && git push")"
+ck "G87 cd <外のリポジトリ> && git push（実行しない）（I600: cd の後の git の場所を確かめて止める）" 2   "$(pw "cd $EV/evil && git push")"
 # 条件付きの cd（実行されないまま後ろが動きうる）は場所が 1 つに決まらない → 確認（code-review 20261021_1509 第 1 周）
 ck "G88 false && cd other; checkout -- dirty"      ASK "$(runj 'false && cd other; git checkout -- sub/s.txt')"
 ck "G89 true || cd other; checkout -- dirty"       ASK "$(runj 'true || cd other; git checkout -- sub/s.txt')"
@@ -249,7 +249,7 @@ ck "G95 git --git-dir=<.git> checkout（最上位）"  2 "$(run "git --git-dir=$
 ck "G96 --work-tree=<別の場所> checkout（I600 で止める）" 2 "$(runj "git --work-tree=$T2 checkout -- s2.txt")"
 # `-` という名前のディレクトリがあっても cd - は元の場所へ戻る（名前の有無ではなく cd - を見分ける）
 mkdir -p "sub/-"
-ck "G97 cd sub; cd -（sub/- がある）; checkout" ASK "$(runj 'cd sub; cd -; git checkout -- sub/s.txt')"
+ck "G97 cd sub; cd -（sub/- がある）; checkout（I600: cd の後の git の場所を確かめて止める）" 2 "$(runj 'cd sub; cd -; git checkout -- sub/s.txt')"
 rmdir "sub/-"
 # 見張りの無害化（信頼するリポジトリの設定の core.fsmonitor）と、見張りの環境の GIT_ 変数を使わないこと（テスト観点）
 git config core.fsmonitor "touch $PW"
@@ -257,9 +257,9 @@ rm -f "$PW"
 ck "G98 信頼するリポジトリの core.fsmonitor も打ち消す" "2:no" "$(run 'git checkout -- sub/s.txt'):$([ -e "$PW" ] && echo PWNED || echo no)"
 git config --unset core.fsmonitor
 # リダイレクト付きの条件付き cd・シンボリックリンクと ..（code-review 20261021_1509 第 2 周）
-ck "G100 false && cd other 2>&1; checkout"       ASK "$(runj 'false && cd other 2>&1; git checkout -- sub/s.txt')"
+ck "G100 false && cd other 2>&1; checkout（I600: cd の後の git の場所を確かめて止める）"       2 "$(runj 'false && cd other 2>&1; git checkout -- sub/s.txt')"
 ck "G101 false && cd other &>/dev/null; checkout" ASK "$(runj 'false && cd other &>/dev/null; git checkout -- sub/s.txt')"
-ck "G105 cd other 2>&1 || true; checkout"         ASK "$(runj 'cd other 2>&1 || true; git checkout -- sub/s.txt')"
+ck "G105 cd other 2>&1 || true; checkout（I600: cd の後の git の場所を確かめて止める）"         2 "$(runj 'cd other 2>&1 || true; git checkout -- sub/s.txt')"
 # 改行・引用符を含むコマンドは python で JSON にする（json() は単純な printf で、エスケープしない）
 runjq() { local out code; out=$(python3 -c 'import json,sys; print(json.dumps({"tool_name":"Bash","tool_input":{"command":sys.argv[1]}}))' "$1" | python3 "$GUARD" 2>/dev/null); code=$?
           if [ "$code" = "0" ] && printf '%s' "$out" | grep -q '"permissionDecision":[[:space:]]*"ask"'; then echo "ASK"; else echo "$code"; fi; }
@@ -317,7 +317,9 @@ r="$(cd "$TMP/nested" && json 'git checkout -- g' | CLAUDE_PROJECT_DIR="$TMP" py
 ck "G93 作業ディレクトリが入れ子のリポジトリ（実行しない・I600 で止める）" "block:no" "$(printf '%s' "$r" | grep -q 'rc=2' && echo block || echo noblock):$([ -e "$PW" ] && echo PWNED || echo no)"
 # 偽合格の防止: 信頼する場所の判定を外すと、外のリポジトリの設定で判定中にコマンドが実行される
 BROKEN_TRUST="$TMP/guard_notrust.py"
-sed 's/^    for root, rgd in _trusted_repos():$/    return (cur, cur, gd or os.path.join(cur, ".git"))\n&/' "$GUARD" > "$BROKEN_TRUST"
+# I600 の判定（cd の後の場所が外のリポジトリなら先に止める）も外し、信頼する場所の判定だけが効く形にする
+sed -e 's/^    for root, rgd in _trusted_repos():$/    return (cur, cur, gd or os.path.join(cur, ".git"))\n&/' \
+    -e 's/^    if "git" not in cmd and "docker" not in cmd: .*$/    if True:/' "$GUARD" > "$BROKEN_TRUST"
 ck "FG-TRUST 複製に置換が入った" YES "$( (! cmp -s "$GUARD" "$BROKEN_TRUST") && echo YES || echo NO)"
 rm -f "$PW"
 json "cd $EV/evil && git checkout -- g" | python3 "$BROKEN_TRUST" >/dev/null 2>&1

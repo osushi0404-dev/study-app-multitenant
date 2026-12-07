@@ -99,7 +99,7 @@ ck "XP42 bash -c の普通の push は通す"     0   "$(runj "bash -c 'git push
 # 余計な確認・停止の回帰を防ぐ（普段の読み取り）
 ck "XP52 git config --get push.default は通す" 0  "$(runj 'git config --get push.default')"
 ck "XP53 git branch | xargs -n1 echo は通す"  0   "$(runj 'git branch | xargs -n1 echo')"
-ck "XP54 cd <develop> && git status は通す"   0   "$(runj "cd $W && git status")"
+ck "XP54 cd <develop> && git status（I600: cd の後の git の場所を確かめて止める）"   2   "$(runj "cd $W && git status")"
 # 強制 push になる設定・安全な push の設定（code-review 20261021_0905 第 1 周）
 ck "XP55 -c remote.origin.mirror=true push"   2   "$(runj 'git -c remote.origin.mirror=true push origin')"
 ck "XP56 git config remote.origin.mirror true" 2  "$(runj 'git config remote.origin.mirror true')"
@@ -117,7 +117,7 @@ ck "XP68 git config -f … user.name → I600 で止める" 2 "$(runj 'git confi
 ck "XP69 git config remote.origin.push +<feature>（強制）" 2 "$(runj 'git config remote.origin.push +refs/heads/feature/x:refs/heads/feature/x')"
 ck "XP70 -c remote.origin.push=+HEAD:feature/x push"  2 "$(runj 'git -c remote.origin.push=+HEAD:feature/x push origin')"
 ck "XP71 git config remote.origin.mirror yes"        2 "$(runj 'git config remote.origin.mirror yes')"
-ck "XP75 cd - の後でも宛先を書いた push は通す" 0   "$(runj "cd $W && cd - && git push origin feature/x")"
+ck "XP75 cd - の後でも宛先を書いた push（I600: cd の後の git の場所を確かめて止める）" 2   "$(runj "cd $W && cd - && git push origin feature/x")"
 ck "XP85 cd <feature> && git push 2>&1 | tail -5 は通す" 0 "$(runj "cd $TMP && git push 2>&1 | tail -5")"
 # code-review 20261021_1559 第 3 周: 前に別の代入がある GIT_DIR・単独の代入・まとめたオプションで git を見落とさない・
 # 行頭の cd と ; の後の push（普段のコミット＋push）・引用符の中の語は場所を変えない

@@ -841,6 +841,10 @@ def _i600_root(cwd: str):
     while True:
         if os.path.lexists(os.path.join(d, ".git")):
             return d
+        # git と同じく、その場所そのものがリポジトリ（bare: HEAD・objects/・refs/）の形も最上位とみなす（F11）
+        if (os.path.isfile(os.path.join(d, "HEAD")) and os.path.isdir(os.path.join(d, "objects"))
+                and os.path.isdir(os.path.join(d, "refs"))):
+            return d
         up = os.path.dirname(d)
         if up == d:
             return None
@@ -923,9 +927,9 @@ def _git_global_stop(toks: list, cwd: str, project: str):
 def _git_repo_stop(where: str, project: str):
     """git が実際に使うリポジトリ（where から上へ探した最上位）が、プロジェクトの primary か、その
     .claude/worktrees/<名前> のワークツリー（置き場所の確かめを当てる）でなければ理由（F5: 入れ子のリポジトリの
-    .git/config は中から書けて外で効く）。where が無いときは git が失敗するので見ない。"""
+    .git/config は中から書けて外で効く）。where が無いときは、同じコマンドの前の区間で作れるので止める（F11）。"""
     if not os.path.isdir(where):
-        return None
+        return "git の場所（-C の行き先・cd の後）が今は無い（同じコマンドで作るリポジトリの設定を確かめられない）"
     root = _i600_root(where)
     why = _git_layout_stop(where, root)
     if why or root is None:
@@ -1184,6 +1188,7 @@ def _i600_reasons(cmd: str) -> list:
     sess = os.path.realpath(sess) if sess else cwd
     project = _i600_project(_i600_root(sess) or sess)
     out, repo_done = [], set()
+    here = cwd                                         # 同じコマンドの前の cd を追った場所（None＝確かめられない・F10）
     for toks, _op in _segments_ops(_i600_heredocs_cut(cmd)):
         k = 0
         while k < len(toks) and _ENV_ASSIGN_RE.match(toks[k]):
@@ -1191,6 +1196,20 @@ def _i600_reasons(cmd: str) -> list:
         if k >= len(toks):
             continue
         head = os.path.basename(toks[k])
+        if head == "cd" and here is not None:
+            args = [a for a in toks[k + 1:] if a not in ("-L", "-P", "--")]
+            v = args[0] if len(args) == 1 else ""
+            here = (None if not v or v == "-" or any(c in v for c in "~$`")
+                    else os.path.realpath(os.path.join(here, v)))
+            continue
+        if head in ("pushd", "popd"):
+            here = None
+            continue
+        if head in ("git", "git.exe", *_DOCKER_CLIS) and here is None:
+            out.append("同じコマンドの前の cd の行き先を確かめられない（git・docker が動く場所が決まらない）")
+            continue
+        if here != cwd:
+            cwd, root = here, _i600_root(here)
         if head in _DOCKER_CLIS and k > 0 and toks[:k] != ["DANGER_OK=1"]:
             out.append("前置きの代入つきの docker は、サンドボックスの外に出ず .env を読めずに失敗する。値は前置きでなく、"
                        "上書きのファイルを --env-file .env --env-file <ファイル> で重ねて渡す")

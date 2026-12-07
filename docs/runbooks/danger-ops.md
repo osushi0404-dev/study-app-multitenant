@@ -62,7 +62,7 @@ git・docker・docker-compose は外で動くので、それが読む設定フ�
 - **見張りが止める形**（承認の選択肢を出さず止める。`DANGER_OK=1` でも外さない。普段の作業で使わない形だけ）:
   - git の起動のオプション（`-c`・`--config-env`・`--exec-path`・`--git-dir`・`--work-tree`・`--bare` など。`--no-pager`・`-P`・`--no-optional-locks` などは通す）・プロジェクトの外を指す `-C`
   - git の設定の書き込み（`git config` の読み取り〔`--get`・`--list`・`get`・`list`・名前 1 つ〕以外・`git remote add|set-url|rename|remove|set-head|set-branches`〔`-v` などの後ろも〕）と、参照の書き換え（`update-ref`・`replace`・`symbolic-ref` の書き込み・`branch -r` の消す・名前を変える・強制・書き先が `refs/remotes/`・`origin/` の `fetch`・`pull`・`push`）
-  - ワークツリーの `.git`・管理フォルダの `commondir`・`gitdir` が primary の `.git` を指していない・git が使うリポジトリ（`-C` の行き先・作業フォルダから探す）が primary かそのワークツリーでない（作業ツリーの中の入れ子のリポジトリ）
+  - ワークツリーの `.git`・管理フォルダの `commondir`・`gitdir` が primary の `.git` を指していない・git が使うリポジトリ（`-C` の行き先・同じコマンドの前の `cd` の後の場所から、`.git` と bare の形を探す）が primary かそのワークツリーでない（作業ツリーの中の入れ子のリポジトリ）・その場所が今は無い・`cd` の行き先を確かめられない
   - compose の設定の差し替え（`-f`・`--file`・`--project-directory`・最上位の `compose.yml` などの別名や override のファイル・`--env-file` か最上位の `.env` の `COMPOSE_` の行・作業フォルダが最上位でない・`include`・`extends` の `file`）
   - `docker (compose) run|create|exec|cp|build` のホスト側のパスが、作業ツリーの最上位と一時フォルダ（`$TMPDIR`・`/tmp`）の外（`-v`・`--volume`・`--mount`・`--env-file`・`cp`・build の文脈と `-f`）（まとめた短いオプション `-itv`・くっつけた値 `-v/x` も読む）・docker の `--config`・ホストを開くオプション（`--privileged`・`--device`・`--cap-add`・`--security-opt`・`--pid|--userns|--ipc=host`）
   - 前置きの代入つきの docker（中で動いて `.env` を読めずに失敗する）。値は上書きのファイルを `--env-file .env --env-file <ファイル>` で重ねる

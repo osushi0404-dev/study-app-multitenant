@@ -218,11 +218,13 @@ G1_PASS = ["git --no-pager log", "git -P diff", "git --no-optional-locks status"
 
 
 def g2_stop(r):
-    return ["git -C /tmp/r status", f"git -C {TMPD}/r log", f"git -C {r}/../.. status", "git -C a -C /tmp status"]
+    out = os.path.join(TMP, "outside")                # ある・プロジェクトの外（無い行き先の判定と分けて確かめる）
+    os.makedirs(out, exist_ok=True)
+    return [f"git -C {out} status", "git -C /tmp/r status", f"git -C {TMPD}/r log", f"git -C {r}/../.. status", "git -C a -C /tmp status"]
 
 
 def g2_pass(r):
-    return [f"git -C {r} status", f"git -C {r}/.claude/worktrees/x log", f"git -C {r}/backend status", "git status"]
+    return [f"git -C {r} status", f"git -C {r}/frontend log", f"git -C {r}/backend status", "git status"]
 
 
 G3_STOP = ["git config core.hooksPath /tmp/h", "git config --add a.b c", "git config --unset a.b",
@@ -275,6 +277,20 @@ def nested(guard):
             and stops(r, "git status", cwd=sub, guard=guard)
             and all_pass(r, ["git -C backend status", "git status"], guard=guard)
             and passes(r, "git status", cwd=os.path.join(r, "backend"), guard=guard))
+
+
+def cd_and_bare(guard):
+    """F10: 同じコマンドの前の cd を追う。F11: 今は無い行き先・.git の無い bare の形も止める。"""
+    r = repo()
+    subprocess.run(["git", "init", "-q", os.path.join(r, "sub")], check=True)
+    bare = os.path.join(r, "sub2")
+    os.makedirs(os.path.join(bare, "objects"))
+    os.makedirs(os.path.join(bare, "refs"))
+    w(os.path.join(bare, "HEAD"), "ref: refs/heads/x\n")
+    return (all_stop(r, ["cd sub && git log", "cd backend && cd ../sub && git status", "cd ~ && git status",
+                         "pushd sub && git log", "mkdir -p newsub && git -C newsub log", "git -C sub2 log",
+                         "git -C newsub status"], guard=guard)
+            and all_pass(r, ["cd backend && git status", "cd backend && cd .. && git log"], guard=guard))
 
 
 def no_compose_file(guard):
@@ -372,6 +388,7 @@ ck("TC-D4 F3 まとめた短いオプションの中のパス・値を取らな�
 ck("TC-D11 F4 docker --config は止まる", all_stop(R, F4_STOP))
 ck("TC-D11 F4 ほかの docker の起動のオプションは通る", all_pass(R, F4_PASS))
 ck("TC-G8 F5 入れ子のリポジトリの git は止まる・プロジェクトの下のフォルダは通る", nested(GUARD_T))
+ck("TC-G8 F10・F11 前の cd を追う・無い行き先と bare の形も止まる", cd_and_bare(GUARD_T))
 
 # ---- FG（失敗の注入。見張りの写しを壊すと不合格になる） ----
 
@@ -428,8 +445,16 @@ ck("FG F3: 短いオプションのまとめを読まないと不合格",
 ck("FG F4: --config を見ないと不合格",
    not all_stop(R, F4_STOP[:1], guard=fg("f4", [('        if name == "--config":', "        if False:")])))
 ck("FG F5: 入れ子のリポジトリを見ないと不合格",
-   not nested(fg("f5", [('    if not os.path.isdir(where):\n        return None\n',
-                         '    return None\n    if not os.path.isdir(where):\n        return None\n')])))
+   not nested(fg("f5", [('    if not os.path.isdir(where):\n',
+                         '    return None\n    if not os.path.isdir(where):\n')])))
+ck("FG F10: cd を追わないと不合格",
+   not cd_and_bare(fg("f10", [('        if head == "cd" and here is not None:', "        if False:")])))
+ck("FG F11a: 無い行き先を見ないと不合格",
+   not cd_and_bare(fg("f11a", [('    if not os.path.isdir(where):\n        return "git の場所',
+                                '    if not os.path.isdir(where):\n        return None\n        return "git の場所')])))
+ck("FG F11b: bare の形を見ないと不合格",
+   not cd_and_bare(fg("f11b", [('        if (os.path.isfile(os.path.join(d, "HEAD"))',
+                                '        if False and (os.path.isfile(os.path.join(d, "HEAD"))')])))
 ck("FG TC-G7: 置き場所の判定を常に無しにすると不合格",
    not g7(fg("g7", [("    under = _WT_UNDER_RE.match(cwd)\n", "    return None\n    under = _WT_UNDER_RE.match(cwd)\n")])))
 
