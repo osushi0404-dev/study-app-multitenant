@@ -75,12 +75,8 @@
       "Bash(psql *)",
       "Edit(.github/workflows/**)",
       "Edit(.github/dependabot.yml)",
-      "Edit(.pre-commit-config.yaml)",
-      "Edit(docker-compose.yml)",
       "Bash(docker compose --profile e2e run --rm e2e)",
       "Bash(docker compose --profile e2e run --rm e2e npx playwright test *)",
-      "Bash(RATELIMIT_ENABLE=false docker compose --profile e2e run --rm e2e)",
-      "Bash(RATELIMIT_ENABLE=false docker compose --profile e2e run --rm e2e npx playwright test *)",
       "mcp__playwright__browser_navigate",
       "mcp__playwright__browser_navigate_back",
       "mcp__playwright__browser_snapshot",
@@ -103,7 +99,9 @@
       "mcp__playwright__browser_network_requests"
     ],
     "ask": [
-      "Edit(.secrets.baseline)"
+      "Edit(.secrets.baseline)",
+      "Edit(.pre-commit-config.yaml)",
+      "Edit(docker-compose.yml)"
     ],
     "deny": [
       "Bash(curl *)",
@@ -212,7 +210,9 @@
       "python3 .claude/hooks/unreviewed.py run *"
     ],
     "filesystem": {
-      "denyWrite": [".claude/worktrees"],
+      "denyWrite": [".claude/worktrees", ".pre-commit-config.yaml", "docker-compose.yml", "./.env",
+                    ".git/refs/remotes", ".git/packed-refs",
+                    "../../../.git/refs/remotes", "../../../.git/packed-refs"],
       "denyRead": ["~/.config/github-app", "~/.cache/github-app"]
     },
     "network": {
