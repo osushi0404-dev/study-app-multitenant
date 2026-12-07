@@ -96,3 +96,5 @@ STAGE_DONE: test-gate NEXT: retro
 - [retro] 計画の後に回した項目: マージの後の実測 → #710・許す形の一覧（案 B）→ #710
 - [retro] 予防処置（方式を比べる決まり）は #710 に同梱（新しいイシューを別に立てない: 同じファイル群を触り、#710 の方式の切り替えと同じ判断のため）。見送り 3 件（パイプの手違い・分けた文字列・記録ファイルの削除）は実害なし・既存の決まりで捕まった
 STAGE_DONE: retro NEXT: close
+- [close] develop を取り込んだ（I703 の変更・I600 の変えたファイルに触れていない）→ gate-check OK。診断メモ（I600_fix_diagnosis_<ts>.md）も closed へ移した（I703 と同じ扱い）
+STAGE_DONE: close NEXT: merge
