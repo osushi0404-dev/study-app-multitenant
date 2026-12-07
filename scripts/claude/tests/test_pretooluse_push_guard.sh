@@ -80,7 +80,8 @@ ck "XP7 + の無い普通の push は通す"     0   "$(runj 'git push origin fe
 git worktree add -q "$TMP/devwt" develop
 W="$TMP/devwt"
 ck "XP17 cd で戻った先の push は通す"     0   "$(runj "cd $W && cd .. && git push")"
-ck "XP18 git -C <develop の場所> status は通す" 0 "$(runj "git -C $W status")"
+# I600: .claude/worktrees/ の外に置いたワークツリーで動く git は止める（置き場所の確かめ）
+ck "XP18 git -C <.claude/worktrees の外のワークツリー> status → I600 で止める" 2 "$(runj "git -C $W status")"
 ck "XP20 git.exe の force push"          2   "$(runj 'git.exe push --force origin feature/x')"
 ck "XP22 tag の glob は通す"             0   "$(runj "git push origin 'refs/tags/*'")"
 ck "XP23 -o 付きの普通の push は通す"     0   "$(runj 'git push -o ci.skip origin feature/x')"
@@ -91,20 +92,20 @@ ck "XP27 --prune と glob の refspec"        ASK "$(runj "git push --prune orig
 ck "XP36 -c remote.origin.push=HEAD:main" 2   "$(runj 'git -c remote.origin.push=HEAD:main push origin')"
 ck "XP37 git config remote.origin.push"   2   "$(runj 'git config remote.origin.push HEAD:main')"
 ck "XP38 git config push.default matching" 2  "$(runj 'git config push.default matching')"
-ck "XP39 git config user.name は通す"      0   "$(runj 'git config user.name x')"
+ck "XP39 git config user.name → I600 で止める" 2 "$(runj 'git config user.name x')"
 ck "XP40 xargs grep \"git push\" は通す"   0   "$(runj 'git diff --name-only | xargs grep -n "git push"')"
 ck "XP41 bash -c grep \"git push\" は通す" 0   "$(runj "bash -c 'grep -rn \"git push\" docs'")"
 ck "XP42 bash -c の普通の push は通す"     0   "$(runj "bash -c 'git push -u origin feature/x'")"
 # 余計な確認・停止の回帰を防ぐ（普段の読み取り）
 ck "XP52 git config --get push.default は通す" 0  "$(runj 'git config --get push.default')"
 ck "XP53 git branch | xargs -n1 echo は通す"  0   "$(runj 'git branch | xargs -n1 echo')"
-ck "XP54 cd <develop> && git status は通す"   0   "$(runj "cd $W && git status")"
+ck "XP54 cd <develop> && git status"   0   "$(runj "cd $W && git status")"
 # 強制 push になる設定・安全な push の設定（code-review 20261021_0905 第 1 周）
 ck "XP55 -c remote.origin.mirror=true push"   2   "$(runj 'git -c remote.origin.mirror=true push origin')"
 ck "XP56 git config remote.origin.mirror true" 2  "$(runj 'git config remote.origin.mirror true')"
-ck "XP57 git config push.default simple は通す" 0 "$(runj 'git config push.default simple')"
-ck "XP58 remote.origin.push を feature に は通す" 0 "$(runj 'git config remote.origin.push refs/heads/feature/x:refs/heads/feature/x')"
-ck "XP59 -c push.default=simple push は通す"  0   "$(runj 'git -c push.default=simple push -u origin feature/x')"
+ck "XP57 git config push.default simple → I600 で止める" 2 "$(runj 'git config push.default simple')"
+ck "XP58 remote.origin.push を feature に → I600 で止める" 2 "$(runj 'git config remote.origin.push refs/heads/feature/x:refs/heads/feature/x')"
+ck "XP59 -c push.default=simple push → I600 で止める" 2 "$(runj 'git -c push.default=simple push -u origin feature/x')"
 # code-review 20261021_0905 第 2 周: 上流へ push する設定・: の push・値を省いた設定・git config -f
 ck "XP61 -c push.default=upstream push"     2   "$(runj 'git -c push.default=upstream push')"
 ck "XP62 git config push.default upstream"  2   "$(runj 'git config push.default upstream')"
@@ -112,11 +113,11 @@ ck "XP63 -c push.default=tracking push"     2   "$(runj 'git -c push.default=tra
 ck "XP65 -c remote.origin.push=: push"      2   "$(runj 'git -c remote.origin.push=: push origin')"
 ck "XP66 -c remote.origin.mirror（値なし）"  2   "$(runj 'git -c remote.origin.mirror push origin')"
 ck "XP67 git config -f … remote.origin.push HEAD:develop" 2 "$(runj 'git config -f .git/config remote.origin.push HEAD:develop')"
-ck "XP68 git config -f … user.name は通す"   0   "$(runj 'git config -f .git/config user.name x')"
+ck "XP68 git config -f … user.name → I600 で止める" 2 "$(runj 'git config -f .git/config user.name x')"
 ck "XP69 git config remote.origin.push +<feature>（強制）" 2 "$(runj 'git config remote.origin.push +refs/heads/feature/x:refs/heads/feature/x')"
 ck "XP70 -c remote.origin.push=+HEAD:feature/x push"  2 "$(runj 'git -c remote.origin.push=+HEAD:feature/x push origin')"
 ck "XP71 git config remote.origin.mirror yes"        2 "$(runj 'git config remote.origin.mirror yes')"
-ck "XP75 cd - の後でも宛先を書いた push は通す" 0   "$(runj "cd $W && cd - && git push origin feature/x")"
+ck "XP75 cd - の後でも宛先を書いた push" 0   "$(runj "cd $W && cd - && git push origin feature/x")"
 ck "XP85 cd <feature> && git push 2>&1 | tail -5 は通す" 0 "$(runj "cd $TMP && git push 2>&1 | tail -5")"
 # code-review 20261021_1559 第 3 周: 前に別の代入がある GIT_DIR・単独の代入・まとめたオプションで git を見落とさない・
 # 行頭の cd と ; の後の push（普段のコミット＋push）・引用符の中の語は場所を変えない
@@ -125,7 +126,7 @@ ck "XP95 commit -m 'env -C … export GIT_DIR=…' && push は通す" 0 "$(runj 
 ck "XP96 cd <feature> && rg env -C 3 && push は通す" 0 "$(runj "cd $TMP && rg env -C 3 a.txt && git push")"
 ck "XP86 cd && commit -m \"\$(cat <<'EOF' …)\" && push は通す" 0 "$(runj "$(printf 'cd %s && git commit -m "$(cat <<%sEOF%s\nfix: x\n\nbody\nEOF\n)" && git push -u origin feature/x' "$TMP" "'" "'")")"
 # push の宛先（今のブランチ）は git-dir の HEAD で決まり、作業ディレクトリに依らない（主の .git は feature/x）
-ck "XP78 cd <develop の worktree> && git --git-dir=<主の .git> push は通す" 0 "$(runj "cd $W && git --git-dir=$TMP/.git push")"
+ck "XP78 cd <develop の worktree> && git --git-dir=<主の .git> push（つないだ形は中で動くので I600 で止めない・4-2b）" 0 "$(runj "cd $W && git --git-dir=$TMP/.git push")"
 # 引用符の中（コミットメッセージ）の ( や eval は場所の範囲に関係しない（第 2 周 要件観点）
 ck "XP79 cd && commit -m \"fix(I1): eval\" && push は通す" 0 "$(runj "cd $TMP && git commit -m \"fix(I1): eval の説明\" && git push -u origin feature/x")"
 ck "XP80 cd && commit -m \"fix(I1): eval\" && 宛先なし push は通す" 0 "$(runj "cd $TMP && git commit -m \"fix(I1): eval の説明\" && git push")"
@@ -148,7 +149,7 @@ ck "F7 eval hidden force"              2 "$(runj 'eval "git push --force origin 
 ck "W1 branch bash-feature"            0   "$(runj 'git push origin bash-feature')"
 ck "W2 branch sh-fix"                  0   "$(runj 'git push origin sh-fix')"
 ck "W3 remote eval-remote"             0   "$(runj 'git push eval-remote feature')"
-ck "W4 non-alias -c config"            0   "$(runj 'git -c user.name=x push origin feature')"
+ck "W4 non-alias -c config → I600 で止める" 2 "$(runj 'git -c user.name=x push origin feature')"
 # DANGER_OK escape（force / eval-force）
 ck "DOK2 DANGER_OK -f"                 ASK "$(runj 'DANGER_OK=1 git push -f origin x')"
 ck "DOK3 DANGER_OK eval force"         ASK "$(runj 'DANGER_OK=1 eval "git push --force origin x"')"

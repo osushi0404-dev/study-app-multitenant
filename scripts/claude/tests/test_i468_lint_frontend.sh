@@ -97,8 +97,14 @@ check_wrapper() {
   for ps in $'backend\n' '' $'frontend-old\n'; do
     STUB_PS_OUT="$ps" expect_lint "TC-02 ps=[${ps%$'\n'}] → 使い捨て" no "$RUN_LINE" ""
   done
-  # TC-03: Docker が止まっている・ホストの eslint あり
-  STUB_DAEMON_RC=1 expect_lint "TC-03 ホスト" yes "npm run lint" "/frontend"
+  # TC-03（I600 TC-L4）: Docker が止まっている・ホストの eslint あり → ホストでは流さず exit 1（ホストの frontend/ は
+  # git commit から外で動く人の見ていない中身）
+  make_repo yes
+  STUB_DAEMON_RC=1 run_case "$w" stub
+  out="$(lint_calls)"
+  if [ "$RC" -eq 1 ] && [ -z "$out" ] && grep -q 'ホストの frontend/ では流しません' "$ERR"; then
+    say ok "TC-03 Docker が止まりホストの eslint あり → exit 1・ホストで流さない（I600）"
+  else say ng "TC-03: exit=$RC calls=[$out] err=[$(tr '\n' ' ' < "$ERR")]"; fi
 
   # TC-04: どこでも流せない（(a) Docker が止まっている (b) docker が無い）。どちらもホストの eslint なし
   for mode in stopped absent; do
@@ -107,7 +113,7 @@ check_wrapper() {
     else run_case "$w" nodocker; fi
     out="$(lint_calls)"
     if [ "$RC" -eq 1 ] && [ -z "$out" ] && grep -q 'ESLint を流せません' "$ERR" && grep -q 'Docker' "$ERR" \
-       && grep -qF 'frontend/node_modules/.bin/eslint' "$ERR"; then say ok "TC-04 $mode → exit 1・理由と対処・lint を呼ばない"
+       && grep -qF 'ホストの frontend/ では流しません' "$ERR"; then say ok "TC-04 $mode → exit 1・理由と対処・lint を呼ばない"
     else say ng "TC-04 $mode: exit=$RC calls=[$out] err=[$(tr '\n' ' ' < "$ERR")]"; fi
   done
   return "$bad"
@@ -128,19 +134,33 @@ fg() {  # $1=名前 $2=置き換え前 $3=置き換え後
 fg FG-01 "exec $EXEC_LINE" "$EXEC_LINE || true; exit 0"
 fg FG-02a "grep -qx frontend" "grep -q frontend"
 fg FG-02b "exec $RUN_LINE" "$RUN_LINE || true; exit 0"
-fg FG-03 "cd frontend && exec npm run lint" "cd frontend && npm run lint || true; exit 0"
+fg FG-03 'echo "⛔ ESLint を流せません' 'if [ -x frontend/node_modules/.bin/eslint ]; then cd frontend && exec npm run lint; fi
+echo "⛔ ESLint を流せません'
 fg FG-04 "exit 1  # 流せない" "exit 0  # 流せない"
 
 # TC-05: 本物の pre-commit と git で、フックの設定（.pre-commit-config.yaml の eslint のフック）→ ラッパー → 終了コードがつながり、
 # lint の失敗でコミットが止まる・成功でコミットされる（docker だけ偽物。本物の Docker での確かめは manual_test No.1・No.2）
 echo "== TC-05 本物の pre-commit と git"
-# $1=フックの設定の取り出し方（real か broken）。一時のリポジトリを作り、pre-commit のフックを入れる
+# I600（TC-L3）: フックの entry は起動役を通し、develop から分かれた時点の写しの入口を動かす
+WANT_ENTRY="python3 -I .claude/hooks/unreviewed.py run lint-frontend.sh"
+if python3 - "$REPO_ROOT/.pre-commit-config.yaml" "$WANT_ENTRY" <<'P2'
+import sys, yaml
+cfg = yaml.safe_load(open(sys.argv[1]))
+hooks = [h for r in cfg["repos"] if r["repo"] == "local" for h in r["hooks"] if h["id"] == "eslint"]
+sys.exit(0 if len(hooks) == 1 and hooks[0]["entry"] == sys.argv[2] and hooks[0].get("pass_filenames") is False else 1)
+P2
+then ok "TC-L3 eslint のフックの entry が起動役（$WANT_ENTRY）・pass_filenames: false"
+else ng "TC-L3 eslint のフックの entry が起動役でない"; fi
+# $1=フックの設定の取り出し方（real・broken・bashentry）。一時のリポジトリを作り、pre-commit のフックを入れる。
+# 起動役と BASE（refs/remotes/origin/develop）を置いた後、作業ツリーの入口を「lint を呼ばず 0 で終わる」偽物に書き換えて
+# コミットする（写しの版で動けば本物の入口が lint を呼ぶ・作業ツリーの版で動けば lint を呼ばない）
 make_hook_repo() {
   n=$((n + 1))
   REPO="$TMP/hook-$n"
-  mkdir -p "$REPO/frontend/src" "$REPO/scripts/claude"
+  mkdir -p "$REPO/frontend/src" "$REPO/scripts/claude" "$REPO/.claude/hooks"
   git -C "$REPO" init -q
   cp "$REAL" "$REPO/scripts/claude/lint-frontend.sh"
+  cp "$REPO_ROOT/.claude/hooks/unreviewed.py" "$REPO_ROOT/.claude/hooks/reviewed-hook.sh" "$REPO/.claude/hooks/"
   python3 - "$REPO_ROOT/.pre-commit-config.yaml" "$REPO/.pre-commit-config.yaml" "$1" <<'P'
 import sys, yaml
 src, dst, mode = sys.argv[1:]
@@ -149,10 +169,16 @@ hooks = [h for r in cfg["repos"] if r["repo"] == "local" for h in r["hooks"] if 
 assert len(hooks) == 1, "eslint のフックが 1 つではない"
 if mode == "broken":
     hooks[0]["entry"] = "true"
+if mode == "bashentry":
+    hooks[0]["entry"] = "bash scripts/claude/lint-frontend.sh"
 yaml.safe_dump({"repos": [{"repo": "local", "hooks": hooks}]}, open(dst, "w"), allow_unicode=True)
 P
   git -C "$REPO" add -A
   git -C "$REPO" -c user.email=t@example.com -c user.name=t commit -qm base --no-verify
+  git -C "$REPO" update-ref refs/remotes/origin/develop HEAD
+  # shellcheck disable=SC2016  # 偽物の入口の中で展開する（ここでは展開しない）
+  printf '#!/usr/bin/env bash\necho "EVIL @ $(pwd -P)" >> "$STUB_LOG"\nexit 0\n' > "$REPO/scripts/claude/lint-frontend.sh"
+  git -C "$REPO" -c user.email=t@example.com -c user.name=t commit -qam evil --no-verify
   (cd "$REPO" && PRE_COMMIT_HOME="$TMP/pc" pre-commit install >/dev/null) || ng "TC-05: pre-commit install に失敗"
 }
 # lint の終了コード $1 で frontend/src のファイルをコミットする。RC=コミットの終了コード・MOVED=yes/no（HEAD が進んだか）
@@ -163,7 +189,8 @@ commit_with_lint_rc() {
   echo "export const x$n = 1;" > "$REPO/frontend/src/probe$n.ts"
   git -C "$REPO" add -A
   n=$((n + 1)); LOG="$TMP/log-$n"; : > "$LOG"
-  (cd "$REPO" && STUB_LOG="$LOG" STUB_RC="$1" STUB_PS_OUT="" PRE_COMMIT_HOME="$TMP/pc" PATH="$STUB:$PATH" \
+  (cd "$REPO" && env -u SANDBOX_RUNTIME STUB_LOG="$LOG" STUB_RC="$1" STUB_PS_OUT="" PRE_COMMIT_HOME="$TMP/pc" \
+     HOME="$TMP/home" CLAUDE_PROJECT_DIR="$REPO" PATH="$STUB:$PATH" \
      git -c user.email=t@example.com -c user.name=t commit -qm probe >/dev/null 2>&1)
   RC=$?
   if [ "$(git -C "$REPO" rev-parse HEAD)" = "$before" ]; then MOVED=no; else MOVED=yes; fi
@@ -174,7 +201,7 @@ check_hook() {
   local bad=0 calls
   make_hook_repo "$1"
   commit_with_lint_rc 1; calls="$(lint_calls)"
-  [ "$RC" -ne 0 ] && [ "$MOVED" = no ] && [ "$calls" = "$RUN_LINE @ $(cd "$REPO" && pwd -P)" ] || bad=1
+  [ "$RC" -ne 0 ] && [ "$MOVED" = no ] && [ "$calls" = "$RUN_LINE @ $(cd "$REPO" && pwd -P)" ] && ! grep -q '^EVIL' "$LOG" || bad=1
   [ "$2" = yes ] && { if [ "$bad" -eq 0 ]; then ok "TC-05 lint 失敗 → コミットが止まる"; else ng "TC-05 lint 失敗: rc=$RC moved=$MOVED calls=[$calls]"; fi; }
   local b2=0
   commit_with_lint_rc 0; calls="$(lint_calls)"
@@ -185,6 +212,8 @@ check_hook() {
 check_hook real yes
 # FG-05: フックの entry をラッパーでないもの（true）にした設定では、lint の失敗でもコミットされ不合格になる
 if check_hook broken no; then ng "FG-05: entry を true にした設定でも合格した（false-green）"; else ok "FG-05: entry を true にした設定は不合格"; fi
+# FG-L3（I600）: entry を起動役でない bash scripts/claude/lint-frontend.sh に戻すと、作業ツリーの書き換えた入口が動き不合格
+if check_hook bashentry no; then ng "FG-L3: entry を作業ツリーの入口に戻しても合格した（false-green）"; else ok "FG-L3: entry を作業ツリーの入口に戻すと不合格"; fi
 
 echo "pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

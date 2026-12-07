@@ -803,6 +803,478 @@ def _git_update_inside(cmd: str, subs: list):
             "前置きつきで流すと、サンドボックスの中で動いて途中で止まります。git を単体で（git どうしのつなぎは可）"
             "流してください（docs/runbooks/danger-ops.md「外に出すコマンドの書き方」・I615）")
 
+# --- I600: 外で動く git・docker が、人の見ていない設定・基準の参照・外のホストのパスを使う形を止める ---
+# git・docker・docker-compose はサンドボックスの外で動く（.claude/settings.json の excludedCommands）。外で動きうるのは
+# 最上位の単純コマンドだけ（sh -c・eval で包んだ形は中で動く）なので、最上位の区切り（_segments_ops）ごとに見る。
+# 止める形は普段の作業で使わない（plan_I600.md 調査結果 6）。承認の選択肢を出さず止め、DANGER_OK=1 でも外さない。
+# 公式（ask・denyWrite）で表せない引数の位置と値・まだ無いファイルの有無・ワークツリーの .git の行き先だけを見る
+_I600_DOC = "（docs/runbooks/danger-ops.md「外で動く git・docker の守り」・I600）"
+# git の起動のオプションのうち、設定・リポジトリの場所・動かすプログラムを変えないもの（-C は行き先を別に見る）
+_GIT_SAFE_GLOBAL = frozenset({"-p", "-P", "--paginate", "--no-pager", "--no-replace-objects", "--literal-pathspecs",
+                              "--glob-pathspecs", "--noglob-pathspecs", "--icase-pathspecs", "--no-optional-locks",
+                              "--version", "--help", "-v", "-h", "--no-lazy-fetch", "--no-advice"})
+# git config の読み取りの形（新しい書き方の get・list と、今までの書き方の読み取りのオプション）
+_GIT_CONFIG_READ_SUBS = frozenset({"get", "list"})
+_GIT_CONFIG_READ_MODE = frozenset({"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--list", "-l"})
+_GIT_CONFIG_READ_FLAGS = frozenset({"--show-origin", "--show-scope", "--local", "--global", "--system", "--worktree",
+                                    "--name-only", "-z", "--null", "--includes", "--no-includes", "--bool", "--int",
+                                    "--path", "--bool-or-int", "--expiry-date"}) | _GIT_CONFIG_READ_MODE
+_GIT_CONFIG_READ_VALUE = ("--type", "--default")
+_GIT_REMOTE_WRITE = frozenset({"add", "set-url", "rename", "remove", "rm", "set-head", "set-branches"})
+# compose が docker-compose.yml より先に探す・重ねて読むファイル（まだ無いので denyWrite が効かない・plan_I600.md 調査結果 3）
+_COMPOSE_ALT_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.override.yml",
+                      "docker-compose.override.yaml", "compose.override.yml", "compose.override.yaml")
+_COMPOSE_ENV_KEY_RE = re.compile(r"^\s*(?:export\s+)?COMPOSE_[A-Za-z0-9_]*\s*=", re.M)
+# コンテナにホストを開く run・create のオプション（値を取らない形と、値が host のときだけ止めるもの）
+_HOST_OPEN_FLAGS = frozenset({"--privileged"})
+_HOST_OPEN_VALUE = frozenset({"--device", "--cap-add", "--security-opt"})
+_HOST_NS_VALUE = frozenset({"--pid", "--userns", "--ipc"})
+
+
+def _i600_cwd() -> str:
+    return os.path.realpath(_INPUT.get("cwd") or os.getcwd())
+
+
+def _i600_root(cwd: str):
+    """作業フォルダから上へたどり、最初に .git（フォルダかファイル）がある場所。無ければ None。"""
+    d = cwd
+    while True:
+        if os.path.lexists(os.path.join(d, ".git")):
+            return d
+        # git と同じく、その場所そのものがリポジトリ（bare: HEAD・objects/・refs/）の形も最上位とみなす（F11）
+        if (os.path.isfile(os.path.join(d, "HEAD")) and os.path.isdir(os.path.join(d, "objects"))
+                and os.path.isdir(os.path.join(d, "refs"))):
+            return d
+        up = os.path.dirname(d)
+        if up == d:
+            return None
+        d = up
+
+
+_WT_RE = re.compile(r"^(?P<p>/.+)/\.claude/worktrees/(?P<name>[^/]+)$")
+_WT_UNDER_RE = re.compile(r"^(?P<w>/.+/\.claude/worktrees/[^/]+)(?:/|$)")
+_I600_TMP_ROOTS = ("/tmp",)   # ホストのパスとして許す一時フォルダ（$TMPDIR は別に足す）
+
+
+def _i600_project(root: str) -> str:
+    """プロジェクトの最上位（primary）。ワークツリー（<primary>/.claude/worktrees/<名前>）なら <primary>。"""
+    m = _WT_RE.match(root)
+    return m.group("p") if m else root
+
+
+def _i600_under(path: str, base: str) -> bool:
+    k, b = _path_key(path), _path_key(base)
+    return k == b or k.startswith(b.rstrip("/") + "/")
+
+
+def _i600_read(path: str):
+    return _read_limited(path, _MAX_SCRIPT_BYTES)
+
+
+def _git_layout_stop(cwd: str, root):
+    """ワークツリーの .git の行き先・管理フォルダの commondir・gitdir が信頼の基準（primary の .git フォルダ）と違えば理由。"""
+    under = _WT_UNDER_RE.match(cwd)
+    if under and (root is None or _path_key(root) != _path_key(under.group("w"))):
+        return "ワークツリーの .git が無い・読めない（上の primary の設定で動く）"
+    if root is None:
+        return None                                   # リポジトリの外（git は失敗する）
+    dot = os.path.join(root, ".git")
+    m = _WT_RE.match(root)
+    if os.path.isdir(dot) and not os.path.islink(dot):
+        return "ワークツリーの .git がフォルダになっている（中の設定・フックが外で動く）" if m else None
+    if not m or os.path.islink(dot):
+        return "ワークツリーの置き場所（<primary>/.claude/worktrees/<名前>）でない・.git がリンク"
+    common = os.path.join(m.group("p"), ".git")
+    text = _i600_read(dot)
+    mm = re.fullmatch(r"gitdir: (?P<g>[^\n]+)\n?", text or "")
+    if not mm or not os.path.isdir(common):
+        return "ワークツリーの .git の中身が gitdir: の 1 行でない・primary の .git フォルダが無い"
+    admin = mm.group("g")
+    name = os.path.basename(admin)
+    if (not name or name in (".", "..")
+            or _path_key(os.path.realpath(admin)) != _path_key(os.path.realpath(os.path.join(common, "worktrees", name)))):
+        return "ワークツリーの .git が primary の .git/worktrees/ の外を指している"
+    cd = _i600_read(os.path.join(admin, "commondir"))
+    gd = _i600_read(os.path.join(admin, "gitdir"))
+    if (cd or "").strip() != "../..":
+        return "ワークツリーの管理フォルダの commondir が ../.. でない"
+    if gd is None or _path_key(os.path.realpath(gd.strip())) != _path_key(os.path.realpath(dot)):
+        return "ワークツリーの管理フォルダの gitdir がこのワークツリーを指していない"
+    return None
+
+
+def _git_global_stop(toks: list, cwd: str, project: str):
+    """git の起動のオプション（サブコマンドの前）の理由と、サブコマンドの位置と、-C を当てた後の場所。"""
+    i, where = 1, cwd
+    while i < len(toks) and toks[i].startswith("-"):
+        t = toks[i]
+        if t == "-C" or (t.startswith("-C") and len(t) > 2):
+            v = t[2:] if len(t) > 2 else (toks[i + 1] if i + 1 < len(toks) else "")
+            if not v or "~" in v or "$" in v or "`" in v:
+                return f"git -C の行き先を確かめられない（{v or '値なし'}）", i, where
+            where = os.path.realpath(os.path.join(where, v))
+            if not _i600_under(where, project):
+                return "git -C がプロジェクトの外を指している（一時のリポジトリの設定が外で動く）", i, where
+            i += 1 if len(t) > 2 else 2
+            continue
+        if t in _GIT_SAFE_GLOBAL:
+            i += 1
+            continue
+        return f"git の起動のオプション {t.split('=', 1)[0]}（設定・リポジトリの場所・動かすプログラムを変える）", i, where
+    return None, i, where
+
+
+def _git_repo_stop(where: str, project: str):
+    """git が実際に使うリポジトリ（where から上へ探した最上位）が、プロジェクトの primary か、その
+    .claude/worktrees/<名前> のワークツリー（置き場所の確かめを当てる）でなければ理由（F5: 入れ子のリポジトリの
+    .git/config は中から書けて外で効く）。where が無いときは、同じコマンドの前の区間で作れるので止める（F11）。"""
+    if not os.path.isdir(where):
+        return "git の場所（-C の行き先・cd の後）が今は無い（同じコマンドで作るリポジトリの設定を確かめられない）"
+    root = _i600_root(where)
+    why = _git_layout_stop(where, root)
+    if why or root is None:
+        return why
+    if _path_key(_i600_project(root)) != _path_key(project):
+        return "git が使うリポジトリが、プロジェクトの primary・そのワークツリーでない（入れ子のリポジトリの設定が外で動く）"
+    return None
+
+
+def _git_sub_stop(sub: str, args: list):
+    """設定を書く・基準の参照を書き換える git の命令なら理由。"""
+    if sub == "config":
+        if args[:1] and args[0] in _GIT_CONFIG_READ_SUBS:
+            return None
+        pos, read, k = 0, False, 0
+        while k < len(args):
+            a = args[k]
+            name = a.split("=", 1)[0]
+            if a.startswith("-"):
+                if name in _GIT_CONFIG_READ_VALUE:
+                    k += 1 if "=" in a else 2
+                    continue
+                if name not in _GIT_CONFIG_READ_FLAGS:
+                    return f"git config の書き込み・知らない形（{name}）"
+                read = read or name in _GIT_CONFIG_READ_MODE
+            else:
+                pos += 1
+            k += 1
+        return None if read or pos <= 1 else "git config の書き込み（値を書く形）"
+    if sub == "remote":
+        pos = [a for a in args if not a.startswith("-")]      # -v などのオプションの後ろのサブコマンドも見る
+        if pos[:1] and pos[0] in _GIT_REMOTE_WRITE:
+            return f"git remote {pos[0]}（リモートの設定の書き込み）"
+    if sub in ("update-ref", "replace"):
+        return f"git {sub}（参照・オブジェクトの書き換え）"
+    if sub == "symbolic-ref":
+        if any(a in ("-d", "--delete") for a in args) or len([a for a in args if not a.startswith("-")]) >= 2:
+            return "git symbolic-ref の書き込み"
+    if sub == "branch":
+        short = "".join(a[1:] for a in args if a.startswith("-") and not a.startswith("--"))
+        remote = "r" in short or "--remotes" in args
+        write = any(ch in short for ch in "dDmMfcC") or any(
+            a in ("--delete", "--move", "--force", "--copy") for a in args)
+        if remote and write:
+            return "git branch -r の消す・名前を変える・強制（追跡の参照の書き換え）"
+    if sub in ("fetch", "pull", "push"):
+        for a in args:
+            if ":" in a and not a.startswith("-"):
+                dst = a.split(":", 1)[1]
+                if dst.startswith(("refs/remotes/", "origin/")):
+                    return f"git {sub} の書き先に追跡の参照（{dst}）を書く"
+    return None
+
+
+def _i600_outside(p: str, cwd: str, root: str) -> bool:
+    """ホストのパスが作業ツリーの最上位と一時フォルダ（/tmp・$TMPDIR）の外か。確かめられない値も外とみなす。"""
+    if not p or "~" in p or "$" in p or "`" in p:
+        return True
+    ap = os.path.realpath(os.path.join(cwd, p))
+    allowed = [root, *_I600_TMP_ROOTS] + ([os.path.realpath(os.environ["TMPDIR"])] if os.environ.get("TMPDIR") else [])
+    return not any(_i600_under(ap, a) for a in allowed if a)
+
+
+def _i600_mount_source(v: str):
+    """--mount の値のホスト側（bind のとき）。名前付きボリューム・tmpfs なら None。"""
+    kv = dict(x.split("=", 1) if "=" in x else (x, "") for x in v.split(","))
+    if kv.get("type", "volume") != "bind":
+        return None
+    return kv.get("source") or kv.get("src") or ""
+
+
+def _i600_opt(args: list, k: int, value_opts) -> tuple:
+    """args[k] のオプションを読み、(名前, 値, 次の位置) を返す。長い形は `--name=値`・`--name 値`、短い形は
+    まとめた形（`-itv 値`）・くっつけた値（`-v/x`・`-v=/x`）も読む（まとめの中で最初に値を取る文字が値を取る）。
+    値を取らないときの値は ""。"""
+    a = args[k]
+    nxt = args[k + 1] if k + 1 < len(args) else ""
+    if a.startswith("--"):
+        name, eq, val = a.partition("=")
+        if eq:
+            return name, val, k + 1
+        return (name, nxt, k + 2) if name in value_opts else (name, "", k + 1)
+    for j in range(1, len(a)):
+        name = "-" + a[j]
+        if name in value_opts:
+            rest = a[j + 1:]
+            rest = rest[1:] if rest.startswith("=") else rest
+            return (name, rest, k + 1) if rest else (name, nxt, k + 2)
+    return a, "", k + 1
+
+
+@functools.lru_cache(maxsize=1)
+def _i600_run_value() -> frozenset:
+    """run・create・exec の値を取るオプション（_EXEC_VALUE はこの後ろで定義されるので呼ぶときに作る）。"""
+    return frozenset(_EXEC_VALUE) | _HOST_OPEN_VALUE | _HOST_NS_VALUE
+
+
+_BUILD_VALUE = frozenset({"-f", "--file", "-t", "--tag", "--build-arg", "--target", "--platform", "--label",
+                          "--network", "-o", "--output", "--secret", "--ssh", "--cache-from", "--cache-to", "--iidfile",
+                          "--progress", "--add-host", "--shm-size", "-m", "--memory", "--build-context"})
+
+
+def _i600_run_opts(args: list, cwd: str, root: str) -> list:
+    """docker (compose) run・create・exec のオプション（サービス名・イメージ名の前まで）の理由。"""
+    out, k = [], 0
+    while k < len(args) and args[k].startswith("-") and args[k] != "-":
+        name, v, nk = _i600_opt(args, k, _i600_run_value())
+        if name in _HOST_OPEN_FLAGS or name in _HOST_OPEN_VALUE:
+            out.append(f"{name}（コンテナにホストを開く）")
+        elif name in _HOST_NS_VALUE and v == "host":
+            out.append(f"{name}=host（コンテナにホストを開く）")
+        elif name in ("-v", "--volume"):
+            host = v.split(":", 1)[0]
+            if host.startswith(("/", ".", "~", "$")) and _i600_outside(host, cwd, root):
+                out.append(f"{name} のホスト側が作業ツリーと一時フォルダの外（{host}）")
+        elif name == "--mount":
+            src = _i600_mount_source(v)
+            if src is not None and _i600_outside(src, cwd, root):
+                out.append(f"--mount のホスト側が作業ツリーと一時フォルダの外（{src}）")
+        elif name == "--env-file" and _i600_outside(v, cwd, root):
+            out.append(f"--env-file のホストのファイルが作業ツリーと一時フォルダの外（{v}）")
+        k = nk
+    return out
+
+
+def _i600_cp(args: list, cwd: str, root: str) -> list:
+    out = []
+    for a in _docker_cp_positional(args):
+        if a != "-" and not _is_container_ref(a) and _i600_outside(a, cwd, root):
+            out.append(f"cp のホスト側が作業ツリーと一時フォルダの外（{a}）")
+    return out
+
+
+def _compose_extends_file(text: str) -> bool:
+    """compose の設定に、別のファイルを読む include（最上位）・extends の file があるか。YAML として読めない・
+    PyYAML が無い・形が思ったものでないときも True（止める側）。"""
+    try:
+        import yaml
+        cfg = yaml.load(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))  # noqa: S506 — 安全な読み方だけ
+    except Exception:  # noqa: BLE001 — 読めなければ止める
+        return True
+    if not isinstance(cfg, dict) or "include" in cfg:
+        return True
+    services = cfg.get("services") or {}
+    if not isinstance(services, dict):
+        return True
+    for svc in services.values():
+        ext = svc.get("extends") if isinstance(svc, dict) else None
+        if ext is None:
+            continue
+        if not isinstance(ext, (dict, str)) or (isinstance(ext, dict) and "file" in ext):
+            return True
+    return False
+
+
+def _compose_stop(toks: list, cwd: str, root: str) -> list:
+    """docker compose・docker-compose の理由（設定の差し替え・外のパス）。"""
+    out, rest = [], toks[1:]
+    if os.path.basename(toks[0]) == "docker":
+        rest = rest[_skip_opts(rest, _DOCKER_GLOBAL_VALUE):][1:]       # docker [オプション] compose
+    env_files, k = [], 0
+    while k < len(rest) and rest[k].startswith("-"):
+        name, eq, val = rest[k].partition("=")
+        if name in ("-f", "--file", "--project-directory"):
+            out.append(f"docker compose {name}（人の見ていない設定ファイル・場所を読む）")
+        takes = name in _COMPOSE_GLOBAL_VALUE
+        v = val if eq else (rest[k + 1] if takes and k + 1 < len(rest) else "")
+        if name == "--env-file":
+            env_files.append(v)
+        k += 1 if (eq or not takes) else 2
+    if _path_key(cwd) != _path_key(root):
+        out.append("作業フォルダが作業ツリーの最上位でない（compose は下のフォルダの設定ファイルを先に読む）")
+    try:
+        names = set(os.listdir(root))
+    except OSError:
+        names = set(_COMPOSE_ALT_FILES)                # 一覧を読めなければ止める側
+    for f in _COMPOSE_ALT_FILES:
+        if f in names:
+            out.append(f"最上位に {f} がある（docker-compose.yml の代わり・重ねて読まれる）")
+    # 無いときは見ない（compose は上のフォルダの設定を探す。上はサンドボックスから書けない）
+    main_path = os.path.join(root, "docker-compose.yml")
+    main_yml = _i600_read(main_path)
+    if os.path.lexists(main_path) and (main_yml is None or _compose_extends_file(main_yml)):
+        out.append("docker-compose.yml が読めない・別のファイルを読む include・extends の file がある")
+    for ef in env_files or [".env"]:
+        p = os.path.join(cwd, ef)
+        if env_files and _i600_outside(ef, cwd, root):
+            out.append(f"--env-file が作業ツリーと一時フォルダの外（{ef}）")
+            continue
+        text = _i600_read(p)
+        if text is None:
+            if env_files:
+                out.append(f"--env-file のファイルを読めない（{ef}）")
+            continue
+        if _COMPOSE_ENV_KEY_RE.search(text):
+            out.append(f"{'--env-file のファイル' if env_files else '最上位の .env'}に COMPOSE_ で始まる変数がある"
+                       f"（compose の設定の場所・名前を変える）: {ef}")
+    sub_args = rest[k:]
+    if sub_args[:1] in (["run"], ["create"], ["exec"]):
+        out += _i600_run_opts(sub_args[1:], cwd, root)
+    if sub_args[:1] == ["cp"]:
+        out += _i600_cp(sub_args[1:], cwd, root)
+    return out
+
+
+def _docker_global_stop(toks: list) -> list:
+    """docker の起動のオプション（サブコマンドの前）の理由。--config は中で書いた設定（cliPluginsExtraDirs の
+    プラグインなど）を外で動かす（F4）。"""
+    out, k = [], 1
+    while k < len(toks) and toks[k].startswith("-") and toks[k] != "-":
+        name, _v, k = _i600_opt(toks, k, frozenset(_DOCKER_GLOBAL_VALUE))
+        if name == "--config":
+            out.append("docker --config（人の見ていない設定・プラグインを読む）")
+    return out
+
+
+def _docker_stop(toks: list, cwd: str, root: str) -> list:
+    """compose でない docker（run・create・cp・build）の理由。"""
+    rest = toks[1:]
+    rest = rest[_skip_opts(rest, _DOCKER_GLOBAL_VALUE):]
+    if rest[:1] in (["container"], ["image"], ["buildx"]):
+        rest = rest[1:]
+    if rest[:1] in (["run"], ["create"]):
+        return _i600_run_opts(rest[1:], cwd, root)
+    if rest[:1] == ["cp"]:
+        return _i600_cp(rest[1:], cwd, root)
+    if rest[:1] == ["build"]:
+        out, args, k, pos = [], rest[1:], 0, []
+        while k < len(args):
+            if not args[k].startswith("-") or args[k] == "-":
+                pos.append(args[k])
+                k += 1
+                continue
+            name, v, k = _i600_opt(args, k, _BUILD_VALUE)
+            if name in ("-f", "--file") and v != "-" and _i600_outside(v, cwd, root):
+                out.append(f"docker build {name} が作業ツリーと一時フォルダの外（{v}）")
+        for c in pos[-1:]:
+            if c != "-" and not re.match(r"^(https?://|git@|git://)", c) and _i600_outside(c, cwd, root):
+                out.append(f"docker build の文脈が作業ツリーと一時フォルダの外（{c}）")
+        return out
+    return []
+
+
+_I600_OUTSIDE_HEADS = frozenset({"git", "git.exe", "gh", "docker", "docker-compose", "python3"})  # 外に出す型（excludedCommands。python3 は起動役を含むので止める側に倒す）
+# 中で動く証拠にしない語（包みの語・シェルの書き方の語）。後ろの git・docker を読み、判定する側に倒す（F23・F25）
+_I600_WRAPPERS = frozenset({"time", "nice", "nohup", "timeout", "env", "command", "builtin", "exec", "stdbuf",
+                            "ionice", "sudo", "xargs", "then", "else", "elif", "do", "if", "while", "until",
+                            "fi", "done", "esac", "for", "case", "select", "}", ")", "{", "(", "!"})
+
+
+def _git_multi_stop(gits: list) -> list:
+    """F17: 外で動く呼び出しの git init・clone。--template は人の見ていない中身を新しいリポジトリへ写す。
+    同じ呼び出しで作ったリポジトリを後ろの git が使う形は、判定の時点で中身を確かめられない。"""
+    out = []
+    for n, t in enumerate(gits):
+        si = 1 + _skip_opts(t[1:], _GIT_GLOBAL_VALUE)
+        if t[si:si + 1] and t[si] in ("init", "clone"):
+            if any(a == "--template" or a.startswith("--template=") for a in t[si + 1:]):
+                out.append(f"git {t[si]} --template（人の見ていない中身を新しいリポジトリに写す）")
+            elif n + 1 < len(gits):
+                out.append(f"同じ呼び出しで git {t[si]} の後に git が続く（作るリポジトリを確かめられない）")
+    return out
+
+
+def _i600_heredocs_cut(cmd: str) -> str:
+    """ヒアドキュメントの本文を外したコマンド（本文はコマンドでない。読み方は _cut_heredocs と同じ）。"""
+    return re.sub(r"__HEREDOC_\d+__", " ", _cut_heredocs(cmd))
+
+
+def _i600_reasons(cmd: str) -> list:
+    """I600 の止める理由の一覧（無ければ []）。最上位の単純コマンドごとに見る（ヒアドキュメントの本文は外す）。"""
+    if "git" not in cmd and "docker" not in cmd:     # 判定の名前（basename）は必ずこの語を含む
+        return []
+    cwd = _i600_cwd()
+    root = _i600_root(cwd)
+    sess = os.environ.get("CLAUDE_PROJECT_DIR")       # 入れ子のリポジトリに cd していても、基準はセッションの最上位
+    sess = os.path.realpath(sess) if sess else cwd
+    project = _i600_project(_i600_root(sess) or sess)
+    segs, inside = [], False
+    body = _i600_heredocs_cut(cmd)
+    for toks, _op in _segments_ops(body):
+        toks = list(toks)
+        while toks and toks[0] in ("(", "{", "!"):
+            toks = toks[1:]
+        if toks and toks[0].startswith("(") and len(toks[0]) > 1:
+            toks[0] = toks[0].lstrip("(")
+        if not toks:
+            continue                                  # コメント（F24）は下の F28 の判定が受け持つ
+        k = 0
+        while k < len(toks) and _ENV_ASSIGN_RE.match(toks[k]):
+            k += 1
+        if k >= len(toks):
+            continue
+        first = os.path.basename(toks[k])
+        if first not in _I600_OUTSIDE_HEADS and first not in _I600_WRAPPERS:
+            inside = True                             # 外に出す型でないコマンドがはっきり読める＝呼び出し全体が中で動く
+        # 判定する位置: 前置きの代入・包みの語の引数の後ろも含め、最初の git・docker の語（F25）
+        j = next((i for i in range(k, len(toks)) if os.path.basename(toks[i]) in ("git", "git.exe", *_DOCKER_CLIS)), None)
+        if j is not None and (j == k or first in _I600_WRAPPERS):
+            segs.append((toks, k, j, os.path.basename(toks[j])))
+    # 4-2b: 呼び出しが外で動かないと言えるのは、外に出す型でないコマンドがはっきり読めるときだけ（読めない形は
+    # 判定する側に倒す・F23〜F25。公式は前置きの代入・包みの語・コメントを取り除いて照合する〔実測〕）
+    # F28: `#`（コメント）が 1 文字でもあれば中の証拠を使わない（コメントの中の語を証拠に拾わない。取り除く読み方は
+    # 引用符の読み違えで逆向きの漏れになるので、粗く判定する側に倒す）
+    outside = not inside or "#" in body
+    out, repo_done = [], set()
+    if outside:
+        out += _git_multi_stop([toks[j:] for toks, _k, j, head in segs if head in ("git", "git.exe")])
+    for toks, k, j, head in segs:
+        if head in _DOCKER_CLIS and j == k and k > 0 and toks[:k] != ["DANGER_OK=1"]:
+            out.append("前置きの代入つきの docker は使わない。値は前置きでなく、"
+                       "上書きのファイルを --env-file .env --env-file <ファイル> で重ねて渡す")
+            continue
+        if not outside:
+            continue                                  # 中で動く（ほかのコマンドとのつなぎ）
+        if head in ("git", "git.exe"):
+            bad = [a.split("=", 1)[0] for a in toks[:k] if a.startswith("GIT_")]
+            if bad:
+                out.append(f"前置きの git の環境変数（{', '.join(bad)}）は git の起動のオプションと同じ働き")
+                continue
+        t = toks[j:]
+        if head in ("git", "git.exe"):
+            why, si, where = _git_global_stop(t, cwd, project)
+            if why:
+                out.append(why)
+                continue
+            if where not in repo_done:
+                repo_done.add(where)
+                why = _git_repo_stop(where, project)
+                if why:
+                    out.append(why)
+            if si < len(t):
+                why = _git_sub_stop(t[si], t[si + 1:])
+                if why:
+                    out.append(why)
+        elif head == "docker-compose":
+            out += _compose_stop(t, cwd, root or cwd)
+        elif head == "docker":
+            out += _docker_global_stop(t)
+            if t[1 + _skip_opts(t[1:], _DOCKER_GLOBAL_VALUE):][:1] == ["compose"]:
+                out += _compose_stop(t, cwd, root or cwd)
+            else:
+                out += _docker_stop(t, cwd, root or cwd)
+    return list(dict.fromkeys(out))
+
 # --- I174: 危険操作・外部送信・秘密情報・コンテナ内操作の判定 ---
 # 方針（plan_I174.md 0 章・0-9）:
 #   - コマンドを「単純コマンド」の列に読み解いてから判定する（付着した ; && | ( )・$(...)・`...`・
@@ -2909,6 +3381,16 @@ def main():
     # DANGER_OK=1 の前置で見逃さないため。DANGER_OK=1 の扱いは danger_ok で別に決める）。
     # 読み解き（_analyze）は改行を保ったコマンドで行う（ヒアドキュメントの本文と区切りを失わないため）。
     pcmd = re.sub(r"^\s*DANGER_OK=1[ \t]+", "", raw)
+    # I600: 外で動く git・docker が人の見ていない設定・基準の参照・外のホストのパスを使う形は止める（DANGER_OK=1 でも
+    # 外さない）。判定に失敗したときは、git・docker の語があれば止める側に倒す
+    try:
+        i600 = _i600_reasons(pcmd)
+    except Exception as e:  # noqa: BLE001
+        i600 = [f"判定に失敗した（{type(e).__name__}）"] if re.search(r"\b(git|docker|docker-compose)\b", pcmd) else []
+    if i600:
+        _block("外で動く git・docker が、人の見ていない設定・基準の参照・外のホストのパスを使う形です"
+               + _I600_DOC + ": " + " / ".join(i600) + "。一時のリポジトリでの git はスクリプトの中（bash <ファイル>）で、"
+               "どうしても要るときは人が ! で流してください", raw)
     # I430: Bash での別のワークツリー・primary への書き込みは、公式のサンドボックス（.claude/settings.json の sandbox。
     # 作業ディレクトリの外と .claude/worktrees/ には書けない）が止める。見張りの判定は消した（docs/runbooks/danger-ops.md）
 

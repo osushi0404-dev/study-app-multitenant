@@ -57,6 +57,11 @@ if sb.get("failIfUnavailable") is not True:
 fs = sb.get("filesystem") or {}
 if ".claude/worktrees" not in (fs.get("denyWrite") or []):
     errs.append("sandbox.filesystem.denyWrite に .claude/worktrees が無い（primary のセッションから他のワークツリーに書ける）")
+# I600: 外で動く git・docker が読む設定と基準の参照は、Bash（サンドボックスの中）から書けない。相対パスはワークツリーの
+# 最上位から読まれる（plan_I600.md の計画変更記録・ステップ 1）。refs はワークツリー用（../../../.git）を要にする
+for w in (".pre-commit-config.yaml", "docker-compose.yml", "../../../.git/refs/remotes", "../../../.git/packed-refs"):
+    if w not in (fs.get("denyWrite") or []):
+        errs.append(f"sandbox.filesystem.denyWrite に {w} が無い（外で動く git・docker の設定・基準の参照を中から書ける・I600）")
 if "~/.config/github-app" not in (fs.get("denyRead") or []):
     errs.append("sandbox.filesystem.denyRead に ~/.config/github-app（App の秘密の鍵）が無い")
 # 外に出すコマンドに一般のインタプリタ・シェルを入れない（書いたファイルを外で動かせる。公式の警告）
@@ -86,9 +91,10 @@ to_allow = ["Bash(rm *)", "Bash(mv *)", "Bash(cp *)", "Bash(chmod *)", "Bash(cho
             "Bash(docker compose exec *)", "Bash(docker compose run *)", "Bash(docker compose cp *)",
             "Bash(docker-compose exec *)", "Bash(docker-compose run *)", "Bash(docker-compose cp *)",
             "Bash(git rebase *)", "Bash(psql *)",
-            "Edit(.github/workflows/**)", "Edit(.github/dependabot.yml)", "Edit(.pre-commit-config.yaml)",
-            "Edit(docker-compose.yml)"]
-keep_ask = ["Edit(.secrets.baseline)"]
+            "Edit(.github/workflows/**)", "Edit(.github/dependabot.yml)"]
+# I600: git commit・docker compose が外で読む設定（pre-commit・compose）は、書くたびに人が見る（ask。auto モードでも
+# 明示の ask は人に出る・allow から外すだけでは作業フォルダの中の編集が自動で通る）
+keep_ask = ["Edit(.secrets.baseline)", "Edit(.pre-commit-config.yaml)", "Edit(docker-compose.yml)"]
 for r in to_allow:
     if r not in allow or r in ask:
         errs.append(f"{r} が allow に無い、または ask に残っている")
@@ -192,6 +198,10 @@ d["hooks"]["PostToolUse"][0]["hooks"][0]["command"] = 'python3 "$CLAUDE_PROJECT_
 json.dump(d, open(f"{tmp}/hook_no_launcher.json", "w", encoding="utf-8"))
 write_full("excl_scripts_back", lambda d: d["sandbox"]["excludedCommands"].append("bash scripts/claude/*"))
 write_full("excl_no_launcher", lambda d: d["sandbox"]["excludedCommands"].remove("python3 .claude/hooks/unreviewed.py run *"))
+write("precommit_back_to_allow", lambda p: (p["ask"].remove("Edit(.pre-commit-config.yaml)"), p["allow"].append("Edit(.pre-commit-config.yaml)")))
+write("compose_nowhere", lambda p: p["ask"].remove("Edit(docker-compose.yml)"))
+write_full("sb_no_deny_compose", lambda d: d["sandbox"]["filesystem"]["denyWrite"].remove("docker-compose.yml"))
+write_full("sb_no_deny_refs", lambda d: d["sandbox"]["filesystem"]["denyWrite"].remove("../../../.git/refs/remotes"))
 write("no_deny_gh_checkout", lambda p: p["deny"].remove("Bash(gh pr checkout *)"))
 write("no_deny_gh_co", lambda p: p["deny"].remove("Bash(gh co *)"))
 PY
@@ -229,6 +239,10 @@ ck "S22b deny から gh co を消すと不合格" 1 "$(run_check "$TMP/no_deny_g
 ck "S23 フックを起動役を通さない形に戻すと不合格（I599 TC-16）" 1 "$(run_check "$TMP/hook_no_launcher.json")"
 ck "S24 外に出す一覧に bash scripts/claude/* を戻すと不合格（I599 TC-13）" 1 "$(run_check "$TMP/excl_scripts_back.json")"
 ck "S25 外に出す一覧から起動役を消すと不合格（I599 TC-13）" 1 "$(run_check "$TMP/excl_no_launcher.json")"
+ck "S26a Edit(.pre-commit-config.yaml) を ask から allow に戻すと不合格（I600）" 1 "$(run_check "$TMP/precommit_back_to_allow.json")"
+ck "S26b Edit(docker-compose.yml) を ask から消すと不合格（I600）" 1 "$(run_check "$TMP/compose_nowhere.json")"
+ck "S26c denyWrite から docker-compose.yml を消すと不合格（I600）" 1 "$(run_check "$TMP/sb_no_deny_compose.json")"
+ck "S26d denyWrite から基準の参照を消すと不合格（I600）" 1 "$(run_check "$TMP/sb_no_deny_refs.json")"
 
 printf -- '---\npass=%s fail=%s\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

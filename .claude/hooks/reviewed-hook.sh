@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # I599（plan_I599.md 4-2）: フックを、レビュー済みの中身で動かす起動役。
 #   フック（.claude/settings.json の hooks）はサンドボックスの外で動く。このブランチが develop から分かれた時点
-#   （git merge-base HEAD origin/develop＝BASE）の scripts/claude の写しでフックを動かす（書き換えた見張りは、
+#   （git merge-base HEAD refs/remotes/origin/develop＝BASE）の scripts/claude の写しでフックを動かす（書き換えた見張りは、
 #   マージされるまで外で動かない）。
 #   I610: 変更が無くても写しで動かす（「変更があるか」の判定は持たない。差分・未追跡・git が無視するファイルの
 #   数え方の食い違いを、判定ごと無くす）。作業ツリーのフックを動かすのは、BASE を求められない・写しを作れない
@@ -59,8 +59,9 @@ _reviewed_snapshot_make() {
 # 戻り値 0＝写しあり／3＝基準を求められない／4＝写しを作れない。写しは BASE ごとに 1 回だけ作る
 reviewed_snapshot() {
   local root="$1" base cache
-  if ! base="$(_reviewed_git "$root" merge-base HEAD origin/develop 2>/dev/null)" || [ -z "$base" ]; then
-    echo "[reviewed-snapshot] レビュー済みの基準（merge-base HEAD origin/develop）を求められません" >&2
+  # I600: 基準は完全な名前（短い origin/develop は、中から作れるローカルのブランチ refs/heads/origin/develop が先に当たる）
+  if ! base="$(_reviewed_git "$root" merge-base HEAD refs/remotes/origin/develop 2>/dev/null)" || [ -z "$base" ]; then
+    echo "[reviewed-snapshot] レビュー済みの基準（merge-base HEAD refs/remotes/origin/develop）を求められません" >&2
     return 3
   fi
   cache="${HOME}/.cache/claude-reviewed-snapshots"

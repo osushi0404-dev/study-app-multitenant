@@ -39,6 +39,8 @@ ck() { if [ "$2" = "$3" ]; then printf 'PASS %s\n' "$1"; pass=$((pass+1));
        else printf 'FAIL %s expected=%s got=%s\n' "$1" "$2" "$3"; fail=$((fail+1)); fi; }
 # 危険操作: そのままなら 2、DANGER_OK=1 を前置すると ASK
 ckd() { ck "$1" 2 "$(runj "$2")"; ck "$1 +DANGER_OK" ASK "$(runj "DANGER_OK=1 $2")"; }
+# I600: compose の設定の差し替え（-f・--file）と前置きの代入つきの docker は、DANGER_OK=1 でも I600 で止める
+ckd600() { ck "$1" 2 "$(runj "$2")"; ck "$1 +DANGER_OK" 2 "$(runj "DANGER_OK=1 $2")"; }
 
 M='docker compose exec -T backend python manage.py'
 RM="rm -r""f"   # ソース上の連続表記を避ける（このファイルを検索・編集するコマンドへの誤反応防止）
@@ -88,9 +90,9 @@ ckd "A39 python -m django flush"   'docker compose exec backend python3 -m djang
 ckd "A40 django-admin flush"       'docker compose exec backend django-admin flush --noinput'
 ckd "A41 bash -lc flush"           'docker compose exec backend bash -lc "python manage.py flush --noinput"'
 ckd "A42 sh -ec flush"             'docker compose exec backend sh -ec "python manage.py flush"'
-ckd "A43 git -C reset --hard"      'git -C /mnt/c/app/study-app-multitenant reset --hard origin/develop'
+ckd "A43 git -C reset --hard"      "git -C $REPO_ROOT reset --hard origin/develop"   # I600: -C はプロジェクトの中を指す（外は I600 で止める）
 ckd "A44 git --no-pager reset"     'git --no-pager reset --hard'
-ckd "A45 compose -f down -v"       'docker compose -f docker-compose.yml down -v'
+ckd600 "A45 compose -f down -v"       'docker compose -f docker-compose.yml down -v'
 ckd "A46 compose -p down --volumes" 'docker compose -p study down --volumes'
 ckd "A47 docker volume rm"         'docker volume rm study_postgres_data'
 ckd "A48 system prune --volumes"   'docker system prune -a --volumes -f'
@@ -106,7 +108,7 @@ ckd "A57 ./manage.py shell -c"     'docker compose exec -T backend ./manage.py s
 ckd "A58 shell --command="         "$M shell --command=\"Problem.objects.all().delete()\""
 ckd "A59 dbshell -- -c DROP"       "$M dbshell -- -c \"DROP TABLE x\""
 ckd "A60 dbshell < dump"           "$M dbshell < dump.sql"
-ckd "A61 FOO=1 前置"               "FOO=1 $M flush --noinput"
+ckd600 "A61 FOO=1 前置"               "FOO=1 $M flush --noinput"
 ckd "A62 eval の展開"              "eval \"$M flush --noinput\""
 ckd "A63 rm -R -f"                 'rm -R -f build'
 ckd "A64 call_command migrate zero" "$M shell -c \"call_command('migrate', 'problems', 'zero')\""
@@ -144,8 +146,8 @@ ckd "A94 command -p"               "command -p $RM backend"
 ckd "A95 exec -a"                  "exec -a x $RM backend"
 ckd "A96 二重引用符内の \$( )"     "echo \"\$($RM backend)\""
 ckd "A97 docker --context"         "docker --context default exec c1 $RM /app"
-ckd "A98 docker-compose -f exec"   "docker-compose -f x.yml exec backend $RM /app/x"
-ckd "A99 compose --file down -v"   'docker compose --file x.yml down -v'
+ckd600 "A98 docker-compose -f exec"   "docker-compose -f x.yml exec backend $RM /app/x"
+ckd600 "A99 compose --file down -v"   'docker compose --file x.yml down -v'
 ckd "A100 ホスト python ヒアドキュメント" "python3 - <<'EOF'${NL}import django${NL}Problem.objects.all().delete()${NL}EOF"
 ckd "A101 psql <<< DROP"           'docker compose exec -T db psql <<< "DROP TABLE x"'
 ckd "A102 redis-cli <<< FLUSHALL"  'docker compose exec -T redis redis-cli <<< FLUSHALL'
@@ -680,7 +682,7 @@ ck "P102 -g と --project"            0 "$(runj "$E npx playwright test -g ロ�
 ck "P103 複数ファイル・-x など"      0 "$(runj "$E npx playwright test tests/a.spec.ts tests/b.spec.ts --workers=1 -x --max-failures=1 --timeout=60000")"
 ck "P104 --list"                     0 "$(runj "$E npx playwright test --list")"
 ck "P105 ホスト側の 2>&1 | tail"     0 "$(runj "$E npx playwright test tests/auth.spec.ts --retries=0 2>&1 | tail -30")"
-ck "P106 回数制限を切る前置き"       0 "$(runj "RATELIMIT_ENABLE=false $E npx playwright test tests/auth.spec.ts --retries=0")"
+ck "P106 回数制限を切る前置き（I600 で止める・--env-file で重ねる）" 2 "$(runj "RATELIMIT_ENABLE=false $E npx playwright test tests/auth.spec.ts --retries=0")"
 # false-green の確認: e2e のサービス名の確認を外した複製では C65・C66 が素通しになる
 BROKEN_SVC="$TMP/guard_no_e2e_service.py"
 sed 's/c\.get("service") in _SAFE_COMPOSE_DEFAULT and _playwright_test_args_safe/_playwright_test_args_safe/' "$GUARD" > "$BROKEN_SVC"
