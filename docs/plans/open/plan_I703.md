@@ -50,7 +50,7 @@
 
 ### 4-1. F1: 依存の固定のずれを `名前==版` の行だけで比べる
 - 達成すること: ハッシュの行だけが違うときは合格（exit 0）、`名前==版` の行が違う・足りない・余計なときは不合格（exit 1）で、違う行を出す
-- `backend/scripts/check-lock-pins.sh`（新規・POSIX sh）: 引数 `<今の固定のフォルダ> <作り直した固定のフォルダ>`。どちらかが空・フォルダでないときは exit 2。`requirements.txt`・`requirements-dev.txt` ごとに、行の頭が英数字の行（`pip-compile` の出力で部品の行。ハッシュの行は空白、注釈は `#` で始まる）を取り出し、行末の ` \` を外して比べる（`diff -u`）。片方のファイルが無いときは exit 2。どちらかのファイルで違いがあれば exit 1
+- `backend/scripts/check-lock-pins.sh`（新規・POSIX sh）: 引数 `<今の固定のフォルダ> <作り直した固定のフォルダ>`。どちらかが空・フォルダでないときは exit 2。`requirements.txt`・`requirements-dev.txt` ごとに、行の頭が英数字の行（`pip-compile` の出力で部品の行。ハッシュの行は空白、注釈は `#` で始まる）を取り出し、行末の ` \` を外して比べる（`diff -u`）。片方のファイルが無いときは exit 2。どちらかの固定から取り出した部品の行が 0 行のときも exit 2（形が変わって何も比べずに合格するのを防ぐ・R6）。どちらかのファイルで違いがあれば exit 1
   ```sh
   pins() { grep -E '^[A-Za-z0-9]' "$1" | sed 's/[[:space:]]*\\$//'; }
   ```
@@ -82,7 +82,7 @@
 
 ### 4-4. 敵対的レビューの Low: backend の監査のコマンドをジョブの `run` の中で探す
 - 達成すること: コマンドがコメントにだけ残り、`run` から消えたときに不合格になる
-- `scripts/claude/tests/test_i109_dependency_audit.sh:56-61`: 画面の監査と同じく `job_block` を使い、`ci.yml` の `backend-lint` と `dependency-audit.yml` の `backend-audit` の `run` から `pip-audit` の行を取り出して `grep -qF` で比べる
+- `scripts/claude/tests/test_i109_dependency_audit.sh:56-61`: 画面の監査と同じく `job_block` を使い、`ci.yml` の `backend-lint` と `dependency-audit.yml` の `backend-audit` の `run` から、シェルのコメントの行（空白の後に `#` で始まる行）を除いたうえで `pip-audit` の行を取り出して `grep -qF` で比べる（`job_block` は `run` の文字列をそのまま出すので、`run: |` の中のコメントに残った文字列で合格しないようにする）
 
 ### 4-5. F4・F5: 返事をしない待ち受けを共通の部品にする
 - 達成すること: 待ち受けと受け付けた接続を確実に閉じ、上限を超えたときの文が原因を取り違えない
@@ -139,7 +139,7 @@ Claude が決めた（技術的な選択と理由）:
 - 上限は定数 `REDIS_SOCKET_TIMEOUT_SECONDS` 1 つにまとめ、I698 のブローカーの設定も使う — 設定値の重複をなくす（値は変わらない）
 - キャッシュの上限は部品の既定（redis-py 8 は 5 秒）と同じでも設定に書く — 部品の版上げで既定が変わっても上限が残り、規約 §14 を設定で満たすため
 - `DJANGO_REDIS_LOG_IGNORED_EXCEPTIONS = True` を足す — 無視した失敗を記録しないと規約 §14 の「例外の握りつぶし」になる（django-redis の公式の設定）。grill-me の「キャッシュ無しで続ける」を変えず、記録だけを足す
-- `cache_service.py` は変えない — `IGNORE_EXCEPTIONS` で `get`・`set` が続き、消し込みは今の `try/except` で続く（TC-03 で確かめる）。中の `print` は範囲の外
+- `cache_service.py` は変えない — `IGNORE_EXCEPTIONS` で `get`・`set` が続き、消し込みは今の `try/except` で続く（TC-03 で確かめる）。中の `print` は範囲の外で、後に回す項目にもしない（規約 §16 の #563〔§14 の `print` などを Ruff の規則で止める〕が直すため）
 - F2: 空の引数は exit 2 で拒む（直す）／敵対的レビューの Low: 直す（画面の監査と同じ `job_block` を使うだけで、コメントに残った文字列で合格する false-green を消せる）／F4・F5: 直す（新しいテストで同じ待ち受けを使うので、部品にして一緒に直す）
 - テストは共通の部品（`silent_redis.py`）を使う — I698 の TC-07 と同じ形を 2 つのファイルで使うため
 セキュリティ・BP の確かめ:
@@ -179,4 +179,7 @@ Danger Ops（有無）:
 | V5 | 3 | 読んで可 | `sessions` に `IGNORE_EXCEPTIONS` を足していないか、スロットリング・django-ratelimit の失敗のときの振る舞い（制限をかけずに通す）が変わっていないか |
 
 ## 計画変更記録
--
+- 2026-12-07 plan-review: 計画書の記載: [4-1 に 0 行のときの扱いなし・4-4 はジョブの `run` 全体を探す] → 採った方法: [4-1 に部品の行が 0 行なら exit 2 を明記・4-4 は `run` からシェルのコメントの行を除いて探す・TC-06 の注入を `run: |` の中のコメントに] — 理由: 計画レビューの Warning 2 件（R6 の回避策の書き漏れ・`run` の中のコメントで合格する false-green）。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+
+## レビュー結果
+- [20261207_1056 判定: ✅ 完了](../../reviews/I703_plan_review_20261207_1056.md)
