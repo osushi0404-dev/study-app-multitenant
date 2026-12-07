@@ -47,7 +47,7 @@ jobs:
             exit 1
           fi
           set -o pipefail
-          pip-audit -r requirements.txt 2>&1 | tee /tmp/audit_backend.txt
+          pip-audit -r requirements.txt -r requirements-dev.txt 2>&1 | tee /tmp/audit_backend.txt
       - name: Report failure as issue
         if: failure()
         env:
