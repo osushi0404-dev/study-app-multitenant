@@ -25,5 +25,6 @@
 - [plan] 最上位の `.env` を書き込み禁止にし、compose の差し替えのファイル・`-f`・`--project-directory`・`--env-file` の `COMPOSE_`・`-v`/`cp` の外のパスを見張りで止める — 調べて見つけた compose の設定を差し替える別の道（plan 調査結果 3）
 - [plan] `lint-frontend.sh` のホストの分岐を消す — ホストの `frontend/` は人の見ていない中身で外で動く
 - [plan] `.pre-commit-config.yaml`・`docker-compose.yml` は allow から外すだけでなく ask に置く — auto モードでは allow にも ask にも無い作業フォルダの中の編集が自動で通る（公式 permission-modes）
+- [plan-review] 計画レビューの Warning（R4・R5 の受け入れに grill-me の根拠が無い）に、受け入れをやめて見張りで塞ぐ方へ直した（TC-G7・TC-D7）。範囲を広げたので計画レビューをやり直す — 受け入れより安全で、判定は今の関数の使い回しで済む
 
 STAGE_DONE: plan NEXT: plan-review
