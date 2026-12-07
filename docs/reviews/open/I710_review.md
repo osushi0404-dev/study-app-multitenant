@@ -28,5 +28,7 @@
 - [plan] F6 は `--no-replace-objects` と `GIT_GRAFT_FILE=/dev/null` の両方 — スパイクで `--no-replace-objects` が grafts を無効にしないと分かった
 - [plan] close スキルの `git mv "$f"` を `git mv -- "$f"` に直す — 新しい判定で止まるため。`git mv --` が使えることは TC-W3 で確かめた
 - [plan] I710 自身のマージの後の実測は #712 の着手のときに行う（後に回す項目）— 写しで動くのでマージの後でないと効かない
+- [plan-review] 計画レビューの Warning 4 件・Info 2 件はすべて直し、再レビューはしない — 守る対象の明記・AC4 の数え方・TC-R1 の呼び方・「通る」の定義を締めただけで、方式・範囲・受け入れ条件は変えていない（計画変更記録）
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: design-security-review
