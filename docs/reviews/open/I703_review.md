@@ -10,8 +10,8 @@
 - Backend/Frontend/DB/Config:
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: 手元で I703・I698 の関係するテスト 19 passed（30.56s）。CI（PR #704）は 9 件とも pass。決定論ゲート test_i109 は exit 0
+- 手動: Claude の 2 件とも OK（コンテナの 6 分のログにタイムアウトの行なし・CI の新しい段は成功）。Human の項目なし
 
 ## 計画との差分
 - なし / あり（理由）
@@ -33,6 +33,7 @@
 - [fix-loop] F2 は診断メモの案 A（ハッシュの行・注釈・空の行を除いた全部を比べる）で直した — 除くものを決めて残りを比べるので、新しい種類の行も比べる側に倒れる。直す前の比べ方では `--extra-index-url` の行を見逃す（exit 0）ことを写しで確かめた
 - [fix-loop] F1 は案 A（キャッシュ 4 つの上限だけ 0.5 秒・ブローカーと結果の保存先は 5 秒のまま）に決めた — grill-me の値を変えるのでユーザーに確かめた（「BP の観点でベストなやり方で進めて」）。受け入れ条件を変えたので計画レビューを通し直した（HIGHRISK・Blocker なし）
 - [plan-review] 2 回目の Warning のうち、`print` の言い回しを直し、イシューの写しの受け入れ条件とセキュリティレビューの表に追記した。テストの結果欄の 2 件は、実装の後に新しい実測で書き直す
+- [test-gate] PR コメントの投稿は、サンドボックスの中で GitHub の鍵を読めず失敗した（投稿しなくても先へ進む決まり）。記録はリポジトリにある
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
@@ -42,3 +43,4 @@ STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro

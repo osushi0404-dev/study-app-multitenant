@@ -18,6 +18,8 @@
 ## 実行記録
 - 2026-12-07 implement: CI の段と同じ手順（写しのフォルダで `compile-requirements.sh` → `check-lock-pins.sh . <写し>`）を手元の backend コンテナで流し、本物の pip-compile で exit 0（今はハッシュの行のずれも無い）。一時の確かめのファイルは消した。`compile-requirements.sh` に空の文字列を渡すと exit 2（F2）
 
+- 2026-12-07 test-gate: `bash scripts/claude/tests/test_i109_dependency_audit.sh` → exit 0。gate-check は OK（コードレビュー・敵対的レビューとも VERDICT OK）。PR #704 の CI は 9 件とも pass（pytest・E2E を含む。手元では流し直さない）
+
 ## 再発防止記録（fix-loop・2026-12-07）
 - なぜ失敗したか: F1 — キャッシュの上限をブローカーと同じ 5 秒にしたが、キャッシュは 1 回の要求で 8〜10 回呼ぶ（監視の記録・スロットリングを含む）。障害の間の応答が約 40〜50 秒になり、画面（10 秒）と gunicorn（30 秒）で打ち切られる。計画は呼び出しの回数を数えず、打ち切りの時間を確かめていなかった。F2 — 比べる行を「英数字で始まる行」と決めた（入れるものを決める形）ため、オプションの行（`--extra-index-url` など）が外れた
 - 何を変えたか: キャッシュ 4 つの上限を `REDIS_CACHE_SOCKET_TIMEOUT_SECONDS = 0.5` にした（ブローカー・結果の保存先は 5 秒のまま）。TC-02 の待つ上限を 4 秒、TC-03 を画面の打ち切りと同じ 10 秒にした（上限の書き忘れ・長すぎる上限で落ちる）。`check-lock-pins.sh` は、ハッシュの行・注釈・空の行を除いた全部を比べる（除くものを決める形）。TC-04 に (i) を足した
