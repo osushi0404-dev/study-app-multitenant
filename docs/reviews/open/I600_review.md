@@ -26,5 +26,6 @@
 - [plan] `lint-frontend.sh` のホストの分岐を消す — ホストの `frontend/` は人の見ていない中身で外で動く
 - [plan] `.pre-commit-config.yaml`・`docker-compose.yml` は allow から外すだけでなく ask に置く — auto モードでは allow にも ask にも無い作業フォルダの中の編集が自動で通る（公式 permission-modes）
 - [plan-review] 計画レビューの Warning（R4・R5 の受け入れに grill-me の根拠が無い）に、受け入れをやめて見張りで塞ぐ方へ直した（TC-G7・TC-D7）。範囲を広げたので計画レビューをやり直す — 受け入れより安全で、判定は今の関数の使い回しで済む
+- [plan-review] 2 回目の Warning（V8 の塞がない道・R7 の根拠）に、`include`/`extends`・ホストを開くオプション・`--env-file` の外のパス・`docker build` の外の文脈を見張りで止める方へ直し（TC-D8・D9）、`--volumes-from`・`--network=host` は R10 で受け入れた（ホストのファイルに届かない）。TC-S2 は要の値だけを見るので今の形のまま — 範囲を広げたので計画レビューをやり直す
 
 STAGE_DONE: plan NEXT: plan-review
