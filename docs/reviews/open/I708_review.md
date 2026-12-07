@@ -27,3 +27,4 @@
 - [implement] `/simplify` は 4 つの手分けを起こさず、自分で差分（文書 10 ファイル・41 行）を読んだ — 文書だけの小さな差分で、手分けの費用に見合わない。直す点なし（レビュー役 3 つと grill-me の後に回す側の短い一覧は、各役が自分のファイルだけで判断できるよう計画 4-3〜4-6 で決めたもの）
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
+STAGE_DONE: implement NEXT: review-gate
