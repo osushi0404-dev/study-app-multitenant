@@ -247,15 +247,18 @@ G5_PASS = ["git fetch origin", "git fetch origin develop", "git fetch --prune or
 def g6(guard):
     r = repo()
     return (passes(r, "GIT_DIR=/tmp/r git status", guard=guard)
-            and stops(r, "ls; git update-ref refs/remotes/origin/develop HEAD", guard=guard))
+            and all_stop(r, ["git status && git update-ref refs/remotes/origin/develop HEAD",
+                             "git status; git update-ref refs/remotes/origin/develop HEAD"], guard=guard)
+            and passes(r, "ls; git update-ref refs/remotes/origin/develop HEAD", guard=guard))   # 4-2b: 中で動く
 
 
 def heredoc(guard):
     """ヒアドキュメントの本文はコマンドでない（止めない）。本文の後ろのコマンドは見る。"""
     r = repo()
     return (all_pass(r, ["cat <<'EOF'\ngit config a.b c\ndocker compose -f x.yml up\nEOF",
+                         "git commit -F- <<'EOF'\ngit config a.b c\nEOF",
                          "cat <<-EOF > f\n\tgit update-ref refs/remotes/origin/develop HEAD\n\tEOF"], guard=guard)
-            and stops(r, "cat <<'EOF'\nx\nEOF\ngit config a.b c", guard=guard))
+            and stops(r, "git commit -F- <<'EOF'\nx\nEOF\ngit config a.b c", guard=guard))
 
 
 F1_STOP = ["git remote -v set-url origin /tmp/evil.git", "git remote --verbose add x /tmp/r"]
@@ -279,18 +282,33 @@ def nested(guard):
             and passes(r, "git status", cwd=os.path.join(r, "backend"), guard=guard))
 
 
-def cd_and_bare(guard):
-    """F10: 同じコマンドの前の cd を追う。F11: 今は無い行き先・.git の無い bare の形も止める。"""
+def scope_repo():
     r = repo()
     subprocess.run(["git", "init", "-q", os.path.join(r, "sub")], check=True)
-    bare = os.path.join(r, "sub2")
-    os.makedirs(os.path.join(bare, "objects"))
-    os.makedirs(os.path.join(bare, "refs"))
-    w(os.path.join(bare, "HEAD"), "ref: refs/heads/x\n")
-    return (all_stop(r, ["cd sub && git log", "cd backend && cd ../sub && git status", "cd ~ && git status",
-                         "pushd sub && git log", "mkdir -p newsub && git -C newsub log", "git -C sub2 log",
-                         "git -C newsub status"], guard=guard)
-            and all_pass(r, ["cd backend && git status", "cd backend && cd .. && git log"], guard=guard))
+    return r
+
+
+G9_PASS = ["cd sub && git log", "(cd sub && git log)", "{ cd sub; git log; }", "mkdir x && git -C x log",
+           "echo $(git -c x=y log)", "ls; git -c x=y log"]
+G9_STOP = ["git -c x=y log && git status", "git -c x=y log > out.txt", "git -C sub log",
+           "docker compose -f x.yml ps && git status", "git status && gh pr view && git -c x=y log"]
+
+
+def scope(guard):
+    """4-2b: 呼び出しが外で動く形（すべてが外に出す型）のときだけ判定する。git 以外とのつなぎは中で動くので止めない。"""
+    r = scope_repo()
+    return (all_pass(r, G9_PASS, guard=guard) and all_stop(r, G9_STOP, guard=guard)
+            and stops(r, "git status", cwd=os.path.join(r, "sub"), guard=guard))
+
+
+def bare(guard):
+    """F11: 単体の git で、今は無い行き先・.git の無い bare の形も止める。"""
+    r = repo()
+    b = os.path.join(r, "sub2")
+    os.makedirs(os.path.join(b, "objects"))
+    os.makedirs(os.path.join(b, "refs"))
+    w(os.path.join(b, "HEAD"), "ref: refs/heads/x\n")
+    return all_stop(r, ["git -C sub2 log", "git -C newsub status"], guard=guard)
 
 
 def no_compose_file(guard):
@@ -388,8 +406,8 @@ ck("TC-D4 F3 まとめた短いオプションの中のパス・値を取らな�
 ck("TC-D11 F4 docker --config は止まる", all_stop(R, F4_STOP))
 ck("TC-D11 F4 ほかの docker の起動のオプションは通る", all_pass(R, F4_PASS))
 ck("TC-G8 F5 入れ子のリポジトリの git は止まる・プロジェクトの下のフォルダは通る", nested(GUARD_T))
-ck("TC-G8 F10・F11 前の cd を追う・無い行き先と bare の形も止まる", cd_and_bare(GUARD_T))
-
+ck("TC-G8 F11 単体の git の無い行き先と bare の形は止まる", bare(GUARD_T))
+ck("TC-G9 外で動く形だけを判定する（git 以外とのつなぎは止めない）", scope(GUARD_T))
 # ---- FG（失敗の注入。見張りの写しを壊すと不合格になる） ----
 
 
@@ -447,13 +465,17 @@ ck("FG F4: --config を見ないと不合格",
 ck("FG F5: 入れ子のリポジトリを見ないと不合格",
    not nested(fg("f5", [('    if not os.path.isdir(where):\n',
                          '    return None\n    if not os.path.isdir(where):\n')])))
-ck("FG F10: cd を追わないと不合格",
-   not cd_and_bare(fg("f10", [('        if head == "cd" and here is not None:', "        if False:")])))
+ck("FG TC-G9: 外で動く形の判定を「常に中」にすると不合格",
+   not scope(fg("g9in", [("    outside = all(", "    outside = False and all(")])))
+ck("FG TC-G9: 外で動く形の判定を「常に外」にすると不合格",
+   not scope(fg("g9out", [("    outside = all(", "    outside = True or all(")])))
+ck("FG TC-G9: 外に出す型から gh を外すと不合格",
+   not scope(fg("g9gh", [('"git", "git.exe", "gh", "docker"', '"git", "git.exe", "docker"')])))
 ck("FG F11a: 無い行き先を見ないと不合格",
-   not cd_and_bare(fg("f11a", [('    if not os.path.isdir(where):\n        return "git の場所',
-                                '    if not os.path.isdir(where):\n        return None\n        return "git の場所')])))
+   not bare(fg("f11a", [('    if not os.path.isdir(where):\n        return "git の場所',
+                         '    if not os.path.isdir(where):\n        return None\n        return "git の場所')])))
 ck("FG F11b: bare の形を見ないと不合格",
-   not cd_and_bare(fg("f11b", [('        if (os.path.isfile(os.path.join(d, "HEAD"))',
+   not bare(fg("f11b", [('        if (os.path.isfile(os.path.join(d, "HEAD"))',
                                 '        if False and (os.path.isfile(os.path.join(d, "HEAD"))')])))
 ck("FG TC-G7: 置き場所の判定を常に無しにすると不合格",
    not g7(fg("g7", [("    under = _WT_UNDER_RE.match(cwd)\n", "    return None\n    under = _WT_UNDER_RE.match(cwd)\n")])))

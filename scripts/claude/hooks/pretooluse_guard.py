@@ -1173,6 +1173,9 @@ def _docker_stop(toks: list, cwd: str, root: str) -> list:
     return []
 
 
+_I600_OUTSIDE_HEADS = frozenset({"git", "git.exe", "gh", "docker", "docker-compose", "python3"})  # 外に出す型（excludedCommands。python3 は起動役を含むので止める側に倒す）
+
+
 def _i600_heredocs_cut(cmd: str) -> str:
     """ヒアドキュメントの本文を外したコマンド（本文はコマンドでない。読み方は _cut_heredocs と同じ）。"""
     return re.sub(r"__HEREDOC_\d+__", " ", _cut_heredocs(cmd))
@@ -1187,35 +1190,24 @@ def _i600_reasons(cmd: str) -> list:
     sess = os.environ.get("CLAUDE_PROJECT_DIR")       # 入れ子のリポジトリに cd していても、基準はセッションの最上位
     sess = os.path.realpath(sess) if sess else cwd
     project = _i600_project(_i600_root(sess) or sess)
-    out, repo_done = [], set()
-    here = cwd                                         # 同じコマンドの前の cd を追った場所（None＝確かめられない・F10）
+    segs = []
     for toks, _op in _segments_ops(_i600_heredocs_cut(cmd)):
         k = 0
         while k < len(toks) and _ENV_ASSIGN_RE.match(toks[k]):
             k += 1
-        if k >= len(toks):
-            continue
-        head = os.path.basename(toks[k])
-        if head == "cd" and here is not None:
-            args = [a for a in toks[k + 1:] if a not in ("-L", "-P", "--")]
-            v = args[0] if len(args) == 1 else ""
-            here = (None if not v or v == "-" or any(c in v for c in "~$`")
-                    else os.path.realpath(os.path.join(here, v)))
-            continue
-        if head in ("pushd", "popd"):
-            here = None
-            continue
-        if head in ("git", "git.exe", *_DOCKER_CLIS) and here is None:
-            out.append("同じコマンドの前の cd の行き先を確かめられない（git・docker が動く場所が決まらない）")
-            continue
-        if here != cwd:
-            cwd, root = here, _i600_root(here)
+        if k < len(toks):
+            segs.append((toks, k, os.path.basename(toks[k])))
+    # 4-2b: 呼び出しが外で動くのは、すべての区間が外に出す型（前置きの代入なし）のときだけ。
+    # 振り向け・$(…) の有無は見ない（止める側に倒す）。それ以外は呼び出し全体が中で動き、外の設定・鍵・写しを使わない
+    outside = all(k == 0 and head in _I600_OUTSIDE_HEADS for _t, k, head in segs)
+    out, repo_done = [], set()
+    for toks, k, head in segs:
         if head in _DOCKER_CLIS and k > 0 and toks[:k] != ["DANGER_OK=1"]:
             out.append("前置きの代入つきの docker は、サンドボックスの外に出ず .env を読めずに失敗する。値は前置きでなく、"
                        "上書きのファイルを --env-file .env --env-file <ファイル> で重ねて渡す")
             continue
-        if k > 0:
-            continue                                  # 前置きの代入つきの git は中で動く（外の設定を使わない）
+        if not outside:
+            continue                                  # 中で動く（前置きの代入つきの git・ほかのコマンドとのつなぎ）
         t = toks[k:]
         if head in ("git", "git.exe"):
             why, si, where = _git_global_stop(t, cwd, project)

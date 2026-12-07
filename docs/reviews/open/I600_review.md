@@ -55,3 +55,4 @@ STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: plan-review NEXT: design-security-review
 - [design-security-review] 4-2b の追加レビュー: Blocker 0。外で動く形の判定は止める側に倒す・`gh` を混ぜた形も判定する（TC-G9 に足した）— 計画書「4-2b の追加レビュー」
 STAGE_DONE: design-security-review NEXT: implement
+- [implement] 4-2b の判定は振り向け・$() の有無を見ず、すべての区間が外に出す型なら判定する（止める側に倒す）。外に出す型に起動役の `python3` も入れた — design-security-review の必須防御条件。計画は「振り向けが無い」と書くが、判定を広げる側なので止めすぎになるだけ

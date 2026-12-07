@@ -59,10 +59,10 @@ git・docker・docker-compose は外で動くので、それが読む設定フ�
   - compose に別のファイルを読む書き方（最上位の `include:`・サービスの `extends:` の `file:`）を足したくなったら、そのファイルも `denyWrite` に入れる計画を立てる（今は見張りが止める）
 - **基準は完全な名前**: 起動役の基準は `refs/remotes/origin/develop`（短い `origin/develop` は、中から作れるローカルのブランチ `refs/heads/origin/develop` が先に当たる）
 - **pre-commit の ESLint**: 入口は起動役（`python3 -I .claude/hooks/unreviewed.py run lint-frontend.sh`）で、ブランチで変えていても develop から分かれた時点の写しの版で流す（`SNAPSHOT_ALWAYS`）。ホストの `frontend/` では流さない（Docker が使えなければ止める）
-- **見張りが止める形**（承認の選択肢を出さず止める。`DANGER_OK=1` でも外さない。普段の作業で使わない形だけ）:
+- **見張りが止める形**（承認の選択肢を出さず止める。`DANGER_OK=1` でも外さない。普段の作業で使わない形だけ。判定するのは 1 回の呼び出しが外で動く形〔すべての区間が `git`・`gh`・`docker`・`docker-compose`・`python3` で始まり前置きの代入が無い〕のときだけ。ほかのコマンドとつないだ形は呼び出し全体がサンドボックスの中で動き、外の設定・鍵・写しを使わないので判定しない〔公式の決まり。版が変わったら `docs/runbooks/harness-audit.md` で点検〕。前置きの代入つきの docker の案内だけは、つないだ形でも出す）:
   - git の起動のオプション（`-c`・`--config-env`・`--exec-path`・`--git-dir`・`--work-tree`・`--bare` など。`--no-pager`・`-P`・`--no-optional-locks` などは通す）・プロジェクトの外を指す `-C`
   - git の設定の書き込み（`git config` の読み取り〔`--get`・`--list`・`get`・`list`・名前 1 つ〕以外・`git remote add|set-url|rename|remove|set-head|set-branches`〔`-v` などの後ろも〕）と、参照の書き換え（`update-ref`・`replace`・`symbolic-ref` の書き込み・`branch -r` の消す・名前を変える・強制・書き先が `refs/remotes/`・`origin/` の `fetch`・`pull`・`push`）
-  - ワークツリーの `.git`・管理フォルダの `commondir`・`gitdir` が primary の `.git` を指していない・git が使うリポジトリ（`-C` の行き先・同じコマンドの前の `cd` の後の場所から、`.git` と bare の形を探す）が primary かそのワークツリーでない（作業ツリーの中の入れ子のリポジトリ）・その場所が今は無い・`cd` の行き先を確かめられない
+  - ワークツリーの `.git`・管理フォルダの `commondir`・`gitdir` が primary の `.git` を指していない・git が使うリポジトリ（`-C` の行き先・作業フォルダから、`.git` と bare の形を探す）が primary かそのワークツリーでない（作業ツリーの中の入れ子のリポジトリ）・その場所が今は無い
   - compose の設定の差し替え（`-f`・`--file`・`--project-directory`・最上位の `compose.yml` などの別名や override のファイル・`--env-file` か最上位の `.env` の `COMPOSE_` の行・作業フォルダが最上位でない・`include`・`extends` の `file`）
   - `docker (compose) run|create|exec|cp|build` のホスト側のパスが、作業ツリーの最上位と一時フォルダ（`$TMPDIR`・`/tmp`）の外（`-v`・`--volume`・`--mount`・`--env-file`・`cp`・build の文脈と `-f`）（まとめた短いオプション `-itv`・くっつけた値 `-v/x` も読む）・docker の `--config`・ホストを開くオプション（`--privileged`・`--device`・`--cap-add`・`--security-opt`・`--pid|--userns|--ipc=host`）
   - 前置きの代入つきの docker（中で動いて `.env` を読めずに失敗する）。値は上書きのファイルを `--env-file .env --env-file <ファイル>` で重ねる
