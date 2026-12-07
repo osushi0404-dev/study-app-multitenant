@@ -197,4 +197,4 @@ Danger Ops（有無）:
 - 2026-12-07 fix-loop: 計画書の記載: 4-7「workflow.md の止めて聞く条件に 1 段落足す」（固定した文章の作り直しが無い） → 採った方法: `scripts/claude/tests/fixtures/i185/workflow_stop_conditions.txt` を `bash scripts/claude/tests/test_i185_harness_docs.sh --update` で作り直した（差分は足した段落の 2 行だけ） — 理由: このブロックは I185 のテストが丸ごと固定していて、CI の Harness Tests が落ちた。比べた案は段落を消す案（止める条件の正に原則との関係が書かれず、条件 1 と食い違って読まれる）。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 
 ## レビュー結果
-- [20261207_1556 判定: ✅ 完了](../../reviews/I708_plan_review_20261207_1556.md)
+- [20261207_1556 判定: ✅ 完了](../../reviews/closed/I708_plan_review_20261207_1556.md)

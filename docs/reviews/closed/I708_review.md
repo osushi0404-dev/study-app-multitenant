@@ -65,6 +65,7 @@
 - [retro] 計画の後に回した項目 0 件（表は「なし」の 1 行・`check-plan-followups.sh` exit 0）
 - [retro] 効き目の測定を #666 に同梱（コメント）— 次にこの原則を使うアプリのイシューで、後に回した項目を止めなかったかを数える
 - [retro] 固定した文章（fixtures）を計画の消費箇所の洗い出しで拾えなかった件は見送り — CI がその場で捕まえ、fix-loop 1 回（約 15 分）で直った。毎回の計画に手順を足すほどの損失ではない
+- [close] 追従は不要（ユーザーが `!` で流した `pr-base-sync.sh sync` が mergeStateStatus=BLOCKED）・gate-check OK。記録を closed へ移した（一度まとめて reviews/closed に移したのを、それぞれの closed へ移し直した）
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
@@ -73,3 +74,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
