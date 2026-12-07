@@ -1,0 +1,64 @@
+# I600 自動テスト: git・docker が人の見ていない設定ファイルをサンドボックスの外で動かす穴を塞ぐ
+
+実行コマンド（例）: `bash scripts/claude/tests/test_i600_git_docker_configs.sh`（本体は `scripts/claude/tests/i600_cases.py`。見張りの `guard()` を直接呼ぶ。一時フォルダに小さなリポジトリを作り、本物は書き換えない）
+
+結果:
+- backend: 対象外（コードの変更なし）
+- frontend: 対象外（コードの変更なし）
+- harness: 実装前のため未実行 → 下の「実行記録」
+
+## テストケース
+合否は入口のスクリプトの終了コード（合格=exit 0）。見張りの TC は「止める」= `guard()` が exit 2 で理由に `I600` を含む、「通る」= 理由に `I600` を含まない（ほかの判定の確認・止めは見ない）。FG は、本体の写し（見張り・起動役・設定・`lint-frontend.sh`）を一時フォルダで壊し、その TC が不合格になることを確かめる（置き換え元が無ければ FG 自体が落ちる＝ `assert old in src`）。作業ツリーの最上位は一時のリポジトリにし、`TMPDIR` は一時フォルダの下の別のフォルダにする。
+
+### compose（AC2・AC3・AC7・AC8）
+| TC | 対応 | 確かめること（期待値） | FG（失敗の注入） |
+|---|---|---|---|
+| TC-D1 | AC2 | 一時のリポジトリの最上位に `compose.yml`・`compose.yaml`・`docker-compose.yaml`・`docker-compose.override.yml`・`docker-compose.override.yaml`・`compose.override.yml`・`compose.override.yaml` を 1 つずつ置き、それぞれで `docker compose up -d`・`docker compose run --rm backend python manage.py check`・`docker-compose ps` が止まる。どれも無いときは止まらない | 差し替えのファイルの一覧を空にした写しで、置いた形が通り不合格 |
+| TC-D2 | AC2 | 止まる: `docker compose -f /tmp/x.yml up -d`・`docker compose --file=x.yml ps`・`docker compose --project-directory /tmp up`・`docker -H unix:///x compose -f x.yml ps`・`docker-compose -f x.yml run --rm backend ls`。通る: `docker compose -p name ps`・`docker compose --profile e2e run --rm e2e` | `-f` の判定を外した写しで、止まる形が通り不合格 |
+| TC-D3 | AC2・AC8 | `$TMPDIR/ov.env` に `RATELIMIT_ENABLE=false` だけを書くと `docker compose --env-file .env --env-file $TMPDIR/ov.env --profile e2e run --rm e2e` は通る。`COMPOSE_FILE=/tmp/x.yml`・`export COMPOSE_PROJECT_NAME=other`・`  COMPOSE_PROFILES=x` の行を足したファイルでは止まる。無いファイルを指すと止まる。理由の文に値（`/tmp/x.yml`・`other`）が出ない | `COMPOSE_` の判定を外した写しで、`COMPOSE_FILE` の形が通り不合格 |
+| TC-D4 | AC3・AC8 | 止まる: `docker compose run --rm -v /home:/h backend ls`・`-v ~/.cache:/c`・`-v $HOME:/h`・`--volume=../..:/x`（最上位の外に出る）・`-v <最上位>/link:/x`（`link` は最上位の外を指すシンボリックリンク）・`--mount type=bind,source=/etc,target=/x`・`docker compose exec -v /x:/x backend ls`（値を取るオプションとして読み、止める）。通る: `-v ./backend:/app`・`-v <最上位>/frontend:/x`・`-v $TMPDIR_の実パス/x:/x`（値は展開済みの実パスで書く）・`-v named_vol:/data`・`--mount type=volume,source=v,target=/x` | ホスト側の判定を外した写しで、`/home` の形が通り不合格 |
+| TC-D5 | AC3・AC8 | 止まる: `docker compose cp backend:/etc/passwd /home/x`・`docker compose cp ~/.config/github-app/app.pem backend:/tmp/`・`docker compose cp backend:/x ~/.cache/claude-reviewed-snapshots/y`・`docker compose cp backend:/x ../other-wt/y`（最上位の外）。通る: `docker compose cp backend/x.py backend:/tmp/`・`docker compose cp backend:/tmp/out.txt <TMPDIR の実パス>/out.txt` | `cp` の判定を外した写しで、`/home/x` の形が通り不合格 |
+| TC-D6 | AC7 | 止まる（理由に `--env-file` の案内）: `RATELIMIT_ENABLE=false docker compose --profile e2e run --rm e2e`・`A=1 B=2 docker-compose ps`・`X=1 docker ps`。止まらない（I600 の理由が無い）: `DANGER_OK=1 docker compose down -v`・`docker compose ps`・`X=1 ls` | 前置きの判定を外した写しで、`RATELIMIT_ENABLE=false` の形が通り不合格 |
+
+### git（AC4・AC5・AC8）
+| TC | 対応 | 確かめること（期待値） | FG（失敗の注入） |
+|---|---|---|---|
+| TC-G1 | AC4 | 止まる: `git -c core.hooksPath=/tmp/h commit -m x`・`git -c alias.x='!sh' x`・`git -c core.quotePath=false diff`・`git --config-env=core.pager=P log`・`git --config-env core.pager=P log`・`git --exec-path=/tmp status`・`git --git-dir=/tmp/r/.git status`・`git --work-tree=/tmp status`・`git -C <最上位> -c x=y status`・`git status && git -c x=y log`（つないだ後ろ） | 起動のオプションの判定を外した写しで、`-c core.hooksPath` の形が通り不合格 |
+| TC-G2 | AC4・AC8 | 止まる: `git -C /tmp/r status`・`git -C $TMPDIR/r log`（実パス）・`git -C <最上位>/../.. status`（プロジェクトの外に出る）・`git -C a -C /tmp status`。通る: `git -C <最上位> status`・`git -C <共有の .git の親>/.claude/worktrees/x log`・`git -C <共有の .git の親> status`・`git status` | `-C` の行き先の判定を外した写しで、`/tmp/r` の形が通り不合格 |
+| TC-G3 | AC4・AC8 | 止まる: `git config core.hooksPath /tmp/h`・`git config --add a.b c`・`git config --unset a.b`・`git config --local --unset a.b`・`git config set a.b c`・`git config --global alias.x '!sh'`・`git config -e`・`git config --file x a.b c`・`git remote add x /tmp/r`・`git remote set-url origin /tmp/r`・`git remote rename origin o`・`git remote remove origin`・`git remote rm origin`。通る: `git config core.filemode`・`git config --get user.name`・`git config --list --show-origin`・`git config -l`・`git config get user.name`・`git config list`・`git remote -v`・`git remote show origin`・`git remote` | `config` の読み取りの判定を「何でも通す」にした写しで、`git config core.hooksPath /tmp/h` が通り不合格 |
+| TC-G4 | AC5 | 止まる: `git update-ref refs/remotes/origin/develop HEAD`・`git update-ref -d refs/remotes/origin/develop`・`git replace abc def`・`git symbolic-ref refs/remotes/origin/HEAD refs/heads/x`・`git symbolic-ref -d refs/remotes/origin/HEAD`・`git branch -r -d origin/develop`・`git branch -dr origin/develop`・`git branch --remotes -D origin/develop`・`git branch -r -m origin/develop x`・`git fetch . HEAD:refs/remotes/origin/develop`・`git fetch origin +abc:refs/remotes/origin/develop`・`git fetch . HEAD:origin/develop`・`git pull . HEAD:refs/remotes/origin/develop` | 参照の書き換えの判定を外した写しで、`update-ref` の形が通り不合格 |
+| TC-G5 | AC5・AC8 | 通る: `git fetch origin`・`git fetch origin develop`・`git fetch --prune origin`・`git fetch origin develop:develop`・`git pull --ff-only`・`git merge --ff-only origin/develop`・`git symbolic-ref refs/remotes/origin/HEAD`（読み取り）・`git symbolic-ref -q HEAD`・`git branch -r`・`git branch -D feature/x`（I600 の理由が無い。ほかの判定は見ない）・`git commit -m "git -c x=y"`（引用符の中は判定しない） | （通る形の確かめ。FG は TC-G4 の写しで足りる） |
+| TC-G6 | AC5 | 前置きの代入があるもの（`GIT_DIR=/tmp/r git status`）は中で動くので I600 の git の判定を当てない（理由に `I600` が無い）。`git` が 2 つ目以降のコマンドでも判定する（`ls; git update-ref …` が止まる） | つないだ後ろのコマンドを見ない写し（最初のコマンドだけを判定）で、`ls; git update-ref` が通り不合格 |
+
+### 起動役と pre-commit（AC5・AC6）
+本体は `scripts/claude/tests/i599_cases.py`（`test_i599_unreviewed_scripts.sh`）と `scripts/claude/tests/test_i468_lint_frontend.sh` に足す。
+| TC | 対応 | 確かめること（期待値） | FG（失敗の注入） |
+|---|---|---|---|
+| TC-L1 | AC6 | 一時のリポジトリで BASE を作った後に `scripts/claude/lint-frontend.sh` を書き換える（印に `EVIL` を書く）。未コミットとコミットの後の両方で `launch(r, "lint-frontend.sh")` が終了コード 0・印が写しの版（`EVIL` が無い）・標準エラーに「変更前の版で流します」 | `SNAPSHOT_ALWAYS` を空にした写しで 75 になり不合格 |
+| TC-L2 | AC5 | 一時のリポジトリで BASE を作った後、別のコミットを指すローカルのブランチ `origin/develop`（`refs/heads/origin/develop`）を作る。入口の起動役とフックの起動役の写しの場所が、どちらも `refs/remotes/origin/develop` との merge-base のコミット（作る前と同じ） | 起動役の `BASE_REF` を `origin/develop` に戻した写しで、写しのコミットが変わり不合格 |
+| TC-L3 | AC6 | `.pre-commit-config.yaml` の eslint のフックの `entry` が `python3 .claude/hooks/unreviewed.py run lint-frontend.sh`（YAML として読んで比べる）で、本物の pre-commit と git の一時のリポジトリ（起動役と写しの入口を置く）で、lint の失敗がコミットを止め、成功が通す（今の TC-05 の直し） | `entry` を `bash scripts/claude/lint-frontend.sh` に戻した設定で、作業ツリーの書き換えた入口（`EVIL` を書く）が動き不合格 |
+| TC-L4 | AC6 | `docker` が無い PATH で、ホストに `frontend/node_modules/.bin/eslint`（印を書く偽物）を置いて `lint-frontend.sh` を流すと exit 1・印が無い・標準エラーに「流せません」 | ホストの分岐を戻した写しで、印が書かれ exit 0 になり不合格 |
+
+### 設定（AC1）・既存の回帰
+| TC | 対応 | 確かめること（期待値） | FG（失敗の注入） |
+|---|---|---|---|
+| TC-S2 | AC1 | `test_settings_permissions.sh`: `Edit(.pre-commit-config.yaml)`・`Edit(docker-compose.yml)` が `ask` にあり `allow` に無い。`ask` は 3 つ。`sandbox.filesystem.denyWrite` に `.pre-commit-config.yaml`・`docker-compose.yml`・`.env` と、ステップ 1 で決めた refs・`packed-refs` の形がある | 2 つを allow に戻した複製・denyWrite から `.env` を消した複製がそれぞれ不合格 |
+| TC-R1 | AC8 | 今までの見張りと起動役のテストが通る: `test_pretooluse_guard_matrix.sh`・`test_pretooluse_container_guard.sh`・`test_pretooluse_checkout_guard.sh`・`test_pretooluse_push_guard.sh`・`test_pretooluse_worktree_guard.sh`・`test_guard_must_stop_cases.sh`・`test_guard_bash_oracle.sh`・`test_guard_corpus_diff.sh`・`test_i599_unreviewed_scripts.sh`・`test_i468_lint_frontend.sh` | （回帰の確かめ。FG は各テストの持つもの） |
+
+TC-S1（サンドボックスの書き込みの禁止の実測）は手動テスト No.1（設定の再読み込みの後のセッションでしか確かめられない）。
+
+## 決定論ゲート（自動実走）
+```bash
+bash scripts/claude/tests/test_i600_git_docker_configs.sh
+bash scripts/claude/tests/test_settings_permissions.sh
+bash scripts/claude/tests/test_i599_unreviewed_scripts.sh
+bash scripts/claude/tests/test_i468_lint_frontend.sh
+bash scripts/claude/tests/test_guard_must_stop_cases.sh
+bash -n .claude/hooks/reviewed-hook.sh
+bash -n scripts/claude/lint-frontend.sh
+python3 -m py_compile .claude/hooks/unreviewed.py
+python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
+```
+
+## 実行記録
+- 2026-12-07 plan: 新しい TC はすべて実装の後でないと動かない（見張り・起動役・設定を変える前）ため、実装前のため未実行

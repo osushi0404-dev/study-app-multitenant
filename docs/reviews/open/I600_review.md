@@ -1,0 +1,29 @@
+# I600 レビュー: git・docker が人の見ていない設定ファイルをサンドボックスの外で動かす穴を塞ぐ
+
+## 変更概要
+-
+
+## 変更点
+-
+
+## 影響範囲
+- Backend/Frontend/DB/Config:
+
+## テスト結果
+- 自動:
+- 手動:
+
+## 計画との差分
+- なし / あり（理由）
+
+## ロールバック
+-
+
+## 自律判断の記録
+<!-- 各段階が、止めずに自分で決めたことを `- [段階] 決めたこと — 理由` で足す。段階の結線の行（STAGE_DONE:）はこのファイルの末尾に足す -->
+- [plan] `git -c` は全部のキーを止め、`--exec-path`・`--git-dir`・`--work-tree`・外を指す `-C`・`git remote` の書き込み・`git replace`・`fetch` の書き先の指定も止める — 任意のコマンドを動かせる設定のキーは一覧で漏れ、どれも実績が無い（plan 9）
+- [plan] 最上位の `.env` を書き込み禁止にし、compose の差し替えのファイル・`-f`・`--project-directory`・`--env-file` の `COMPOSE_`・`-v`/`cp` の外のパスを見張りで止める — 調べて見つけた compose の設定を差し替える別の道（plan 調査結果 3）
+- [plan] `lint-frontend.sh` のホストの分岐を消す — ホストの `frontend/` は人の見ていない中身で外で動く
+- [plan] `.pre-commit-config.yaml`・`docker-compose.yml` は allow から外すだけでなく ask に置く — auto モードでは allow にも ask にも無い作業フォルダの中の編集が自動で通る（公式 permission-modes）
+
+STAGE_DONE: plan NEXT: plan-review
