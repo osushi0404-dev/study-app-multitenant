@@ -70,3 +70,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] 上限到達の後、ユーザーの選択: 「もう 1 周だけ延長」→ `--round-limit 3` で 3 周目を流す
 - [review-gate] 敵対的レビュー 3 周目（延長・docs/reviews/I600_adversarial_review_20261207_1646.md）: OK。V6 はレビュー役の実験で確認、V5 は 2 周目の実験から引き継ぎ（2 周目の実験の出力は `W` だったが、ワークツリーのセッションが develop の設定を読むためで、マージの後に効く変更＝後に回す項目の実測で確かめる）。残りの Low（FG の範囲・`.git/hooks` の扱い）は retro へ
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro
