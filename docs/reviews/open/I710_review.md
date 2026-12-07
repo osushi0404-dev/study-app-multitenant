@@ -28,3 +28,5 @@
 - [plan] F6 は `--no-replace-objects` と `GIT_GRAFT_FILE=/dev/null` の両方 — スパイクで `--no-replace-objects` が grafts を無効にしないと分かった
 - [plan] close スキルの `git mv "$f"` を `git mv -- "$f"` に直す — 新しい判定で止まるため。`git mv --` が使えることは TC-W3 で確かめた
 - [plan] I710 自身のマージの後の実測は #712 の着手のときに行う（後に回す項目）— 写しで動くのでマージの後でないと効かない
+
+STAGE_DONE: plan NEXT: plan-review
