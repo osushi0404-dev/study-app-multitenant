@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # pre-commit の ESLint のフック（I468）。ワークツリーではホストに node_modules が無い（docs/runbooks/worktree.md §5）ので、
-# Docker が使えればコンテナの中で、使えなければホストの eslint で流す。どれもできなければ止める（黙って通さない）。
-# 呼び出し元: .pre-commit-config.yaml の eslint のフック。引数は読まない。
+# Docker が使えればコンテナの中で流し、使えなければ止める（黙って通さない）。
+# I600: ホストの frontend/ のコード（package.json の scripts・eslint の設定）は git commit から外で動くので、ホストでは流さない。
+# 呼び出し元: .pre-commit-config.yaml の eslint のフック（起動役 .claude/hooks/unreviewed.py が写しの版で流す）。引数は読まない。
 # 終了コード: lint の終了コード・流せないとき 1。説明: docs/runbooks/pre-commit.md「ESLint のフックの流し方」
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 1
@@ -20,11 +21,6 @@ if command -v docker >/dev/null 2>&1 && docker version --format '{{.Server.Versi
   exec docker compose run --rm --no-deps -T --build --entrypoint npm frontend run lint
 fi
 
-if [ -x frontend/node_modules/.bin/eslint ]; then
-  echo "ESLint: Docker が使えないので、ホストの frontend/node_modules で流します" >&2
-  cd frontend && exec npm run lint
-fi
-
-echo "⛔ ESLint を流せません: Docker が使えず（docker が無い・Docker が起動していない）、ホストにも frontend/node_modules/.bin/eslint がありません" >&2
+echo "⛔ ESLint を流せません: Docker が使えません（docker が無い・Docker が起動していない）。ホストの frontend/ では流しません（I600）" >&2
 echo "   対処: Docker（Docker Desktop）を起動してから、もう一度コミットしてください（docs/runbooks/pre-commit.md「ESLint のフックの流し方」）" >&2
 exit 1  # 流せない（黙って通さない）

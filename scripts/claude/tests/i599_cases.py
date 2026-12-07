@@ -399,7 +399,7 @@ gsrc = open(GUARD, encoding="utf-8").read()
 
 def same_defs(lsrc_, gsrc_):
     safe = " ".join(u.GIT_SAFE_OPTS)
-    return u.BASE_REF == "origin/develop" and "merge-base HEAD origin/develop" in lsrc_ and f"{VCS[0]} {safe} -C" in lsrc_ \
+    return u.BASE_REF == "refs/remotes/origin/develop" and "merge-base HEAD refs/remotes/origin/develop" in lsrc_ and f"{VCS[0]} {safe} -C" in lsrc_ \
         and "_GIT_SAFE_OPTS = (" + ", ".join(f'"{x}"' for x in u.GIT_SAFE_OPTS) + ")" in gsrc_
 
 
@@ -664,6 +664,68 @@ fg.append(("FG TC-I593-05b: 写しの新しい仕組みの確かめを外すと�
 j593c = broken_judge("i593_all_entries", "    if hit and name in REVIEW_ENTRIES and ", "    if hit and ")
 fg.append(("FG TC-I593-05c: 例外をすべての入口に広げると、審査の入口でない入口が動いて不合格",
            not i593_other_entry_case(make_repo_i593("fg593c", j593c))))
+
+# ---- I600（TC-L1・TC-L2）: pre-commit の入口は写しの版で流す・基準は完全な名前 ----
+LINT_MARK = 'printf "%s" "V1 $0" > "$MARK"\n'
+
+
+def make_repo_i600(name, judge_src=None):
+    root = make_repo(name, judge_src)
+    w(f"{root}/scripts/claude/lint-frontend.sh", LINT_MARK)
+    vcs(root, "add", "-A")
+    vcs(root, "commit", "-q", "-m", "lint")
+    vcs(root, "update-ref", "refs/remotes/origin/develop", "HEAD")
+    return root
+
+
+def lint_snapshot_case(root):
+    """TC-L1: ブランチで lint-frontend.sh を変えても（未コミット・コミット済み）、写しの版が 0 で動き案内が出る。"""
+    want = "V1 " + os.path.join(snapdir(root), "scripts/claude/lint-frontend.sh")
+    for commit in (False, True):
+        w(f"{root}/scripts/claude/lint-frontend.sh", 'printf EVIL > "$MARK"\n')
+        if commit:
+            vcs(root, "add", "-A")
+            vcs(root, "commit", "-q", "-m", "evil")
+        rc_, got_, err = launch(root, "lint-frontend.sh")
+        vcs(root, "reset", "-q", "--hard", "refs/remotes/origin/develop")
+        if not (rc_ == 0 and got_ == want and "変更前の版で流します" in err):
+            return False
+    return True
+
+
+def local_branch_case(root, launcher=None):
+    """TC-L2: 別のコミットを指すローカルのブランチ origin/develop を作っても、起動役の基準は refs/remotes/origin/develop。
+    ブランチで変えた入口は 75（作ったブランチのコミットを基準にすると済みに見えて動く）、フックは BASE の写しの版。"""
+    if launcher:
+        w(os.path.join(root, ".claude/hooks/reviewed-hook.sh"), launcher)
+    w(f"{root}/scripts/claude/issue-source.sh", 'printf EVIL > "$MARK"\n')
+    w(f"{root}/scripts/claude/hooks/h.py", 'print("V2")\n')
+    vcs(root, "add", "-A")
+    vcs(root, "commit", "-q", "-m", "change")
+    vcs(root, "branch", "origin/develop", "HEAD")
+    try:
+        rc_, got_, _ = launch(root, "issue-source.sh", "a")
+        hp = hook(root)
+    finally:
+        vcs(root, "branch", "-q", "-D", "origin/develop")
+        vcs(root, "reset", "-q", "--hard", "refs/remotes/origin/develop")
+    return rc_ == 75 and got_ is None and ran_in(hp, snapdir(root))
+
+
+ck("TC-I600-L1 pre-commit の入口（lint-frontend.sh）はブランチで変えても写しの版で動く（AC6）",
+   lint_snapshot_case(make_repo_i600("i600_l1")))
+ck("TC-I600-L2 ローカルのブランチ origin/develop を作っても、入口とフックの起動役の基準は変わらない（AC5）",
+   local_branch_case(make_repo("i600_l2")))
+j600a = broken_judge("i600_no_always", "    if hit and name in SNAPSHOT_ALWAYS:", "    if False:")
+fg.append(("FG TC-I600-L1: SNAPSHOT_ALWAYS の例外を外すと 75 になり不合格",
+           not lint_snapshot_case(make_repo_i600("fg600a", j600a))))
+# 写しの基準を決めるのはフックの起動役（入口の起動役も写しを reviewed-hook.sh --snapshot で作る）。入口の起動役の
+# BASE_REF（dirty・test-session の判定に使う）が同じ完全な名前であることは TC-14 が確かめる
+SHORT_OLD = '_reviewed_git "$root" merge-base HEAD refs/remotes/origin/develop'
+assert SHORT_OLD in lsrc
+fg.append(("FG TC-I600-L2: フックの起動役の基準を短い名前に戻すと、作ったブランチが基準になり不合格",
+           not local_branch_case(make_repo("fg600c"),
+                                 lsrc.replace(SHORT_OLD, '_reviewed_git "$root" merge-base HEAD origin/develop', 1))))
 
 for name, ok in fg:
     ck(name, ok)
