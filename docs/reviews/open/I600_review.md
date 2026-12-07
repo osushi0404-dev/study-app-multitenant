@@ -61,3 +61,5 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] F17・F23〜F25 は案 A（読めない形は判定する側に倒す）で直した — 診断レビュー PASS（docs/reviews/I600_fix_diagnosis_review_20261207_1529.md）。AC7 の案内の文は「外に出ず失敗する」が実測と合わないので「前置きの代入つきの docker は使わない」に直した（止める動きは同じ）
 STAGE_DONE: fix-loop NEXT: review-gate
+- [review-gate] 4-2b の後の 2 回目: CI OK・FINAL_VERDICT: HIGH（止める指摘 F28・docs/reviews/I600_code_review_20261207_1546.md）なので fix-loop に回す（実装の後 2 回目・上限 5）
+STAGE_DONE: review-gate NEXT: fix-loop
