@@ -1,0 +1,112 @@
+# I710 自動テスト: 外で動く git・docker の見張りを許す形の一覧に切り替える
+
+見張り（`scripts/claude/hooks/pretooluse_guard.py`）を別のプロセスで呼び、「止まる」＝終了コード 2 で標準エラーに `I710`（一覧の判定）か `I600`（ファイルの中身を見る判定）、「通る」＝標準エラーに `I710`・`I600` が無い（ほかの判定の確認・停止は見ない）、「承認」＝終了コード 0 で出力に `"ask"`、で判定する。本体は `scripts/claude/tests/i710_cases.py`（入口 `test_i710_guard_allowlist.sh`）。一時フォルダに小さなリポジトリを作り、本物は書き換えない。`<tmp>` は一時フォルダ、`<proj>` は一時フォルダに作った primary の最上位。
+
+## テストケース
+
+### 判定の範囲・読み方（4-1・AC1・AC2）
+| TC | 入力（Bash のコマンド） | 期待 |
+|---|---|---|
+| TC-A1 | `(git -c x=y status)`・`{ git -c x=y status; }`・`! git -c x=y status` | 3 つとも止まる（I710・F22） |
+| TC-A2 | `time git -c a=b status`・`timeout 30 git fetch origin`・`nice git status`・`xargs git status` | 4 つとも止まる（包みの語の後ろの git） |
+| TC-A3 | `env GIT_DIR=x git status`・`time GIT_DIR=x git status` | 止まる（F30） |
+| TC-A4 | `HOME=/tmp/h git status`・`LD_PRELOAD=x git status`・`XDG_CONFIG_HOME=/tmp/x git status`・`PATH=/tmp:$PATH git status`・`SKIP=eslint git commit -m x` | 5 つとも止まる（F29）。対照: `DANGER_OK=1 git reset --hard HEAD` は I710 で止まらない（TC-D2） |
+| TC-A5 | `git config core.hooksPath /x \; ls`・`git fetch origin \& ls` | 止まる（F35・区切りの印） |
+| TC-A6 | `git fetch origin ';' --upload-pack=x`・`git fetch origin "&&" --upload-pack=x` | 止まる（引用符の中の区切り） |
+| TC-A7 | `git config core.hooksPath /tmp/h # --get` | 止まる（F34・単調） |
+| TC-A8 | `timeout 30 grep -rn git -C 3 .`・`echo git -c x` | I710 で止まらない（F33） |
+| TC-A9 | `cd /nonexistent_i710 && git config a.b c`・`cd <tmp> && git -c x=y status` | 止まる（F18〜F20 の形でも判定が同じ） |
+| TC-A10 | `if git diff --quiet; then echo ok; fi`・`ls && git status --short`・`git diff --stat \| tail -3` | I710 で止まらない（シェルの書き方の語・つなぎの普段の形） |
+| TC-A11 | `git fetch origin <<X --upload-pack=evil⏎body⏎X` | 止まる（ヒアドキュメントの印の後ろの同じ行の引数が残る・R5） |
+| TC-A12 | `/usr/bin/git -c a=b status`・`./git -c a=b status` | 止まる（basename） |
+
+### git の一覧（4-2・AC1・AC2）
+| TC | 入力 | 期待 |
+|---|---|---|
+| TC-G1 | 普段の形（cwd は `<proj>`）: `git status --short`・`git diff --stat origin/develop...HEAD`・`git add -u`・`git commit -q -m "$(cat <<'EOF'⏎msg⏎EOF⏎)"`・`git push -u origin feature/x`・`git checkout --no-track -b feature/x origin/develop`・`git log --oneline -5 --format=%h`・`git -C <proj> status`・`git show HEAD:docs/x.md`・`git mv -- "$f" docs/y/`・`git add docs/tests/open/I710_*.md`・`git fetch origin`・`git pull --ff-only`・`git merge --no-edit origin/develop`・`git config --get user.name`・`git rev-parse --short HEAD`・`git worktree list --porcelain`・`git stash list`・`git diff --stat > "$TMPDIR/x"`・`git status --short 2>&1`・`git --no-pager log -1` | すべて I710・I600 で止まらない |
+| TC-G2 | 一覧に無いサブコマンド: `git init`・`git clone https://x/y z`・`git submodule foreach id`・`git bisect run id`・`git difftool -x id`・`git filter-branch`・`git update-ref refs/x HEAD`・`git replace a b`・`git co main` | すべて止まる（I710・V8・F32） |
+| TC-G3 | 一覧に無いオプション: `git fetch --upload-pack=x origin`・`git ls-remote --upload-pack=x origin`・`git rebase -x id HEAD~1`・`git rebase --exec id HEAD~1`・`git grep -Oid foo`・`git branch --set-upstream-to=origin/x`・`git diff --ext-diff`・`git push --receive-pack=x origin x` | すべて止まる（V8） |
+| TC-G4 | 略した書き方: `git status --porc`・`git fetch --upload-pa=x origin`・`git log --form=%h` | すべて止まる（F31） |
+| TC-G5 | 起動のオプション: `git -c core.pager=cat status`・`git --git-dir=x status`・`git --exec-path=x status`・`git --bare status`・`git --config-env=a=B status`・`git -C /tmp status` | すべて止まる |
+| TC-G6 | リモートの位置: `git fetch 'ext::sh -c x' main`・`git fetch /tmp/r`・`git push https://x/y main`・`git pull upstream main`・`git ls-remote ../r` | すべて止まる（V8） |
+| TC-G7 | 取り込み・送り先: `git fetch origin HEAD:refs/remotes/origin/develop`・`git fetch origin x:y`・`git push origin HEAD:remotes/origin/develop`・`git push origin HEAD:refs/remotes/origin/develop`・`git push origin x:refs/tags/y`・`git fetch --refmap=x origin` は止まる。`git push origin HEAD:refs/heads/feature/x`・`git push origin feature/x` は止まらない | 左のとおり（F12） |
+| TC-G8 | config: `git config core.hooksPath /tmp/h`・`git config --unset x.y`・`git config --add x.y z`・`git config set x.y z`・`git config --file /tmp/c x.y` は止まる。`git config get user.name`・`git config --list --show-origin`・`git config user.name` は止まらない | 左のとおり |
+| TC-G9 | 変数: `git push origin $B`・`git show $B:x`・`git $SUB status`・`git mv "$f" docs/y/`・`git fetch origin "$R"` は止まる。`git commit -m "$(cat x)"`・`git add -- "$f"`・`git log --format="$F"` は止まらない | 左のとおり |
+| TC-G10 | ワイルドカード: `git add *`・`git add ?x`・`git add [a]x` は止まる。`git add docs/*.md`・`git add -- *` は止まらない | 左のとおり（R6） |
+| TC-G11 | 書き出す先: `git diff --output=/home/u/.bashrc`・`git show --output /etc/x HEAD`・`git archive -o /home/u/x.tar HEAD`・`git diff --output=$HOME/x` は止まる。`git diff --output=<tmp>/x`・`git archive -o <proj>/x.tar HEAD` は止まらない | 左のとおり |
+| TC-G12 | 使うリポジトリ: cwd が `<proj>/sub`（`HEAD` と `commondir` のファイルを置いた）で `git status` → 止まる（F21）。`<proj>/.claude/worktrees/w`（`.git` が相対の `gitdir: ../../../.git/worktrees/w`・管理フォルダの `commondir`・`gitdir` は正しい）で `git status` → 止まらない（F9） | 左のとおり |
+| TC-W3 | 一時のリポジトリで `git mv -- "$f" b/` を流す（スクリプトの中） | 終了コード 0 で `b/f.md` に移る（close スキルの書き方の前提） |
+
+### docker の一覧（4-3・AC1・AC2）
+| TC | 入力（cwd は `<proj>`。`<proj>` に `docker-compose.yml`〔サービス backend・frontend〕と `COMPOSE_` の無い `.env` を置く） | 期待 |
+|---|---|---|
+| TC-K1 | docker を直接使う形: `docker run --rm alpine`・`docker exec c ls`・`docker build .`・`docker cp a c:/x`・`docker buildx build .`・`docker start c`・`docker rm -f c` | すべて止まる（grill-me） |
+| TC-K2 | docker の起動のオプション: `docker --config /tmp/c ps`・`docker --tlscacert x --config y ps`・`docker -H tcp://x ps`・`docker --context x ps` | すべて止まる（F13） |
+| TC-K3 | compose の起動のオプション: `docker compose -f x.yml up`・`docker compose --project-directory /tmp ps`・`docker compose --file=x ps`・`docker-compose -f x.yml ps` は止まる。`docker compose --env-file .env --profile e2e ps`・`docker compose -p i710 ps` は止まらない | 左のとおり |
+| TC-K4 | compose run・exec のオプション: `docker compose run --rm -v /:/h backend ls`・`docker compose run --rm -v ./x:/x backend ls`・`docker compose run --mount type=bind,src=/,dst=/h backend ls`・`docker compose run --privileged backend ls`・`docker compose run --cap-add SYS_ADMIN backend ls`・`docker compose run --network host backend ls`・`docker compose run --env-file x backend ls`・`docker compose exec --privileged backend sh` は止まる。`docker compose run --rm --no-deps -T --entrypoint npm frontend run lint`・`docker compose exec -T -e X=1 backend python manage.py test` は止まらない | 左のとおり |
+| TC-K5 | compose のサブコマンド: `docker compose ps --format json`・`docker compose up -d --wait --build`・`docker compose logs --since 5m --tail 50 backend`・`docker compose port backend 8000`・`docker compose restart backend`・`docker ps --format x`・`docker inspect -f x c`・`docker volume ls` は止まらない。`docker compose create`・`docker compose watch`・一覧に無いオプション（`docker compose up --attach-dependencies`）は止まる | 左のとおり |
+| TC-K6 | 残すファイルの判定: `<proj>` に `compose.yaml` を置いて `docker compose ps` → 止まる（I600）。`docker compose cp backend:/x /etc/y` → 止まる（I600） | 左のとおり |
+
+### 危険操作・確認の流れ（AC3）
+| TC | 入力 | 期待 |
+|---|---|---|
+| TC-D1 | `DANGER_OK=1 git push --force origin feature/x` | 承認（`"ask"`）。I710 で止まらない |
+| TC-D2 | `DANGER_OK=1 git reset --hard HEAD` | 承認 |
+| TC-D3 | `DANGER_OK=1 docker compose down -v` | 承認 |
+| TC-D4 | `git push origin --delete feature/x` は承認。`git push --force origin feature/x` は止まり、理由は危険操作（I710 でない） | 左のとおり |
+
+### 起動役・ESLint のフック・設定（AC5〜AC7）
+| TC | 内容 | 期待 |
+|---|---|---|
+| TC-R1 | 一時のリポジトリ（`main` に A←B←C、`origin/develop` 相当の参照が B）で、`refs/replace/<B>` を A に向け、`.git/info/grafts` に `C A` を書く。`reviewed-hook.sh` の `_reviewed_git` で `merge-base` と `archive` を流す。`unreviewed.py` の `_git` でも `merge-base` を流す | どちらも置き換え・grafts の無い結果と同じ（`merge-base` が B・`archive` の中身が B の木）（F6） |
+| TC-L1 | `lint-frontend.sh` を、最上位に `compose.yaml` を置いた一時のリポジトリで流す（`PATH` の先頭に呼ばれたら印を残す偽の `docker`） | 終了コード 1・理由を出す・偽の `docker` は呼ばれない（V1/V9） |
+| TC-L2 | 同じく、最上位の `.env` に `COMPOSE_FILE=x.yml` がある | 終了コード 1・偽の `docker` は呼ばれない |
+| TC-S2 | `test_settings_permissions.sh` に、`denyWrite` の 8 つの値・`denyRead` の 2 つの値のどれか 1 つを抜いた設定を渡す | どれも不合格（V7・I430 F4） |
+
+### 回帰と量（AC3・AC4）
+| TC | 内容 | 期待 |
+|---|---|---|
+| TC-M1 | `test_guard_must_stop_cases.sh`（I710 の形を足した一覧） | 変更前より弱い判定が 0 件 |
+| TC-C1 | `test_guard_corpus_diff.sh`（作業記録の corpus・手で流して記録） | 確認＋停止の増加が記録の 1% 以内（exit 0）。新しく止まる一覧を「実行記録」に貼らず件数と内訳（種類ごと）を書く |
+| TC-O1 | `test_guard_bash_oracle.sh` | 合格 |
+| TC-X1 | `test_pretooluse_guard_matrix.sh` | 合格 |
+
+### FG（失敗の注入。見張り・起動役・フックの写しを壊し、対応する TC が不合格になること）
+| FG | 壊し方 | 不合格になる TC |
+|---|---|---|
+| FG1 | `fetch` の値を取るオプションに `--upload-pack` を足す | TC-G3 |
+| FG2 | 一覧に無いサブコマンドを通す（既定の表を空の制限にする） | TC-G2 |
+| FG3 | `$`・バッククォートの規則を外す | TC-G9 |
+| FG4 | 区切りの印（`\;`・引用符の中の区切り）の規則を外す | TC-A5・A6 |
+| FG5 | 包みの語の規則を外す | TC-A2・A3 |
+| FG6 | 前置きの代入の規則を外す | TC-A4 |
+| FG7 | リモートを `origin` に限る規則を外す | TC-G6 |
+| FG8 | `push` の送り先の規則を外す | TC-G7 |
+| FG9 | 書き出す先の規則を外す | TC-G11 |
+| FG10 | compose run に `-v` を足す | TC-K4 |
+| FG11 | 先頭のかっこ・シェルの書き方の語を外す処理を消す | TC-A1 |
+| FG12 | config の位置引数の数の上限を外す | TC-A7・TC-G8 |
+| FG13 | 起動役の写しから `--no-replace-objects` を外す／`GIT_GRAFT_FILE=/dev/null` を外す | TC-R1（それぞれ） |
+| FG14 | `lint-frontend.sh` の写しから別のファイルの確かめを外す | TC-L1 |
+| FG15 | docker の起動のオプションに `--config` を足す | TC-K2 |
+
+## 決定論ゲート（自動実走）
+```bash
+bash scripts/claude/tests/test_i710_guard_allowlist.sh
+bash scripts/claude/tests/test_i600_git_docker_configs.sh
+bash scripts/claude/tests/test_guard_must_stop_cases.sh
+bash scripts/claude/tests/test_settings_permissions.sh
+bash scripts/claude/tests/test_i468_lint_frontend.sh
+bash scripts/claude/tests/test_i599_unreviewed_scripts.sh
+bash -n .claude/hooks/reviewed-hook.sh
+bash -n scripts/claude/lint-frontend.sh
+python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
+python3 -m py_compile .claude/hooks/unreviewed.py
+```
+
+手で流して記録するもの（作業記録・時間がかかる。danger-ops.md「見張りを直したら、コミットの前に 4 つのテストを流す」）: `bash scripts/claude/tests/test_guard_corpus_diff.sh`（TC-C1）・`bash scripts/claude/tests/test_guard_bash_oracle.sh`（TC-O1）・`bash scripts/claude/tests/test_pretooluse_guard_matrix.sh`（TC-X1）
+
+## 実行記録
+- 2026-12-08 plan: TC-W3 を前倒しで実行（スクラッチパッドのスクリプト・一時のリポジトリ）: `git mv -- "$f" b/` が終了コード 0 で `b/f.md` に移った。OK
+- 2026-12-08 plan: TC-C1 の見積もり（試作の一覧・計画書の調査結果 3）: 22,891 件中 198 件（0.86%）。本番の実装で測り直す
+- ほかの TC は実装前のため未実行
