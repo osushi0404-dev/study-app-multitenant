@@ -32,3 +32,6 @@ STAGE_DONE: plan NEXT: plan-review
 - [plan-review] 3 回目は HIGHRISK・Warning 4 件。primary の定義を明確にし（ワークツリーの下の `.git` フォルダは止める）、一時フォルダに `/tmp` を含め（今の FG-01e の確認を変えない）、後に回す項目に auto モードの ask の実測を足し、最上位の `.env` に書くものが無いことを grep で確かめた。方式・範囲は変えないので再レビューしない — plan-review スキルの「Warning の直しが方式・範囲・AC を変えないなら再レビューしない」
 
 STAGE_DONE: plan-review NEXT: design-security-review
+- [design-security-review] Blocker 0。必須の守り S1（git の起動のオプションは知っている安全なものだけ通す）・S2（pre-commit の入口を `python3 -I`）・S3（作業フォルダが最上位でない compose を止める）・S4（`mv` での差し替えを手動 No.1 で実測）を計画とテストに足した — 守りの条件の追記で方式・範囲は変えないので計画レビューはやり直さない
+
+STAGE_DONE: design-security-review NEXT: implement

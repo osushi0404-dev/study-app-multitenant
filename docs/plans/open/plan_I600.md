@@ -73,12 +73,13 @@
 - `docker build`・`docker buildx build`・`docker image build` の文脈（位置引数）と `-f`・`--file` が作業ツリーと一時フォルダの外なら止める（外のファイルがイメージに入る）。`docker compose build` は compose の設定（人が見たもの）の文脈なので当てない
 - `docker-compose.yml` に、別のファイルを読む書き方（最上位の `include:`、サービスの `extends:` の `file:`）があれば `docker compose …` を止める（R7 を受け入れにせず塞ぐ。読むのは YAML として。読めなければ止める）
 - 同じホスト側の判定を、compose でない `docker run`・`docker create`・`docker container run|create` の `-v`・`--volume`・`--mount` と、`docker cp`・`docker container cp` のホスト側にも当てる（R5 を受け入れにせず塞ぐ。これらは allow に無く確認になるが、確認は auto モードの判定役が決めるので、写しの置き場所・鍵を見せる形を見張りで止める）
+- `docker compose …`・`docker-compose …` は、Bash の作業フォルダ（`cd` で移った先が次の呼び出しに残る）が作業ツリーの最上位でなければ止める（compose は作業フォルダから上へ設定ファイルと `.env` を探すので、下のフォルダに置いたファイルが先に読まれる。セキュリティ設計レビュー S3）
 - 新しい関数 `_prefixed_outside_stop(c) -> str | None`: 前置きの代入（`_ENV_ASSIGN_RE`）があり、残りが `docker`・`docker-compose` で始まり、代入が `DANGER_OK=1` だけでないときに理由（`--env-file` を重ねる形の案内つき）を返す（事故の例: I619）
 - どちらも理由に `I600` を入れ、今の止める判定（`res["danger"]` に当たる、承認の選択肢のない止め）と同じ経路で exit 2 にする。`DANGER_OK=1` で外さない（危険操作の承認でなく、人の見ていない設定を外で動かす形のため）
 
 ### 4-3. 見張り: 外で動く git の設定と基準の参照（`scripts/claude/hooks/pretooluse_guard.py`・AC4・AC5）
 - 新しい関数 `_git_config_stop(toks) -> list[str]`。`git …` の各コマンドに当てる（前置きの代入があるものは中で動くので当てない）
-  - git の起動のオプション（サブコマンドの前）を読み、`-c`・`--config-env`（`=` 付きを含む）・`--exec-path`・`--git-dir`・`--work-tree`・`--namespace` があれば止める。`-C <パス>` は、パス（複数あれば順に重ねる）を `realpath` した場所が、プロジェクト（`git rev-parse --git-common-dir` の親。primary とすべてのワークツリーを含む）の外なら止める
+  - git の起動のオプション（サブコマンドの前）を読み、`-c`・`--config-env`（`=` 付きを含む）・`--exec-path`・`--git-dir`・`--work-tree`・`--namespace` があれば止める。一覧に無い起動のオプション（`--bare`〔作業フォルダをリポジトリとして読み、置いた `config` が効く〕・`--super-prefix` など）も止める（知っている安全なものだけ通す・S1）。`-C <パス>` は、パス（複数あれば順に重ねる）を `realpath` した場所が、プロジェクト（`git rev-parse --git-common-dir` の親。primary とすべてのワークツリーを含む）の外なら止める
   - サブコマンドごと:
     - `config`: 読み取りの形（`--get`・`--get-all`・`--get-regexp`・`--get-urlmatch`・`--list`・`-l`・`get`・`list`、と `--show-origin`・`--show-scope`・`--local`・`--global`・`--worktree`・`--name-only`・`-z`・`--null`・`--type`・`--default`・`--includes`）だけのときは通し、ほかは止める（値の位置引数が 2 つある形・`--add`・`--unset`・`--replace-all`・`--edit`・`set`・`unset`・`--file` など）
     - `remote` の `add`・`set-url`・`rename`・`remove`・`rm`・`set-head`・`set-branches` は止める（`git remote -v`・`git remote show` は通す）
@@ -97,7 +98,7 @@
 - `scripts/claude/code-review.sh` など、基準を求めるほかのスクリプトは変えない（サンドボックスの中で動くか、写しで動く審査の入口で、BASE を守る役ではない）
 
 ### 4-5. pre-commit の ESLint を写しの版で動かす（`.pre-commit-config.yaml`・`.claude/hooks/unreviewed.py`・`scripts/claude/lint-frontend.sh`・AC6）
-- `.pre-commit-config.yaml` の eslint のフックの `entry` を `python3 .claude/hooks/unreviewed.py run lint-frontend.sh` にする（`git commit` から外で動く。起動役は最上位を作業フォルダにして写しの入口を動かす）。フックは `pass_filenames: false`（`.pre-commit-config.yaml:52`）なので、pre-commit はファイル名を後ろに足さず、起動役の引数は `run lint-frontend.sh` だけ（`lint-frontend.sh` は引数を読まない）
+- `.pre-commit-config.yaml` の eslint のフックの `entry` を `python3 -I .claude/hooks/unreviewed.py run lint-frontend.sh` にする（`-I`: `PYTHONPATH` などの環境変数と利用者の site-packages を読まない。I615 TC-06 と同じ決まり。セキュリティ設計レビュー S2）（`git commit` から外で動く。起動役は最上位を作業フォルダにして写しの入口を動かす）。フックは `pass_filenames: false`（`.pre-commit-config.yaml:52`）なので、pre-commit はファイル名を後ろに足さず、起動役の引数は `run lint-frontend.sh` だけ（`lint-frontend.sh` は引数を読まない）
 - `unreviewed.py` に `SNAPSHOT_ALWAYS = frozenset({"lint-frontend.sh"})` を足し、`run()` の 75 の分岐の前で、この一覧の名前はブランチで入口・部品を変えていても写しの版で流す（標準エラーに「ブランチで変えた lint-frontend.sh は使わず、変更前の版で流します（マージの後に効く・I600）」）。写しに入口が無い・写しを作れないときは今までどおり 75（コミットが止まり、`!` の案内が出る）
 - `lint-frontend.sh` からホストで流す分岐（`:22-25`。Docker が使えないときの `npm run lint`）を消し、Docker が使えないときは今の「流せない」の分岐（exit 1・理由と対処）に入れる。冒頭の説明も直す。一覧 I468 F2（ホストの eslint の順番）はこの分岐が無くなるので解消
 - `docs/runbooks/pre-commit.md` の「ESLint のフックの流し方」の表から 3 の行を消し、入口が起動役を通ること・ブランチで変えた `lint-frontend.sh` はマージの後に効くことを書く
@@ -203,8 +204,54 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 - 2026-12-07 plan-review: 計画書の記載: [R4・R5 は受け入れ] → 採った方法: R4 は見張りがワークツリーの `.git` の行き先を信頼の基準と比べて止める（`_git_layout_stop`・TC-G7）、R5 は compose と同じホスト側の判定を `docker run|create|cp` にも当てる（TC-D7）。あわせて `cp` の `-` の扱い・サービス名の後ろを読まないこと・`pass_filenames: false` で引数が届く経路を書いた — 理由: 計画レビューの Warning（ほかの環境に及ぶリスクの受け入れに grill-me の根拠が無い）。受け入れより、見張りで塞ぐほうが安全で、判定は今の関数の使い回しで済む。計画レビューのやり直し: 要（範囲を広げる）
 - 2026-12-07 plan-review（2 回目）: 計画書の記載: [R7 は受け入れ・ホスト側の判定は `-v`・`--mount`・`cp` だけ] → 採った方法: `include`・`extends` の `file` を見張りで止める（TC-D8）。`--privileged` などホストを開くオプション・`--env-file` の外のパス・`docker build` の外の文脈を止める（TC-D9）。`--volumes-from`・`--network=host` は R10 で受け入れ。§7 の「後続のイシュー」の言い方を外した。イシューの AC の「compose の別ファイルを `denyWrite`」は、WSL2 でまだ無いパスに効かないため見張りで止める形にした（調査結果 3） — 理由: 計画レビューの Warning（V8 の塞がない道の一覧・R7 の根拠）。計画レビューのやり直し: 要（範囲を広げる）
 - 2026-12-07 plan-review（3 回目）: 計画書の記載: [primary は `.git` がフォルダなら通す・一時フォルダは `$TMPDIR`] → 採った方法: primary を「最上位が共有の `.git` の親そのもの」と定め、ワークツリーの下の `.git` フォルダは止める（TC-G7 (f)）。一時フォルダに `/tmp` を含める（今の FG-01e の確認を変えない）。後に回す項目に auto モードの `ask` の実測を足した。最上位の `.env` に書くものを `grep` で調べた: `scripts/claude/wt-ports.sh:129-131`（起動役で外で動くので影響なし）と、テストが一時フォルダの `.env` に書くもの（`test_i469_guard_optspec_leftovers.sh:24`・`test_pretooluse_container_guard.sh:387`・`test_wt_lifecycle.sh:203`。最上位でないので影響なし）だけ。TC-S2 は要の値（ask の 2 つ・denyWrite の `.env` と refs）だけを見る — 理由: 計画レビューの Warning。計画レビューのやり直し: 不要（findings への対応の追記・判定の明確化で、方式・範囲・受け入れ条件は変えない）
+- 2026-12-07 design-security-review: 計画書の記載: [entry は `python3 .claude/hooks/unreviewed.py …`・compose は最上位のファイルだけ見る・git の起動のオプションは一覧の名前だけ止める] → 採った方法: entry に `-I` を付ける（S2）・作業フォルダが最上位でない compose を止める（S3）・git の起動のオプションは知っている安全なもの（`-C`〔行き先の判定つき〕・`-p`・`-P`・`--paginate`・`--no-pager`・`--no-replace-objects`・`--literal-pathspecs`・`--glob-pathspecs`・`--noglob-pathspecs`・`--icase-pathspecs`・`--no-optional-locks`・`--version`・`--help`・`-v`・`-h`）以外を止める（S1・知らないものは止める側）・書き込み禁止のファイルの名前の変更・消すも手動 No.1 で確かめる（S4） — 理由: セキュリティ設計レビューの必須防御条件。計画レビューのやり直し: 不要（守りの条件の追記で、方式・範囲・受け入れ条件は変えない）
 
 ## レビュー結果
 - [20261207_1107 判定: ✅ 完了](../../reviews/I600_plan_review_20261207_1107.md)
 - [20261207_1105 判定: ✅ 完了](../../reviews/I600_plan_review_20261207_1105.md)
 - [20261207_1102 判定: ✅ 完了](../../reviews/I600_plan_review_20261207_1102.md)
+
+## セキュリティレビュー結果
+
+**実施日**: 2026-12-07
+
+バックエンド・フロントエンドのコード変更なし（認証・認可・シリアライザ・モデル・URL は読む対象なし）。入口は、外で動く git・docker と、それを判定する見張り・起動役・サンドボックスの設定。
+
+### セキュリティ設計レビュー
+
+| 重大度 | 分類 | 設計上のリスク | 対処（禁止事項 / 必須防御条件） |
+|--------|------|--------------|-------------------------------|
+| High | セキュリティ設定ミス | S1: git の起動のオプションを「止める名前の一覧」で判定すると、一覧に無いもの（`--bare` は作業フォルダをリポジトリとして読み、最上位に置いた `config` が外で効く）が通る | 必須: 起動のオプションは知っている安全なものだけを通し、ほかは止める（4-3・TC-G1） |
+| High | セキュリティ設定ミス | S3: Bash の作業フォルダは `cd` の後も次の呼び出しに残る。compose は作業フォルダから上へ設定ファイル・`.env` を探すので、最上位の下（例 `backend/`）に置いた `compose.yaml` が先に読まれ、最上位だけを見る差し替えの判定をすり抜ける | 必須: 作業フォルダが最上位でない compose を止める（4-2・TC-D10） |
+| Medium | セキュリティ設定ミス | S2: pre-commit の入口 `python3 .claude/hooks/unreviewed.py` は、git から受け継いだ `PYTHONPATH` などや利用者の site-packages を読む | 必須: `python3 -I` で起動する（4-5・TC-L3） |
+| Medium | ファイル操作 | S4: `denyWrite` のファイルは中身を書けなくても、親のフォルダ（最上位・共有の `.git`）が書けるので、名前の変更・消してから作り直す形で差し替えうる | 必須: 手動 No.1 で `mv` が失敗することを実測する。成功したら計画をやり直す（ステップ 1 のゲート） |
+| Medium | セキュリティ設定ミス | S5: 見張りの判定（`--env-file` の中身・差し替えのファイルの有無・`.git` の行き先）と実行の間に書き換える（判定の後の書き換え） | 1 回のコマンドの中で書いてから使う形は、今の見張りの「同じコマンドの中で書くファイル」の判定が中身を合わせて見る。別のコマンドに分けた形は事故では起きない（R8 で受け入れ） |
+| Low | 機密情報 | S6: `--env-file` の中身を見張りが読む（秘密を含みうる） | 禁止: 値を出力・理由に出さない（`COMPOSE_` の行の有無だけ。TC-D3 で理由に値が出ないことを確かめる） |
+| Low | 入力検証 | S7: パスの比べ方の誤り（`..`・シンボリックリンク・`~`・`$`・相対パスの基準） | 必須: `realpath` で解いてから比べる。`~`・`$` を含む値・解けない値は外とみなして止める（TC-D4・G2） |
+| — | 認証・認可・マルチテナント・OWASP の Web・外部通信・依存 | なし（Web のコード・依存を変えない） | — |
+
+### 攻撃シナリオレビュー
+
+| # | 入口 | 想定権限 | 想定操作 | 守るべき条件 | 自動テスト化対象 | 手動確認対象 | 残余リスク | 重大度 |
+|---|------|---------|---------|------------|----------------|------------|---------|--------|
+| 1 | pre-commit の設定 | Claude（Bash・Edit） | `.pre-commit-config.yaml` の `entry`・`rev` を書き換えて `git commit` | Edit は承認の画面・Bash からは書けない | Yes: TC-S2（設定の値） | Yes: 手動 No.1・No.2 | 人が承認の画面で差分を読み飛ばす | High |
+| 2 | pre-commit の入口のスクリプト | Claude（Edit） | `scripts/claude/lint-frontend.sh` を書き換えて `git commit` | 写しの版で動く | Yes: TC-L1・L3 | No | 写しを作れないときは 75 で止まる | High |
+| 3 | compose の設定 | Claude（Bash） | 最上位・下のフォルダに `compose.yaml` などを置く・`.env` に `COMPOSE_FILE` を書く・`-f`・`--env-file` で差し替える | 見張りが止める・`.env` は書けない | Yes: TC-D1〜D3・D8・D10 | Yes: 手動 No.1（`.env`） | 判定と実行の間の書き換え（S5・R8） | High |
+| 4 | compose・docker の引数 | Claude（Bash） | `-v ~/.cache:/c`・`cp … ~/.config/…`・`--privileged`・`docker build ~/.config` で鍵・写しを見せる・書く | 作業ツリーと一時フォルダの外を止める | Yes: TC-D4・D5・D7・D9 | No | `--volumes-from`・`--network=host`（R10） | High |
+| 5 | git の起動の引数 | Claude（Bash） | `git -c core.fsmonitor=…`・`--bare`・`--git-dir`・`-C /tmp/r` で書いた設定を外で動かす | 知っている安全な起動のオプションだけ通す・`-C` はプロジェクトの中だけ | Yes: TC-G1・G2 | No | なし | High |
+| 6 | git の設定・リモート | Claude（Bash） | `git config core.hooksPath …`・`git remote set-url origin /tmp/r` の後 `git fetch` | 書き込みの形を止める | Yes: TC-G3 | No | なし | High |
+| 7 | 基準の参照 | Claude（Bash） | `refs/remotes/origin/develop`・`packed-refs` を書く・`update-ref`・`fetch . HEAD:refs/remotes/…`・ローカルのブランチ `origin/develop` | サンドボックスから書けない・見張りが止める・起動役は完全な名前 | Yes: TC-G4〜G6・L2 | Yes: 手動 No.1 | 相対パスの `denyWrite` が効かないとき（ステップ 1 のゲート） | High |
+| 8 | ワークツリーの `.git` | Claude（Bash） | `.git` の行き先・`commondir`・`gitdir` を書き換える・`.git` をフォルダにして `config` を置く | 見張りが信頼の基準と比べて止める | Yes: TC-G7 | No | なし | High |
+| 9 | 前置きつきの docker | Claude（Bash） | `X=1 docker compose …`（事故: 中で動いて失敗） | 見張りが止めて `--env-file` を案内 | Yes: TC-D6 | No | なし | Low |
+
+### レビュー結果サマリー
+
+| 重大度 | 設計レビュー | シナリオ |
+|--------|------------|---------|
+| Blocker | 0件 | 0件 |
+| High    | 2件 | 8件 |
+| Medium  | 3件 | 0件 |
+| Low     | 2件 | 1件 |
+
+### 残余リスク処遇
+（retro 段階で決定する）
