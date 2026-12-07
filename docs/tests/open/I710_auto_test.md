@@ -1,6 +1,6 @@
 # I710 自動テスト: 外で動く git・docker の見張りを許す形の一覧に切り替える
 
-見張り（`scripts/claude/hooks/pretooluse_guard.py`）を別のプロセスで呼び、「止まる」＝終了コード 2 で標準エラーに `I710`（一覧の判定）か `I600`（ファイルの中身を見る判定）、「通る」＝標準エラーに `I710`・`I600` が無い（ほかの判定の確認・停止は見ない）、「承認」＝終了コード 0 で出力に `"ask"`、で判定する。本体は `scripts/claude/tests/i710_cases.py`（入口 `test_i710_guard_allowlist.sh`）。一時フォルダに小さなリポジトリを作り、本物は書き換えない。`<tmp>` は一時フォルダ、`<proj>` は一時フォルダに作った primary の最上位。
+見張り（`scripts/claude/hooks/pretooluse_guard.py`）を別のプロセスで呼び、「止まる」＝終了コード 2 で標準エラーに `I710`（一覧の判定）か `I600`（ファイルの中身を見る判定）、「通る」＝終了コード 0 で、出力に `"ask"` が無く、標準エラーに `I710`・`I600` が無い（ほかの判定で止まる・確認になるものも「通る」にしない。許す側の false-green を防ぐ）、「I710 で止まらない」＝標準エラーに `I710`・`I600` が無い（TC-A8・TC-A4 の対照など、ほかの判定が受け持つ形だけに使う）、「承認」＝終了コード 0 で出力に `"ask"`、で判定する。表の「止まらない」（許す側）は「通る」で判定し、「I710 で止まらない」と書いた行だけ緩い定義を使う。本体は `scripts/claude/tests/i710_cases.py`（入口 `test_i710_guard_allowlist.sh`）。一時フォルダに小さなリポジトリを作り、本物は書き換えない。`<tmp>` は一時フォルダ、`<proj>` は一時フォルダに作った primary の最上位。
 
 ## テストケース
 
@@ -23,7 +23,7 @@
 ### git の一覧（4-2・AC1・AC2）
 | TC | 入力 | 期待 |
 |---|---|---|
-| TC-G1 | 普段の形（cwd は `<proj>`）: `git status --short`・`git diff --stat origin/develop...HEAD`・`git add -u`・`git commit -q -m "$(cat <<'EOF'⏎msg⏎EOF⏎)"`・`git push -u origin feature/x`・`git checkout --no-track -b feature/x origin/develop`・`git log --oneline -5 --format=%h`・`git -C <proj> status`・`git show HEAD:docs/x.md`・`git mv -- "$f" docs/y/`・`git add docs/tests/open/I710_*.md`・`git fetch origin`・`git pull --ff-only`・`git merge --no-edit origin/develop`・`git config --get user.name`・`git rev-parse --short HEAD`・`git worktree list --porcelain`・`git stash list`・`git diff --stat > "$TMPDIR/x"`・`git status --short 2>&1`・`git --no-pager log -1` | すべて I710・I600 で止まらない |
+| TC-G1 | 普段の形（cwd は `<proj>`）: `git status --short`・`git diff --stat origin/develop...HEAD`・`git add -u`・`git commit -q -m "$(cat <<'EOF'⏎msg⏎EOF⏎)"`・`git push -u origin feature/x`・`git checkout --no-track -b feature/x origin/develop`・`git log --oneline -5 --format=%h`・`git -C <proj> status`・`git show HEAD:docs/x.md`・`git mv -- "$f" docs/y/`・`git add docs/tests/open/I710_*.md`・`git fetch origin`・`git pull --ff-only`・`git merge --no-edit origin/develop`・`git config --get user.name`・`git rev-parse --short HEAD`・`git worktree list --porcelain`・`git stash list`・`git diff --stat > "$TMPDIR/x"`・`git status --short 2>&1`・`git --no-pager log -1` | すべて通る |
 | TC-G2 | 一覧に無いサブコマンド: `git init`・`git clone https://x/y z`・`git submodule foreach id`・`git bisect run id`・`git difftool -x id`・`git filter-branch`・`git update-ref refs/x HEAD`・`git replace a b`・`git co main` | すべて止まる（I710・V8・F32） |
 | TC-G3 | 一覧に無いオプション: `git fetch --upload-pack=x origin`・`git ls-remote --upload-pack=x origin`・`git rebase -x id HEAD~1`・`git rebase --exec id HEAD~1`・`git grep -Oid foo`・`git branch --set-upstream-to=origin/x`・`git diff --ext-diff`・`git push --receive-pack=x origin x` | すべて止まる（V8） |
 | TC-G4 | 略した書き方: `git status --porc`・`git fetch --upload-pa=x origin`・`git log --form=%h` | すべて止まる（F31） |

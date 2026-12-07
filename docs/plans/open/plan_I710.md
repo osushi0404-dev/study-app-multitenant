@@ -25,6 +25,8 @@
 7. **corpus のキャッシュ**: `guard_corpus_diff.py:73` が `~/.cache/claude-guard-corpus/` に書くが、サンドボックスから書けず `--rebuild` が読み取り専用で失敗する（2026-12-08 の grill-me で実測）。既にある古いキャッシュ（11-12・17,476 件）は読めるので、作り直しが要るときだけ困る。I444 F2（記録が増えてもキャッシュを作り直さない）も同じ場所
 8. **公式の仕組みで表せないか（`docs/runbooks/danger-ops.md`「見張りに判定を足すときの決まり」1）**: `.claude/settings.json` の `deny`／`ask` は前方一致の文字の照合で、オプションの位置と値・変数の展開・略称を読めない（I600 調査結果 8 と同じ）。`excludedCommands` から git・docker を外すと中で動かず、git は鍵・設定の書き込みが、docker はデーモンへの接続ができない（I430）。だから見張りで判定する。事故の例（同 2）: I619 の前置きつきの docker（2026-11-25・#600 のコメント）と、I599 R8・I615 Medium 1・2 で I600 に約束した信頼の基準の守り（I600 の計画 9）。レビューの「この書き方でもすり抜けられる」形（同 3）は、許す形の一覧に切り替えれば列挙そのものが要らなくなる
 9. **環境の前提**: 道具は git・python3・bash・docker（既に使っている）だけ。新しい道具は無い
+10. **守る対象と最後の守り**（`docs/runbooks/danger-ops.md`「GitHub から復旧できる範囲」）: 外で動く git・docker が壊すのは開発機（ホストのファイル・鍵・写しの置き場所・起動役の基準）で、GitHub から復旧できない。GitHub のブランチ保護は push・マージを守るが、開発機の中で動いたコマンドは止めない。だからこの対象の最後の守りは見張り（第 2 層）で、復旧できない対象には許す形の一覧（fail-closed）を選ぶ（4-9 の決まりの根拠）
+11. **AC4 の数え方**: `guard_corpus_diff.py` は「変更前の見張り（このブランチが develop から分かれた点＝ I600 のマージの後の版）」と「作業ツリーの見張り」の差を数える。調査結果 3 の試作の 139〜198 件は「一覧に無い形」の数で、I600 の版がすでに止めている形（前置きつきの docker 12 件・`git -c` など）を含むので、本番の差はこれ以下になる。実装ステップ 1 で試作を見張りの写しに入れて本番と同じ数え方で測り、数と内訳を実行記録に書く。1% を超えるときは、超えた分の普段の形を一覧に足すか、止める理由を 9 に書く
 
 ## 2. 受け入れ条件
 - [ ] AC1: git・docker・docker-compose のコマンド（呼び出しの中のどの位置でも。包みの語・前置きの代入・かっこ・シェルの書き方の語の後ろを含む）は、許す形の一覧（サブコマンドごとのオプションと位置引数の形）に当たるときだけ見張りを通る。一覧に無いサブコマンド・オプション・略した書き方・変数で中身が決まる語・docker を直接使う形（読み取りだけの形と、危険操作の判定が受け持つ形を除く）は、理由と「値をそのまま書く・`--` の後ろにパス・単体で流す・それでも要るときは人が `!`」の案内つきで止まる。`DANGER_OK=1` を付けても通らない
@@ -75,7 +77,7 @@
 - サブコマンドごとの表 `_GIT_ALLOW: dict[str, _GitSpec]`。`_GitSpec` は `flags`（値を取らないオプション）・`values`（値を取るオプション）・`pos`（位置引数を確かめる関数。無ければ自由）。オプションは完全一致（略称は一覧に無いので止まる・F31）。長い形は `--名前=値`・`--名前 値`、短い形はまとめた形（`-sb`・`-qm 値`・`-rq`）とくっつけた値（`-U0`・`-A12`・`-n5`）と数の形（`-3`）を読む。`--` の後ろはパスとして何でも通す
 - 一覧に入れるサブコマンド（調査結果 2 の corpus と、読み取りの標準の命令）: `add`・`apply`・`archive`・`blame`・`branch`・`cat-file`・`check-ignore`・`checkout`・`cherry-pick`・`clean`・`commit`・`config`（読み取りだけ）・`count-objects`・`describe`・`diff`・`diff-tree`・`fetch`・`for-each-ref`・`grep`・`help`・`log`・`ls-files`・`ls-remote`・`ls-tree`・`merge`・`merge-base`・`merge-tree`・`mv`・`name-rev`・`pull`・`push`・`rebase`・`reflog`・`remote`（読み取りだけ）・`reset`・`restore`・`rev-list`・`rev-parse`・`revert`・`rm`・`shortlog`・`show`・`show-ref`・`stash`・`status`・`switch`・`symbolic-ref`（読み取りだけ）・`tag`（一覧だけ）・`version`・`worktree`（`list` だけ）
   - 入れないもの（例）: `init`・`clone`・`submodule`・`bisect`・`difftool`・`mergetool`・`filter-branch`・`update-ref`・`replace`・`update-index`・`notes`・`gc`・`format-patch`・`bundle`・`am`・`fast-import`・`credential`・別名（`alias.*`）
-  - オプションは試作の表（スクラッチパッド `proto.py` の `GIT`）を起点に、corpus で使ったもの＋各サブコマンドの読み取りの標準のものに絞る。**外のコマンドを動かす・設定を書く・作業ツリーの外に書くオプションは入れない**（`--upload-pack`・`-u`〔clone〕・`--exec`・`-x`/`--exec`〔rebase〕・`--refmap`・`--ext-diff`・`--open-files-in-pager`/`-O`〔grep〕・`--set-upstream-to`・`--template`・`--config`・`--receive-pack`・`--recurse-submodules` など）
+  - オプションは試作の表（スクラッチパッド `proto.py` の `GIT`）を起点に、corpus で使ったもの＋各サブコマンドの読み取りの標準のものに絞る。**外のコマンドを動かす・設定を書く・作業ツリーの外に書くオプションは入れない**（`--upload-pack`・`-u`〔clone〕・`--exec`・`-x`/`--exec`〔rebase〕・`--refmap`・`--ext-diff`・`--open-files-in-pager`/`-O`〔grep〕・`--set-upstream-to`・`--template`・`--config`・`--receive-pack`・`--recurse-submodules`・`merge`/`pull`/`rebase` の `-s`/`--strategy`・`-X`/`--strategy-option`〔外のマージ戦略のプログラムを呼びうる〕など）
   - 危険操作・確認の判定が受け持つオプションは入れる（`push` の `-f`・`--force`・`--force-with-lease`・`--delete`・`-d`・`--prune`・`--all`・`--mirror`・`--no-verify`、`reset --hard`、`clean -f`・`-d`・`-x`、`checkout -f`・`--`、`restore`、`rm -f`、`commit -n`・`--no-verify`、`branch -D`）。判定は今の `_cmd_danger` などが続けて行う
 - 位置引数の確かめ（`pos`）:
   - `fetch`・`pull`・`push`・`ls-remote`: 最初の位置引数は `origin` だけ（URL・パス・`ext::`・ほかの名前は止める・V8）
@@ -131,7 +133,7 @@
 - `i600_cases.py`: 期待が変わる確かめ（作業ツリーの中の `docker compose run -v ./x:/x` は「通る」→「止まる」など）と、消した関数を壊す FG を、新しい判定に合わせて直す。止める理由の印は `I600` から `I710` に変わるものがある（ファイルの中身を見る判定は I600 の印のまま）
 - `guard_must_stop_cases.txt`: I710 の形（V8 の 8 形・F29〜F32・F34・F35・F12・F13・F21 の形）を足す
 - `test_i468_lint_frontend.sh`: compose の別のファイル・`.env` の `COMPOSE_` があるとき docker を呼ばずに 1 で止まる TC を足す
-- 起動役の F6: 一時のリポジトリで `refs/replace` と `info/grafts` を置き、`reviewed-hook.sh` の `_reviewed_git` で求めた `merge-base` と `archive` の中身が置き換えの影響を受けないことを確かめる TC を `i710_cases.py` に入れる（`reviewed-hook.sh` を読み込む形は実装で既存のテスト〔`test_i599_unreviewed_scripts.sh`〕に合わせる）
+- 起動役の F6: 一時のリポジトリで `refs/replace` と `info/grafts` を置き、`reviewed-hook.sh` の `_reviewed_git` で求めた `merge-base` と `archive` の中身が置き換えの影響を受けないことを確かめる TC を `i710_cases.py` に入れる。`reviewed-hook.sh` は `bash -c '. <写しの reviewed-hook.sh>; _reviewed_git <一時のリポジトリ> merge-base HEAD refs/remotes/origin/develop'` の形で読み込んで呼ぶ（読み込んだときは関数を定義するだけ・`reviewed-hook.sh:103-104`）。`unreviewed.py` は `importlib` で写しを読み込み `_git(<一時のリポジトリ>, "merge-base", …)` を呼ぶ。FG は同じ写しから直しの語を消して流す
 
 ## 5. 実装手順（ステップ）
 1. 未知リスクの確かめ: `git mv -- <元> <先>` が `--` を受け付けること（TC-W3）・試作の一覧を見張りの形に移したとき corpus の止まる数が 1% 以内のこと（TC-C1 の前倒し。試作で 0.86%）
@@ -243,4 +245,7 @@ Danger Ops（有無）:
 | V6 | 1 | 読んで可 | 起動役の `merge-base`・`archive` が置き換え・grafts の影響を受けない（TC-R1 と FG） |
 
 ## 計画変更記録
--
+- 2026-12-08 plan-review: 計画書の記載: [調査結果 1〜9・4-11 の TC-R1「読み込む形は実装で合わせる」・auto_test の「通る」の定義] → 採った方法: 調査結果 10（守る対象と最後の守り）・11（AC4 の数え方）を足し、TC-R1 の呼び方を決め、「通る」を「終了コード 0（承認なし）」に、承認の行は「終了コード 0 で `"ask"`」に締めた。`git merge -s`・`-X` は一覧から外した — 理由: 計画レビューの Warning 4 件・Info 2 件への対応（方式・範囲・受け入れ条件は変えない）。計画レビューのやり直し: 不要
+
+## レビュー結果
+- [20261208_0857 判定: ✅ 完了](../../reviews/I710_plan_review_20261208_0857.md)
