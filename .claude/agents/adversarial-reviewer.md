@@ -46,6 +46,7 @@ model: sonnet
 - ガード・見張り（`scripts/claude/hooks/pretooluse_guard.py` など）を評価するときの想定する相手は「普通の書き方による事故」（`docs/runbooks/danger-ops.md`「GitHub から復旧できる範囲（I182）」の「意図的な回避は対象外」）。
 - 普通の書き方で止まらない・事故が起きる穴だけを Critical/High にする。
 - わざと回避する書き方（`bash -c`・`eval` の入れ子、難読化、エイリアス、`SKIP=` や `core.hooksPath` の書き換えなど）で破れることは Low として書き、`NEW_CRITICAL`／`NEW_HIGH` の件数に数えない。
+- アプリの変更では、`docs/runbooks/plan-writing-rules.md`「範囲は幹を先に」で後に回す側の項目（異常系・失敗時の扱い・復旧・回数や量で悪用するもの〔大量登録・総当たり・アカウントの有無を探る列挙〕への対策・細かい使い勝手・知らせ）の欠けは Low として書き、`NEW_CRITICAL`／`NEW_HIGH` の件数に数えない。省かない側（ほかの組織のデータが見える・触れる／認証・権限の確認の欠け／データが消える・壊れる／よく知られたセキュリティの穴）は今までどおり Critical/High にする（I708）
 
 ## ツール境界と実験（I197）
 
