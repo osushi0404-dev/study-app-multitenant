@@ -33,10 +33,13 @@ jobs:
         working-directory: backend
       - name: Lock files match inputs
         # I698: 入力（requirements*.in）を変えて固定（requirements*.txt）を作り直していない変更を止める。
-        # 今の固定を出力先に置いたまま作り直すので、新しく公開された版では差分が出ない
+        # 今の固定を置いた写しのフォルダで作り直すので、新しく公開された版では差分が出ない。
+        # I703: 比べるのは部品の行（名前==版）だけ。PyPI で同じ版に配布ファイルが足されてハッシュの行が変わっても落とさない
         run: |
-          sh scripts/compile-requirements.sh
-          git diff --exit-code -- requirements.txt requirements-dev.txt
+          work="$(mktemp -d)"
+          cp requirements.in requirements-dev.in requirements.txt requirements-dev.txt "$work"/
+          sh scripts/compile-requirements.sh "$work"
+          sh scripts/check-lock-pins.sh . "$work"
         working-directory: backend
       - name: Check migration drift
         # makemigrations --check は DB 接続不要の静的チェック（モデルと migration の乖離を検出）
