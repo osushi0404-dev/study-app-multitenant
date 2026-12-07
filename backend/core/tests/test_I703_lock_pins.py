@@ -98,6 +98,17 @@ def test_pin_differences_fail_and_show_lines(current, tmp_path, prod, dev, expec
         assert line in result.stdout.splitlines(), result.stdout
 
 
+def test_option_line_difference_fails(current, tmp_path):
+    # I703 fix-loop F2: 依存の取り出し先を変えるオプションの行も比べる（ハッシュの行と注釈だけを除く）
+    rebuilt = _write(tmp_path / "rebuilt", PROD, DEV)
+    lock = rebuilt / "requirements.txt"
+    original = lock.read_text(encoding="utf-8")
+    lock.write_text("--extra-index-url https://x.example/simple\n\n" + original, encoding="utf-8")
+    result = _run(str(current), str(rebuilt))
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "+--extra-index-url https://x.example/simple" in result.stdout.splitlines(), result.stdout
+
+
 def test_missing_rebuilt_file_is_error(current, tmp_path):
     rebuilt = _write(tmp_path / "rebuilt", PROD, DEV)
     (rebuilt / "requirements-dev.txt").unlink()

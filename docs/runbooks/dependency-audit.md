@@ -57,7 +57,7 @@ backend の依存は、間接の依存まで全部の版とハッシュを固定
   - 作り直しのコマンドの正は `backend/scripts/compile-requirements.sh`（CI も同じものを流す・I698）。使う pip-tools は開発用の依存（`requirements-dev.in`）に版とハッシュで固定してあり、backend のイメージに入っている。`pip-compile: not found` になるときは、イメージが古いので先にイメージを作り直す（`docs/runbooks/common-commands.md`「開発環境起動」）
   - 間接の依存もまとめて新しい版にしたいときは、スクリプトと同じ `pip-compile` を `--upgrade` を足して同じコンテナで本番用・開発用の順に流す（スクリプトは CI と共有なので書き換えない。ふつうは Dependabot に任せる）
   - Python の版を上げるとき（#554）は、`backend/Dockerfile` を変えてイメージを作り直してから流し、CI（`.github/workflows/ci.yml` の backend-lint）の `python-version` もそろえる（版によって入る依存が変わる。版がずれて部品の版が変わると、下の CI の確かめが落ちる）
-- **CI のずれの確かめ（I698・I703）**: CI の backend-lint の `Lock files match inputs` の段が、今の固定と入力を写した一時のフォルダで同じスクリプトを流して作り直し、`backend/scripts/check-lock-pins.sh` で今の固定と比べる。比べるのは部品の行（`名前==版` と環境の条件）だけで、ハッシュの行と注釈（`# via`・見出しの `with Python 3.x`）は比べない（PyPI で同じ版に配布ファイルが後から足されてハッシュの行が増えても、依存を触っていない PR を落とさないため・I703）。入力だけを直して作り直しを忘れた PR は落ち、違う部品の行がログに出る。落ちたら上のコマンドで作り直してコミットする（Dependabot の PR は Dependabot が作り直すので落ちない）。ハッシュの行は比べないので、手で書き換えないこと（上の「手で直さない」）と、コードレビューで固定ファイルの差分を見ることで守る
+- **CI のずれの確かめ（I698・I703）**: CI の backend-lint の `Lock files match inputs` の段が、今の固定と入力を写した一時のフォルダで同じスクリプトを流して作り直し、`backend/scripts/check-lock-pins.sh` で今の固定と比べる。比べないのはハッシュの行と注釈（`# via`・見出しの `with Python 3.x`）だけで、部品の行（`名前==版` と環境の条件）と、行の頭から書くオプションの行（`--index-url`・`--extra-index-url` など。依存の取り出し先を変える）は比べる（PyPI で同じ版に配布ファイルが後から足されてハッシュの行が増えても、依存を触っていない PR を落とさないため・I703）。入力だけを直して作り直しを忘れた PR は落ち、違う行がログに出る。落ちたら上のコマンドで作り直してコミットする（Dependabot の PR は Dependabot が作り直すので落ちない）。ハッシュの行は比べないので、手で書き換えないこと（上の「手で直さない」）と、コードレビューで固定ファイルの差分を見ることで守る
 - 作り直した後は、イメージを作り直す（`docs/runbooks/common-commands.md`「開発環境起動」）
 - Dependabot の pip の PR は、入力のファイルと作ったファイルの両方を直して届く（受け取り方は下の「届いた PR の通し方」のまま）
 
