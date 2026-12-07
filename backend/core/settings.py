@@ -239,6 +239,9 @@ CORS_ALLOW_HEADERS = [
 
 # Redis Configuration
 REDIS_URL = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
+# I698・I703: Redis が接続したまま返事をしないとき、どの接続も永遠に待たないよう付ける上限（秒）。
+# ブローカー・Celery の結果の保存先・キャッシュの全部で同じ値を使う（規約 §14）
+REDIS_SOCKET_TIMEOUT_SECONDS = 5
 
 # Celery Configuration
 CELERY_BROKER_URL = REDIS_URL
@@ -247,19 +250,36 @@ CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = TIME_ZONE
-# I698: Redis（ブローカー）が接続したまま返事をしないとき、送る側・ワーカー・テストが永遠に待たないよう上限を付ける
+# I698: ブローカー（送る側・ワーカー・テスト）の上限
 # （kombu の Redis の転送は既定で上限なし。ワーカーの BRPOP の待ち〔1 秒〕より長くする）
 CELERY_BROKER_TRANSPORT_OPTIONS = {
-    'socket_timeout': 5,
-    'socket_connect_timeout': 5,
+    'socket_timeout': REDIS_SOCKET_TIMEOUT_SECONDS,
+    'socket_connect_timeout': REDIS_SOCKET_TIMEOUT_SECONDS,
 }
+# I703: 結果の保存先の上限（celery の既定は読み書き 120 秒・接続は上限なし）
+CELERY_REDIS_SOCKET_TIMEOUT = REDIS_SOCKET_TIMEOUT_SECONDS
+CELERY_REDIS_SOCKET_CONNECT_TIMEOUT = REDIS_SOCKET_TIMEOUT_SECONDS
 
 # Cache Configuration
+# I703: どのキャッシュも上限（REDIS_CACHE_SOCKET_TIMEOUT_SECONDS）で失敗に変える（部品の既定に頼らない）。
+# キャッシュは 1 回の要求で何度も呼ぶ（問題の一覧・監視の記録・スロットリングで 8〜10 回）ので、
+# 1 回で済むブローカー・結果の保存先（5 秒）より短くし、障害の間も画面の通信の打ち切り（10 秒）の中で返す。
+# ふだんの Redis は同じネットワークの中で数ミリ秒で返る
+REDIS_CACHE_SOCKET_TIMEOUT_SECONDS = 0.5
+# default・problems・analytics は失敗を無視してキャッシュ無しで続ける（IGNORE_EXCEPTIONS）。
+# sessions（管理画面のログイン）は無視しない: 無視すると、ログインしたのにすぐ外れる分かりにくい壊れ方になる
+_REDIS_CACHE_TIMEOUT_OPTIONS = {
+    'SOCKET_TIMEOUT': REDIS_CACHE_SOCKET_TIMEOUT_SECONDS,
+    'SOCKET_CONNECT_TIMEOUT': REDIS_CACHE_SOCKET_TIMEOUT_SECONDS,
+}
+# I703: 無視した失敗を django-redis のロガーに例外として残す（握りつぶさない・規約 §14）
+DJANGO_REDIS_LOG_IGNORED_EXCEPTIONS = True
 CACHES = {
     'default': {
         'BACKEND': 'django_redis.cache.RedisCache',
         'LOCATION': REDIS_URL,
         'OPTIONS': {
+            **_REDIS_CACHE_TIMEOUT_OPTIONS,
             'CLIENT_CLASS': 'django_redis.client.DefaultClient',
             'CONNECTION_POOL_KWARGS': {
                 'max_connections': 50,
@@ -276,6 +296,7 @@ CACHES = {
         'BACKEND': 'django_redis.cache.RedisCache',
         'LOCATION': REDIS_URL,
         'OPTIONS': {
+            **_REDIS_CACHE_TIMEOUT_OPTIONS,
             'CLIENT_CLASS': 'django_redis.client.DefaultClient',
         },
         'KEY_PREFIX': 'learning_app_sessions',
@@ -285,7 +306,9 @@ CACHES = {
         'BACKEND': 'django_redis.cache.RedisCache',
         'LOCATION': REDIS_URL,
         'OPTIONS': {
+            **_REDIS_CACHE_TIMEOUT_OPTIONS,
             'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+            'IGNORE_EXCEPTIONS': True,
         },
         'KEY_PREFIX': 'learning_app_problems',
         'TIMEOUT': 3600,  # 1時間
@@ -294,7 +317,9 @@ CACHES = {
         'BACKEND': 'django_redis.cache.RedisCache',
         'LOCATION': REDIS_URL,
         'OPTIONS': {
+            **_REDIS_CACHE_TIMEOUT_OPTIONS,
             'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+            'IGNORE_EXCEPTIONS': True,
         },
         'KEY_PREFIX': 'learning_app_analytics',
         'TIMEOUT': 1800,  # 30分

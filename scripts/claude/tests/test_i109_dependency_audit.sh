@@ -53,8 +53,13 @@ check "テスト用 simulate 分岐の存在" grep -qF "inputs.simulate_failure"
 
 # CI 同一性（ペア検証）: 監査コマンドが scheduled 側と PR ゲート側の両方に存在すること
 # I698: 本番用と開発用の両方を監査する（片方が本番用だけに戻ると落ちる）
+# I703: ファイル全体ではなく backend のジョブの run の中で、シェルのコメントの行を除いて探す
+# （コメントに文字列だけが残り、コマンドが戻っても通る false-green を防ぐ）
 BACKEND_AUDIT="pip-audit -r requirements.txt -r requirements-dev.txt"
-if grep -qF "$BACKEND_AUDIT" "$WF" 2>/dev/null && grep -qF "$BACKEND_AUDIT" "$CI_WF" 2>/dev/null; then
+BACKEND_AUDIT_WF="$(job_block "$WF" backend-audit 2>/dev/null | grep -vE '^[[:space:]]*#')"
+BACKEND_AUDIT_CI="$(job_block "$CI_WF" backend-lint 2>/dev/null | grep -vE '^[[:space:]]*#')"
+if printf '%s\n' "$BACKEND_AUDIT_WF" | grep -qF -- "$BACKEND_AUDIT" \
+  && printf '%s\n' "$BACKEND_AUDIT_CI" | grep -qF -- "$BACKEND_AUDIT"; then
   ok "backend 監査コマンドの CI 同一性（ペア検証）"
 else
   ng "backend 監査コマンドの CI 同一性（ペア検証）"
