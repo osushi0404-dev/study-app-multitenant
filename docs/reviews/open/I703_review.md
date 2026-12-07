@@ -28,3 +28,4 @@
 - [plan-review] Warning 2 件（4-1 の 0 行の扱い・TC-06 の注入の置き方）を直し、Info の `print` は #563 が直すので後に回す項目にしない — 方式・範囲・受け入れ条件を変えないので再レビューしない
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement
