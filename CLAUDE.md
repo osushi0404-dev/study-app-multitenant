@@ -13,6 +13,7 @@
 - 運用フロー・使うスキルと呼び方: docs/runbooks/workflow.md
 - 並行トラック運用（worktree）: docs/runbooks/worktree.md
 - 計画書の書き方: docs/runbooks/plan-writing-rules.md
+- アプリ開発の原則（幹を先に・細部は後）: docs/runbooks/plan-writing-rules.md「範囲は幹を先に」
 - 危険操作（破壊的変更）: docs/runbooks/danger-ops.md
 - よく使うコマンド: docs/runbooks/common-commands.md
 - イシューの扱い（番号・置き場所・起票・ラベル）: docs/runbooks/issue-flow.md
