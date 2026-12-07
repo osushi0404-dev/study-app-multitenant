@@ -313,7 +313,8 @@ ck "G99 見張りの環境の GIT_INDEX_FILE を使わない"  2 "$(json 'git ch
 # 信頼する場所の起点はプロジェクト（CLAUDE_PROJECT_DIR）。Bash の作業ディレクトリが入れ子のリポジトリでも信頼しない
 rm -f "$PW"
 r="$(cd "$TMP/nested" && json 'git checkout -- g' | CLAUDE_PROJECT_DIR="$TMP" python3 "$GUARD" 2>/dev/null; echo "rc=$?")"
-ck "G93 作業ディレクトリが入れ子のリポジトリ（実行しない）" "ask:no" "$(printf '%s' "$r" | grep -q '"ask"' && echo ask || echo noask):$([ -e "$PW" ] && echo PWNED || echo no)"
+# I600: 入れ子のリポジトリで動く git は、確認より強い停止（rc=2）になる
+ck "G93 作業ディレクトリが入れ子のリポジトリ（実行しない・I600 で止める）" "block:no" "$(printf '%s' "$r" | grep -q 'rc=2' && echo block || echo noblock):$([ -e "$PW" ] && echo PWNED || echo no)"
 # 偽合格の防止: 信頼する場所の判定を外すと、外のリポジトリの設定で判定中にコマンドが実行される
 BROKEN_TRUST="$TMP/guard_notrust.py"
 sed 's/^    for root, rgd in _trusted_repos():$/    return (cur, cur, gd or os.path.join(cur, ".git"))\n&/' "$GUARD" > "$BROKEN_TRUST"

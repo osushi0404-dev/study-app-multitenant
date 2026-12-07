@@ -37,6 +37,7 @@ STAGE_DONE: plan-review NEXT: design-security-review
 - [review-gate] CI の Harness Tests が失敗（CI_WAIT: FAIL・run 47739715008）したので fix-loop に回す — review-gate の決まり（CI の失敗は fix-loop）
 - [fix-loop] CI の A43 の失敗は案 A（`-C` の行き先をテストの最上位 `$REPO_ROOT` にする）で直した — 見張りは設計どおりで、テストが手元のパスを決め打ちしていたため。診断レビュー PASS（docs/reviews/I600_fix_diagnosis_review_20261207_1213.md）
 - [review-gate] 2 回目: CI OK・FINAL_VERDICT: HIGH（止める指摘 F1〜F5・docs/reviews/I600_code_review_20261207_1216.md）なので fix-loop に回す — review-gate の決まり
+- [fix-loop] F1〜F5 は案 A（今の判定の流れの中で一般化して塞ぐ）で直した。許す形の一覧に寄せる案 B は方式が変わるので retro で後続として検討する — 診断レビュー PASS（docs/reviews/I600_fix_diagnosis_review_20261207_1229.md）
 
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate

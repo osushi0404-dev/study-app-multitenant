@@ -80,7 +80,8 @@ ck "XP7 + の無い普通の push は通す"     0   "$(runj 'git push origin fe
 git worktree add -q "$TMP/devwt" develop
 W="$TMP/devwt"
 ck "XP17 cd で戻った先の push は通す"     0   "$(runj "cd $W && cd .. && git push")"
-ck "XP18 git -C <develop の場所> status は通す" 0 "$(runj "git -C $W status")"
+# I600: .claude/worktrees/ の外に置いたワークツリーで動く git は止める（置き場所の確かめ）
+ck "XP18 git -C <.claude/worktrees の外のワークツリー> status → I600 で止める" 2 "$(runj "git -C $W status")"
 ck "XP20 git.exe の force push"          2   "$(runj 'git.exe push --force origin feature/x')"
 ck "XP22 tag の glob は通す"             0   "$(runj "git push origin 'refs/tags/*'")"
 ck "XP23 -o 付きの普通の push は通す"     0   "$(runj 'git push -o ci.skip origin feature/x')"

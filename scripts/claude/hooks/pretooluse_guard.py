@@ -900,24 +900,39 @@ def _git_layout_stop(cwd: str, root):
 
 
 def _git_global_stop(toks: list, cwd: str, project: str):
-    """git の起動のオプション（サブコマンドの前）の理由と、サブコマンドの位置。"""
+    """git の起動のオプション（サブコマンドの前）の理由と、サブコマンドの位置と、-C を当てた後の場所。"""
     i, where = 1, cwd
     while i < len(toks) and toks[i].startswith("-"):
         t = toks[i]
         if t == "-C" or (t.startswith("-C") and len(t) > 2):
             v = t[2:] if len(t) > 2 else (toks[i + 1] if i + 1 < len(toks) else "")
             if not v or "~" in v or "$" in v or "`" in v:
-                return f"git -C の行き先を確かめられない（{v or '値なし'}）", i
+                return f"git -C の行き先を確かめられない（{v or '値なし'}）", i, where
             where = os.path.realpath(os.path.join(where, v))
             if not _i600_under(where, project):
-                return "git -C がプロジェクトの外を指している（一時のリポジトリの設定が外で動く）", i
+                return "git -C がプロジェクトの外を指している（一時のリポジトリの設定が外で動く）", i, where
             i += 1 if len(t) > 2 else 2
             continue
         if t in _GIT_SAFE_GLOBAL:
             i += 1
             continue
-        return f"git の起動のオプション {t.split('=', 1)[0]}（設定・リポジトリの場所・動かすプログラムを変える）", i
-    return None, i
+        return f"git の起動のオプション {t.split('=', 1)[0]}（設定・リポジトリの場所・動かすプログラムを変える）", i, where
+    return None, i, where
+
+
+def _git_repo_stop(where: str, project: str):
+    """git が実際に使うリポジトリ（where から上へ探した最上位）が、プロジェクトの primary か、その
+    .claude/worktrees/<名前> のワークツリー（置き場所の確かめを当てる）でなければ理由（F5: 入れ子のリポジトリの
+    .git/config は中から書けて外で効く）。where が無いときは git が失敗するので見ない。"""
+    if not os.path.isdir(where):
+        return None
+    root = _i600_root(where)
+    why = _git_layout_stop(where, root)
+    if why or root is None:
+        return why
+    if _path_key(_i600_project(root)) != _path_key(project):
+        return "git が使うリポジトリが、プロジェクトの primary・そのワークツリーでない（入れ子のリポジトリの設定が外で動く）"
+    return None
 
 
 def _git_sub_stop(sub: str, args: list):
@@ -940,8 +955,10 @@ def _git_sub_stop(sub: str, args: list):
                 pos += 1
             k += 1
         return None if read or pos <= 1 else "git config の書き込み（値を書く形）"
-    if sub == "remote" and args[:1] and args[0] in _GIT_REMOTE_WRITE:
-        return f"git remote {args[0]}（リモートの設定の書き込み）"
+    if sub == "remote":
+        pos = [a for a in args if not a.startswith("-")]      # -v などのオプションの後ろのサブコマンドも見る
+        if pos[:1] and pos[0] in _GIT_REMOTE_WRITE:
+            return f"git remote {pos[0]}（リモートの設定の書き込み）"
     if sub in ("update-ref", "replace"):
         return f"git {sub}（参照・オブジェクトの書き換え）"
     if sub == "symbolic-ref":
@@ -954,12 +971,12 @@ def _git_sub_stop(sub: str, args: list):
             a in ("--delete", "--move", "--force", "--copy") for a in args)
         if remote and write:
             return "git branch -r の消す・名前を変える・強制（追跡の参照の書き換え）"
-    if sub in ("fetch", "pull"):
+    if sub in ("fetch", "pull", "push"):
         for a in args:
             if ":" in a and not a.startswith("-"):
                 dst = a.split(":", 1)[1]
                 if dst.startswith(("refs/remotes/", "origin/")):
-                    return f"git {sub} の取り込み先に追跡の参照（{dst}）を書く"
+                    return f"git {sub} の書き先に追跡の参照（{dst}）を書く"
     return None
 
 
@@ -980,14 +997,42 @@ def _i600_mount_source(v: str):
     return kv.get("source") or kv.get("src") or ""
 
 
+def _i600_opt(args: list, k: int, value_opts) -> tuple:
+    """args[k] のオプションを読み、(名前, 値, 次の位置) を返す。長い形は `--name=値`・`--name 値`、短い形は
+    まとめた形（`-itv 値`）・くっつけた値（`-v/x`・`-v=/x`）も読む（まとめの中で最初に値を取る文字が値を取る）。
+    値を取らないときの値は ""。"""
+    a = args[k]
+    nxt = args[k + 1] if k + 1 < len(args) else ""
+    if a.startswith("--"):
+        name, eq, val = a.partition("=")
+        if eq:
+            return name, val, k + 1
+        return (name, nxt, k + 2) if name in value_opts else (name, "", k + 1)
+    for j in range(1, len(a)):
+        name = "-" + a[j]
+        if name in value_opts:
+            rest = a[j + 1:]
+            rest = rest[1:] if rest.startswith("=") else rest
+            return (name, rest, k + 1) if rest else (name, nxt, k + 2)
+    return a, "", k + 1
+
+
+@functools.lru_cache(maxsize=1)
+def _i600_run_value() -> frozenset:
+    """run・create・exec の値を取るオプション（_EXEC_VALUE はこの後ろで定義されるので呼ぶときに作る）。"""
+    return frozenset(_EXEC_VALUE) | _HOST_OPEN_VALUE | _HOST_NS_VALUE
+
+
+_BUILD_VALUE = frozenset({"-f", "--file", "-t", "--tag", "--build-arg", "--target", "--platform", "--label",
+                          "--network", "-o", "--output", "--secret", "--ssh", "--cache-from", "--cache-to", "--iidfile",
+                          "--progress", "--add-host", "--shm-size", "-m", "--memory", "--build-context"})
+
+
 def _i600_run_opts(args: list, cwd: str, root: str) -> list:
     """docker (compose) run・create・exec のオプション（サービス名・イメージ名の前まで）の理由。"""
     out, k = [], 0
     while k < len(args) and args[k].startswith("-") and args[k] != "-":
-        a = args[k]
-        name, eq, val = a.partition("=")
-        takes = name in _EXEC_VALUE or name in _HOST_OPEN_VALUE or name in _HOST_NS_VALUE
-        v = val if eq else (args[k + 1] if takes and k + 1 < len(args) else "")
+        name, v, nk = _i600_opt(args, k, _i600_run_value())
         if name in _HOST_OPEN_FLAGS or name in _HOST_OPEN_VALUE:
             out.append(f"{name}（コンテナにホストを開く）")
         elif name in _HOST_NS_VALUE and v == "host":
@@ -1002,7 +1047,7 @@ def _i600_run_opts(args: list, cwd: str, root: str) -> list:
                 out.append(f"--mount のホスト側が作業ツリーと一時フォルダの外（{src}）")
         elif name == "--env-file" and _i600_outside(v, cwd, root):
             out.append(f"--env-file のホストのファイルが作業ツリーと一時フォルダの外（{v}）")
-        k += 1 if (eq or not takes) else 2
+        k = nk
     return out
 
 
@@ -1086,6 +1131,17 @@ def _compose_stop(toks: list, cwd: str, root: str) -> list:
     return out
 
 
+def _docker_global_stop(toks: list) -> list:
+    """docker の起動のオプション（サブコマンドの前）の理由。--config は中で書いた設定（cliPluginsExtraDirs の
+    プラグインなど）を外で動かす（F4）。"""
+    out, k = [], 1
+    while k < len(toks) and toks[k].startswith("-") and toks[k] != "-":
+        name, _v, k = _i600_opt(toks, k, frozenset(_DOCKER_GLOBAL_VALUE))
+        if name == "--config":
+            out.append("docker --config（人の見ていない設定・プラグインを読む）")
+    return out
+
+
 def _docker_stop(toks: list, cwd: str, root: str) -> list:
     """compose でない docker（run・create・cp・build）の理由。"""
     rest = toks[1:]
@@ -1099,16 +1155,13 @@ def _docker_stop(toks: list, cwd: str, root: str) -> list:
     if rest[:1] == ["build"]:
         out, args, k, pos = [], rest[1:], 0, []
         while k < len(args):
-            name, eq, val = args[k].partition("=")
-            if name in ("-f", "--file"):
-                v = val if eq else (args[k + 1] if k + 1 < len(args) else "")
-                if v != "-" and _i600_outside(v, cwd, root):
-                    out.append(f"docker build {name} が作業ツリーと一時フォルダの外（{v}）")
-                k += 1 if eq else 2
-                continue
-            if not args[k].startswith("-"):
+            if not args[k].startswith("-") or args[k] == "-":
                 pos.append(args[k])
-            k += 1
+                k += 1
+                continue
+            name, v, k = _i600_opt(args, k, _BUILD_VALUE)
+            if name in ("-f", "--file") and v != "-" and _i600_outside(v, cwd, root):
+                out.append(f"docker build {name} が作業ツリーと一時フォルダの外（{v}）")
         for c in pos[-1:]:
             if c != "-" and not re.match(r"^(https?://|git@|git://)", c) and _i600_outside(c, cwd, root):
                 out.append(f"docker build の文脈が作業ツリーと一時フォルダの外（{c}）")
@@ -1127,8 +1180,10 @@ def _i600_reasons(cmd: str) -> list:
         return []
     cwd = _i600_cwd()
     root = _i600_root(cwd)
-    project = _i600_project(root or cwd)
-    out, layout_done = [], False
+    sess = os.environ.get("CLAUDE_PROJECT_DIR")       # 入れ子のリポジトリに cd していても、基準はセッションの最上位
+    sess = os.path.realpath(sess) if sess else cwd
+    project = _i600_project(_i600_root(sess) or sess)
+    out, repo_done = [], set()
     for toks, _op in _segments_ops(_i600_heredocs_cut(cmd)):
         k = 0
         while k < len(toks) and _ENV_ASSIGN_RE.match(toks[k]):
@@ -1144,23 +1199,27 @@ def _i600_reasons(cmd: str) -> list:
             continue                                  # 前置きの代入つきの git は中で動く（外の設定を使わない）
         t = toks[k:]
         if head in ("git", "git.exe"):
-            if not layout_done:
-                layout_done = True
-                why = _git_layout_stop(cwd, root)
-                if why:
-                    out.append(why)
-            why, si = _git_global_stop(t, cwd, project)
+            why, si, where = _git_global_stop(t, cwd, project)
             if why:
                 out.append(why)
-            elif si < len(t):
+                continue
+            if where not in repo_done:
+                repo_done.add(where)
+                why = _git_repo_stop(where, project)
+                if why:
+                    out.append(why)
+            if si < len(t):
                 why = _git_sub_stop(t[si], t[si + 1:])
                 if why:
                     out.append(why)
-        elif head == "docker-compose" or (head == "docker" and
-                                          t[1 + _skip_opts(t[1:], _DOCKER_GLOBAL_VALUE):][:1] == ["compose"]):
+        elif head == "docker-compose":
             out += _compose_stop(t, cwd, root or cwd)
         elif head == "docker":
-            out += _docker_stop(t, cwd, root or cwd)
+            out += _docker_global_stop(t)
+            if t[1 + _skip_opts(t[1:], _DOCKER_GLOBAL_VALUE):][:1] == ["compose"]:
+                out += _compose_stop(t, cwd, root or cwd)
+            else:
+                out += _docker_stop(t, cwd, root or cwd)
     return list(dict.fromkeys(out))
 
 # --- I174: 危険操作・外部送信・秘密情報・コンテナ内操作の判定 ---

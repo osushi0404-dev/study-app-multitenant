@@ -256,6 +256,27 @@ def heredoc(guard):
             and stops(r, "cat <<'EOF'\nx\nEOF\ngit config a.b c", guard=guard))
 
 
+F1_STOP = ["git remote -v set-url origin /tmp/evil.git", "git remote --verbose add x /tmp/r"]
+F2_STOP = ["git push . HEAD:refs/remotes/origin/develop", "git push origin x:origin/develop"]
+F2_PASS = ["git push -u origin feature/x", "git push origin HEAD:feature/x", "git push"]
+F3_STOP = ["docker run --rm -itv /home/u/.config/github-app:/k alpine ls", "docker compose run -v/home/u:/h backend sh",
+           "docker run -v=/home:/h alpine", "docker run -it -v /home:/h alpine", "docker build -t x -f/home/D ."]
+F3_PASS = ["docker run --rm -it alpine ls", "docker run -itv ./backend:/x alpine", "docker build -t name ."]
+F4_STOP = ["docker --config ./dc compose ps", "docker --config=./dc ps", "docker --config ./dc run alpine"]
+F4_PASS = ["docker --context default ps", "docker -H unix:///var/run/docker.sock ps"]
+
+
+def nested(guard):
+    """作業ツリーの中の入れ子のリポジトリ（-C の行き先・作業フォルダ）は止める。プロジェクトの下のフォルダは通す。"""
+    r = repo()
+    sub = os.path.join(r, "sub")
+    subprocess.run(["git", "init", "-q", sub], check=True)
+    return (all_stop(r, ["git -C sub status", f"git -C {sub} log"], guard=guard)
+            and stops(r, "git status", cwd=sub, guard=guard)
+            and all_pass(r, ["git -C backend status", "git status"], guard=guard)
+            and passes(r, "git status", cwd=os.path.join(r, "backend"), guard=guard))
+
+
 def no_compose_file(guard):
     """最上位に docker-compose.yml が無いときは止めない（compose は上の、中から書けないフォルダの設定を読む）。"""
     r = repo()
@@ -343,6 +364,14 @@ ck("TC-G6 前置きの代入つきの git は見ない・つないだ後ろも�
 ck("TC-G7 ワークツリーの .git の行き先が基準と違えば止まる", g7(GUARD_T))
 ck("TC-G6 ヒアドキュメントの本文は止めない・本文の後ろは見る", heredoc(GUARD_T))
 ck("TC-D8 docker-compose.yml が無いときは止めない", no_compose_file(GUARD_T))
+ck("TC-G3 F1 オプションの後ろの git remote の書き込みも止まる", all_stop(R, F1_STOP))
+ck("TC-G4 F2 push の書き先が追跡の参照なら止まる", all_stop(R, F2_STOP))
+ck("TC-G5 F2 普段の push は通る", all_pass(R, F2_PASS))
+ck("TC-D4 F3 まとめた短いオプション・くっつけた値の外のパスも止まる", all_stop(R, F3_STOP))
+ck("TC-D4 F3 まとめた短いオプションの中のパス・値を取らないまとめは通る", all_pass(R, F3_PASS))
+ck("TC-D11 F4 docker --config は止まる", all_stop(R, F4_STOP))
+ck("TC-D11 F4 ほかの docker の起動のオプションは通る", all_pass(R, F4_PASS))
+ck("TC-G8 F5 入れ子のリポジトリの git は止まる・プロジェクトの下のフォルダは通る", nested(GUARD_T))
 
 # ---- FG（失敗の注入。見張りの写しを壊すと不合格になる） ----
 
@@ -389,6 +418,18 @@ ck("FG TC-G6: 最初のコマンドだけを見ると不合格",
    not g6(fg("g6", [("for toks, _op in _segments_ops(_i600_heredocs_cut(cmd)):", "for toks, _op in _segments_ops(_i600_heredocs_cut(cmd))[:1]:")])))
 ck("FG TC-G6: ヒアドキュメントの本文を外さないと不合格",
    not heredoc(fg("hd", [("_segments_ops(_i600_heredocs_cut(cmd))", "_segments_ops(cmd)")])))
+ck("FG F1: remote の先頭だけを見ると不合格",
+   not all_stop(R, F1_STOP[:1], guard=fg("f1", [("if pos[:1] and pos[0] in _GIT_REMOTE_WRITE:",
+                                                "if args[:1] and args[0] in _GIT_REMOTE_WRITE:")])))
+ck("FG F2: push を見ないと不合格",
+   not all_stop(R, F2_STOP[:1], guard=fg("f2", [('if sub in ("fetch", "pull", "push"):', 'if sub in ("fetch", "pull"):')])))
+ck("FG F3: 短いオプションのまとめを読まないと不合格",
+   not all_stop(R, F3_STOP[:2], guard=fg("f3", [("    for j in range(1, len(a)):", "    for j in range(0):")])))
+ck("FG F4: --config を見ないと不合格",
+   not all_stop(R, F4_STOP[:1], guard=fg("f4", [('        if name == "--config":', "        if False:")])))
+ck("FG F5: 入れ子のリポジトリを見ないと不合格",
+   not nested(fg("f5", [('    if not os.path.isdir(where):\n        return None\n',
+                         '    return None\n    if not os.path.isdir(where):\n        return None\n')])))
 ck("FG TC-G7: 置き場所の判定を常に無しにすると不合格",
    not g7(fg("g7", [("    under = _WT_UNDER_RE.match(cwd)\n", "    return None\n    under = _WT_UNDER_RE.match(cwd)\n")])))
 
