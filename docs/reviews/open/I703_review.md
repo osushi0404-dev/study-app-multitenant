@@ -26,6 +26,10 @@
 - [plan] F2・敵対的レビューの Low・F4・F5 はすべてこのイシューで直す — どれも小さく、新しいテストで同じ部品を使うため
 - [plan] PyPI の配布ファイルの後からの追加の確かめは省いた — サンドボックスが pypi.org への通信を止めていて、比べ方がハッシュを見ないので結果に関係しないため（grill-me で記録）
 - [plan-review] Warning 2 件（4-1 の 0 行の扱い・TC-06 の注入の置き方）を直し、Info の `print` は #563 が直すので後に回す項目にしない — 方式・範囲・受け入れ条件を変えないので再レビューしない
+- [implement] R5 を実測の約 40 秒に直し、「障害の間の要求ごとの待ちを短くする」を後に回す項目にした — 監視の記録（`core/monitoring.py`）も要求ごとに default を読み書きしていた。短くするには grill-me で決めた 5 秒か仕組みを変える判断が要り、受け入れ条件（止まり続けない）は満たすため
+- [implement] TC-03 を `transactional_db` にし、スレッドの DB 接続を閉じる — 要求を別のスレッドで流すと、コミットしていないデータが見えず空の一覧になったため
+- [implement] /simplify の指摘のうち採った: 使われない `elapsed` の削除・`url` を `port` から作る・`pytest.raises` に・空の引数の確かめを `-d` だけに・空の引数のテストを添字の parametrize に・`make_problem` の使い回し・conftest.py と重なる `API_THROTTLE_ENABLED=False` の削除・TC-02 を `settings.CACHES` の全部で回す
+- [implement] /simplify の指摘のうち見送った: 待ちのテストを 1 本にまとめて並行に流す（失敗の場所が分かりにくくなるため。全体で約 100 秒）・pytest-xdist（新しい依存）・`server.shutdown` で accept を起こす（今の 0.2 秒の見回りで十分）・作り直しと比べるのを 1 本のスクリプトにまとめる（計画で CI の段に書くと決めた形で、比べる処理はネットワーク無しでテストできている。ファイル名の一覧は CI と 2 つのスクリプトの 3 か所にあるが、固定ファイルを足すのはまれで、CI の `cp` に足し忘れると写しで作り直すときに入力が無くて段が落ちるので気づける）・キャッシュの設定を関数で作る（TC-02 が `settings.CACHES` の全部を回すようにして、上限の書き忘れを止める側で受けた）
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
