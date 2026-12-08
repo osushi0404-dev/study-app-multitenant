@@ -34,6 +34,7 @@
 - [review-gate] CI の E2E Tests (Playwright) が失敗（run 47997766839）。fix-loop に回す — review-gate の決まり（CI_WAIT: FAIL）
 - [fix-loop] CI の E2E の失敗（auth.spec.ts の I539 の流れ）は、テストを I665 の決めごとに合わせて書き換える案 A で直した（診断レビュー PASS）。TC-30 の flaky は既知の不安定さで I665 と関係しないので直さない — アプリは決めたとおりに動いていて、テストが古い前提を確かめていた
 - [fix-loop] コードレビュー F2 は案 A（`seed_e2e` が管理者のいない公式の組織に E2E の管理者を足す・開発で入る手順を手順書に書く・開発の公式の組織に E2E の科目が足されるのは受け入れ）で直した（診断レビュー PASS）。台帳の F1（問題の作者の ID が組織をまたいで見える・Medium・止めない）は直さず retro に回す — fix-loop が直すのは止める指摘だけ
+- [review-gate] 基本レビュー OK（3 回目・止める指摘なし）、敵対的レビュー 1 周目 OK（`docs/reviews/I665_adversarial_review_20261208_1526.md`）。PR コメントの投稿は PR を取れず失敗したが、止めない決まりなので進む — review-gate §3-4
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -43,3 +44,4 @@ STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
