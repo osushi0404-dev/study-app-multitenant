@@ -58,6 +58,7 @@
     - `UniqueConstraint(fields=['is_official'], condition=Q(is_official=True), name='unique_official_organization')`（2 つ目の公式を DB が断る・AC5）
     - `CheckConstraint(condition=~Q(is_official=True, is_individual=True), name='official_org_not_individual')`（公式の組織は本人だけの組織にならない・AC5。例外の条件の 2 つの印が同じ組織に付くと、ひとりの利用者が自分の組織として公式を書ける形になるので DB で止める）
   - マイグレーションは `AddField` と `AddConstraint` 2 つだけ（スキーマの変更だけ・データは書き換えない）。今の組織は全部 false になる
+- **4-1b 招待の引き当てから外す**（`backend/accounts/models.py` の `OrganizationQuerySet.invitable`）: `.exclude(is_official=True)` を足す（9 節・TC-22）
 - **4-2 読む組織を決める関数 `learning_org_id`**（`backend/problems/querysets.py`。`tenant_scope.py` の `__all__` にも足して読み取りの決まりの入口をそろえる）
   ```python
   def learning_org_id(user) -> Optional[int]:
@@ -154,6 +155,8 @@ Claude が決めた（技術的な選択と理由）:
 - 公式の組織が `is_active=False` のときは無いものとして扱う — 止めた組織の中身を見せない（設計書 13 節の状態の考え方）
 - セキュリティ: 入力の検証は今のシリアライザのまま（新しい API の入力は無い）。認可は最小権限（例外は読み取りだけ・ひとりの利用者の書き込みは全部 403）。個人情報: 新しく持つ情報は無い。ログに利用者の値を出さない（管理コマンドは URL を標準出力だけ）。OWASP: 組織をまたぐ読み取り（アクセス制御の不備）が主な脅威で、TC-01〜TC-12 で確かめる。XSS・CSRF・インジェクションに関わる変更は無い（画面は固定の文を足すだけ・ORM だけ）。依存の追加は無い（pip-audit・npm audit の対象の変化なし）。bandit は MEDIUM 以上を直す・LOW は `# nosec` で理由つき、npm audit は high/critical を直す（今までどおり）
 - 一覧 I223 B1〜B4・I224 F9（`FILE=-`）: 残す — どれもハーネスのトラックの項目で、このイシューの範囲（アプリ本体）と関係ない
+- 公式の問題を消したときの記録: 問題の削除は今の論理削除（`is_deleted=True`）のままで、記録は消さず出題・一覧から外れる。物理の削除（管理画面・データの片付け）のときは今の `CASCADE` で記録も消える。イシューの「公式の問題を消したら、指す記録も消す」は設計書 9.3 の「今の問題の削除と同じ扱い」の意味と解釈した（ふつうの組織の問題と同じ扱い。新しい処理は作らない）
+- 「公式」の組織は招待の引き当て（`Organization.objects.invitable()`・`backend/accounts/models.py:31`）から外す — 外さないと、未認証の `GET /api/subjects/public/?slug=<公式の slug>` が公式の科目の名前を返し、組織に共通の招待リンク（`/register/<slug>`）でだれでも公式の組織のメンバーになれる。`can_manage_members` も同じ関数を読むので、公式の組織の管理者にはメンバー管理が出ない（公式の組織はメンバーを持たない・設計書 2 節。2 人目の管理者は #669）→ TC-22
 - 設計判断の区別: 上の「イシューに明記」以外はすべて技術的な仮定。要件・UI の価値判断に当たる仮定は無い（空の文はイシューの文のまま・画面の配置は変えない）
 
 Danger Ops（有無）:
@@ -166,6 +169,9 @@ Danger Ops（有無）:
 | 「公式」の組織を、長く使われないデータの自動削除・止める操作・退会の対象から外す（設計書 9.2） |  | 幹を先に（I708）。対象の処理（#673・#675・#676）がまだ無い。各イシューで外す |
 | 以前の `/register` で作られたひとりの利用者（`role='admin'`）の画面に管理のメニューが出る（R4） |  | 幹を先に（I708）。開発用のデータだけで、#668 の作り直しで無くなる |
 | 公式の組織に 2 人目以降の管理者を足す手段 |  | 幹を先に（I708）。組織の管理者の管理（#669）で、ふつうの組織と同じ画面で足す |
+| 共有の「個人用」組織（とそのメンバー・科目・記録）・0027 のマイグレーション・`create_shared_personal_admin`・`get_shared_personal_organization` の片付け（R6 を含む） |  | 設計確認メモ Q1（移さない・片付けは #668。#668 にコメント済み） |
+| 組織の種類（`type`）の既定値と選択肢の見直し・「個人用」の呼び名の整理 |  | #665 のコメント「訂正」で #714 に分けた（このイシューは `type='corporate'` を使うだけ） |
+| ひとりの利用者のメールアドレス必須・退会・問い合わせの権限（`is_individual` で決める・設計書 2 節） |  | 幹を先に（I708）。退会（#673）・問い合わせ（#674）・メールアドレスの持ち方（#622）の各イシューで決める |
 
 ## 10. データ整合性設計
 - DB 制約: `is_official` は NOT NULL・既定 false（`db_default`）。部分の一意の制約 `unique_official_organization`（`is_official=True` の行は 1 つだけ）。CHECK 制約 `official_org_not_individual`
@@ -201,4 +207,8 @@ Danger Ops（有無）:
 | V6 | 1 | 読んで可 | 2 つ目の公式の組織・本人だけの公式の組織を DB が断る。TC-08 |
 
 ## 計画変更記録
+- 2026-12-08 plan-review: 計画レビュー（20261208_1402）の Blocker 1・Warning 3 に対応 — 後に回す項目の表に 3 行（#668 の片付け・#714 の種類・ひとりの利用者の退会など）、公式の組織を `invitable()` から外す（4-1b・TC-22）、公式の問題の削除の解釈（9 節）、選んだ公式の科目が消された後の空の表示（TC-11b）を足した。計画レビューのやり直し: 要（範囲に 4-1b を足した）
 -
+
+## レビュー結果
+- [20261208_1402 判定: 差し戻し（Blocker 1件）](../../reviews/I665_plan_review_20261208_1402.md)
