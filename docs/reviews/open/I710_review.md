@@ -56,3 +56,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] 敵対的レビュー 2 周目は OK（未検証 0・新しい Critical/High 0）。最終判定 OK で test-gate へ
 STAGE_DONE: review-gate NEXT: test-gate
 - [test-gate] 手動テスト No.1 は、test-session.sh がサンドボックスの中で通信を拒否されたので、通信先（api.anthropic.com）を指定して流し直した — 確かめる中身（auto モードでの承認の要否）は変わらないため
+STAGE_DONE: test-gate NEXT: retro
