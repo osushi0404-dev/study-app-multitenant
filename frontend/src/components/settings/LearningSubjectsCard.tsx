@@ -30,6 +30,7 @@ import { isBadRequest, useSaveUserSubjects, useUserSubjects } from '../../hooks/
 import { extractApiErrorMessage } from '../../utils/apiError';
 import SubjectsRetryRow from '../SubjectsRetryRow';
 import { LEARNING_SUBJECTS_ANCHOR } from '../../constants/routes';
+import { NO_OFFICIAL_SUBJECTS } from '../../constants/subjects';
 
 // チェックボックスのまとまりに、見える見出し・説明・注意を結び付ける id（画面読み上げで何の選択かが分かるように）
 const HEADING_ID = 'learning-subjects-heading';
@@ -113,9 +114,12 @@ const LearningSubjectsCard = () => {
       );
     }
     if (subjects.length === 0) {
+      // ひとりの利用者は公式の科目を読むだけで、頼む相手の「組織の管理者」がいない（I665）
       return (
         <Alert severity="info">
-          この組織には選べる科目がありません。組織の管理者に科目の登録を依頼してください
+          {user?.organization_is_individual
+            ? NO_OFFICIAL_SUBJECTS
+            : 'この組織には選べる科目がありません。組織の管理者に科目の登録を依頼してください'}
         </Alert>
       );
     }

@@ -264,21 +264,19 @@ def test_invite_with_selected_subject(school, school_subject):
     assert UserSubjectAccess.objects.filter(user=user, subject=school_subject).count() == 1
 
 
-# ---- TC-11: 本人ひとりの組織で作った科目は、作った人の学ぶ科目に入る ----
+# ---- TC-11: 本人ひとりの組織の利用者は、管理者（以前の形）でも科目を作れない（I665・設計書 9.1） ----
 @pytest.mark.django_db
-def test_subject_created_in_individual_org_is_selected(personal_category):
+def test_individual_org_admin_cannot_create_subject(personal_category):
     _register('i539_l')
     user = User.objects.get(user_id='i539_l')
+    assert user.role == 'admin' and user.organization.is_individual is True
     client = _client_for(user)
 
     resp = client.post('/api/subjects/', {'name': '科目I539', 'description': ''}, format='json')
 
-    assert resp.status_code == status.HTTP_201_CREATED, resp.content
-    subject = Subject.objects.get(name='科目I539', organization=user.organization)
-    access = UserSubjectAccess.objects.get(user=user, subject=subject)
-    assert access.granted_by_id == user.id
-    names = [s['name'] for s in client.get('/api/user/subjects/').json()]
-    assert '科目I539' in names
+    assert resp.status_code == status.HTTP_403_FORBIDDEN, resp.content
+    assert not Subject.objects.filter(name='科目I539').exists()
+    assert not UserSubjectAccess.objects.filter(user=user).exists()
 
 
 # ---- TC-12: 学校・種類が既定の招待用の組織では、学ぶ科目は増えない ----
@@ -309,8 +307,9 @@ def test_individual_admins_are_isolated(personal_category):
         question='Bの問題', explanation='Bの解説')
 
     client_a = _client_for(user_a)
-    assert client_a.post('/api/subjects/', {'name': 'Aの科目', 'description': ''},
-                         format='json').status_code == status.HTTP_201_CREATED
+    # I665: 本人ひとりの組織の利用者は科目・問題を作れず、本人の組織の科目も読まない（公式の科目だけ）
+    subject_a = Subject.objects.create(name='Aの科目', slug='a-subj-i539', organization=user_a.organization)
+    UserSubjectAccess.objects.create(user=user_a, subject=subject_a)
 
     def names(resp):
         data = resp.json()
@@ -319,9 +318,9 @@ def test_individual_admins_are_isolated(personal_category):
 
     assert 'Bの科目' not in names(client_a.get('/api/subjects/'))
     assert 'Bの科目' not in names(client_a.get('/api/user/subjects/available/'))
-    assert 'Bの問題' not in names(client_a.get('/api/problems/'))
-    assert client_a.get(f'/api/problems/{problem_b.id}/').status_code == status.HTTP_404_NOT_FOUND
-    assert names(client_a.get('/api/user/subjects/')) == {'Aの科目'}
+    assert client_a.get(f'/api/subjects/{subject_b.id}/').status_code == status.HTTP_404_NOT_FOUND
+    assert client_a.get(f'/api/problems/{problem_b.id}/').status_code == status.HTTP_403_FORBIDDEN
+    assert names(client_a.get('/api/user/subjects/')) == set()
 
 
 # ---- TC-23: context の渡し忘れ・両方の指定は止める（fail-closed） ----

@@ -12,7 +12,7 @@ import json
 import uuid
 from .difficulty import LEVEL_BY_LABEL
 from .models import (
-    Subject, Problem, Choice, QuizSession, QuizAnswer, UserSubjectAccess,
+    Subject, Problem, Choice, QuizSession, QuizAnswer,
 )
 from .serializers import (
     SubjectSerializer, ProblemSerializer, ProblemAdminSerializer, ProblemDisplaySerializer,
@@ -33,15 +33,19 @@ from common.mixins import MultipartFormDataMixin
 
 
 class IsOrgAdmin(permissions.BasePermission):
-    """組織管理者（role='admin'）のみを許可するパーミッション"""
+    """組織管理者（role='admin'）のみを許可するパーミッション
+
+    本人ひとりの組織の利用者は、role が admin でも断る（ひとりの利用者は科目・問題の作成・管理をしない。
+    公式の科目・問題は読むだけ・設計書 9.1・I665）
+    """
     message = '管理者権限が必要です'
 
     def has_permission(self, request, view):
-        return bool(
-            request.user
-            and request.user.is_authenticated
-            and request.user.role == 'admin'
-        )
+        user = request.user
+        if not (user and user.is_authenticated and user.role == 'admin'):
+            return False
+        # 組織の無い管理者は今までどおり通し、読み書きの絞り込みで何も当たらない（I446）
+        return user.organization_id is None or not user.organization.is_individual
 
 
 class SubjectViewSet(viewsets.ModelViewSet):
@@ -118,14 +122,8 @@ class SubjectViewSet(viewsets.ModelViewSet):
 
         try:
             with transaction.atomic():
-                subject = serializer.save(organization_id=org_id, slug=slug)
+                serializer.save(organization_id=org_id, slug=slug)
                 subject_service.invalidate_cache(org_id)
-                if subject.organization.is_individual:
-                    # 本人ひとりの組織では、作った科目をそのまま学ぶ科目にする（設定画面で選び直さない・I539）。
-                    # post_save のシグナルが学ぶ科目のキャッシュを消す
-                    UserSubjectAccess.objects.get_or_create(
-                        user=self.request.user, subject=subject,
-                        defaults={'granted_by': self.request.user})
                 # 画像は DB に保存するので、科目ごとのフォルダは作らない（I587）
         except IntegrityError:
             raise DRFValidationError({'name': ['同名の科目が既に存在します']})

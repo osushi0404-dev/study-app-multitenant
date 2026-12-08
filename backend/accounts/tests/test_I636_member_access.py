@@ -78,10 +78,14 @@ def test_i636_can_manage_members_matches_api(category, user_id, kind, extra, exp
 
 
 @pytest.mark.django_db
-def test_i636_user_serializer_has_no_individual_flag(category):
+def test_i636_individual_flag_is_not_the_member_menu_judgement(category):
+    """メンバー管理の判定は can_manage_members だけ（I636）。organization_is_individual は I665 で
+    空の文の出し分けのために戻したが、本人ひとりの組織でない管理者でも can_manage_members が偽になりうる"""
     actor = User.objects.create_user(
         user_id="plain", password=TEST_PASSWORD, organization=make_org(category, "invitable"))
-    assert "organization_is_individual" not in client_for(actor).get(ME).json()
+    body = client_for(actor).get(ME).json()
+    assert body["organization_is_individual"] is False
+    assert body["can_manage_members"] is False  # role=user（判定は印ではなく can_manage_members）
 
 
 

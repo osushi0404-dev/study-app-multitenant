@@ -207,6 +207,9 @@ class UserSerializer(serializers.ModelSerializer):
     )
     # メンバー管理を使えるか（画面がメニューと入口を出し分ける。API の権限と同じ判定・I636）
     can_manage_members = serializers.BooleanField(read_only=True)
+    # 本人ひとりの組織か（画面が、公式の科目が無いときの文を出し分ける・I665）
+    organization_is_individual = serializers.BooleanField(
+        source='organization.is_individual', read_only=True, default=False)
 
     class Meta:
         model = User
@@ -214,11 +217,12 @@ class UserSerializer(serializers.ModelSerializer):
             'id', 'email', 'user_id', 'role',
             'is_email_verified', 'is_staff', 'is_superuser',
             'last_login', 'created_at',
-            'organization_name', 'can_manage_members',
+            'organization_name', 'can_manage_members', 'organization_is_individual',
         )
         read_only_fields = (
             'id', 'user_id', 'role', 'is_staff', 'is_superuser',
             'last_login', 'created_at', 'organization_name', 'can_manage_members',
+            'organization_is_individual',
         )
 
 
