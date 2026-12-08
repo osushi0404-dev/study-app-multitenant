@@ -13,6 +13,7 @@
 - CI: 全ジョブ合格（review-gate 3 回目・CI_WAIT: OK）。1 回目は E2E の auth.spec.ts（I539 の流れ）が落ち、fix-loop で書き換えた
 - 手元: backend 全体 1049 passed・Vitest 70 passed・`npm run build` 成功・TC-16c の失敗注入を確かめた
 - 手動テスト（すべて Claude・Playwright MCP）: No 1〜6 と 1b すべて OK（`docs/tests/open/I665_manual_test.md`）
+- F1 の直しの後（2026-12-09）: CI 全ジョブ合格（CI_WAIT: OK）・手元で `pytest problems studylogs` 325 passed・TC-24 は直す前に失敗することを確かめた。手動テストはやり直さない（下の自律判断の記録）
 
 ## 計画との差分
 - なし（実装後に更新）
@@ -91,6 +92,7 @@
 - [fix-loop] F1 は案 A（`ProblemSerializer` から `created_by`・`created_by_username` を外す・使わない `select_related('created_by')` を外す）で直した（診断レビュー PASS・`docs/reviews/I665_fix_diagnosis_review_20261209_0230.md`）。TC-24 を足し、直す前に落ちることを確かめた。計画の方式・範囲・受け入れ条件は変えない（I665 のテナント分離の例外で生まれた露出を閉じるだけ）ので計画レビューは通り直さない — 画面は作者の欄を使っておらず、1 か所で入れ子のすべての入口を閉じられる
 - [fix-loop] レビューの前に develop を取り込んだ（ユーザーの指摘「out-of-date」・衝突なし・入ったのは I710 のハーネスの変更で I665 の変えたファイルと重ならない） — 取り込んだ後の中身を review-gate で通すため、この順にした
 - [review-gate] F1 の直しの後: 基本レビュー OK（`docs/reviews/I665_code_review_20261209_0234.md`・F1 は resolved）、敵対的レビュー 2 周目 OK（`docs/reviews/I665_adversarial_review_20261209_0249.md`・通算 2 周を使い切った）。PR コメントは前回と同じく PR を取れず失敗したが、止めない決まりなので進む — review-gate §3-4
+- [test-gate] F1 の直しの後、手動テスト（画面）はやり直さなかった — 変えたのは API の応答から画面が使っていない欄を外しただけで、画面の表示・操作は変わらない。クイズ・復習の流れは CI の E2E が新しい HEAD で通っている
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -107,3 +109,4 @@ STAGE_DONE: close NEXT: merge
 STAGE_DONE: close NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro

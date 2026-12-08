@@ -69,6 +69,7 @@
 （作らない。守る決まりは上の pytest・Vitest・E2E が CI で毎回確かめる。`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」）
 
 ## 実行記録
+- 2026-12-09 test-gate（F1 の直しの後）: `bash scripts/claude/gate-check.sh I665` → exit 0（コードレビュー 0234・敵対的レビュー 0249 とも OK）。決定論ゲートは無し。pytest（TC-24 を含む）・Vitest・E2E は CI（review-gate で CI_WAIT: OK）。`check-frontend-evidence.sh`・`check-manual-test-executor.sh` → exit 0
 - 2026-12-08 test-gate: `bash scripts/claude/gate-check.sh I665` → exit 0（コードレビュー 1516・敵対的レビュー 1526 とも OK）。決定論ゲートは作らない計画なので、ほかに流すものなし。pytest・Vitest・E2E は CI（review-gate の 3 回目で CI_WAIT: OK）
 - 2026-12-08 implement: 手元で `pytest`（backend 全体）→ 1049 passed・Vitest（LearningSubjectsCard・Dashboard）→ 70 passed・`npm run build` → 成功
 
