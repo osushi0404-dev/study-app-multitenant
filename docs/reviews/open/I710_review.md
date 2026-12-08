@@ -42,3 +42,5 @@ STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+- [review-gate] 1 回目は CI の Harness Tests が失敗（CI_WAIT: FAIL）。fix-loop で原因を直す
+STAGE_DONE: review-gate NEXT: fix-loop
