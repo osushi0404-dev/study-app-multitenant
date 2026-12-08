@@ -107,3 +107,6 @@ STAGE_DONE: test-gate NEXT: retro
 #### 見送り
 - fix-loop で診断メモを書く前に直し始めた・計画変更記録を別の節に足した: どちらも自分で気づきその場で直した（手戻りなし）。診断メモは fix-diagnosis-review の記録が結線で残るので、決定論の確かめは既にある
 STAGE_DONE: retro NEXT: close
+- [close] develop（I666 のマージ）を取り込んだ。取り込んだ変更はこのブランチの変えたファイルに触れず、gate-check は OK — レビューを通り直す必要が無いため
+- [close] #712 にマージの後の実測の手順をコメントした（計画の後に回す項目のとおり）
+STAGE_DONE: close NEXT: merge
