@@ -36,6 +36,7 @@
 - [fix-loop] 2 回目: スロットルの確定値と全経路の表に /signup を足す案 A で直した。経路は表の決まり（番号を受け取らず中身も返さない → OUT_OF_SCOPE）に従い、境界は test_I666_signup.py が確かめると理由に書いた — 診断レビュー PASS（docs/reviews/I666_fix_diagnosis_review_20261208_0945.md）。ListCheck に入れる案は公開の共通の一覧に当てはまらず、テストを緩める案は守りを弱める
 - [review-gate] 3 回目: CI は合格。コードレビュー（docs/reviews/I666_code_review_20261208_0950.md）が HIGH で、止める指摘 F1〜F3 を fix-loop に回す（F4〜F7 の Low は台帳に残し retro）
 - [fix-loop] 3 回目: F1 は計画変更記録に理由を書く（テストは変えない）、F2 は 0027 で無効の共有組織を有効に戻す、F3 は complete でカテゴリーを行ロックで引き直して 400 にする案で直した — 診断レビュー PASS（docs/reviews/I666_fix_diagnosis_review_20261208_1002.md）。無効の組織も拾う案は is_active の意味を壊し、IntegrityError を受けるだけの案は無効化を防げない
+- [review-gate] 4 回目: 差分のコードレビュー OK（docs/reviews/I666_code_review_20261208_1006.md）・敵対的レビュー 1 周目 OK（docs/reviews/I666_adversarial_review_20261208_1017.md・未検証 0・新しい High 以上 0）。残った Low 3 件（TC-09 の区別・ユーザー ID とメールの登録済みが分かる・共有組織の管理者から見える）は計画の後に回す項目・受け入れた残余リスクと同じなので retro で扱う
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -47,3 +48,4 @@ STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
