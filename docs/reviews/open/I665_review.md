@@ -32,6 +32,7 @@
 - [implement] /simplify の指摘のうち、tenant_scope の使われない再エクスポート・公式のカテゴリーの定数の分け方・組織名の長さをモデルから読む、の 3 つを直した — 振る舞いを変えない整理
 - [implement] /simplify の指摘のうち見送ったもの: 共有の「個人用」組織の管理コマンドの削除（片付けは #668 の範囲）／learning_org_id の結果を覚えておく（tenant_scope の「境界の判定にキャッシュを使わない」方針。増えるのはひとりの利用者だけの小さな 1 クエリ）／画面の印を「頼める管理者がいるか」に替える・IsOrgAdmin を User のプロパティにする（計画 4-4・4-6 の方式を変える）／公式の組織を探す処理の共通化（is_active を見るかどうかが用途で違う）／登録用リンクの出力の共通化（既存の 2 コマンドにまたがる）／subject_service の二重の確認（警告のログの出し方が変わる） — 計画の範囲・方式を保つ
 - [review-gate] CI の E2E Tests (Playwright) が失敗（run 47997766839）。fix-loop に回す — review-gate の決まり（CI_WAIT: FAIL）
+- [fix-loop] CI の E2E の失敗（auth.spec.ts の I539 の流れ）は、テストを I665 の決めごとに合わせて書き換える案 A で直した（診断レビュー PASS）。TC-30 の flaky は既知の不安定さで I665 と関係しないので直さない — アプリは決めたとおりに動いていて、テストが古い前提を確かめていた
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review

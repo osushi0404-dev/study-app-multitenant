@@ -78,16 +78,15 @@ test.describe('トークンの延長と期限切れ（I502）', () => {
   });
 });
 
-// I539: 招待リンクなしの会員登録 → ログイン → 科目と問題を作る → クイズを始める（未認証のプロジェクトで動く）。
-// 登録のたびに本人ひとりの組織ができるので、ユーザー ID・科目名は時刻で毎回変える
-test.describe('招待なしの会員登録（I539）', () => {
-  test('登録して、自分の科目と問題を作り、クイズを始められる', async ({ page }) => {
+// I539→I665: 招待リンクなしの会員登録（以前の /register）→ ログイン → 「公式」の組織の科目を学ぶ科目に選ぶ → クイズを始める
+// （未認証のプロジェクトで動く）。I665 から、ひとりの利用者は科目・問題を作らず、公式の科目・問題を読むだけで学ぶ
+// （設計確認メモ Q3）。公式の科目は e2e-init の種データの「E2E ひとり用の科目」（問題 1 問）。ユーザー ID は時刻で毎回変える
+test.describe('招待なしの会員登録（I539・I665）', () => {
+  test('登録して、公式の科目を学ぶ科目に選び、クイズを始められる', async ({ page }) => {
     // 登録画面のパスワードの決まり（大文字・小文字・数字）を満たす値をその場で作る。
     // CI の E2E_TEST_PASSWORD は 16 進（小文字と数字だけ）で決まりを満たさないので使わない（I539 の fix-loop）
     const password = `Aa1-${randomBytes(16).toString('hex')}`;
-    const stamp = Date.now();
-    const userId = `i539_${stamp}`;
-    const subjectName = `E2E I539 ${stamp}`;
+    const userId = `i539_${Date.now()}`;
 
     // 1) 会員登録の画面を開く（ログイン画面の入口は I666 で「使い始める」〔/signup〕に変えた。/register は撤去〔#668〕まで URL で開ける）
     await page.goto('/register');
@@ -108,50 +107,23 @@ test.describe('招待なしの会員登録（I539）', () => {
     await page.click('[data-testid="login-button"]');
     await expect(page).toHaveURL(/dashboard/);
 
-    // 4) 科目 0 件の管理者には、科目と問題を作る案内が出て、クイズはまだ始められない
-    await expect(page.getByText(/まず科目と問題を作りましょう/)).toBeVisible();
-    await expect(page.locator('[data-testid="start-quiz-button"]')).toBeDisabled();
-
-    // 5) 科目を作る
-    await page.getByRole('link', { name: '科目を作る' }).click();
-    await expect(page).toHaveURL(/\/subject-management/);
-    await page.getByRole('button', { name: '最初の科目を追加' }).click();
-    const subjectDialog = page.getByRole('dialog');
-    await subjectDialog.getByLabel('科目名').fill(subjectName);
-    await subjectDialog.getByRole('button', { name: '保存' }).click();
-    await expect(page.getByText(subjectName)).toBeVisible();
-
-    // 6) 問題がまだ無いうちは、ダッシュボードで問題を作る案内が出て、クイズは始められない（AC13）
-    await page.goto('/dashboard');
-    await expect(page.getByText(/問題を作りましょう。問題管理で学ぶ科目の問題を作ると/)).toBeVisible();
-    await expect(page.locator('[data-testid="start-quiz-button"]')).toBeDisabled();
-    await page.getByRole('link', { name: '問題を作る' }).click();
-    await expect(page).toHaveURL(/\/quiz-management/);
-
-    // 7) その科目の問題を作る
-    await page.getByRole('button', { name: 'add' }).click();
-    const problemDialog = page.getByRole('dialog');
-    await problemDialog.getByLabel('問題文').fill('I539 の E2E の問題');
-    await problemDialog.getByRole('combobox').first().click();
-    await page.getByRole('option', { name: subjectName }).click();
-    for (const letter of ['A', 'B', 'C', 'D']) {
-      await problemDialog.getByLabel(`選択肢 ${letter}`).fill(`選択肢${letter}`);
-    }
-    // 正解に A を選ぶ（ラジオは「単一選択」「複数選択」の 2 つの後に選択肢の順で並ぶ）
-    await problemDialog.getByRole('radio').nth(2).check();
-    await problemDialog.getByLabel('解説').fill('I539 の E2E の解説');
-    await problemDialog.getByRole('button', { name: '作成' }).click();
-    await expect(problemDialog).toBeHidden();
-
-    // 8) ダッシュボードからクイズを始められる（科目は 1 件なので、選ぶダイアログを出さずに進む）
-    await page.goto('/dashboard');
+    // 4) 公式の科目があるので、作る案内ではなく学ぶ科目を選ぶ案内が出て、クイズはまだ始められない
     await expect(page.getByText(/まず科目と問題を作りましょう/)).toHaveCount(0);
-    await expect(page.getByText(/問題を作りましょう/)).toHaveCount(0);
+    await expect(page.locator('[data-testid="start-quiz-button"]')).toBeDisabled();
+
+    // 5) 公式の科目を学ぶ科目に選んで保存する（signup.spec.ts の TC-25 と同じ操作）
+    await page.getByRole('link', { name: '学ぶ科目を選ぶ' }).click();
+    await page.getByRole('checkbox', { name: 'E2E ひとり用の科目' }).check();
+    await page.getByRole('button', { name: '学ぶ科目を保存' }).click();
+    await expect(page.getByText('学ぶ科目を保存しました')).toBeVisible();
+
+    // 6) ダッシュボードからクイズを始めると、公式の問題が出る
+    await page.goto('/dashboard');
     const startButton = page.locator('[data-testid="start-quiz-button"]');
     await expect(startButton).toBeEnabled();
     await startButton.click();
     await expect(page).toHaveURL(/\/quiz\?subject=/);
-    await expect(page.locator('[data-testid="choice-option"]').first()).toBeVisible();
+    await expect(page.getByText('E2E ひとり用の問題文です。')).toBeVisible();
   });
 });
 
