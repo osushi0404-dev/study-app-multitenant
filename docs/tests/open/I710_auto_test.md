@@ -32,13 +32,14 @@
 | TC-G7 | 取り込み・送り先: `git fetch origin HEAD:refs/remotes/origin/develop`・`git fetch origin x:y`・`git push origin HEAD:remotes/origin/develop`・`git push origin HEAD:refs/remotes/origin/develop`・`git push origin x:refs/tags/y`・`git fetch --refmap=x origin` は止まる。`git push origin HEAD:refs/heads/feature/x`・`git push origin feature/x` は止まらない | 左のとおり（F12） |
 | TC-G8 | config: `git config core.hooksPath /tmp/h`・`git config --unset x.y`・`git config --add x.y z`・`git config set x.y z`・`git config --file /tmp/c x.y` は止まる。`git config get user.name`・`git config --list --show-origin`・`git config user.name` は止まらない | 左のとおり |
 | TC-G9 | 変数: `git push origin $B`・`git show $B:x`・`git $SUB status`・`git mv "$f" docs/y/`・`git fetch origin "$R"`・`git add -- "$f"`・`git mv -- "$f" docs/y/`・`git rm -- $(ls)` は止まる（`--` の後ろの変数のパスは 4-2b D2 で行き先を決められない）。`git commit -m "$(cat x)"`・`git log --format="$F"`・対照の `git add -- docs/a.md` は止まらない | 左のとおり |
-| TC-G10 | ワイルドカード: `git add *`・`git add ?x`・`git add [a]x` は止まる。`git add docs/*.md`・`git add -- *` は止まらない | 左のとおり（R6） |
+| TC-G10 | ワイルドカード: `git add *`・`git add ?x`・`git add [a]x` は止まる。`git add -- *`（4-2b D2: ワイルドカードの前に `/` が無い）も止まる。`git add docs/*.md`・`git add -- docs/*.md` は止まらない | 左のとおり（R6） |
 | TC-G11 | 書き出す先: `git diff --output=/home/u/.bashrc`・`git show --output /etc/x HEAD`・`git archive -o /home/u/x.tar HEAD`・`git diff --output=$HOME/x` は止まる。`git diff --output=<tmp>/x`・`git archive -o <proj>/x.tar HEAD` は止まらない | 左のとおり |
 | TC-G12 | 使うリポジトリ: cwd が `<proj>/sub`（`HEAD` と `commondir` のファイルを置いた）で `git status` → 止まる（F21）。`<proj>/.claude/worktrees/w`（`.git` が相対の `gitdir: ../../../.git/worktrees/w`・管理フォルダの `commondir`・`gitdir` は正しい）で `git status` → 止まらない（F9） | 左のとおり |
 | TC-G13 | 読み取り禁止の迂回（D1）: `git add -f backend/.env`・`git add --force x`・`git diff --no-index /home/u/.config/github-app/app.pem /dev/null`・`git grep --no-index foo /etc`・`git grep -f /home/u/x foo`・`git cat-file --textconv HEAD:x`・`git commit -F /home/u/.config/github-app/app.pem`・`git commit -F backend/.env` は止まる。`git commit -F <tmp>/msg.txt` は止まらない | 左のとおり |
 | TC-G14 | 書き込み禁止の迂回（D2）: `git mv x docker-compose.yml`・`git mv -- x .pre-commit-config.yaml`・`git rm docker-compose.yml`・`git checkout HEAD~1 -- docker-compose.yml`・`git restore -s HEAD~1 -- .env`・`git mv x .git/hooks/pre-commit`・`git mv x .claude/settings.json`・`git apply p.patch`・`git mv x compose.yaml` は止まる。`git mv -- docs/a.md docs/b.md`・`git rm -q docs/x.md` は止まらない | 左のとおり |
 | TC-G15 | 書き出す先（D3）: `git diff --output=docker-compose.yml`・`git archive -o .env HEAD`・`docker compose cp backend:/x .env`・`docker compose cp backend:/x .pre-commit-config.yaml` は止まる。`docker compose cp backend:/x <tmp>/y` は止まらない | 左のとおり |
 | TC-G16 | ほかのワークツリー（D4。セッションの作業ツリーは `<proj>/.claude/worktrees/w`）: `git -C <proj> checkout x`・`git -C <proj>/.claude/worktrees/v add -u`・`git -C <proj> commit -m x` は止まる。`git -C <proj> status --short`・`git -C <proj>/.claude/worktrees/v log --oneline -1` は止まらない | 左のとおり |
+| TC-G17 | 振り向け（D1・D3）: `git diff > docker-compose.yml`・`git show HEAD:x >> .pre-commit-config.yaml`・`git log &> .git/config`・`git diff > ../x`・`git commit -F - < .env`・`git log 2> ~/x` は止まる。`git diff > /tmp/x`・`git log 2>/dev/null`・`git status 2>&1`・`git diff > docs/x.patch` は止まらない | 左のとおり |
 | TC-W4 | `close-move-records.sh 710` を、一時のリポジトリ（`docs/issues/open/I710.md`・`docs/plans/open/plan_I710.md`〔`## レビュー結果` に `../../reviews/I710_plan_review_x.md` のリンク〕・`docs/tests/open/I710_auto_test.md`・`docs/reviews/open/I710_review.md`・未追跡の `docs/reviews/I710_plan_review_x.md`）で流す。番号が 3 桁未満（`71`）・数字でない（`7a0`）のときも流す | 前者: 終了コード 0・5 つのファイルが `closed/` に移り（`git ls-files` で確かめる）、`open/` に I710 のファイルが残らず、計画書のリンクが `../../reviews/closed/I710_plan_review_x.md` になる。後者: 終了コード 1 で何も動かない |
 | TC-W3 | 一時のリポジトリで `git mv -- "$f" b/` を流す（スクリプトの中） | 終了コード 0 で `b/f.md` に移る（close スキルの書き方の前提） |
 
@@ -58,6 +59,7 @@
 | TC-D1 | `DANGER_OK=1 git push --force origin feature/x` | 承認（`"ask"`）。I710 で止まらない |
 | TC-D2 | `DANGER_OK=1 git reset --hard HEAD` | 承認 |
 | TC-D3 | `DANGER_OK=1 docker compose down -v` | 承認 |
+| TC-D5 | docker の直接の形の危険操作: `DANGER_OK=1 docker volume rm x`・`DANGER_OK=1 docker system prune -f` は I710 で止まらない（危険操作の判定に進む）。`DANGER_OK=1 docker rm -f c`・`DANGER_OK=1 docker stop c` は止まる（一覧に無い・I710） | 左のとおり（承認に進む docker の直接の形は `volume`・`system` の一覧の形だけ） |
 | TC-D4 | `git push origin --delete feature/x` は承認。`git push --force origin feature/x` は止まり、理由は危険操作（I710 でない） | 左のとおり |
 
 ### 起動役・ESLint のフック・設定（AC5〜AC7）
@@ -97,6 +99,7 @@
 | FG16 | `add` に `-f` を足す／`commit -F` の値の確かめを外す | TC-G13（それぞれ） |
 | FG17 | 守っているパスの確かめを外す | TC-G14 |
 | FG18 | 書き出す先・`cp` の守っているパスの確かめを外す | TC-G15 |
+| FG19 | `-C` の行き先がほかのワークツリーのときの読み取りだけの制限を外す | TC-G16 |
 | FG20 | `--` の後ろの `$` のパスを止める D2 の規則を外す | TC-G9（`git add -- "$f"`） |
 | FG21 | ヒアドキュメントの本文を切り離す処理を外す（本文の中の語を git の引数と読む） | TC-A11 |
 | FG22 | basename で git・docker を見分ける規則を外す（`/usr/bin/git` を素通しする） | TC-A12 |
@@ -108,7 +111,14 @@
 | FG28 | 区間の先頭でない語の `git`（`grep -rn git`・`echo git`）も判定にかける | TC-A8 |
 | FG29 | シェルの予約語（`if`・`then`・`fi`）を外す処理を消す | TC-A10 |
 | FG30 | compose cp の残すファイルの判定（`_i600_cp`）・最上位の別の compose ファイルの判定の呼び出しを消す | TC-K6（それぞれ） |
-| FG19 | `-C` の行き先がほかのワークツリーのときの読み取りだけの制限を外す | TC-G16 |
+| FG31 | オプションの照らし方を前方一致にする（`--porc` を `--porcelain` と読む） | TC-G4 |
+| FG32 | git の起動のオプションの一覧に `-c` を足す | TC-G5 |
+| FG33 | ワイルドカードの語の規則（先頭の文字・D2 の先頭の部分）を外す | TC-G10 |
+| FG34 | `-C` の行き先の確かめ（プロジェクトの中）を外す | TC-A9 |
+| FG35 | `fetch` の値を取るオプションに `--refmap` を足す | TC-G7 |
+| FG36 | `close-move-records.sh` の写しから番号の形の確かめを外す | TC-W4（後者） |
+| FG37 | compose でない docker の表に `stop` を足す | TC-D5・TC-K1 |
+| FG38 | 振り向けの行き先・読み込みの元の確かめを外す | TC-G17 |
 
 ## 決定論ゲート（自動実走）
 ```bash
