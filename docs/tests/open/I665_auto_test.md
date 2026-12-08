@@ -68,7 +68,8 @@
 （作らない。守る決まりは上の pytest・Vitest・E2E が CI で毎回確かめる。`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」）
 
 ## 実行記録
--
+- 2026-12-08 test-gate: `bash scripts/claude/gate-check.sh I665` → exit 0（コードレビュー 1516・敵対的レビュー 1526 とも OK）。決定論ゲートは作らない計画なので、ほかに流すものなし。pytest・Vitest・E2E は CI（review-gate の 3 回目で CI_WAIT: OK）
+- 2026-12-08 implement: 手元で `pytest`（backend 全体）→ 1049 passed・Vitest（LearningSubjectsCard・Dashboard）→ 70 passed・`npm run build` → 成功
 
 ## 再発防止記録（fix-loop・2026-12-08・CI の E2E の失敗）
 - なぜ失敗したか: `e2e/tests/auth.spec.ts` の「招待なしの会員登録（I539）」が、以前の `/register` のひとりの利用者が自分で科目・問題を作る流れを確かめていた。I665 はその流れを止め（設計確認メモ Q3・`IsOrgAdmin`）、読む科目を公式の組織にしたので、CI の種データの公式の科目が見えて「まず科目と問題を作りましょう」が出なくなった。計画書の「書き換える既存のテスト」に、この E2E が入っていなかった

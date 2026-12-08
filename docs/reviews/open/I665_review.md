@@ -10,8 +10,9 @@
 - Backend/Frontend/DB/Config: 計画書 3 のとおり（実装後に差分を書く）
 
 ## テスト結果
-- 自動: 実装前
-- 手動: 実装前
+- CI: 全ジョブ合格（review-gate 3 回目・CI_WAIT: OK）。1 回目は E2E の auth.spec.ts（I539 の流れ）が落ち、fix-loop で書き換えた
+- 手元: backend 全体 1049 passed・Vitest 70 passed・`npm run build` 成功・TC-16c の失敗注入を確かめた
+- 手動テスト（すべて Claude・Playwright MCP）: No 1〜6 と 1b すべて OK（`docs/tests/open/I665_manual_test.md`）
 
 ## 計画との差分
 - なし（実装後に更新）
@@ -35,6 +36,7 @@
 - [fix-loop] CI の E2E の失敗（auth.spec.ts の I539 の流れ）は、テストを I665 の決めごとに合わせて書き換える案 A で直した（診断レビュー PASS）。TC-30 の flaky は既知の不安定さで I665 と関係しないので直さない — アプリは決めたとおりに動いていて、テストが古い前提を確かめていた
 - [fix-loop] コードレビュー F2 は案 A（`seed_e2e` が管理者のいない公式の組織に E2E の管理者を足す・開発で入る手順を手順書に書く・開発の公式の組織に E2E の科目が足されるのは受け入れ）で直した（診断レビュー PASS）。台帳の F1（問題の作者の ID が組織をまたいで見える・Medium・止めない）は直さず retro に回す — fix-loop が直すのは止める指摘だけ
 - [review-gate] 基本レビュー OK（3 回目・止める指摘なし）、敵対的レビュー 1 周目 OK（`docs/reviews/I665_adversarial_review_20261208_1526.md`）。PR コメントの投稿は PR を取れず失敗したが、止めない決まりなので進む — review-gate §3-4
+- [test-gate] 手動テスト 1b（公式の科目が 0 件）は、implement の画面確認（公式の組織が無い状態）の結果で OK とし、test-gate では作り直さなかった — 0 件の状態を作るには開発の DB の E2E の科目を消す必要があり（データの削除）、同じ表示は TC-11・TC-19・TC-20 で固定済み
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
