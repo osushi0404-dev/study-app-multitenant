@@ -214,11 +214,12 @@ def main() -> int:
                 os.chmod(d, 0o700)                   # 以前の版で作ったキャッシュも本人だけに絞る
             except OSError:
                 pass
+    # 作業記録が無い環境では、一時フォルダに残った前のキャッシュを使わない（I710・キャッシュを一時フォルダにも置くため）
+    if not _project_dirs():
+        print("SKIP: 作業記録が無い環境です（CI 等）")
+        return 0
     path = None if a.rebuild else fresh_cache()
     if path is None:
-        if not _project_dirs():
-            print("SKIP: 作業記録が無い環境です（CI 等）")
-            return 0
         cmds = build_corpus()
     else:
         cmds = json.load(open(path, encoding="utf-8"))

@@ -44,3 +44,4 @@ STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 - [review-gate] 1 回目は CI の Harness Tests が失敗（CI_WAIT: FAIL）。fix-loop で原因を直す
 STAGE_DONE: review-gate NEXT: fix-loop
+- [fix-loop] CI の Harness Tests の不合格（既存のテスト 8 本）は案 A で直した: 見張りの既存のテスト 6 本は I710 を外した写し（`guard_no_i710.sh`）で後ろの判定を確かめ、I600 の時代に止めると決めた形だけ本物の見張りで確かめる。close の 2 本は見る先を `close-move-records.sh` にした。手元で全部流して見つけた corpus のキャッシュの SKIP 漏れも直した。診断レビューは claude -p が設定を読めず未実施（FIX_GATE: SKIP）— 見張りの止める側を変えず、テストの網を保てる案のため
