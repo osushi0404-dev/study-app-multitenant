@@ -145,6 +145,19 @@ def test_tc02_migration_does_not_duplicate_or_rewrite(shared_org):
     assert Organization.objects.get(pk=shared_org.pk).name == "開発側の名前"
 
 
+@pytest.mark.django_db
+def test_tc02b_migration_reactivates_inactive_shared_org(shared_org):
+    """TC-02b: 無効の共有組織があれば、作らずに有効に戻す（名前は変えない・I666 fix-loop F2）"""
+    Organization.objects.filter(pk=shared_org.pk).update(is_active=False, name="開発側の名前")
+    assert get_shared_personal_organization() is None
+    before = Organization.objects.count()
+    _migration().ensure_shared_personal_org(django_apps, None)
+    assert Organization.objects.count() == before
+    org = Organization.objects.get(pk=shared_org.pk)
+    assert (org.is_active, org.name) == (True, "開発側の名前")
+    assert get_shared_personal_organization() == org
+
+
 # ------------------------------------------------------------- カテゴリー ----
 @pytest.mark.django_db
 def test_tc04_categories_list_excludes_personal_and_inactive(categories):
@@ -433,3 +446,26 @@ def test_tc16_broken_token_does_not_block(categories):
     body = data.json()
     credential = SoftAuthenticator().registration_response(body["options"]["challenge"])
     assert complete(body["challenge_id"], credential, client=client).status_code == status.HTTP_200_OK
+
+
+# ------------------------------------------- complete の時点の引き直し ----
+@pytest.mark.django_db
+@pytest.mark.parametrize("change", ["deactivate", "delete"])
+def test_tc07b_complete_rechecks_category(categories, change):
+    """TC-07b: options の後にカテゴリーが無効化・削除されたら、complete は組織を作らず 400（I666 fix-loop F3）"""
+    category = OrganizationCategory.objects.create(name="途中で止める", slug="stopping", display_order=9)
+    response = options(org_input(categories, category_id=category.id))
+    assert response.status_code == status.HTTP_200_OK, response.content
+    data = response.json()
+    credential = SoftAuthenticator().registration_response(data["options"]["challenge"])
+    if change == "deactivate":
+        OrganizationCategory.objects.filter(pk=category.pk).update(is_active=False)
+    else:
+        category.delete()
+    before = counts()
+
+    response = complete(data["challenge_id"], credential)
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST, response.content
+    assert details(response) == {"category_id": ["選べないカテゴリーです"]}
+    assert counts() == before

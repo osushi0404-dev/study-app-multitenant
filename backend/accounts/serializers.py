@@ -10,6 +10,7 @@ from .services import (
     SIGNUP_DUPLICATE_USER_ID,
     SIGNUP_KIND_INDIVIDUAL,
     SIGNUP_KINDS,
+    SIGNUP_UNSELECTABLE_CATEGORY,
     create_personal_organization,
     email_in_use,
     user_id_in_use,
@@ -443,7 +444,7 @@ class SignupOptionsSerializer(serializers.Serializer):
         selectable = (OrganizationCategory.objects.filter(pk=value, is_active=True)
                       .exclude(slug=OrganizationCategory.PERSONAL_SLUG))
         if not selectable.exists():
-            raise serializers.ValidationError('選べないカテゴリーです')
+            raise serializers.ValidationError(SIGNUP_UNSELECTABLE_CATEGORY)
         return value
 
     def validate(self, attrs):

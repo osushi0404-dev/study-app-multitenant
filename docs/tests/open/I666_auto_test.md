@@ -14,11 +14,13 @@
 |---|---|---|
 | TC-01 | マイグレーション後（テストの DB）に、共有の「個人用」組織がある | `Organization.objects.filter(slug='personal', type='personal', is_individual=False, is_active=True).count() == 1`。`get_shared_personal_organization()` がその行を返す |
 | TC-02 | `0027` のデータマイグレーションの関数を、共有の組織がすでにある状態でもう一度流す | 組織の数が変わらない（2 つ目を作らない）。既存の行の `name` を書き換えない |
+| TC-02b | 無効（`is_active=False`）の共有組織がある DB で 0027 の関数を呼ぶ（fix-loop F2） | 組織の数は変わらず、その組織が `is_active=True` に戻る。名前は変わらない。`get_shared_personal_organization()` がその行を返す |
 | TC-03 | `consume_challenge` の振る舞いが変わらない（`take_challenge` に分けた後）: 1 回目は `bytes` を返し、2 回目・期限切れ・目的違いは `PasskeyError`（文 `VERIFY_FAILED`） | 既存の `test_I619_passkeys.py`・`test_I620_registration_links.py` が通る（CI） |
 | TC-04 | `GET /api/auth/signup/categories/`（認証なし） | 200。`count == 3`・`results` の `name` が `["教育", "資格", "ビジネス"]`（`display_order` 順）。「個人利用」と `is_active=False` にしたカテゴリーは出ない。各要素の鍵は `id`・`name`・`description` だけ |
 | TC-05 | `POST /api/auth/signup/options/` に `ORG` | 200。本文の鍵は `challenge_id`・`options` だけ。`options["user"]["name"] == "new_admin"`・`options["rp"]["id"] == settings.WEBAUTHN_RP_ID`・`options["excludeCredentials"] == []`。`WebAuthnChallenge` の行が 1 つ増え、`purpose == 'signup'`・`user is None`・`signup_data["kind"] == "organization"`・`signup_data["organization_type"] == "school"`・`uuid.UUID(signup_data["user_uuid"])` が `options["user"]["id"]`（base64url）の元の 16 バイトと一致。この時点で `Organization`・`User` の数は増えない |
 | TC-06 | options の入力の誤り（それぞれ 400・`details` の鍵と文）: `kind` が `"admin"` → `kind`／`user_id` が `"ab"` → `user_id`「ユーザーIDは3文字以上で入力してください」／`user_id` が `"a-b"` → `user_id`「ユーザーIDは半角英数字とアンダースコアのみ使用できます」／`email` が `"x"` → `email`／組織で使うで `organization_name` が空 → `organization_name`「組織名を入力してください」／101 文字 → `organization_name`／`organization_type` が `"personal"` → `organization_type`／`organization_type` なし → `organization_type`「組織の種類を選んでください」／`category_id` なし → `category_id`「カテゴリーを選んでください」／`category_id` が「個人利用」・`is_active=False`・存在しない → `category_id`「選べないカテゴリーです」 | すべて 400・`error.main_message == "入力内容にエラーがあります"`・`error.details` にその欄の鍵。`WebAuthnChallenge` の行が増えない |
 | TC-07 | 使われている値: 既存の利用者の `user_id` → 400・`details.user_id == ["このユーザーIDは使えません"]`。既存の利用者の `email` を大文字にしたもの → 400・`details.email == ["このメールアドレスは使えません"]` | challenge の行が増えない |
+| TC-07b | 組織で使うの options を通した後に、そのカテゴリーを無効化／削除してから complete（fix-loop F3） | どちらも 400・`details == {"category_id": ["選べないカテゴリーです"]}`。組織・利用者・パスキーの数は変わらない |
 | TC-08 | ひとりで使う（`IND`）の options。組織で使うの 3 つの欄を送っても無視する | 200。`signup_data["organization_name"] is None`・`["organization_type"] is None`・`["category_id"] is None` |
 | TC-09 | 巻き戻り: options の後、`complete` に (a) 別の challenge で作った応答 (b) `SoftAuthenticator` の応答の `clientDataJSON` の origin を `http://evil.example` にしたもの を送る | どちらも 400・`error.sub_message == "パスキーを確かめられませんでした。もう一度お試しください"`。前後で `Organization`・`User`・`Passkey` の数が同じ。challenge の行は消えている（同じ challenge_id でもう一度送っても 400） |
 | TC-10 | 使えない challenge: (a) 同じ challenge で 2 回目の complete (b) `expires_at` を過去にした行 (c) `purpose='login'` の challenge の id (d) 存在しない UUID | すべて 400（`VERIFY_FAILED`）。(a) の 2 回目の前後で `Organization`・`User`・`Passkey` の数が同じ。(b)〜(d) は数が増えない |
@@ -73,3 +75,11 @@
 - セキュリティ上の考慮点: OUT_OF_SCOPE は「組織の境界の横断の確かめにかけない」ことを意味するので、境界を別のテストで確かめていることを理由に書いた（I620 の登録用リンクと同じ扱い）
 - 次回どう防ぐか: 新しい経路・スロットルの scope を足すときは、I446 の表・I127 の確定値・I493 の CONTRACT_PATHS の 3 つの一覧を合わせて直す
 - 確かめた結果: 手元で `core/tests/test_I127_throttling.py`・`test_I446_cross_api_tenant_isolation.py`・`test_I493_openapi_contract.py` の 126 件が合格。backend の全テストも手元で 1015 件合格
+
+
+### 2026-12-08 fix-loop（3 回目）: コードレビューの止める指摘 F1〜F3
+- なぜ失敗したか: F1 は確かめを減らした理由を計画変更記録に書いていなかった。F2 は 0027 の「ある」の判定が有効かどうかを見ていなかった。F3 は options で確かめたカテゴリーを complete で引き直していなかった（ユーザー ID・メール・共有組織は引き直していたのに、カテゴリーだけ漏れた）
+- 何を変えたか: F1 は計画変更記録に理由を書いた。F2 は 0027 で無効の共有組織を有効に戻す（TC-02b）。F3 は complete でカテゴリーを `select_for_update()` で引き直し、無ければ 400（TC-07b）
+- セキュリティ上の考慮点: F3 で、運営が止めたカテゴリーに組織を作れない・削除と重なっても 500 にならない
+- 次回どう防ぐか: 入力を先に確かめて後で使う 2 段の処理では、後の段で外の状態に依る値（行の存在・有効かどうか）をすべて引き直す。確かめを減らす変更は、テスト文書だけでなく計画変更記録にも書く
+- 確かめた結果: TC-02b・TC-07b は直す前に 3 件とも落ち（Red）、直した後に test_I666_signup.py と管理コマンドのテストの 36 件が合格

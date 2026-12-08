@@ -55,7 +55,7 @@
 
 ### 4-1. 共有の「個人用」組織を必ずある状態にする（データマイグレーション）
 - 何を達成するか: どの DB（CI・E2E・開発）でも、ひとりで使う人の入れ先がある
-- `backend/accounts/migrations/0027_ensure_shared_personal_org.py`（新規・`RunPython`・戻す処理は `noop`）: `slug='personal'`・`type='personal'`・`is_individual=False` の組織が無ければ、名前「個人利用」・カテゴリー `personal`（無ければ `0017` と同じ値で作る）・`is_active=True` で 1 つ作る。あれば何もしない（既存の行は書き換えない）。過去のモデル（`apps.get_model`）で書く
+- `backend/accounts/migrations/0027_ensure_shared_personal_org.py`（新規・`RunPython`・戻す処理は `noop`）: `slug='personal'`・`type='personal'`・`is_individual=False` の組織が無ければ、名前「個人利用」・カテゴリー `personal`（無ければ `0017` と同じ値で作る）・`is_active=True` で 1 つ作る。あって無効（`is_active=False`）なら有効に戻す。名前などほかの欄は書き換えない（fix-loop F2）。過去のモデル（`apps.get_model`）で書く
 - `backend/accounts/services.py`: `get_shared_personal_organization() -> Organization | None`（上の条件で `is_active=True`・`order_by('id').first()`）を足す
 
 ### 4-2. challenge に登録の入力を持たせる（スキーマのマイグレーション）
@@ -71,7 +71,7 @@
 - `signup_options(*, data: dict) -> tuple[WebAuthnChallenge, dict]`: 呼ぶ前にシリアライザで形を確かめた値を受け、ひとりで使うときは `get_shared_personal_organization()` が無ければ `ValidationError({'kind': [SIGNUP_UNAVAILABLE]})`。`user_uuid = uuid.uuid4()` を決め、`passkeys.issue_challenge(purpose=SIGNUP)` の行に `signup_data` を保存し、`passkeys.build_signup_registration_options(user_uuid=..., user_id=..., challenge=...)` で options を作る
 - `complete_signup(*, challenge_id, credential, user_agent) -> dict`:
   1. `passkeys.take_challenge(challenge_id=..., purpose=SIGNUP, user=None)` で行を消して取り出す（自分の atomic でコミット。失敗した試行でも 2 度使わせない＝今の `consume_challenge` と同じ考え）。行が無い・期限切れ・`signup_data` が無いなら `PasskeyError(VERIFY_FAILED)`
-  2. `transaction.atomic()` の中で: 組織で使うなら `Organization.objects.create(name, slug=new_organization_slug(), type, category_id, is_individual=False, is_active=True)`。ひとりで使うなら `get_shared_personal_organization()`（無ければ `ValidationError({'kind': [SIGNUP_UNAVAILABLE]})`）
+  2. `transaction.atomic()` の中で: 組織で使うなら、カテゴリーを `select_for_update()` で「有効・personal でない」の条件で引き直し（無ければ `ValidationError({'category_id': ['選べないカテゴリーです']})`・fix-loop F3）、`Organization.objects.create(name, slug=new_organization_slug(), type, category, is_individual=False, is_active=True)`。ひとりで使うなら `get_shared_personal_organization()`（無ければ `ValidationError({'kind': [SIGNUP_UNAVAILABLE]})`）
   3. 同じ atomic の中のセーブポイントで `User.objects.create_user(id=user_uuid, user_id=..., email=..., password=None, organization=org, role='admin' か 'user')`。`IntegrityError` なら、`user_id` と `email` のどちらが使われているかを確かめて、その欄の `ValidationError`（`DUPLICATE_USER_ID`・`DUPLICATE_EMAIL`）を投げる（外側の atomic ごと巻き戻る）
   4. 同じ atomic の中で `passkeys.verify_and_create_passkey(user=..., challenge=bytes(row.challenge), credential=..., user_agent=...)`（手順 1 で取り出した行の challenge を bytes で渡す）。失敗（`PasskeyError`）なら atomic ごと巻き戻る
   5. atomic の後で `logger.info('signup completed user_id=%s organization_id=%s kind=%s', user.pk, org.pk, kind)`（メールアドレス・ユーザーIDは出さない。`user.pk` は UUID）し、`passkeys.complete_login(user=user)` を返す
@@ -259,6 +259,8 @@ Danger Ops（有無）:
 - 2026-12-08 implement: 計画書の記載: [4-7 の部品は `SignupKindChooser`・`SignupForm`] → 採った方法: カテゴリーの欄（読み込み中・失敗・0 件・あり）を `frontend/src/components/signup/SignupCategoryField.tsx` に分けた — 理由: `SignupForm` を 200 行の目安に収める（規約）。計画レビューのやり直し: 不要（画面の動きは同じ）
 - 2026-12-08 implement: 計画書の記載: [影響範囲に無い `frontend/src/services/api.ts`] → 採った方法: 期限切れでログイン画面へ移さない公開の画面の一覧（`publicPaths`）に `SIGNUP_PATH` を足し、`api.refresh.test.ts` に TC-23d を足した — 理由: E2E（TC-25）で、ログインしていない人が `/signup` を直に開くと 401 の後にログイン画面へ移されて登録できなかった（`/passkey-setup` と同じ扱いが要る）。AC1・AC2 を満たすための必要な直しで、範囲は変えない。計画レビューのやり直し: 不要
 - 2026-12-08 implement: 計画書の記載: [4-8 E2E の種データ] → 採った方法: 今の場面 `quiz_session` の終わりで共有の組織の科目・問題を作る（新しい場面は足さない）— 理由: E2E の流し方（`docker-compose.yml`・`.github/workflows/e2e.yml`）を変えずに済む。計画レビューのやり直し: 不要
+- 2026-12-08 fix-loop: 計画書の記載: [影響範囲に無い `e2e/tests/auth.spec.ts`] → 採った方法: I539 の会員登録の E2E の入口を、ログイン画面の古い文を押す形から `page.goto('/register')` にした。`toHaveURL(/\/register$/)` の確かめは、直前の `goto` と同じことを確かめるだけになるので消した（確かめの数 31→30）— 理由: ログイン画面の入口を「使い始める」（`/signup`）に変えたため（4-7）。ログイン画面の入口は TC-18（Vitest）・TC-24（E2E）が確かめる。`/register` の E2E は撤去（#668）まで残す。計画レビューのやり直し: 不要（範囲・受け入れ条件は同じ）
+- 2026-12-08 fix-loop: 計画書の記載: [4-1 の 0027「あれば何もしない」・4-3 の complete の組織の作り方] → 採った方法: 0027 は無効の共有組織を有効に戻す（TC-02b）。complete はカテゴリーを行ロックで引き直し、無効化・削除されていれば 400（TC-07b）— 理由: コードレビュー（I666_code_review_20261208_0950）の F2・F3。0027 の目的（入れ先が使える状態の保証）と判定を合わせる。options と complete の間の状態の変化で、止めたカテゴリーの組織ができる・500 になるのを防ぐ。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件は同じ。確かめの強化）
 
 ## レビュー結果
 - [20261208_0900 判定: ✅ 完了](../../reviews/I666_plan_review_20261208_0900.md)

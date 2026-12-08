@@ -1,7 +1,8 @@
 """I666: 共有の「個人用」組織（slug 'personal'・type 'personal'・is_individual=False）を必ずある状態にする
 
 /signup の「ひとりで使う」の入れ先（設計確認メモ 2026-12-08）。0014 は「組織の無い利用者がいたとき」にだけ
-作るので、新しい DB（CI・E2E）には無い。無いときだけ 1 つ作り、あれば何もしない（既存の行を書き換えない）。
+作るので、新しい DB（CI・E2E）には無い。無いときだけ 1 つ作る。あって無効なら有効に戻す（入れ先が使える状態を
+保証する。名前などほかの欄は書き換えない・I666 fix-loop F2）。
 過去のモデルで書き、後でモデル・サービスが変わってもこのマイグレーションの意味が変わらないようにする。
 """
 from django.db import migrations
@@ -15,7 +16,9 @@ PERSONAL_CATEGORY = {'slug': 'personal', 'name': '個人利用', 'description': 
 def ensure_shared_personal_org(apps, schema_editor):
     Organization = apps.get_model('accounts', 'Organization')
     OrganizationCategory = apps.get_model('accounts', 'OrganizationCategory')
-    if Organization.objects.filter(slug=SHARED_SLUG, type=PERSONAL_TYPE, is_individual=False).exists():
+    existing = Organization.objects.filter(slug=SHARED_SLUG, type=PERSONAL_TYPE, is_individual=False)
+    if existing.exists():
+        existing.filter(is_active=False).update(is_active=True)
         return
     category, _ = OrganizationCategory.objects.get_or_create(
         slug=PERSONAL_CATEGORY['slug'],

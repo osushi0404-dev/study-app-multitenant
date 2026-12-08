@@ -14,6 +14,7 @@ PERSONAL_ORG_SLUG_PREFIX = 'p-'
 # /signup の入力の誤り（I666。シリアライザと登録のサービスで同じ文を使う）
 SIGNUP_DUPLICATE_USER_ID = 'このユーザーIDは使えません'
 SIGNUP_DUPLICATE_EMAIL = 'このメールアドレスは使えません'
+SIGNUP_UNSELECTABLE_CATEGORY = '選べないカテゴリーです'
 # /signup の使い方（組織で使う／ひとりで使う）
 SIGNUP_KIND_ORGANIZATION = 'organization'
 SIGNUP_KIND_INDIVIDUAL = 'individual'

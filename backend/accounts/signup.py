@@ -15,12 +15,13 @@ from django.db import IntegrityError, transaction
 from rest_framework import serializers
 
 from . import passkeys
-from .models import Organization, User, WebAuthnChallenge
+from .models import Organization, OrganizationCategory, User, WebAuthnChallenge
 from .services import (
     SIGNUP_DUPLICATE_EMAIL as DUPLICATE_EMAIL,
     SIGNUP_DUPLICATE_USER_ID as DUPLICATE_USER_ID,
     SIGNUP_KIND_INDIVIDUAL as KIND_INDIVIDUAL,
     SIGNUP_KIND_ORGANIZATION as KIND_ORGANIZATION,
+    SIGNUP_UNSELECTABLE_CATEGORY as UNSELECTABLE_CATEGORY,
     email_in_use,
     get_shared_personal_organization,
     pick_unused_slug,
@@ -86,6 +87,19 @@ def _create_user(*, data: dict, organization: Organization, role: str) -> User:
         raise _duplicate_error(data)
 
 
+def _selectable_category_or_error(category_id: int) -> OrganizationCategory:
+    """options の後に無効化・削除されていないかを complete の時点で引き直す（I666 fix-loop F3）
+
+    行をロックして、組織を作り終えるまで削除を待たせる（作った後は on_delete=PROTECT が消させない）
+    """
+    category = (OrganizationCategory.objects.select_for_update()
+                .filter(pk=category_id, is_active=True)
+                .exclude(slug=OrganizationCategory.PERSONAL_SLUG).first())
+    if category is None:
+        raise serializers.ValidationError({'category_id': [UNSELECTABLE_CATEGORY]})
+    return category
+
+
 def complete_signup(*, challenge_id: uuid.UUID, credential: dict, user_agent: str) -> dict:
     """パスキーの登録の応答を確かめ、組織・利用者・パスキーを作ってログインさせる"""
     row = passkeys.take_challenge(
@@ -97,7 +111,7 @@ def complete_signup(*, challenge_id: uuid.UUID, credential: dict, user_agent: st
         if data['kind'] == KIND_ORGANIZATION:
             organization = Organization.objects.create(
                 name=data['organization_name'], slug=new_organization_slug(),
-                type=data['organization_type'], category_id=data['category_id'],
+                type=data['organization_type'], category=_selectable_category_or_error(data['category_id']),
                 is_individual=False, is_active=True)
             role = 'admin'
         else:
