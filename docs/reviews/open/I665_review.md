@@ -87,6 +87,7 @@
 - [retro] 見送り: IsOrgAdmin が組織の無い管理者まで断った件 — 実装中に手元の全体のテストが捕まえ、手戻りも小さかった
 - [retro] 見送り: E2E の種データと公式の組織のぶつかり（F2）— review-gate が捕まえて fix-loop で直した。全体で 1 つだけのものを種データが作るときの注意は再発防止記録に残した
 - [close] develop への追従は不要（mergeStateStatus=BLOCKED・承認待ち）。gate-check OK。記録を closed へ移し、PR #720 の説明を整えた（fix-loop の診断メモ `docs/reviews/I665_fix_diagnosis_*.md` は close の手順の回収の対象の形〔`_review_` を含む名前〕でないので、docs/reviews/ 直下に残る）
+- [close] マージ依頼の後、ユーザーが BP・UI/UX の観点の確認を求め、台帳の F1（問題の作者の ID とユーザー名が組織をまたいで見える・SECURITY=yes・Medium）をこの PR で直すと決めた（ユーザーの選択 A・2026-12-09）。記録を open へ戻して fix-loop に回す（時刻つきのレビューの記録は closed に置いたまま。計画書のリンクは closed を指したまま有効）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -100,3 +101,4 @@ STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
 STAGE_DONE: close NEXT: merge
+STAGE_DONE: close NEXT: fix-loop
