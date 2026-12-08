@@ -32,9 +32,10 @@ class OrganizationQuerySet(models.QuerySet):
         """招待リンク（/register/<slug>）で引き当ててよい組織（I539）
 
         本人ひとりの組織（is_individual）と共有の personal 組織は外す。種類（type）の既定が
-        personal なので、種類だけでは外さない（種類を指定せずに作った招待用の組織がある）
+        personal なので、種類だけでは外さない（種類を指定せずに作った招待用の組織がある）。
+        「公式」の組織（is_official）も外す（公開の科目の一覧・共通の招待リンクで入れない・I665）
         """
-        return self.filter(is_active=True, is_individual=False).exclude(
+        return self.filter(is_active=True, is_individual=False, is_official=False).exclude(
             type=Organization.TYPE_PERSONAL, slug=Organization.SHARED_PERSONAL_SLUG)
 
 
@@ -73,6 +74,14 @@ class Organization(models.Model):
         verbose_name='本人ひとりの組織',
         help_text='会員登録で作った、その利用者だけの組織（招待で入れない）',
     )
+    # サービスが用意する公式の科目・問題を置く組織（全体で 1 つだけ・設計書 9.2・I665）。
+    # 本人ひとりの組織の利用者だけが、この組織の科目・問題を読む（problems.querysets.learning_org_id）
+    is_official = models.BooleanField(
+        default=False,
+        db_default=False,
+        verbose_name='公式の組織',
+        help_text='サービスが用意する公式の科目・問題を置く組織（全体で 1 つだけ）',
+    )
     category = models.ForeignKey(
         'OrganizationCategory',
         on_delete=models.PROTECT,
@@ -88,6 +97,17 @@ class Organization(models.Model):
         db_table = 'organizations'
         indexes = [
             models.Index(fields=['slug']),
+        ]
+        constraints = [
+            # 公式の組織は全体で 1 つだけ（I665・AC5）
+            models.UniqueConstraint(
+                fields=['is_official'], condition=models.Q(is_official=True),
+                name='unique_official_organization'),
+            # 公式の組織は本人ひとりの組織にならない（例外の 2 つの印が同じ組織に付くと、
+            # ひとりの利用者が自分の組織として公式を書ける形になる・I665）
+            models.CheckConstraint(
+                condition=~models.Q(is_official=True, is_individual=True),
+                name='official_org_not_individual'),
         ]
 
     def __str__(self):

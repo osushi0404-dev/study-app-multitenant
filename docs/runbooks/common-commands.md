@@ -82,6 +82,18 @@ npm --prefix tools/api-types run generate
 
 手順・落とし穴（ホストで動かさない・レート制限の外し方・初回の `e2e/.env.e2e`）は `docs/runbooks/frontend-verify.md` §8 を正にする。
 
+## 「公式」の組織（I665）
+
+ひとりの利用者が読む科目・問題を置く組織。全体で 1 つだけ（DB の制約）。
+
+```bash
+# 公式の組織と最初の管理者を作り、パスキーの登録用リンクを出す（1 時間・1 回だけ）
+docker compose exec -T backend python manage.py create_official_organization <名前> <ユーザーID> <メールアドレス>
+```
+
+- 開発の環境では E2E も同じ DB を使い、E2E の種データ（`e2e-init`）が公式の組織が無ければ「E2E 公式」（管理者 `e2e_official_admin`）を作る。その後は上のコマンドが「「公式」の組織はすでにあります」で止まるので、開発で公式の組織の管理者として入るときは `docker compose exec -T backend python manage.py issue_registration_link e2e_official_admin` で登録用リンクを出す
+- 先に上のコマンドで公式の組織を作っていれば、E2E の種データはその組織に「E2E ひとり用の科目」と問題を足す（開発の DB に E2E 用のデータを足すのと同じ性質）
+
 ## webpack キャッシュトラブル対処
 
 新しい `.ts`/`.tsx` を足した後に `TS2307: Cannot find module '...'` が出たら、`docker compose restart frontend` で直る（起動のたびにキャッシュを消す・I024）。

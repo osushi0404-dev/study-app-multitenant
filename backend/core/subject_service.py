@@ -57,13 +57,18 @@ class SubjectService:
             組織でフィルタリングされた科目のQuerySet
         """
         from problems.models import Subject
+        from problems.querysets import learning_org_id
         from .cache_service import cache_service
 
         if not user or not hasattr(user, 'organization_id') or not user.organization_id:
             logger.warning(f"User {getattr(user, 'id', None)} has no organization_id")
             return Subject.objects.none()
 
-        org_id = user.organization_id
+        # 読む組織（本人ひとりの組織の利用者は「公式」の組織・I665）。キャッシュのキーと絞り込みに同じ値を使う
+        # （キャッシュが当たったときは組織で絞り直さないため、キーの組織と読む組織をずらさない）
+        org_id = learning_org_id(user)
+        if org_id is None:
+            return Subject.objects.none()
         cache_key = f"subjects_org_{org_id}_count_{annotate_count}"
 
         # キャッシュ確認
@@ -106,16 +111,17 @@ class SubjectService:
             科目インスタンス（権限がない場合はNone）
         """
         from problems.models import Subject
+        from problems.querysets import learning_org_id
 
         if not user or not hasattr(user, 'organization_id') or not user.organization_id:
             logger.warning(f"User {getattr(user, 'id', None)} has no organization_id")
             return None
 
+        org_id = learning_org_id(user)  # 読む組織（本人ひとりの組織の利用者は「公式」の組織・I665）
+        if org_id is None:  # None で絞ると組織の無い（全体共有の）科目に当たるので、先に返す
+            return None
         try:
-            subject = Subject.objects.get(
-                id=subject_id,
-                organization=user.organization_id
-            )
+            subject = Subject.objects.get(id=subject_id, organization=org_id)
             logger.debug(f"Subject {subject_id} found for user {user.id}")
             return subject
         except Subject.DoesNotExist:
@@ -135,10 +141,11 @@ class SubjectService:
             annotate_count: 問題数をアノテートするか
 
         Returns:
-            ユーザーが選択した科目のうち、今の組織の科目のQuerySet
+            ユーザーが選択した科目のうち、今読む組織の科目のQuerySet
             （組織を移った後の古い登録は含めない。組織に属さないユーザーは空）
         """
         from problems.models import Subject, UserSubjectAccess
+        from problems.querysets import learning_org_id
         from .cache_service import cache_service
 
         if not user or not user.is_authenticated:
@@ -162,8 +169,11 @@ class SubjectService:
                     cache_service.set_subjects_cache(subject_ids, cache_key)
                     logger.debug(f"Cached {len(subject_ids)} user subject ids for key: {cache_key}")
 
+        org_id = learning_org_id(user)  # 読む組織（本人ひとりの組織の利用者は「公式」の組織・I665）
+        if org_id is None:
+            return Subject.objects.none()
         queryset = Subject.objects.filter(
-            id__in=subject_ids, organization_id=user.organization_id
+            id__in=subject_ids, organization_id=org_id
         ).order_by('name')
 
         if annotate_count:

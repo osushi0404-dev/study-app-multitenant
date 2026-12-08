@@ -18,8 +18,10 @@ vi.mock('react-hot-toast', () => ({
   default: { error: vi.fn(), success: vi.fn() },
 }));
 
+const DEFAULT_USER: { id: string; organization_is_individual?: boolean } = { id: 'user-1' };
+let mockUser = DEFAULT_USER;
 vi.mock('../../../contexts/AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'user-1' } }),
+  useAuth: () => ({ user: mockUser }),
 }));
 
 vi.mock('../../../services/subjectService', () => ({
@@ -181,6 +183,21 @@ describe('LearningSubjectsCard', () => {
     expect(await checkbox('数学')).not.toBeChecked();
     expect(screen.queryByText('科目を最低1つ選択してください')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: SAVE })).toBeDisabled();
+  });
+
+  it('I665 TC-19: ひとりの利用者で公式の科目が 0 件なら「まだ科目がありません」だけを出し、管理者への依頼を出さない', async () => {
+    mockUser = { ...DEFAULT_USER, organization_is_individual: true };
+    mockGetAvailable.mockResolvedValue([]);
+    try {
+      mountCard();
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(/^まだ科目がありません$/);
+      expect(screen.queryByText(/組織の管理者/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: SAVE })).not.toBeInTheDocument();
+    } finally {
+      mockUser = DEFAULT_USER;
+    }
   });
 
   it('TC-25:組織の科目が 0 件なら管理者への依頼を案内し、保存のボタンを出さない', async () => {

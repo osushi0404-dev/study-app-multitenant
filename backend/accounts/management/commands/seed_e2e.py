@@ -4,6 +4,8 @@ from django.contrib.auth import get_user_model
 from accounts.models import Organization, OrganizationCategory
 
 User = get_user_model()
+# 公式の組織の E2E の管理者（開発で入るときは issue_registration_link にこの ID を渡す・I665）
+E2E_OFFICIAL_ADMIN_ID = 'e2e_official_admin'
 
 SCENARIOS = {
     'login': '_seed_login',
@@ -188,30 +190,46 @@ class Command(BaseCommand):
         UserSubjectAccess.objects.get_or_create(
             user=user_a, subject=subj_a, defaults={'granted_by': None}
         )
-        self._seed_shared_personal_subject()
+        self._seed_official_subject()
 
-    def _seed_shared_personal_subject(self):
-        """/signup の「ひとりで使う」の E2E（I666 TC-25）: 共有の「個人用」組織に科目と問題を 1 つずつ置く
+    def _seed_official_subject(self):
+        """/signup の「ひとりで使う」の E2E（I666 TC-25・I665 TC-21）: 「公式」の組織に科目と問題を 1 つずつ置く
 
-        共有の組織はマイグレーション 0027 が作る。問題を作った人は、その組織の管理者（開発側の役）にする
+        ひとりの利用者は公式の組織の科目・問題を読むだけで学ぶ（I665）。公式の組織は全体で 1 つだけで、開発の環境では
+        E2E も同じ DB を使うので、あればそれを使い、無ければ管理コマンドと同じ本体（create_official_organization）で
+        作る（登録用リンクは出さない）。問題を作った人はその組織の管理者にし、管理者がいなければ E2E の管理者を足す
         """
-        from accounts.services import get_shared_personal_organization
+        from accounts.services import create_official_organization
         from problems.models import Subject, Problem, Choice
-        shared = get_shared_personal_organization()
-        if shared is None:
-            raise CommandError('共有の「個人用」組織がありません（マイグレーション 0027 を流してください）')
-        content_admin, _ = User.objects.get_or_create(
-            user_id='e2e_shared_admin',
-            defaults={'email': 'e2e_shared_admin@example.com', 'organization': shared, 'role': 'admin'},
-        )
+        official = Organization.objects.filter(is_official=True).first()
+        if official is None:
+            official, content_admin = create_official_organization(
+                name='E2E 公式', user_id=E2E_OFFICIAL_ADMIN_ID, email=f'{E2E_OFFICIAL_ADMIN_ID}@example.com')
+        else:
+            content_admin = (User.objects.filter(organization=official, role='admin').order_by('created_at').first()
+                             or self._official_admin_for(official))
         subject, _ = Subject.objects.get_or_create(
-            name='E2E ひとり用の科目', organization=shared, defaults={'slug': 'e2e-individual-subject'},
+            name='E2E ひとり用の科目', organization=official, defaults={'slug': 'e2e-individual-subject'},
         )
         problem, _ = Problem.objects.get_or_create(
             subject=subject,
             question='E2E ひとり用の問題文です。',
-            defaults={'problem_type': 'single', 'difficulty': 1, 'organization': shared,
+            defaults={'problem_type': 'single', 'difficulty': 1, 'organization': official,
                       'created_by': content_admin},
         )
         Choice.objects.get_or_create(problem=problem, text='正解の選択肢', defaults={'is_correct': True, 'order': 0})
         Choice.objects.get_or_create(problem=problem, text='不正解の選択肢', defaults={'is_correct': False, 'order': 1})
+
+    def _official_admin_for(self, official):
+        """管理者のいない公式の組織に、E2E の管理者（パスワード無し）を足す
+
+        同じ ID の利用者がすでにいれば、組織を動かさずに止める
+        """
+        existing = User.objects.filter(user_id=E2E_OFFICIAL_ADMIN_ID).first()
+        if existing is not None:
+            raise CommandError(
+                f'{E2E_OFFICIAL_ADMIN_ID} はすでにいますが、公式の組織の管理者ではありません。'
+                '公式の組織の管理者を用意してから流してください')
+        return User.objects.create_user(
+            user_id=E2E_OFFICIAL_ADMIN_ID, email=f'{E2E_OFFICIAL_ADMIN_ID}@example.com', password=None,
+            organization=official, role='admin')

@@ -1,7 +1,8 @@
 """/signup の登録（シンプルな形・I666）
 
 - options: 確かめた入力と、作る予定の利用者の UUID を challenge の行（signup_data）に置き、登録の options を返す
-- complete: challenge の行を 1 回だけ取り出し、1 つの atomic で「組織（組織で使うときだけ）→ 利用者 → パスキー」を作る。
+- complete: challenge の行を 1 回だけ取り出し、1 つの atomic で「組織（組織で使う＝新しい組織・ひとりで使う＝本人だけの
+  組織・I665）→ 利用者 → パスキー」を作る。
   パスキーの検証が失敗したら全部が巻き戻り、ログインできない組織・利用者を残さない
 - 役割と所属は signup_data の kind だけから決める（リクエストの値を使わない）
 - ログにメールアドレス・ユーザーIDを出さない（利用者は UUID で書く）
@@ -22,8 +23,9 @@ from .services import (
     SIGNUP_KIND_INDIVIDUAL as KIND_INDIVIDUAL,
     SIGNUP_KIND_ORGANIZATION as KIND_ORGANIZATION,
     SIGNUP_UNSELECTABLE_CATEGORY as UNSELECTABLE_CATEGORY,
+    create_personal_organization,
     email_in_use,
-    get_shared_personal_organization,
+    get_personal_category,
     pick_unused_slug,
     user_id_in_use,
 )
@@ -40,19 +42,20 @@ def new_organization_slug() -> str:
         ORGANIZATION_SLUG_PREFIX + secrets.token_hex(6) for _ in itertools.count())
 
 
-def _shared_org_or_error() -> Organization:
-    organization = get_shared_personal_organization()
-    if organization is None:
-        logger.error('signup unavailable reason=shared_personal_org_missing')
+def _personal_category_or_error() -> OrganizationCategory:
+    """本人だけの組織のカテゴリー「個人利用」（マイグレーション 0017 が作る）。無ければ環境の異常として 400（I665）"""
+    category = get_personal_category()
+    if category is None:
+        logger.error('signup unavailable reason=personal_category_missing')
         raise serializers.ValidationError({'kind': [SIGNUP_UNAVAILABLE]})
-    return organization
+    return category
 
 
 def signup_options(*, data: dict) -> tuple[WebAuthnChallenge, dict]:
     """シリアライザで確かめた入力（SignupOptionsSerializer.validated_data）から options を作る"""
     kind = data['kind']
     if kind == KIND_INDIVIDUAL:
-        _shared_org_or_error()
+        _personal_category_or_error()
     user_uuid = uuid.uuid4()
     challenge = passkeys.issue_challenge(purpose=WebAuthnChallenge.Purpose.SIGNUP, signup_data={
         'kind': kind,
@@ -115,7 +118,10 @@ def complete_signup(*, challenge_id: uuid.UUID, credential: dict, user_agent: st
                 is_individual=False, is_active=True)
             role = 'admin'
         else:
-            organization = _shared_org_or_error()
+            # ひとりで使う: 本人だけの組織を作り、メンバーとして入れる（管理の入口を出さない。
+            # 公式の科目・問題を読むだけ・設計書 9 節・I665）
+            organization = create_personal_organization(
+                user_id=data['user_id'], category=_personal_category_or_error())
             role = 'user'
         user = _create_user(data=data, organization=organization, role=role)
         passkeys.verify_and_create_passkey(

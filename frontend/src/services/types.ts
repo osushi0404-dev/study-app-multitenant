@@ -27,6 +27,7 @@ export interface User {
   last_login: string;
   organization_name?: string;
   can_manage_members?: boolean;  // メンバー管理を使えるか（API の権限と同じ判定・I636）
+  organization_is_individual?: boolean;  // 本人ひとりの組織か（公式の科目が 0 件のときの文を分ける・I665）
 }
 
 export interface LoginRequest {

@@ -30,7 +30,7 @@ vi.mock('react-router-dom', async () => ({
 
 // 既定は管理者でない利用者。I539 の TC-43・TC-44 だけ role を 'admin' に替える
 const DEFAULT_USER = { id: 'user-1', user_id: 'u_i473' };
-let mockUser: { id: string; user_id: string; role?: string } = DEFAULT_USER;
+let mockUser: { id: string; user_id: string; role?: string; organization_is_individual?: boolean } = DEFAULT_USER;
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: mockUser }),
 }));
@@ -458,6 +458,18 @@ describe('Dashboard', () => {
 
     await user.click(screen.getByTestId('start-quiz-button'));
     expect(mockNavigate).toHaveBeenCalledWith('/quiz?subject=7');
+  });
+
+  it('I665 TC-20: ひとりの利用者で公式の科目が 0 件なら「まだ科目がありません」を出し、管理者を待つ文を出さない', async () => {
+    mockUser = { ...DEFAULT_USER, organization_is_individual: true };
+    respond(overview(), { daily_study_goal_minutes: 30 });
+    renderDashboard();
+    await screen.findByText('5分');
+
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent(/^まだ科目がありません$/);
+    expect(screen.queryByText(/管理者が科目を用意するまでお待ちください/)).not.toBeInTheDocument();
+    expect(screen.getByTestId('start-quiz-button')).toBeDisabled();
   });
 
   it('TC-05: 管理者でなく、選んだ科目も組織の科目も 0 件なら、管理者が用意するのを待つ案内を出し、クイズを始められない（I539）', async () => {

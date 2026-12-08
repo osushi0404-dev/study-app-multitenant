@@ -3,7 +3,8 @@ import { test, expect, Page, BrowserContext } from '@playwright/test';
 // I666 TC-24・TC-25: ログインしていない人が /signup で登録し、仮想の認証器でパスキーを作って使い始める。
 // 共有の storageState を使わない（ログアウトで共有の refresh を失効させないため）。
 // ユーザー ID・メールアドレスは毎回ちがう値にする（何度流しても同じに確かめられる）。
-// ひとりで使う人の科目は、e2e-init の種データが共有の「個人用」組織に置く「E2E ひとり用の科目」（問題 1 問）
+// ひとりで使う人の科目は、e2e-init の種データが「公式」の組織に置く「E2E ひとり用の科目」（問題 1 問）。ひとりで使う人は
+// 本人だけの組織に入り、公式の科目を読むだけで学ぶ（I665 TC-21）
 test.use({ storageState: { cookies: [], origins: [] } });
 
 async function addVirtualAuthenticator(context: BrowserContext, page: Page) {

@@ -719,6 +719,8 @@ export interface components {
             readonly created_at: string;
             readonly organization_name: string;
             readonly can_manage_members: boolean;
+            /** @default false */
+            readonly organization_is_individual: boolean;
         };
         UserSettings: {
             daily_study_goal_minutes?: number;

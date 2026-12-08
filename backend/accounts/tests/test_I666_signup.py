@@ -327,7 +327,9 @@ def test_tc11_role_and_organization_are_decided_by_server(categories, shared_org
     assert response.status_code == status.HTTP_200_OK, response.content
     solo = User.objects.get(user_id="solo_learner")
     assert solo.role == "user" and solo.is_staff is False
-    assert solo.organization_id == shared_org.id
+    # I665: ひとりで使うは本人だけの組織（送った組織・共有の組織には入らない）
+    assert solo.organization.is_individual is True
+    assert solo.organization_id not in (other_org.id, shared_org.id)
 
 
 @pytest.mark.django_db
@@ -366,7 +368,11 @@ def test_tc14_tenant_isolation_after_signup(categories, shared_org, other_org, o
     other_subject = Subject.objects.create(name="ほかの科目", slug="other-subj", organization=other_org)
     Problem.objects.create(subject=other_subject, organization=other_org, created_by=other_user,
                            question="ほかの問題")
-    shared_subject = Subject.objects.create(name="共有の科目", slug="shared-subj", organization=shared_org)
+    Subject.objects.create(name="共有の科目", slug="shared-subj", organization=shared_org)
+    # I665: ひとりの利用者が読むのは「公式」の組織の科目だけ
+    official = Organization.objects.create(
+        name="公式", slug="official-i666", type="corporate", category=categories["education"], is_official=True)
+    official_subject = Subject.objects.create(name="公式の科目", slug="official-subj", organization=official)
 
     admin_client = bearer(signup(org_input(categories))[0])
     subjects = admin_client.get("/api/subjects/")
@@ -384,7 +390,7 @@ def test_tc14_tenant_isolation_after_signup(categories, shared_org, other_org, o
     available = solo_client.get("/api/user/subjects/available/")
     assert available.status_code == status.HTTP_200_OK
     names = available.content.decode()
-    assert shared_subject.name in names and "ほかの科目" not in names
+    assert official_subject.name in names and "共有の科目" not in names and "ほかの科目" not in names
     for path in ("/api/members/", "/api/admin/users/"):
         denied = solo_client.get(path)
         assert denied.status_code == status.HTTP_403_FORBIDDEN, path
@@ -427,13 +433,15 @@ def test_tc16_signup_organization_then_login(categories, other_org):
 
 
 @pytest.mark.django_db
-def test_tc16_signup_individual_joins_shared_org(categories, shared_org):
+def test_tc16_signup_individual_creates_own_org(categories, shared_org):
+    """I665: ひとりで使うは本人だけの組織を 1 つ作って role=user で入る（共有の組織には入らない）"""
     before = Organization.objects.count()
     response, _ = signup(ind_input())
     assert response.status_code == status.HTTP_200_OK, response.content
     user = User.objects.get(user_id="solo_learner")
-    assert user.organization_id == shared_org.id and user.role == "user"
-    assert Organization.objects.count() == before
+    assert user.organization.is_individual is True and user.role == "user"
+    assert user.organization_id != shared_org.id
+    assert Organization.objects.count() == before + 1
 
 
 @pytest.mark.django_db
