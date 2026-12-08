@@ -18,7 +18,7 @@ import RouteErrorBoundary from './components/RouteErrorBoundary';
 import AccessibilityProvider from './components/AccessibilityProvider';
 import './styles/accessibility.css';
 
-import { MEMBER_MANAGEMENT_PATH, PASSKEY_SETUP_PATH } from './constants/routes';
+import { MEMBER_MANAGEMENT_PATH, PASSKEY_SETUP_PATH, SIGNUP_PATH } from './constants/routes';
 import AppToaster from './components/AppToaster';
 
 // Pages: 最初に開く Login 以外は、開いたときに読み込む（規約 §10・I693）
@@ -39,6 +39,7 @@ const SubjectManagement = lazy(() => import('./pages/SubjectManagement'));
 const SubjectDetail = lazy(() => import('./pages/SubjectDetail'));
 const MemberManagement = lazy(() => import('./pages/MemberManagement'));
 const PasskeySetup = lazy(() => import('./pages/PasskeySetup'));
+const Signup = lazy(() => import('./pages/Signup'));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -66,6 +67,7 @@ function AppRoutes() {
           <Route path="/verify-email" element={<EmailVerification />} />
           {/* I620: 登録用リンクで開くパスキーの登録（ログイン不要） */}
           <Route path={PASSKEY_SETUP_PATH} element={<PasskeySetup />} />
+          <Route path={SIGNUP_PATH} element={<Signup />} />
 
           {/* Protected Routes */}
           <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>

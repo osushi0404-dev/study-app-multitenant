@@ -250,6 +250,76 @@ paths:
               schema:
                 $ref: '#/components/schemas/RegistrationLinkOptions'
           description: ''
+  /api/auth/signup/categories/:
+    get:
+      operationId: auth_signup_categories_list
+      description: /signup で選べる組織のカテゴリー（有効なもので、個人利用を除く）
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - signup
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSignupCategoryList'
+          description: ''
+  /api/auth/signup/complete/:
+    post:
+      operationId: auth_signup_complete_create
+      description: パスキーを登録し、組織（組織で使うときだけ）と利用者を作って、ログインした状態にする
+      tags:
+      - signup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebAuthnCredential'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WebAuthnCredential'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+          description: ''
+  /api/auth/signup/options/:
+    post:
+      operationId: auth_signup_options_create
+      description: 入力を確かめ、パスキーの登録の options を返す（組織・利用者はまだ作らない）
+      tags:
+      - signup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupOptions'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SignupOptions'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebAuthnOptions'
+          description: ''
   /api/dashboard/analytics/:
     get:
       operationId: dashboard_analytics_retrieve
@@ -943,6 +1013,14 @@ components:
           minLength: 3
       required:
       - user_id
+    OrganizationTypeEnum:
+      enum:
+      - school
+      - corporate
+      type: string
+      description: |-
+        * `school` - school
+        * `corporate` - corporate
     PaginatedMemberList:
       type: object
       required:
@@ -989,6 +1067,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Passkey'
+    PaginatedSignupCategoryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SignupCategory'
     Passkey:
       type: object
       description: パスキーの一覧・名前の変更（I619）。鍵・認証器の ID・署名回数は出さない
@@ -1130,6 +1231,57 @@ components:
       description: |-
         * `user` - User
         * `admin` - Admin
+    SignupCategory:
+      type: object
+      description: /signup で選べる組織のカテゴリー（公開の情報だけ）
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          title: カテゴリー名
+          maxLength: 50
+        description:
+          type: string
+          title: 説明
+      required:
+      - id
+      - name
+    SignupOptions:
+      type: object
+      description: /signup の入力。決まった欄だけを受ける（role・organization などは受けない＝サーバーが決める）
+      properties:
+        kind:
+          $ref: '#/components/schemas/SignupOptionsKindEnum'
+        user_id:
+          type: string
+          pattern: ^[a-zA-Z0-9_]+$
+          minLength: 3
+          maxLength: 30
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        organization_name:
+          type: string
+          maxLength: 100
+        organization_type:
+          $ref: '#/components/schemas/OrganizationTypeEnum'
+        category_id:
+          type: integer
+      required:
+      - email
+      - kind
+      - user_id
+    SignupOptionsKindEnum:
+      enum:
+      - organization
+      - individual
+      type: string
+      description: |-
+        * `organization` - organization
+        * `individual` - individual
     ThemePreferenceEnum:
       enum:
       - light

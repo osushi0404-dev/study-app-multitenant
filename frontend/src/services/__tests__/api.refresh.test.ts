@@ -153,4 +153,15 @@ describe('api client の延長（I502）', () => {
     expect(redirect).not.toHaveBeenCalled();
     expect(localStorage.getItem('accessToken')).toBeNull();
   });
+
+  it('I666 TC-23d: 新しく使い始める登録の画面（/signup）にいるときも移らない', async () => {
+    window.history.pushState({}, '', '/signup');
+    mock.onGet('/api/settings/').reply(401);
+    mock.onPost('/api/auth/refresh/').reply(401);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await expect(client.get('/api/settings/')).rejects.toBeTruthy();
+
+    expect(redirect).not.toHaveBeenCalled();
+  });
 });

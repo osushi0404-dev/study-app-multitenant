@@ -24,10 +24,10 @@ from core.throttling import AppAnonRateThrottle, AppScopedRateThrottle
 
 from django.db.models import Count, OuterRef, Subquery
 
-from . import passkeys, registration_links
+from . import passkeys, registration_links, signup
 from .models import (
-    User, EmailVerification, PasswordResetToken, UserSettings, StudyStreak, Organization, Passkey,
-    RegistrationLink,
+    User, EmailVerification, PasswordResetToken, UserSettings, StudyStreak, Organization, OrganizationCategory,
+    Passkey, RegistrationLink,
 )
 from .permissions import HasRecentReauth, IsOrgMemberManager
 from .services import get_personal_category
@@ -46,6 +46,8 @@ from .serializers import (
     RegistrationLinkIssuedSerializer,
     RegistrationLinkOptionsSerializer,
     RegistrationLinkTokenSerializer,
+    SignupCategorySerializer,
+    SignupOptionsSerializer,
     WebAuthnCredentialSerializer,
     WebAuthnOptionsSerializer,
     UserSettingsSerializer,
@@ -219,6 +221,58 @@ class RegistrationLinkCompleteView(generics.GenericAPIView):
         data = serializer.validated_data
         return Response(registration_links.complete_link_registration(
             token=data['token'], challenge_id=data['challenge_id'], credential=data['credential'],
+            user_agent=request.headers.get('User-Agent', '')))
+
+
+# ------------------------------------------------------------ /signup（I666） ----
+# 3 本とも、ログインの前に使う登録の入口なので AllowAny。古いトークンが付いていても 401 にしないよう、
+# 認証を読まない（authentication_classes = []。登録用リンクと同じ・この 3 本だけ）
+@extend_schema(tags=['signup'])
+class SignupCategoryListView(generics.ListAPIView):
+    """/signup で選べる組織のカテゴリー（有効なもので、個人利用を除く）"""
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_classes = [AppScopedRateThrottle]
+    throttle_scope = 'signup_options'
+    serializer_class = SignupCategorySerializer
+    filter_backends = []
+    queryset = (OrganizationCategory.objects.filter(is_active=True)
+                .exclude(slug=OrganizationCategory.PERSONAL_SLUG).order_by('display_order', 'name'))
+
+
+@extend_schema(tags=['signup'])
+class SignupOptionsView(generics.GenericAPIView):
+    """入力を確かめ、パスキーの登録の options を返す（組織・利用者はまだ作らない）"""
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_classes = [AppScopedRateThrottle]
+    throttle_scope = 'signup_options'
+    serializer_class = SignupOptionsSerializer
+
+    @extend_schema(request=SignupOptionsSerializer, responses={200: WebAuthnOptionsSerializer})
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        challenge, options = signup.signup_options(data=serializer.validated_data)
+        return Response(WebAuthnOptionsSerializer({'challenge_id': challenge.id, 'options': options}).data)
+
+
+@extend_schema(tags=['signup'])
+class SignupCompleteView(generics.GenericAPIView):
+    """パスキーを登録し、組織（組織で使うときだけ）と利用者を作って、ログインした状態にする"""
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_classes = [AppScopedRateThrottle]
+    throttle_scope = 'signup'
+    serializer_class = WebAuthnCredentialSerializer
+
+    @extend_schema(request=WebAuthnCredentialSerializer, responses={200: LoginResponseSerializer})
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        return Response(signup.complete_signup(
+            challenge_id=data['challenge_id'], credential=data['credential'],
             user_agent=request.headers.get('User-Agent', '')))
 
 

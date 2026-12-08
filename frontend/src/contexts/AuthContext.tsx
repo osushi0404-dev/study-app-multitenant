@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, Rea
 import authService from '../services/auth.service';
 import passkeyService, { CredentialJSON, getPasskeyAssertion } from '../services/passkey.service';
 import { registrationLinkService } from '../services/member.service';
+import { signupService } from '../services/signup.service';
 import { PASSKEY_LOGIN_FAILED } from '../utils/passkeyErrors';
 import apiClient, { describeError } from '../services/api';
 import { User } from '../services/types';
@@ -14,6 +15,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   loginWithPasskey: () => Promise<void>;
   completeRegistrationLink: (args: { token: string; challengeId: string; credential: CredentialJSON }) => Promise<void>;
+  completeSignup: (args: { challengeId: string; credential: CredentialJSON }) => Promise<void>;
   register: (email: string, userId: string, password: string, firstName?: string, lastName?: string, organizationSlug?: string, subjectIds?: number[]) => Promise<void>;
   logout: () => Promise<void>;
   verifyEmail: (token: string) => Promise<void>;
@@ -206,6 +208,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     establishSession({ ...loginResponse, user: loginResponse.user as unknown as User });
   };
 
+  // /signup でパスキーを登録し、作った利用者としてログインする（I666）。失敗の文は呼ぶ画面が出す
+  const completeSignup = async ({ challengeId, credential }: { challengeId: string; credential: CredentialJSON }) => {
+    const loginResponse = await signupService.complete(challengeId, credential);
+    establishSession({ ...loginResponse, user: loginResponse.user as unknown as User });
+  };
+
   const register = async (email: string, userId: string, password: string, firstName?: string, lastName?: string, organizationSlug?: string, subjectIds?: number[]) => {
     try {
       await authService.register({
@@ -364,6 +372,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       login,
       loginWithPasskey,
       completeRegistrationLink,
+      completeSignup,
       register,
       logout,
       verifyEmail,

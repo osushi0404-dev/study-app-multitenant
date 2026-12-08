@@ -188,3 +188,30 @@ class Command(BaseCommand):
         UserSubjectAccess.objects.get_or_create(
             user=user_a, subject=subj_a, defaults={'granted_by': None}
         )
+        self._seed_shared_personal_subject()
+
+    def _seed_shared_personal_subject(self):
+        """/signup の「ひとりで使う」の E2E（I666 TC-25）: 共有の「個人用」組織に科目と問題を 1 つずつ置く
+
+        共有の組織はマイグレーション 0027 が作る。問題を作った人は、その組織の管理者（開発側の役）にする
+        """
+        from accounts.services import get_shared_personal_organization
+        from problems.models import Subject, Problem, Choice
+        shared = get_shared_personal_organization()
+        if shared is None:
+            raise CommandError('共有の「個人用」組織がありません（マイグレーション 0027 を流してください）')
+        content_admin, _ = User.objects.get_or_create(
+            user_id='e2e_shared_admin',
+            defaults={'email': 'e2e_shared_admin@example.com', 'organization': shared, 'role': 'admin'},
+        )
+        subject, _ = Subject.objects.get_or_create(
+            name='E2E ひとり用の科目', organization=shared, defaults={'slug': 'e2e-individual-subject'},
+        )
+        problem, _ = Problem.objects.get_or_create(
+            subject=subject,
+            question='E2E ひとり用の問題文です。',
+            defaults={'problem_type': 'single', 'difficulty': 1, 'organization': shared,
+                      'created_by': content_admin},
+        )
+        Choice.objects.get_or_create(problem=problem, text='正解の選択肢', defaults={'is_correct': True, 'order': 0})
+        Choice.objects.get_or_create(problem=problem, text='不正解の選択肢', defaults={'is_correct': False, 'order': 1})
