@@ -12,6 +12,9 @@ GUARD="${GUARD:-$REPO_ROOT/scripts/claude/hooks/pretooluse_guard.py}"
 cd "$REPO_ROOT" || exit 1
 TMP="$(mktemp -d)"
 trap 'rm -r "$TMP"' EXIT
+# I710: 許す形の一覧の判定は後ろの判定より先に止める。ここでは後ろの判定を、I710 を外した写しで確かめる
+# （一覧の止め方は test_i710_guard_allowlist.sh が受け持つ）
+GUARD="$(bash "$REPO_ROOT/scripts/claude/tests/guard_no_i710.sh" "$GUARD" "$TMP")" || exit 1
 
 pass=0; fail=0
 ck() { if [ "$2" = "$3" ]; then printf 'PASS %s\n' "$1"; pass=$((pass+1));

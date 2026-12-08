@@ -52,20 +52,22 @@ Bash のコマンドは、Claude Code の公式のサンドボックス（`.clau
   - **フックは起動役を通す**: `.claude/settings.json` の `hooks` の `command` はすべて `bash "$CLAUDE_PROJECT_DIR"/.claude/hooks/reviewed-hook.sh scripts/claude/hooks/<名前>.py`。フックはいつも分かれた時点の写し（入口の起動役と同じ `~/.cache/claude-reviewed-snapshots/<コミット>/`。I610 までの `~/.cache/claude-reviewed-hooks/` は使わなくなったので消してよい）で動かす。写しは一時フォルダから置き換え、置いてある写しを消さない（I615）。**見張りを直すイシューでは、直した見張りが効くのはマージの後**（確かめは CI の決定論のテスト。`scripts/claude/tests/test_settings_permissions.sh` が起動役を通らないフックを止める）
   - 受け入れた残り（plan_I599.md 8）: Claude Code の版が変わり、見張りの付け替え（`updatedInput`）の後のコマンドで外に出すかが決まらなくなる（中で動く側に崩れるので安全。`docs/runbooks/harness-audit.md` で点検）／git が無視するフォルダ（`.venv`・`__pycache__`）の中の書き換え（わざと避ける形）／基準を求められないときはフックの起動役が作業ツリーのフックを動かす（フック全体を止めると見張りを直せなくなるため）。`origin/develop` の参照の書き換えと、外で動く git・docker が読む設定は I600 で塞いだ（下の「外で動く git・docker の守り」）
 
-### 外で動く git・docker の守り（I600）
+### 外で動く git・docker の守り（I600・I710）
 
-git・docker・docker-compose は外で動くので、それが読む設定ファイル・基準の参照を中から書き換えると、人の見ていない中身が外で動く。次の 3 つで守る（plan_I600.md）。
+git・docker・docker-compose は外で動くので、それが読む設定ファイル・基準の参照を中から書き換えると、人の見ていない中身が外で動く。次で守る（plan_I600.md・plan_I710.md）。
 - **人の承認**: `.pre-commit-config.yaml`（git commit のたびに外で動くフックの一覧）と `docker-compose.yml`（コンテナの作り方・ホストのマウント）の Edit は、毎回人の承認が要る（`.claude/settings.json` の `ask`）。Bash からは書けない（`sandbox.filesystem.denyWrite`）。最上位の `.env`（compose の `COMPOSE_` の変数を読む）と、追跡の参照（`.git/refs/remotes`・`.git/packed-refs`。起動役の基準 `refs/remotes/origin/develop`）も `denyWrite`
   - compose に別のファイルを読む書き方（最上位の `include:`・サービスの `extends:` の `file:`）を足したくなったら、そのファイルも `denyWrite` に入れる計画を立てる（今は見張りが止める）
 - **基準は完全な名前**: 起動役の基準は `refs/remotes/origin/develop`（短い `origin/develop` は、中から作れるローカルのブランチ `refs/heads/origin/develop` が先に当たる）
-- **pre-commit の ESLint**: 入口は起動役（`python3 -I .claude/hooks/unreviewed.py run lint-frontend.sh`）で、ブランチで変えていても develop から分かれた時点の写しの版で流す（`SNAPSHOT_ALWAYS`）。ホストの `frontend/` では流さない（Docker が使えなければ止める）
-- **見張りが止める形**（承認の選択肢を出さず止める。`DANGER_OK=1` でも外さない。普段の作業で使わない形だけ。判定しないのは、外に出す型〔`git`・`gh`・`docker`・`docker-compose`・`python3`〕でないコマンド〔`cd`・`mkdir`・`ls` など〕とつないだ呼び出しだけ。呼び出し全体がサンドボックスの中で動き、外の設定・鍵・写しを使わない〔公式の決まり。版が変わったら `docs/runbooks/harness-audit.md` で点検〕。かっこ・コメント・前置きの代入・`time` などの包みの語は中の証拠にせず判定する〔公式はこれらを取り除いて照合し、外で動く〕。前置きの代入つきの docker の案内と `GIT_` の前置きは、止める）:
-  - git の起動のオプション（`-c`・`--config-env`・`--exec-path`・`--git-dir`・`--work-tree`・`--bare` など。`--no-pager`・`-P`・`--no-optional-locks` などは通す）・プロジェクトの外を指す `-C`
-  - git の設定の書き込み（`git config` の読み取り〔`--get`・`--list`・`get`・`list`・名前 1 つ〕以外・`git remote add|set-url|rename|remove|set-head|set-branches`〔`-v` などの後ろも〕）と、参照の書き換え（`update-ref`・`replace`・`symbolic-ref` の書き込み・`branch -r` の消す・名前を変える・強制・書き先が `refs/remotes/`・`origin/` の `fetch`・`pull`・`push`）
-  - ワークツリーの `.git`・管理フォルダの `commondir`・`gitdir` が primary の `.git` を指していない・git が使うリポジトリ（`-C` の行き先・作業フォルダから、`.git` と bare の形を探す）が primary かそのワークツリーでない（作業ツリーの中の入れ子のリポジトリ）・その場所が今は無い
-  - compose の設定の差し替え（`-f`・`--file`・`--project-directory`・最上位の `compose.yml` などの別名や override のファイル・`--env-file` か最上位の `.env` の `COMPOSE_` の行・作業フォルダが最上位でない・`include`・`extends` の `file`）
-  - `docker (compose) run|create|exec|cp|build` のホスト側のパスが、作業ツリーの最上位と一時フォルダ（`$TMPDIR`・`/tmp`）の外（`-v`・`--volume`・`--mount`・`--env-file`・`cp`・build の文脈と `-f`）（まとめた短いオプション `-itv`・くっつけた値 `-v/x` も読む）・docker の `--config`・ホストを開くオプション（`--privileged`・`--device`・`--cap-add`・`--security-opt`・`--pid|--userns|--ipc=host`）
-  - 前置きの代入つきの docker（中で動いて `.env` を読めずに失敗する）。値は上書きのファイルを `--env-file .env --env-file <ファイル>` で重ねる
+- **pre-commit の ESLint**: 入口は起動役（`python3 -I .claude/hooks/unreviewed.py run lint-frontend.sh`）で、ブランチで変えていても develop から分かれた時点の写しの版で流す（`SNAPSHOT_ALWAYS`）。ホストの `frontend/` では流さない（Docker が使えなければ止める）。最上位に compose の別名のファイルがある・`.env` に `COMPOSE_` の行があるときは docker を呼ばずに止まる（I710）
+- **起動役の git**: `refs/replace`・`info/grafts`（共有の `.git` の中・中から書ける）を無効にして呼ぶ（`--no-replace-objects`・`GIT_GRAFT_FILE=/dev/null`・I710）
+- **見張りは許す形の一覧に照らす**（I710。承認の選択肢を出さず止める。`DANGER_OK=1` でも外さない）: git・docker・docker-compose のコマンドは、外で動くか中で動くかを読み分けず、すべて `scripts/claude/hooks/pretooluse_guard.py` の一覧（git は `_GIT_ALLOW`・起動のオプションは `_GIT_SAFE_GLOBAL`、compose は `_COMPOSE_ALLOW`、compose でない docker は `_DOCKER_ALLOW`）に照らす。一覧の正は見張りで、ここには写さない。一覧はサブコマンドごとに、使ってよいオプション（完全一致。略した書き方は止まる）と位置引数の形（リモートは `origin` だけ・`config`・`remote`・`tag`・`worktree` は読み取りの形だけなど）を並べ、一覧に無い形・読めない形は止める。危険操作・確認の判定が受け持つ形（`push --force`・`reset --hard`・`docker compose down -v`・`docker volume rm` など）は一覧に入っていて、今までどおり `DANGER_OK=1` で承認に進む
+  - 読み方: 区切り（`&&`・`;`・`|` など）ごとに見る。先頭のかっこ・`if`・`then` などは外して読む。前置きの代入（`X=1 git …`。先頭の `DANGER_OK=1` だけは可）・包みの語（`time`・`timeout`・`env`・`xargs`・`sudo` など）の後ろの git・docker、`\;` などの区切りの印・引用符で囲んだ区切りと git・docker が同じ呼び出しにある形は止める
+  - 変数: `--` より前の位置引数に `$`・バッククォートがあれば止める（値を取るオプションの値〔`-m "$(…)"`・`--format=…`〕は通す）。パスを取る書き込みの命令（`add`・`mv`・`rm`・`checkout`・`restore`・`reset`・`clean`・`stash push`）は `--` の後ろの変数も止める。`add`・`reset` はインデックスだけを書く（作業ツリーのファイルは書かない）ので、守っているパスは止めず、秘密のパス・変数・ワイルドカードだけを確かめる
+  - 守っているパス（必須防御条件 D1〜D4・plan_I710.md 4-2b）: 外で動く git・docker はサンドボックスの読み取り禁止・書き込み禁止の外で動くので、`add -f`・`diff`/`grep` の `--no-index`・作業ツリーの外のパスの `diff`・秘密のファイルの `commit -F`・振り向けの元（`< .env`）は止める。最上位の `.pre-commit-config.yaml`・`docker-compose.yml`・`.env`・compose の別名のファイルと `.git`・`.claude` の下を指すパス・書き出す先（`--output`・`archive -o`・`docker compose cp` のホスト側・振り向けの `>`）は止め、書き出す先は作業ツリーの最上位か一時フォルダ（`$TMPDIR`・`/tmp`）の中だけ。`-C` がセッションの作業ツリーでないリポジトリ（primary・ほかのワークツリー）を指すときは読み取りの命令だけ通す
+  - docker を直接使う形は読み取り（`ps`・`inspect`・`images`・`logs` など）と危険操作の判定が受け持つ形（`volume rm`・`system prune`）だけ。`docker run`・`exec`・`build`・`cp` は止める（compose を使う）。`docker compose run` に `-v`・`--mount`・`--privileged` などは入れない
+  - ファイルの中身を見る判定（I600 から残す・理由に「I600」と出る）: ワークツリーの `.git`・管理フォルダの `commondir`・`gitdir` が primary の `.git` を指していない・git が使うリポジトリ（`-C` の行き先・作業フォルダから、`.git` と bare とワークツリーの管理フォルダの形を探す）が primary かそのワークツリーでない・その場所が今は無い。compose の設定の差し替え（最上位の `compose.yml` などの別名や override のファイル・`--env-file` か最上位の `.env` の `COMPOSE_` の行・作業フォルダが最上位でない・`include`・`extends` の `file`）
+  - 止まったときの直し方: 値は変数でなくそのまま書く・パスは `--` の後ろに書く・git・docker は単体で流す（前置きの代入・包みの語を付けない）。ループで git に変数を渡す処理はスクリプト（`scripts/claude/` の下。中で動く）にまとめる（例: close の `scripts/claude/close-move-records.sh`）。一覧に無い操作が要るときは人が `!` で流す
+  - 一覧を足す・変えるときは、`scripts/claude/tests/test_i710_guard_allowlist.sh` に止まる形・通る形を足す。外のコマンドを動かす・設定を書く・作業ツリーの外を読み書きするオプションは入れない（`plan_I710.md` 4-2）
 - **一時のリポジトリでの git**（テストなど）は、スクリプトの中（`bash <ファイル>`）で流す（中で動くので外の設定を使わない）。どうしても外で要るときは人が `!` で流す
 - 受け入れた残り（plan_I600.md 8）: 計画書の 8 の表の「受け入れ」の行（`--volumes-from`・`--network=host` など）
 
@@ -81,6 +83,7 @@ git・docker・docker-compose は外で動くので、それが読む設定フ�
 決まり:
 - `gh`・`git`・`docker`・`bash scripts/claude/<名前>`（見張りが起動役に付け替える形）は 1 回の呼び出しで単体で流す。`; echo "exit=$?"` も付けない
 - 値は前置きの代入ではなく引数で渡す
+- git・docker の引数に変数（`$`）を使わない（`--` の後ろのパスは読み取りの命令なら可）・前置きの代入と `time` などの包みの語を付けない（I710。見張りの許す形の一覧が止める）
 - 出力を絞りたいときは、ファイルに書く道具の引数（`--body-file` など）か、後から Read ツールで読む
 - git どうしのつなぎ（`git fetch … && git checkout …`）は外で動くのでよい
 - **作業ツリーを書き換える git の操作**（`checkout`・`switch`・`merge`・`pull`・`rebase`・`reset`・`restore`・`revert`・`cherry-pick`・`am`・`apply`・`stash`〔`list`・`show` を除く〕）を、中で動く形（git・gh・docker 以外とのつなぎ・`|`・`>`・`<`・`&`・`$(…)`・バッククォート・前置きの代入・`cd`・`timeout` など）で流すと、見張りが止める（I615。中で動くと中から書けない `.claude/hooks/` などで途中で止まり、HEAD が動かないままほかのファイルだけ書き換わる・I586）。`DANGER_OK=1` の前置きはこの判定にかけない。途中で止まったときの戻し（`git reset --hard` など未コミットの変更を捨てる操作）は、今までどおりユーザーに `!` で流してもらう

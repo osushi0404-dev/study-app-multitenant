@@ -24,6 +24,11 @@ PROBE_SH_BAD="backend/.i174_guard_probe_bad_$$.sh" # F10: コンテナ内 sh ス
 PROBE_SH_OK="backend/.i174_guard_probe_ok_$$.sh"   # F11: コンテナ内 sh スクリプト（安全）
 PROBE_FRONT="frontend/.i174_guard_probe_front_$$.py" # F13: frontend の /app/ → frontend/ の読み替え用（backend 側と別名）
 trap 'rm -rf "$TMP"; rm -f "$REPO_ROOT/$PROBE_DOCS" "$REPO_ROOT/$PROBE_BACKEND" "$REPO_ROOT/$PROBE_SH_BAD" "$REPO_ROOT/$PROBE_SH_OK" "$REPO_ROOT/$PROBE_FRONT"' EXIT
+# I710: 許す形の一覧の判定は後ろの判定より先に止める。ここでは後ろの判定を、I710 を外した写しで確かめる
+# （一覧の止め方は test_i710_guard_allowlist.sh が受け持つ）
+# I600 の時代に止めると決めた形（今は I710 の一覧が止める）は、本物の見張り（GUARD_REAL）で確かめる
+GUARD_REAL="$GUARD"
+GUARD="$(bash "$REPO_ROOT/scripts/claude/tests/guard_no_i710.sh" "$GUARD" "$TMP")" || exit 1
 
 json() { python3 -c 'import json,sys; print(json.dumps({"tool_name":"Bash","tool_input":{"command":sys.argv[1]}}))' "$1"; }
 # ask 判別版（test_pretooluse_push_guard.sh と同じ定義）
@@ -40,7 +45,7 @@ ck() { if [ "$2" = "$3" ]; then printf 'PASS %s\n' "$1"; pass=$((pass+1));
 # 危険操作: そのままなら 2、DANGER_OK=1 を前置すると ASK
 ckd() { ck "$1" 2 "$(runj "$2")"; ck "$1 +DANGER_OK" ASK "$(runj "DANGER_OK=1 $2")"; }
 # I600: compose の設定の差し替え（-f・--file）と前置きの代入つきの docker は、DANGER_OK=1 でも I600 で止める
-ckd600() { ck "$1" 2 "$(runj "$2")"; ck "$1 +DANGER_OK" 2 "$(runj "DANGER_OK=1 $2")"; }
+ckd600() { ck "$1" 2 "$(GUARD="$GUARD_REAL" runj "$2")"; ck "$1 +DANGER_OK" 2 "$(GUARD="$GUARD_REAL" runj "DANGER_OK=1 $2")"; }
 
 M='docker compose exec -T backend python manage.py'
 RM="rm -r""f"   # ソース上の連続表記を避ける（このファイルを検索・編集するコマンドへの誤反応防止）
@@ -682,7 +687,7 @@ ck "P102 -g と --project"            0 "$(runj "$E npx playwright test -g ロ�
 ck "P103 複数ファイル・-x など"      0 "$(runj "$E npx playwright test tests/a.spec.ts tests/b.spec.ts --workers=1 -x --max-failures=1 --timeout=60000")"
 ck "P104 --list"                     0 "$(runj "$E npx playwright test --list")"
 ck "P105 ホスト側の 2>&1 | tail"     0 "$(runj "$E npx playwright test tests/auth.spec.ts --retries=0 2>&1 | tail -30")"
-ck "P106 回数制限を切る前置き（I600 で止める・--env-file で重ねる）" 2 "$(runj "RATELIMIT_ENABLE=false $E npx playwright test tests/auth.spec.ts --retries=0")"
+ck "P106 回数制限を切る前置き（I600 で止める・--env-file で重ねる）" 2 "$(GUARD="$GUARD_REAL" runj "RATELIMIT_ENABLE=false $E npx playwright test tests/auth.spec.ts --retries=0")"
 # false-green の確認: e2e のサービス名の確認を外した複製では C65・C66 が素通しになる
 BROKEN_SVC="$TMP/guard_no_e2e_service.py"
 sed 's/c\.get("service") in _SAFE_COMPOSE_DEFAULT and _playwright_test_args_safe/_playwright_test_args_safe/' "$GUARD" > "$BROKEN_SVC"

@@ -115,12 +115,12 @@ no_leak() {
 }
 ck "TC-11 環境変数が残っていても、部品はおとりに書き込まない" YES "$(no_leak tgit)"
 
-# ---- TC-06 close のスキルの番号の確かめ ----
-# $1=SKILL.md → 番号の確かめの正規表現（`=~ ` と ` ]]` の間）
+# ---- TC-06 close の番号の確かめ（I710 から記録の移し方は close-move-records.sh。スキルはそれを呼ぶ） ----
+# $1=スクリプト → 番号の確かめの正規表現（`=~ ` と ` ]]` の間）
 close_re() { sed -n 's/.*"\$ISSUE_NUM" =~ \(.*\) \]\].*/\1/p' "$1" | head -1; }
 # $1=正規表現 $2=値 → 一致なら YES
 re_match() { if [[ "$2" =~ $1 ]]; then echo YES; else echo NO; fi; }
-CLOSE=".claude/skills/close/SKILL.md"
+CLOSE="scripts/claude/close-move-records.sh"
 RE="$(close_re "$CLOSE")"
 ck "TC-06 close の正規表現を取り出せる" YES "$(yn [ -n "$RE" ])"
 for v in 1000 12345 569; do ck "TC-06 close '$v' は一致" YES "$(re_match "$RE" "$v")"; done
@@ -200,7 +200,7 @@ ck "FG-03 緩めると入れ子が素通し" 0 "$(shot "$B3" .evidence/I1000/sub
 ck "FG-03 緩めると絶対パスが素通し" 0 "$(shot "$B3" /tmp/x.png)"
 
 # ---- FG-04 close の正規表現を緩めると、TC-06 の不一致の側が捕まえる ----
-B4="$TMP/SKILL.md"
+B4="$TMP/close-move-records.sh"
 sed 's/\("\$ISSUE_NUM" =~ \)[^ ]*\( \]\]\)/\1.*\2/' "$CLOSE" > "$B4"
 ck "FG-04 写しに置換が入った" YES "$(yn differs "$CLOSE" "$B4")"
 ck "FG-04 緩めると 1a が一致" YES "$(re_match "$(close_re "$B4")" 1a)"

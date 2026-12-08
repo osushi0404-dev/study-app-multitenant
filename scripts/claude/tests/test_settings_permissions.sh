@@ -55,15 +55,20 @@ if sb.get("allowUnsandboxedCommands") is not False:
 if sb.get("failIfUnavailable") is not True:
     errs.append("sandbox.failIfUnavailable が true でない（道具が無いとサンドボックスなしで動く）")
 fs = sb.get("filesystem") or {}
+DENY_WRITE = (".claude/worktrees", ".pre-commit-config.yaml", "docker-compose.yml", "./.env", ".git/refs/remotes",
+              ".git/packed-refs", "../../../.git/refs/remotes", "../../../.git/packed-refs")
+DENY_READ = ("~/.config/github-app", "~/.cache/github-app")
 if ".claude/worktrees" not in (fs.get("denyWrite") or []):
     errs.append("sandbox.filesystem.denyWrite に .claude/worktrees が無い（primary のセッションから他のワークツリーに書ける）")
 # I600: 外で動く git・docker が読む設定と基準の参照は、Bash（サンドボックスの中）から書けない。相対パスはワークツリーの
 # 最上位から読まれる（plan_I600.md の計画変更記録・ステップ 1）。refs はワークツリー用（../../../.git）を要にする
-for w in (".pre-commit-config.yaml", "docker-compose.yml", "../../../.git/refs/remotes", "../../../.git/packed-refs"):
+# I710（I430 F4）: 今の値をすべて確かめる（足すのはよい・抜けは不合格）
+for w in DENY_WRITE:
     if w not in (fs.get("denyWrite") or []):
-        errs.append(f"sandbox.filesystem.denyWrite に {w} が無い（外で動く git・docker の設定・基準の参照を中から書ける・I600）")
-if "~/.config/github-app" not in (fs.get("denyRead") or []):
-    errs.append("sandbox.filesystem.denyRead に ~/.config/github-app（App の秘密の鍵）が無い")
+        errs.append(f"sandbox.filesystem.denyWrite に {w} が無い（外で動く git・docker の設定・基準の参照を中から書ける・I600・I710）")
+for r in DENY_READ:
+    if r not in (fs.get("denyRead") or []):
+        errs.append(f"sandbox.filesystem.denyRead に {r}（App の秘密の鍵・控え）が無い")
 # 外に出すコマンドに一般のインタプリタ・シェルを入れない（書いたファイルを外で動かせる。公式の警告）
 _wide_excl = {"*", "bash *", "bash", "sh *", "sh", "zsh *", "python *", "python", "python3 *", "python3",
               "node *", "node", "env *", "env", "eval *", "exec *", "xargs *", "uv *", "npx *"}
@@ -202,6 +207,11 @@ write("precommit_back_to_allow", lambda p: (p["ask"].remove("Edit(.pre-commit-co
 write("compose_nowhere", lambda p: p["ask"].remove("Edit(docker-compose.yml)"))
 write_full("sb_no_deny_compose", lambda d: d["sandbox"]["filesystem"]["denyWrite"].remove("docker-compose.yml"))
 write_full("sb_no_deny_refs", lambda d: d["sandbox"]["filesystem"]["denyWrite"].remove("../../../.git/refs/remotes"))
+# I710（I430 F4）: denyWrite・denyRead の値を 1 つずつ抜く
+for i, v in enumerate(base["sandbox"]["filesystem"]["denyWrite"]):
+    write_full(f"sb_dw_{i}", lambda d, v=v: d["sandbox"]["filesystem"]["denyWrite"].remove(v))
+for i, v in enumerate(base["sandbox"]["filesystem"]["denyRead"]):
+    write_full(f"sb_dr_{i}", lambda d, v=v: d["sandbox"]["filesystem"]["denyRead"].remove(v))
 write("no_deny_gh_checkout", lambda p: p["deny"].remove("Bash(gh pr checkout *)"))
 write("no_deny_gh_co", lambda p: p["deny"].remove("Bash(gh co *)"))
 PY
@@ -243,6 +253,14 @@ ck "S26a Edit(.pre-commit-config.yaml) を ask から allow に戻すと不合�
 ck "S26b Edit(docker-compose.yml) を ask から消すと不合格（I600）" 1 "$(run_check "$TMP/compose_nowhere.json")"
 ck "S26c denyWrite から docker-compose.yml を消すと不合格（I600）" 1 "$(run_check "$TMP/sb_no_deny_compose.json")"
 ck "S26d denyWrite から基準の参照を消すと不合格（I600）" 1 "$(run_check "$TMP/sb_no_deny_refs.json")"
+# I710 TC-S2: denyWrite の 8 つ・denyRead の 2 つの値を 1 つずつ抜くと、どれも不合格
+n=0
+for f in "$TMP"/sb_dw_*.json "$TMP"/sb_dr_*.json; do
+  [ -e "$f" ] || continue
+  n=$((n+1))
+  ck "S27 $(basename "$f" .json) を抜くと不合格（I710）" 1 "$(run_check "$f")"
+done
+ck "S27 抜いて確かめた値が 10 個（denyWrite 8・denyRead 2）" 10 "$n"
 
 printf -- '---\npass=%s fail=%s\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

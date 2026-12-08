@@ -18,9 +18,12 @@
 #   （フック全体を止めると Claude が何もできなくなり、見張りも直せない。plan_I599.md R4）。
 set -uo pipefail
 
-# git は命令を動かす設定（.git/config はサンドボックスの中から書ける）を無効にして呼ぶ
+# git は命令を動かす設定（.git/config はサンドボックスの中から書ける）を無効にして呼ぶ。refs/replace と info/grafts
+# （どちらも共有の .git の中で、サンドボックスの中から書ける）も無効にして、BASE と写しの中身を差し替えられないようにする
+# （I710・I600 F6。--no-replace-objects は grafts を無効にしないので GIT_GRAFT_FILE も空にする）
 _reviewed_git() {
-  git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c submodule.recurse=false -C "$1" "${@:2}"
+  GIT_GRAFT_FILE=/dev/null git --no-replace-objects -c core.fsmonitor=false -c core.hooksPath=/dev/null \
+    -c submodule.recurse=false -C "$1" "${@:2}"
 }
 
 # 写しを作る（I615・I610 F1）。一時フォルダに広げて .complete を置いてから mv -T で置く（途中の写しを見せない）。
