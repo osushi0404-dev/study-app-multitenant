@@ -1,6 +1,6 @@
 # I665 手動テスト: 「公式」の組織と、ひとりの利用者に公式の科目・問題を見せる仕組み
 
-前提: 開発の環境（`docker compose up`）。手順 1 の前に、開発の DB に公式の組織が無いことを Django の shell で確かめて記録する（あれば、その組織と管理者を使い、手順 1 は「すでにあります」の `CommandError` が出ることを確かめる）。仮想の認証器は Playwright MCP の `browser_run_code_unsafe` で CDP から足す（`e2e/tests/registration-link.spec.ts` と同じ設定）。
+前提: 開発の環境（`docker compose up`）。手順 1 の前に、開発の DB に公式の組織が無いことを Django の shell で確かめて記録する（あれば、その組織と管理者を使い、手順 1 は「すでにあります」の `CommandError` が出ることを確かめる。E2E の種データが作った「E2E 公式」のときは、`issue_registration_link e2e_official_admin` で出した登録用リンクでその管理者に入る・`docs/runbooks/common-commands.md`「「公式」の組織」）。仮想の認証器は Playwright MCP の `browser_run_code_unsafe` で CDP から足す（`e2e/tests/registration-link.spec.ts` と同じ設定）。
 
 | No | 手順 | 期待結果 | 実施者 | 実結果 | 備考 |
 |---:|------|----------|--------|--------|------|

@@ -41,6 +41,7 @@
 | TC-14 | `GET /api/auth/me/`: ひとりで使うで登録した人／組織の管理者／組織の無い利用者 | 本文の `organization_is_individual` がそれぞれ `true`／`false`／`false` |
 | TC-15 | `/signup` で登録したひとりの利用者が、公式の科目を読める（TC-13 のアクセストークンで `GET /api/user/subjects/available/`。公式の科目 1 つ・共有の「個人用」組織の科目 1 つ・別の組織の科目 1 つ） | 公式の科目だけが出る |
 | TC-16 | 管理コマンド: `call_command('create_official_organization', '公式の学習', 'official_admin', 'official@example.com', stdout=out)` | 組織が 1 つでき、`is_official is True`・`is_individual is False`・`type == 'corporate'`・`name == '公式の学習'`・`slug == 'official'`（同じ slug の組織があれば重ならない値）・カテゴリーの `slug == 'official'`・`is_active is False`。利用者は `role == 'admin'`・`has_usable_password() is False`・その組織。`out` に `/passkey-setup#token=` を含む URL。続けて同じコマンドを別のユーザーIDで流す → `CommandError`（公式の組織はすでにあります）で、組織・利用者の数が変わらない。使われているユーザーID・メールアドレス（大文字にしたもの）・空の組織名・101 文字の組織名 → `CommandError` で何も作らない。`GET /api/auth/signup/categories/` に「公式」が出ない |
+| TC-16c | E2E の種データ（`seed_e2e` の `_seed_official_subject`）: (1) 管理者のいない公式の組織があるときに 2 回流す (2) `e2e_official_admin` がほかの組織にいるときに流す（fix-loop・F2。失敗注入: 管理者を足す処理を外すと (1)(2) とも IntegrityError で落ちることを確かめた） | (1) 公式の組織は 1 つのまま。「E2E ひとり用の科目」はその組織に置かれ、問題の作者はその組織の管理者（`e2e_official_admin` が 1 人だけ）(2) `CommandError` で止まり、その利用者の組織は変わらない |
 
 ## 既存のテストの書き換え
 
@@ -75,3 +76,10 @@
 - セキュリティ上の考慮点: アプリは変えていない（断るべき書き込みを断った結果）。以前の形の利用者が公式の科目を読めて、自分で作る入口に案内されないことを E2E で固定した
 - 次回どう防ぐか: 振る舞いを止める・変える変更では、書き換える既存のテストを backend だけでなく E2E（`e2e/tests`）も文言・URL で grep して挙げる（retro で手順への反映を判断する）
 - 確かめた結果: `docker compose --profile e2e run --rm e2e npx playwright test tests/auth.spec.ts -g "I665" --retries=0` → 1 passed。CI の全体は push の後に review-gate が待つ
+
+## 再発防止記録（fix-loop・2026-12-08・コードレビュー F2）
+- なぜ失敗したか: 公式の組織は全体で 1 つだけなのに、E2E の種データが既存の公式の組織に管理者がいない場合（問題の作者が None で IntegrityError）と、開発で E2E が先に公式の組織を作った後にその管理者として入る手順を考えていなかった
+- 何を変えたか: `seed_e2e` が、管理者のいない公式の組織に `e2e_official_admin` を足す（同じ ID がほかの組織にいれば止める）。開発で公式の組織に入る手順を `docs/runbooks/common-commands.md` と手動テストの前提に書いた。開発の公式の組織に E2E の科目が足されるのは受け入れた（計画書の後に回す項目）
+- セキュリティ上の考慮点: `seed_e2e` は DEBUG の環境だけ。足す管理者はパスワード無しで、登録用リンクを出さない限り誰も入れない
+- 次回どう防ぐか: 全体で 1 つだけのもの（制約で 1 つに絞るもの）を種データが作るときは、すでにある場合と、その付属物（管理者など）が無い場合をテストに入れる
+- 確かめた結果: `pytest accounts/tests/test_I665_official_org.py -k tc16` → 9 passed。失敗注入（管理者を足す処理を外す）で TC-16c の 2 件が落ちることを確かめて戻した

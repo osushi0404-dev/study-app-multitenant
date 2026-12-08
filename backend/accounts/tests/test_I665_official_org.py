@@ -174,3 +174,40 @@ def test_tc16_command_rejects_bad_name(categories, name):
     with pytest.raises(CommandError):
         run(name, "official_admin", "official@example.com")
     assert counts() == before
+
+
+# ---- TC-16c: E2E の種データと公式の組織（fix-loop・F2）----
+def _seed_official():
+    from accounts.management.commands.seed_e2e import Command as SeedE2E
+    SeedE2E()._seed_official_subject()
+
+
+@pytest.mark.django_db
+def test_tc16c_seed_uses_existing_official_without_admin():
+    """公式の組織があり管理者がいなくても、種データは新しい公式の組織を作らず、E2E の管理者を足して問題を置く"""
+    category = OrganizationCategory.objects.create(slug="official-c", name="公式C", is_active=False)
+    official = Organization.objects.create(
+        name="公式", slug="official", type="corporate", category=category, is_official=True)
+    _seed_official()
+    _seed_official()  # 2 回流しても同じ（冪等）
+    assert Organization.objects.filter(is_official=True).count() == 1
+    subject = Subject.objects.get(name="E2E ひとり用の科目")
+    assert subject.organization_id == official.id
+    author = subject.problems.get().created_by
+    assert author.organization_id == official.id and author.role == "admin"
+    assert User.objects.filter(user_id="e2e_official_admin").count() == 1
+
+
+@pytest.mark.django_db
+def test_tc16c_seed_stops_when_admin_id_is_elsewhere(categories):
+    """E2E の管理者の ID がほかの組織にいれば、組織を動かさずに止める"""
+    category = OrganizationCategory.objects.create(slug="official-c", name="公式C", is_active=False)
+    Organization.objects.create(
+        name="公式", slug="official", type="corporate", category=category, is_official=True)
+    other = Organization.objects.create(name="ほか", slug="other-c", category=categories["education"])
+    user = User.objects.create_user(user_id="e2e_official_admin", email="x@example.com", password=None,
+                                    organization=other)
+    with pytest.raises(CommandError):
+        _seed_official()
+    user.refresh_from_db()
+    assert user.organization_id == other.id
