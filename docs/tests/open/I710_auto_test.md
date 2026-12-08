@@ -148,8 +148,9 @@ bash -n .claude/hooks/reviewed-hook.sh
 bash -n scripts/claude/lint-frontend.sh
 bash -n scripts/claude/close-move-records.sh
 python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
-python3 -c "import ast, sys; ast.parse(open(sys.argv[1], encoding='utf-8').read(), sys.argv[1])" .claude/hooks/unreviewed.py
 ```
+
+`.claude/hooks/unreviewed.py` の構文は、それを実際に動かす `test_i599_unreviewed_scripts.sh` が確かめる（`python3 -c …` の行は code-review.sh のゲートの許す形に無く、実走されずに BLOCKER になる・`py_compile` は `.claude/hooks/` に `__pycache__` を書けない）。
 
 手で流して記録するもの（作業記録・時間がかかる。danger-ops.md「見張りを直したら、コミットの前に 4 つのテストを流す」）: `bash scripts/claude/tests/test_guard_corpus_diff.sh`（TC-C1）・`bash scripts/claude/tests/test_guard_bash_oracle.sh`（TC-O1）・`bash scripts/claude/tests/test_pretooluse_guard_matrix.sh`（TC-X1）
 
@@ -174,3 +175,10 @@ python3 -c "import ast, sys; ast.parse(open(sys.argv[1], encoding='utf-8').read(
 - セキュリティ上の考慮点: どれも外で動く git・docker がサンドボックスの外に書く・ほかのリポジトリと話す道。止める側を足すだけで、通す側は変えていない
 - 次回どう防ぐか: 語に分けた後の字だけで判定せず、bash が語を作り直す形（リダイレクト・ブレース・引用符）を元の字で見る。retro で、shlex の前に元の字を読む部品を共通にするか決める
 - 確かめた結果（pass/fail）: `test_i710_guard_allowlist.sh` 96/0・`test_guard_must_stop_cases.sh` 3/0・`test_pretooluse_guard_matrix.sh` 391/0・`test_guard_bash_oracle.sh` 見逃し 0・余計な停止 0・`test_i600_git_docker_configs.sh` 70/0・`test_i599_unreviewed_scripts.sh` 66/0・`test_pretooluse_checkout_guard.sh` 140/0・`test_pretooluse_push_guard.sh` 93/0・`test_pretooluse_container_guard.sh` 785/0・`test_i182_secret_gates.sh` 54/0・`test_i200_guard_narrowing.sh` 73/0・`test_pretooluse_worktree_guard.sh` 114/0・`test_i444_guard_gaps.sh` 64/0・`test_i454_guard_env_writes.sh` 45/0・`test_i463_guard_optspec.sh` 46/0・`test_i469_guard_optspec_leftovers.sh` 30/0・`test_i182_guard_failsafe.sh` 12/0・`test_settings_permissions.sh` 50/0。corpus（`test_guard_corpus_diff.sh`）: 新しく止まるのは 2 件（どちらもこの攻撃の試し・上限 238 件）。命令の位置に絞る前は `grep -n "docker"` の引数の名前で 6 件止めすぎていた
+
+## 再発防止記録（fix-loop 3 回目・2026-12-08・ゲートの行の形）
+- なぜ失敗したか: implement でゲートの行を `python3 -c "import ast…"` に書き換えたが、code-review.sh のゲートの許す形（`classify_gate`）に無く、実走されずに BLOCKER になった（止める指摘は 0 件）
+- 何を変えたか: その行を消し、`unreviewed.py` の構文は、それを実際に動かす `test_i599_unreviewed_scripts.sh` が確かめると書いた（診断メモ `docs/reviews/I710_fix_diagnosis_20261208_1645.md`）
+- セキュリティ上の考慮点: ゲートの許す形は緩めない（`python3 -c` を足す案は採らない）
+- 次回どう防ぐか: ゲートの行を書き換えたら、`classify_gate` の許す形（`bash scripts/claude/tests/*.sh`・`grep`・`bash -n`・`python3 -m py_compile`・`python3 -m json.tool`）にあるかを確かめる。retro で、PostToolUse のゲートの宣言の確かめに許す形の照合を足すか決める
+- 確かめた結果: ゲートの節の残りの行はすべて許す形（1630 の記録で ⏭ か ✅）。`test_i599_unreviewed_scripts.sh` 66/0（2 回目の直しの後に流した結果）
