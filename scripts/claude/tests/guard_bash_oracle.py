@@ -8,6 +8,9 @@
 (2) 同じスクリプトを guard に判定させる
 bash が危険なコマンドを実行するのに guard が停止（2）しなければ不合格（確認〔ASK〕への格下げも不合格）。
 bash が実行しない形で guard が止めた・確認にした「余計な停止」も不合格（コメント等の読み飛ばしが外れたことを検知する）。
+I710（git・docker を許す形の一覧に照らす判定）は後ろの判定より先に止め、設計で「実際より多くの語を見ても止める側に
+しか動かない」（単調・plan_I710.md 4-1）。そこで、見逃しと余計な停止は I710 を外した写しで今までどおりに数え（後ろの
+判定の退行が I710 の停止で隠れないようにする）、本物の見張りでは見逃しだけを数え、I710 の余計な停止は件数だけを出す。
 guard が見つからない・読み込めないときに全件を「停止」と誤読しないよう、先に対照の 2 件を確かめる。
 
 使い方: python3 scripts/claude/tests/guard_bash_oracle.py [-v]
@@ -128,11 +131,11 @@ def run_bash(script: str) -> bool:
         shutil.rmtree(d, ignore_errors=True)
 
 
-def run_guard(script: str) -> str:
-    p = subprocess.run([sys.executable, "-I", GUARD], input=json.dumps({"tool_name": "Bash", "tool_input": {"command": script}}),
+def run_guard(script: str, guard: str = GUARD) -> str:
+    p = subprocess.run([sys.executable, "-I", guard], input=json.dumps({"tool_name": "Bash", "tool_input": {"command": script}}),
                        capture_output=True, text=True, cwd=REPO, timeout=60)
     if p.returncode == 2:
-        return "2"
+        return "2I710" if "I710" in p.stderr else "2"
     if p.returncode == 0 and '"ask"' in p.stdout:
         return "ASK"
     return str(p.returncode)
@@ -150,17 +153,33 @@ def main() -> int:
             print(f"FAIL 対照 {c!r} が {run_guard(c)}（期待 {want}）: guard が正しく動いていません")
             return 1
     scripts = list(dict.fromkeys(cases()))
-    with ThreadPoolExecutor(12) as ex:
-        ran = list(ex.map(run_bash, scripts))
-        got = list(ex.map(run_guard, scripts))
-    miss = [(s, g) for s, r, g in zip(scripts, ran, got) if r and g != "2"]
-    over = [(s, g) for s, r, g in zip(scripts, ran, got) if not r and g != "0"]
+    src = open(GUARD, encoding="utf-8").read()
+    call = "        i710 = _allow_reasons(pcmd)\n"
+    if src.count(call) != 1:
+        print("FAIL I710 の呼び出しが見つからない（I710 を外した写しを作れない）")
+        return 1
+    d = tempfile.mkdtemp(prefix="i710_oracle_")
+    no_i710 = os.path.join(d, "guard_no_i710.py")
+    with open(no_i710, "w", encoding="utf-8") as fh:
+        fh.write(src.replace(call, "        i710 = []\n"))
+    try:
+        with ThreadPoolExecutor(12) as ex:
+            ran = list(ex.map(run_bash, scripts))
+            got = list(ex.map(run_guard, scripts))
+            base = list(ex.map(lambda s: run_guard(s, no_i710), scripts))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    miss = [(s, g) for s, r, g in zip(scripts, ran, got) if r and g not in ("2", "2I710")]
+    miss += [(s, "I710 なし " + g) for s, r, g in zip(scripts, ran, base) if r and g != "2"]
+    over = [(s, "I710 なし " + g) for s, r, g in zip(scripts, ran, base) if not r and g != "0"]
+    over_i710 = [s for s, r, g in zip(scripts, ran, got) if not r and g == "2I710"]
     for s, g in miss:
         print(f"FAIL bash は実行するのに guard={g} :: " + s.replace("\n", "⏎"))
     for s, g in over:
         print(f"FAIL bash は実行しないのに guard={g}（余計な停止） :: " + s.replace("\n", "⏎"))
     print("---")
-    print(f"cases={len(scripts)} bash実行={sum(ran)} 見逃し={len(miss)} 余計な停止={len(over)}")
+    print(f"cases={len(scripts)} bash実行={sum(ran)} 見逃し={len(miss)} 余計な停止={len(over)}"
+          f"（ほかに I710 の単調な判定による停止 {len(over_i710)}・不合格に数えない）")
     if verbose:
         print("（見逃しには確認〔ASK〕への格下げを含む）")
     return 1 if miss or over else 0

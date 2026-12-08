@@ -15,9 +15,9 @@
 | TC-A6 | `git fetch origin ';' --upload-pack=x`・`git fetch origin "&&" --upload-pack=x` | 止まる（引用符の中の区切り） |
 | TC-A7 | `git config core.hooksPath /tmp/h # --get` | 止まる（F34・単調） |
 | TC-A8 | `timeout 30 grep -rn git -C 3 .`・`echo git -c x` | I710 で止まらない（F33） |
-| TC-A9 | `cd /nonexistent_i710 && git config a.b c`・`cd <tmp> && git -c x=y status` | 止まる（F18〜F20 の形でも判定が同じ） |
-| TC-A10 | `if git diff --quiet; then echo ok; fi`・`ls && git status --short`・`git diff --stat \| tail -3` | I710 で止まらない（シェルの書き方の語・つなぎの普段の形） |
-| TC-A11 | `git fetch origin <<X --upload-pack=evil⏎body⏎X` | 止まる（ヒアドキュメントの印の後ろの同じ行の引数が残る・R5） |
+| TC-A9 | `cd /nonexistent_i710 && git config a.b c`・`cd <tmp> && git -c x=y status`・`git -C <tmp>/plain log`（リポジトリでない一時のフォルダ） | 止まる（F18〜F20 の形でも判定が同じ・`-C` はプロジェクトの中だけ） |
+| TC-A10 | `if git diff --quiet; then echo ok; fi`・`ls && git status --short`・`git diff --stat \| tail -3` は I710 で止まらない。`if git -c x=y status; then :; fi`・`while git -c x=y status; do :; done` は止まる | 左のとおり（シェルの書き方の語を外して後ろの git を判定する） |
+| TC-A11 | `git fetch origin <<X --upload-pack=evil⏎body⏎X` は止まる。`cat <<'EOF' > /dev/null⏎git -c x=y status⏎EOF` は止まらない | 左のとおり（ヒアドキュメントの印の後ろの同じ行の引数は残し、本文は判定しない・R5） |
 | TC-A12 | `/usr/bin/git -c a=b status`・`./git -c a=b status` | 止まる（basename） |
 
 ### git の一覧（4-2・AC1・AC2）
@@ -50,7 +50,7 @@
 | TC-K2 | docker の起動のオプション: `docker --config /tmp/c ps`・`docker --tlscacert x --config y ps`・`docker -H tcp://x ps`・`docker --context x ps` | すべて止まる（F13） |
 | TC-K3 | compose の起動のオプション: `docker compose -f x.yml up`・`docker compose --project-directory /tmp ps`・`docker compose --file=x ps`・`docker-compose -f x.yml ps` は止まる。`docker compose --env-file .env --profile e2e ps`・`docker compose -p i710 ps` は止まらない | 左のとおり |
 | TC-K4 | compose run・exec のオプション: `docker compose run --rm -v /:/h backend ls`・`docker compose run --rm -v ./x:/x backend ls`・`docker compose run --mount type=bind,src=/,dst=/h backend ls`・`docker compose run --privileged backend ls`・`docker compose run --cap-add SYS_ADMIN backend ls`・`docker compose run --network host backend ls`・`docker compose run --env-file x backend ls`・`docker compose exec --privileged backend sh` は止まる。`docker compose run --rm --no-deps -T --entrypoint npm frontend run lint`・`docker compose exec -T -e X=1 backend python manage.py test` は止まらない | 左のとおり |
-| TC-K5 | compose のサブコマンド: `docker compose ps --format json`・`docker compose up -d --wait --build`・`docker compose logs --since 5m --tail 50 backend`・`docker compose port backend 8000`・`docker compose restart backend`・`docker ps --format x`・`docker inspect -f x c`・`docker volume ls` は止まらない。`docker compose create`・`docker compose watch`・一覧に無いオプション（`docker compose up --attach-dependencies`）は止まる | 左のとおり |
+| TC-K5 | compose のサブコマンド: `docker compose ps --format json`・`docker compose up -d --wait --build`・`docker compose logs --since 5m --tail 50 backend`・`docker compose port backend 8000`・`docker compose restart backend`・`docker ps --format x`・`docker inspect -f x c`・`docker volume ls`・`docker --version 2>&1` は止まらない。`docker compose create`・`docker compose watch`・一覧に無いオプション（`docker compose up --attach-dependencies`）・`docker compose -p Bad/Name ps`・`docker --version ps` は止まる | 左のとおり |
 | TC-K6 | 残すファイルの判定: `<proj>` に `compose.yaml` を置いて `docker compose ps` → 止まる（I600）。`docker compose cp backend:/x /etc/y` → 止まる（I600） | 左のとおり |
 
 ### 危険操作・確認の流れ（AC3）
@@ -132,7 +132,7 @@ bash -n .claude/hooks/reviewed-hook.sh
 bash -n scripts/claude/lint-frontend.sh
 bash -n scripts/claude/close-move-records.sh
 python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
-python3 -m py_compile .claude/hooks/unreviewed.py
+python3 -c "import ast, sys; ast.parse(open(sys.argv[1], encoding='utf-8').read(), sys.argv[1])" .claude/hooks/unreviewed.py
 ```
 
 手で流して記録するもの（作業記録・時間がかかる。danger-ops.md「見張りを直したら、コミットの前に 4 つのテストを流す」）: `bash scripts/claude/tests/test_guard_corpus_diff.sh`（TC-C1）・`bash scripts/claude/tests/test_guard_bash_oracle.sh`（TC-O1）・`bash scripts/claude/tests/test_pretooluse_guard_matrix.sh`（TC-X1）
@@ -140,4 +140,6 @@ python3 -m py_compile .claude/hooks/unreviewed.py
 ## 実行記録
 - 2026-12-08 plan: TC-W3 を前倒しで実行（スクラッチパッドのスクリプト・一時のリポジトリ）: `git mv -- "$f" b/` が終了コード 0 で `b/f.md` に移った。OK
 - 2026-12-08 plan: TC-C1 の見積もり（試作の一覧・計画書の調査結果 3）: 22,891 件中 198 件（0.86%）。本番の実装で測り直す
-- ほかの TC は実装前のため未実行
+- 2026-12-08 implement: 決定論ゲートを全部流した。`test_i710_guard_allowlist.sh` pass=80 fail=0（TC-A1〜A12・G1〜G17・K1〜K6・D1〜D5・R1・W4 と FG1〜FG38〔FG14・FG26 を除く〕がすべて不合格になることを確かめた）・`test_i600_git_docker_configs.sh` pass=70 fail=0・`test_guard_must_stop_cases.sh` 76 件すべて確認か停止・弱い判定 0 件・`test_settings_permissions.sh` pass=50 fail=0・`test_i468_lint_frontend.sh` pass=25 fail=0（TC-L1・L2・FG-14・FG-26 を含む）・`test_i599_unreviewed_scripts.sh` pass=66 fail=0・構文の確かめ 5 つ OK。OK
+- 2026-12-08 implement: 手で流すもの。TC-C1 `test_guard_corpus_diff.sh`: 23,183 件で確認＋停止 343（1.48%）→ 491（2.12%）、新しく確認・停止 166 件・差し引き +148 件（0.64%・上限 232 件）で OK。新しく止まる形の内訳（基準の見張りで止まらなかったもの・種類ごとの概数）: ループや変数を `git mv`・`git add` に渡す close などの塊 約 90（スクリプトに移した `close-move-records.sh` で解消）・前置きの代入つきの git（`SKIP=eslint git commit`）23・docker を直接使う形（`run`・`exec`・`build`・`cp`・`stop`・`start`・`rm`・`image rm`・`buildx`）約 50・`compose run -v` 6・`git -c`・`init`・`clone`・`apply`・`update-ref` など一覧に無いもの 約 20・作業ツリーの外の `diff` 6・包みの語（`time`・`nice`）5・そのほか 10 未満（`branch --list "*x*"`・`inspect -q` など）。TC-O1 `test_guard_bash_oracle.sh`: 見逃し 0・余計な停止 0（ほかに I710 の単調な判定の停止 11 件・`$$$'x\'` の珍しい引用符で数のみ）で OK。TC-X1 `test_pretooluse_guard_matrix.sh` pass=391 fail=0 で OK
+- 2026-12-08 implement: 一覧の表の確定（4-2「表の確定」）: 入れたものは見張りの `_GIT_ALLOW`（50 のサブコマンド）・`_GIT_SAFE_GLOBAL`・`_COMPOSE_ALLOW`（21）・`_DOCKER_ALLOW`（10）のとおり。外したもの: git の `init`・`clone`・`submodule`・`bisect`・`difftool`・`mergetool`・`filter-branch`・`update-ref`・`replace`・`update-index`・`notes`・`gc`・`format-patch`・`bundle`・`am`・`apply`・`fast-import`・`credential`、オプションの `--upload-pack`・`--receive-pack`・`--exec`・`-x`（rebase）・`-O`（grep）・`--ext-diff`・`--refmap`・`--set-upstream-to`・`add -f`・`--no-index`・`--textconv`・`--exclude-from`、起動のオプションの `-c`・`--git-dir`・`--work-tree`・`--exec-path`・`--bare`・`--config-env`・`--namespace`、docker の `run`・`exec`・`build`・`buildx`・`cp`・`start`・`stop`・`rm`・`image rm`、compose run の `-v`・`--volume`・`--mount`・`--env-file`・`--privileged`・`--cap-add`・`--device`・`--security-opt`・`--pid`・`--ipc`・`--userns`・`--network`

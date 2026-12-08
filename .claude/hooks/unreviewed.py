@@ -95,8 +95,12 @@ class Route:
 
 
 def _git(root: str, *args: str) -> str:
+    # refs/replace と info/grafts（共有の .git の中・サンドボックスの中から書ける）を無効にして、BASE と写しの中身を
+    # 差し替えられないようにする（I710・I600 F6。--no-replace-objects は grafts を無効にしないので GIT_GRAFT_FILE も空にする）
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    r = subprocess.run(["git", *GIT_SAFE_OPTS, "-C", root, *args], capture_output=True, text=True,  # nosec B603 B607
+    env["GIT_GRAFT_FILE"] = os.devnull
+    r = subprocess.run(["git", "--no-replace-objects", *GIT_SAFE_OPTS, "-C", root, *args],  # nosec B603 B607
+                       capture_output=True, text=True,
                        timeout=GIT_TIMEOUT, env=env, check=False)
     if r.returncode != 0:
         raise RuntimeError(f"git {args[0]} が失敗した（exit={r.returncode}）")

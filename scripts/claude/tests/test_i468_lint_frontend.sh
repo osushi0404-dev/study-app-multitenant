@@ -116,6 +116,17 @@ check_wrapper() {
        && grep -qF 'ホストの frontend/ では流しません' "$ERR"; then say ok "TC-04 $mode → exit 1・理由と対処・lint を呼ばない"
     else say ng "TC-04 $mode: exit=$RC calls=[$out] err=[$(tr '\n' ' ' < "$ERR")]"; fi
   done
+
+  # TC-L1・L2（I710 V1/V9）: 最上位の別の compose ファイル・.env の COMPOSE_ の変数があれば docker を呼ばずに exit 1
+  for mode in altfile envkey; do
+    make_repo no
+    if [ "$mode" = altfile ]; then printf 'services: {}\n' > "$REPO/compose.yaml"
+    else printf 'POSTGRES_DB=x\n  export COMPOSE_FILE=x.yml\n' > "$REPO/.env"; fi
+    STUB_PS_OUT=$'frontend\n' run_case "$w" stub
+    if [ "$RC" -eq 1 ] && [ ! -s "$LOG" ] && grep -q 'I710' "$ERR"; then
+      say ok "TC-L $mode → exit 1・理由を出す・docker を呼ばない"
+    else say ng "TC-L $mode: exit=$RC log=[$(tr '\n' ' ' < "$LOG")]"; fi
+  done
   return "$bad"
 }
 
@@ -137,6 +148,9 @@ fg FG-02b "exec $RUN_LINE" "$RUN_LINE || true; exit 0"
 fg FG-03 'echo "⛔ ESLint を流せません' 'if [ -x frontend/node_modules/.bin/eslint ]; then cd frontend && exec npm run lint; fi
 echo "⛔ ESLint を流せません'
 fg FG-04 "exit 1  # 流せない" "exit 0  # 流せない"
+# shellcheck disable=SC2016  # 置き換え元の文字そのもの（展開しない）
+fg FG-14 'if [ -e "$f" ] || [ -L "$f" ]; then' 'if false; then'           # I710 FG14 → TC-L1
+fg FG-26 'if [ -e .env ] && grep -qE' 'if false && grep -qE'             # I710 FG26 → TC-L2
 
 # TC-05: 本物の pre-commit と git で、フックの設定（.pre-commit-config.yaml の eslint のフック）→ ラッパー → 終了コードがつながり、
 # lint の失敗でコミットが止まる・成功でコミットされる（docker だけ偽物。本物の Docker での確かめは manual_test No.1・No.2）
