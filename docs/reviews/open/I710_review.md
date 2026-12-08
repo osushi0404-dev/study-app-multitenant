@@ -13,8 +13,8 @@
 - Config: 見張り・起動役・pre-commit の入口・テスト・手順書・レビュー役・close スキル
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: CI の Harness Tests 合格（REVIEWED_COMMIT 7d3a043c）。手元で見張りに関係するテスト 19 本（`test_i710_guard_allowlist.sh` 96/0 ほか）と corpus（新しく止まるのは攻撃の試しの 2 件・上限 238 件）が合格。gate-check OK（2026-12-08）
+- 手動: No.1〜3（実施者 Claude）すべて OK（2026-12-08）。Human の項目は無い
 
 ## 計画との差分
 - なし
@@ -55,3 +55,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] 敵対的レビュー 1 周目は新しい指摘 0 件・未検証 5（実験が承認なしで拒否・差分が 100KB で切れて見張りの表を読めない）。各項目を覆う決定論の TC・FG・読む表の場所を計画書の項目に書き足し、基本レビューを通して 2 周目へ進む — 3-3 の未検証の項目の扱いのとおり
 - [review-gate] 敵対的レビュー 2 周目は OK（未検証 0・新しい Critical/High 0）。最終判定 OK で test-gate へ
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] 手動テスト No.1 は、test-session.sh がサンドボックスの中で通信を拒否されたので、通信先（api.anthropic.com）を指定して流し直した — 確かめる中身（auto モードでの承認の要否）は変わらないため
