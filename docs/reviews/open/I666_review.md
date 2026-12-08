@@ -30,8 +30,10 @@
 - [implement] /simplify の指摘のうち、challenge の行を 1 回の INSERT にする・使わない定数と既定の書き出しを消す・使い方の名前と kind の値を 1 か所にする・管理コマンドの文を定数にする、を直した — 差分の中で閉じる整理
 - [implement] /simplify の指摘のうち、パスキーの検証を組織・利用者を作る前に出す・登録直後の last_login の保存をまとめる・E2E の仮想の認証器・ユーザーID の検証・400 の欄の理由の読み取りの共通化は見送った — 今の差分の外（既存のパスキー・登録用リンク・会員登録の画面）に手が入る。retro で起票か一覧かを決める
 - [implement] 手元の E2E で登録用リンクの TC-30 が落ちた（メンバーの表の 1 ページ目に新しい人が出ない）。今回の変更と関係しない既知の事情（I636 の記録・手元の DB にメンバーが溜まる）なので直さない — CI は毎回空の DB で流す
+- [review-gate] CI の E2E（Playwright）が失敗したので fix-loop に回す — code-review.sh が CI_WAIT: FAIL（Backend Tests・Harness Tests はまだ動いていた）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+STAGE_DONE: review-gate NEXT: fix-loop
