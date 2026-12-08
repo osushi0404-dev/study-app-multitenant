@@ -74,6 +74,7 @@
 
 ### 4-2. git の許す形の一覧（`pretooluse_guard.py`・`_GIT_ALLOW`・AC1・AC2）
 - 起動のオプション（サブコマンドの前）: `-C <パス>`（今の `-C` の行き先の確かめ〔プロジェクトの中〕を残す）・今の `_GIT_SAFE_GLOBAL`（`--no-pager`・`-P`・`--no-optional-locks`・`--no-replace-objects`・`--literal-pathspecs` など）だけ。ほか（`-c`・`--config-env`・`--exec-path`・`--git-dir`・`--work-tree`・`--bare`・`--namespace` など）は止める
+- 表の確定: 実装の最初（ステップ 2 の始め）に、試作の表をこの節の規則で絞って見張りの中に確定し、サブコマンドごとに入れたオプションと外したオプション（理由つき）を自動テスト文書の実行記録に残す（スクラッチパッドは消えるので、計画と記録で確かめられる形にする）。敵対的レビュー（V1）はその表を `git <サブコマンド> -h` と突き合わせる
 - サブコマンドごとの表 `_GIT_ALLOW: dict[str, _GitSpec]`。`_GitSpec` は `flags`（値を取らないオプション）・`values`（値を取るオプション）・`pos`（位置引数を確かめる関数。無ければ自由）。オプションは完全一致（略称は一覧に無いので止まる・F31）。長い形は `--名前=値`・`--名前 値`、短い形はまとめた形（`-sb`・`-qm 値`・`-rq`）とくっつけた値（`-U0`・`-A12`・`-n5`）と数の形（`-3`）を読む。`--` の後ろはパスとして何でも通す
 - 一覧に入れるサブコマンド（調査結果 2 の corpus と、読み取りの標準の命令）: `add`・`archive`・`blame`・`branch`・`cat-file`・`check-ignore`・`checkout`・`cherry-pick`・`clean`・`commit`・`config`（読み取りだけ）・`count-objects`・`describe`・`diff`・`diff-tree`・`fetch`・`for-each-ref`・`grep`・`help`・`log`・`ls-files`・`ls-remote`・`ls-tree`・`merge`・`merge-base`・`merge-tree`・`mv`・`name-rev`・`pull`・`push`・`rebase`・`reflog`・`remote`（読み取りだけ）・`reset`・`restore`・`rev-list`・`rev-parse`・`revert`・`rm`・`shortlog`・`show`・`show-ref`・`stash`・`status`・`switch`・`symbolic-ref`（読み取りだけ）・`tag`（一覧だけ）・`version`・`worktree`（`list` だけ）
   - 入れないもの（例）: `init`・`clone`・`submodule`・`bisect`・`difftool`・`mergetool`・`filter-branch`・`update-ref`・`replace`・`update-index`・`notes`・`gc`・`format-patch`・`bundle`・`am`・`apply`（4-2b の D2）・`fast-import`・`credential`・別名（`alias.*`）
@@ -242,6 +243,7 @@ Danger Ops（有無）:
 | 項目 | 行き先（#番号） | 理由 |
 |---|---|---|
 | I710 の見張り・起動役・ESLint のフックのマージの後の実測（今のセッションで一覧の外の形が止まる・普段の形が通る） | #712 | 写しで動くのでマージの後でないと効かない。#712 は同じ一覧の仕組みを gh に広げるので、着手のときに実測する |
+| サンドボックスの外で動く gh の呼び出しの守り（`gh alias set --shell`・`gh extension install`・`gh api` の書き込み） | #712 | 設計確認メモで git・docker と分けた（gh の形は別に調べる）。台帳の「残す」行は backlog に行が残る |
 
 ## 必ず確かめる項目（高リスク時の敵対的レビューが判定に使う）
 | 項目 | 観点 | 確かめ方 | 内容 |
@@ -258,8 +260,10 @@ Danger Ops（有無）:
 - 2026-12-08 plan-review: 計画書の記載: [調査結果 1〜9・4-11 の TC-R1「読み込む形は実装で合わせる」・auto_test の「通る」の定義] → 採った方法: 調査結果 10（守る対象と最後の守り）・11（AC4 の数え方）を足し、TC-R1 の呼び方を決め、「通る」を「終了コード 0（承認なし）」に、承認の行は「終了コード 0 で `"ask"`」に締めた。`git merge -s`・`-X` は一覧から外した — 理由: 計画レビューの Warning 4 件・Info 2 件への対応（方式・範囲・受け入れ条件は変えない）。計画レビューのやり直し: 不要
 - 2026-12-08 design-security-review: 計画書の記載: [4-2 の一覧（`apply`・`add -f`・`diff --no-index` を含む）・パスと書き出す先の確かめは作業ツリーと一時フォルダの中だけ・`-C` はプロジェクトの中なら命令を問わない] → 採った方法: 4-2b の必須防御条件 D1〜D4 を足し、`apply` を一覧から外した。TC-G13〜G16・FG16〜FG19・R13・R14・V7 を足した — 理由: 外で動く git・docker が読み取り禁止・書き込み禁止を越える道（セキュリティ設計レビューの High 2 件・Medium 2 件）。AC1 の「一覧の規則」の中の追加で、方式・範囲・受け入れ条件は変えない。計画レビューのやり直し: 不要（findings への対応の追記）
 - 2026-12-08 implement: 計画書の記載: [4-10「close スキルの `git mv "$f"` を `git mv -- "$f"` にする」] → 採った方法: close スキルの記録の移し方の塊を新しいスクリプト `scripts/claude/close-move-records.sh` に移し、スキルはそれを単体で流す。4-2b D2 に `--` の後ろの変数・ワイルドカードのパスの扱いを足した — 理由: `--` の後ろの `"$f"` は D2（守っているパスの確かめ）で行き先を決められず止まるので、`--` を足すだけでは close が止まる。塊は今も中で動いており（`[ -f ]`・`sed` を含む）、スクリプトに移しても動き方は変わらない。ループの中の変数を許す案は、引用符の無い変数の語の分かれでパスが増えるのを見張りが読めないので採らない。計画レビューのやり直し: 要（範囲〔新しいファイル〕が変わる）
+- 2026-12-08 implement（計画レビュー 2 回目の指摘）: 計画書の記載: [TC-G1 の `git mv -- "$f"`・TC-G9 の `git add -- "$f"` を通す／FG は FG1〜FG19／後に回す項目は実測の 1 行／一覧の表はスクラッチパッドの試作が起点] → 採った方法: `--` の後ろの変数のパスは D2 のとおり止める TC に直し、変数を使わない形を対照にした。FG20〜FG30 を足して TC-A8・A10・A11・A12・G12・K1・K5・K6・L2・D1〜D4 を覆った。gh の守りを #712 に回す行を足した。一覧の表は実装の最初に見張りの中に確定し、自動テストの実行記録に入れたものと外したものを残す（4-2） — 理由: 計画レビューの Blocker 1 件・Warning 3 件。D2 の止め方に TC を合わせただけで、方式・範囲・受け入れ条件は変えない。計画レビューのやり直し: 要（Blocker の後）
 
 ## レビュー結果
+- [20261208_0905 判定: 差し戻し（Blocker 1件）](../../reviews/I710_plan_review_20261208_0905.md)
 - [20261208_0857 判定: ✅ 完了](../../reviews/I710_plan_review_20261208_0857.md)
 
 ## セキュリティレビュー結果

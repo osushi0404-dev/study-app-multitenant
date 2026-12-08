@@ -31,6 +31,7 @@
 - [plan-review] 計画レビューの Warning 4 件・Info 2 件はすべて直し、再レビューはしない — 守る対象の明記・AC4 の数え方・TC-R1 の呼び方・「通る」の定義を締めただけで、方式・範囲・受け入れ条件は変えていない（計画変更記録）
 - [design-security-review] 外で動く git・docker が読み取り禁止・書き込み禁止・ほかのワークツリーの守りを越える 4 つの道（High 2・Medium 2）を必須防御条件 D1〜D4 として計画に入れ、計画レビューはやり直さない — 一覧の規則の中の追加で、方式・範囲・受け入れ条件は変えないため。Blocker は 0 件
 - [implement] close スキルの記録の移し方をスクリプト（中で動く）に移す計画に直し、計画レビューを通し直す — `--` を足すだけでは守っているパスの確かめで止まるため（計画変更記録）
+- [implement] 計画レビュー 2 回目の Blocker（`--` の後ろの変数のパスの扱いが TC と食い違う）は D2 のとおり止める側に TC を直し、Warning 3 件（表の確定の記録・FG の不足・gh の行き先）も直して計画レビューをやり直す — 守りを弱めない側に合わせるため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review

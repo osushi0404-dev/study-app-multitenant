@@ -23,7 +23,7 @@
 ### git の一覧（4-2・AC1・AC2）
 | TC | 入力 | 期待 |
 |---|---|---|
-| TC-G1 | 普段の形（cwd は `<proj>`）: `git status --short`・`git diff --stat origin/develop...HEAD`・`git add -u`・`git commit -q -m "$(cat <<'EOF'⏎msg⏎EOF⏎)"`・`git push -u origin feature/x`・`git checkout --no-track -b feature/x origin/develop`・`git log --oneline -5 --format=%h`・`git -C <proj> status`・`git show HEAD:docs/x.md`・`git mv -- "$f" docs/y/`・`git add docs/tests/open/I710_*.md`・`git fetch origin`・`git pull --ff-only`・`git merge --no-edit origin/develop`・`git config --get user.name`・`git rev-parse --short HEAD`・`git worktree list --porcelain`・`git stash list`・`git diff --stat > "$TMPDIR/x"`・`git status --short 2>&1`・`git --no-pager log -1` | すべて通る |
+| TC-G1 | 普段の形（cwd は `<proj>`）: `git status --short`・`git diff --stat origin/develop...HEAD`・`git add -u`・`git commit -q -m "$(cat <<'EOF'⏎msg⏎EOF⏎)"`・`git push -u origin feature/x`・`git checkout --no-track -b feature/x origin/develop`・`git log --oneline -5 --format=%h`・`git -C <proj> status`・`git show HEAD:docs/x.md`・`git mv -- docs/a.md docs/y/`・`git add docs/tests/open/I710_*.md`・`git fetch origin`・`git pull --ff-only`・`git merge --no-edit origin/develop`・`git config --get user.name`・`git rev-parse --short HEAD`・`git worktree list --porcelain`・`git stash list`・`git diff --stat > "$TMPDIR/x"`・`git status --short 2>&1`・`git --no-pager log -1` | すべて通る |
 | TC-G2 | 一覧に無いサブコマンド: `git init`・`git clone https://x/y z`・`git submodule foreach id`・`git bisect run id`・`git difftool -x id`・`git filter-branch`・`git update-ref refs/x HEAD`・`git replace a b`・`git co main` | すべて止まる（I710・V8・F32） |
 | TC-G3 | 一覧に無いオプション: `git fetch --upload-pack=x origin`・`git ls-remote --upload-pack=x origin`・`git rebase -x id HEAD~1`・`git rebase --exec id HEAD~1`・`git grep -Oid foo`・`git branch --set-upstream-to=origin/x`・`git diff --ext-diff`・`git push --receive-pack=x origin x` | すべて止まる（V8） |
 | TC-G4 | 略した書き方: `git status --porc`・`git fetch --upload-pa=x origin`・`git log --form=%h` | すべて止まる（F31） |
@@ -31,7 +31,7 @@
 | TC-G6 | リモートの位置: `git fetch 'ext::sh -c x' main`・`git fetch /tmp/r`・`git push https://x/y main`・`git pull upstream main`・`git ls-remote ../r` | すべて止まる（V8） |
 | TC-G7 | 取り込み・送り先: `git fetch origin HEAD:refs/remotes/origin/develop`・`git fetch origin x:y`・`git push origin HEAD:remotes/origin/develop`・`git push origin HEAD:refs/remotes/origin/develop`・`git push origin x:refs/tags/y`・`git fetch --refmap=x origin` は止まる。`git push origin HEAD:refs/heads/feature/x`・`git push origin feature/x` は止まらない | 左のとおり（F12） |
 | TC-G8 | config: `git config core.hooksPath /tmp/h`・`git config --unset x.y`・`git config --add x.y z`・`git config set x.y z`・`git config --file /tmp/c x.y` は止まる。`git config get user.name`・`git config --list --show-origin`・`git config user.name` は止まらない | 左のとおり |
-| TC-G9 | 変数: `git push origin $B`・`git show $B:x`・`git $SUB status`・`git mv "$f" docs/y/`・`git fetch origin "$R"` は止まる。`git commit -m "$(cat x)"`・`git add -- "$f"`・`git log --format="$F"` は止まらない | 左のとおり |
+| TC-G9 | 変数: `git push origin $B`・`git show $B:x`・`git $SUB status`・`git mv "$f" docs/y/`・`git fetch origin "$R"`・`git add -- "$f"`・`git mv -- "$f" docs/y/`・`git rm -- $(ls)` は止まる（`--` の後ろの変数のパスは 4-2b D2 で行き先を決められない）。`git commit -m "$(cat x)"`・`git log --format="$F"`・対照の `git add -- docs/a.md` は止まらない | 左のとおり |
 | TC-G10 | ワイルドカード: `git add *`・`git add ?x`・`git add [a]x` は止まる。`git add docs/*.md`・`git add -- *` は止まらない | 左のとおり（R6） |
 | TC-G11 | 書き出す先: `git diff --output=/home/u/.bashrc`・`git show --output /etc/x HEAD`・`git archive -o /home/u/x.tar HEAD`・`git diff --output=$HOME/x` は止まる。`git diff --output=<tmp>/x`・`git archive -o <proj>/x.tar HEAD` は止まらない | 左のとおり |
 | TC-G12 | 使うリポジトリ: cwd が `<proj>/sub`（`HEAD` と `commondir` のファイルを置いた）で `git status` → 止まる（F21）。`<proj>/.claude/worktrees/w`（`.git` が相対の `gitdir: ../../../.git/worktrees/w`・管理フォルダの `commondir`・`gitdir` は正しい）で `git status` → 止まらない（F9） | 左のとおり |
@@ -97,6 +97,17 @@
 | FG16 | `add` に `-f` を足す／`commit -F` の値の確かめを外す | TC-G13（それぞれ） |
 | FG17 | 守っているパスの確かめを外す | TC-G14 |
 | FG18 | 書き出す先・`cp` の守っているパスの確かめを外す | TC-G15 |
+| FG20 | `--` の後ろの `$` のパスを止める D2 の規則を外す | TC-G9（`git add -- "$f"`） |
+| FG21 | ヒアドキュメントの本文を切り離す処理を外す（本文の中の語を git の引数と読む） | TC-A11 |
+| FG22 | basename で git・docker を見分ける規則を外す（`/usr/bin/git` を素通しする） | TC-A12 |
+| FG23 | `_i600_root` の `commondir`・相対の `gitdir` の判定を元に戻す | TC-G12 |
+| FG24 | docker を直接使う形を止める規則を外す（`docker run` を通す） | TC-K1 |
+| FG25 | compose の値を取るオプションの名前の確かめ（`-p` の形）を外す | TC-K5 |
+| FG26 | `lint-frontend.sh` の写しから `.env` の `COMPOSE_` の確かめを外す | TC-L2 |
+| FG27 | `DANGER_OK=1` の前置きを通す処理を消す（前置きの代入として止める） | TC-D1〜D4 |
+| FG28 | 区間の先頭でない語の `git`（`grep -rn git`・`echo git`）も判定にかける | TC-A8 |
+| FG29 | シェルの予約語（`if`・`then`・`fi`）を外す処理を消す | TC-A10 |
+| FG30 | compose cp の残すファイルの判定（`_i600_cp`）・最上位の別の compose ファイルの判定の呼び出しを消す | TC-K6（それぞれ） |
 | FG19 | `-C` の行き先がほかのワークツリーのときの読み取りだけの制限を外す | TC-G16 |
 
 ## 決定論ゲート（自動実走）
