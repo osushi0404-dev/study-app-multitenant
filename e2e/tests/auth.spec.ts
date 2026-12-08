@@ -89,10 +89,8 @@ test.describe('招待なしの会員登録（I539）', () => {
     const userId = `i539_${stamp}`;
     const subjectName = `E2E I539 ${stamp}`;
 
-    // 1) ログイン画面の新規登録の入口
-    await page.goto('/login');
-    await page.getByText('アカウントをお持ちでない方はこちら').click();
-    await expect(page).toHaveURL(/\/register$/);
+    // 1) 会員登録の画面を開く（ログイン画面の入口は I666 で「使い始める」〔/signup〕に変えた。/register は撤去〔#668〕まで URL で開ける）
+    await page.goto('/register');
 
     // 2) 科目選びの段は無く、「登録する」で登録を終える
     await expect(page.getByText('科目選択')).toHaveCount(0);

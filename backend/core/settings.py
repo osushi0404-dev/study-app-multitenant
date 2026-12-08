@@ -372,6 +372,9 @@ REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {
     # 登録用リンク（I620）。ログインと同じ考え方で、認証なしで challenge の行を増やされないようにする
     'registration_link_options': '20/min',
     'registration_link': '10/min',
+    # /signup（I666）。登録用リンクと同じ考え方で、認証なしで challenge の行・利用者を増やされないようにする
+    'signup_options': '20/min',
+    'signup': '10/min',
 }
 # 本番は nginx 1 段（X-Forwarded-For 付与・nginx/default.conf）。XFF が無い直アクセスは
 # REMOTE_ADDR に自動フォールバックするため開発環境でもこの値のままでよい。

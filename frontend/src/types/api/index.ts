@@ -28,3 +28,7 @@ export type Member = Schemas['Member'];
 export type PaginatedMemberList = Schemas['PaginatedMemberList'];
 export type RegistrationLinkIssued = Schemas['RegistrationLinkIssued'];
 export type RegistrationLinkOptions = Schemas['RegistrationLinkOptions'];
+// /signup の登録（I666）。選べるカテゴリー・その一覧・options に送る入力
+export type SignupCategory = Schemas['SignupCategory'];
+export type PaginatedSignupCategoryList = Schemas['PaginatedSignupCategoryList'];
+export type SignupOptionsRequest = Schemas['SignupOptions'];

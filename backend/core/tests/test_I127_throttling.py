@@ -156,6 +156,8 @@ def test_throttle_settings_centralized():
         "passkey_login_options": "20/min", "passkey_login": "10/min", "passkey_reauth": "5/min",
         # I620: 登録用リンク（認証なしの options と complete）
         "registration_link_options": "20/min", "registration_link": "10/min",
+        # I666: /signup（認証なしのカテゴリー・options と complete）
+        "signup_options": "20/min", "signup": "10/min",
     }
     assert rest_framework["NUM_PROXIES"] == 1
 

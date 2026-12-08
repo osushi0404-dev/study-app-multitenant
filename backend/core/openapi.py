@@ -25,6 +25,10 @@ CONTRACT_PATHS = frozenset({
     '/api/members/{id}/registration-link/',
     '/api/auth/registration-links/options/',
     '/api/auth/registration-links/complete/',
+    # I666: /signup の登録
+    '/api/auth/signup/categories/',
+    '/api/auth/signup/options/',
+    '/api/auth/signup/complete/',
 })
 
 
