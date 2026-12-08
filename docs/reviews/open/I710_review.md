@@ -52,3 +52,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] ゲートの行 `python3 -c …` を消し、`unreviewed.py` の構文は i599 のテストが確かめると書いた（診断メモ 20261208_1645・FIX_GATE: PASS）— ゲートの許す形を緩めないため
 STAGE_DONE: fix-loop NEXT: review-gate
+- [review-gate] 敵対的レビュー 1 周目は新しい指摘 0 件・未検証 5（実験が承認なしで拒否・差分が 100KB で切れて見張りの表を読めない）。各項目を覆う決定論の TC・FG・読む表の場所を計画書の項目に書き足し、基本レビューを通して 2 周目へ進む — 3-3 の未検証の項目の扱いのとおり
