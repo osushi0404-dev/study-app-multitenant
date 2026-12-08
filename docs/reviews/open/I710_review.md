@@ -48,3 +48,7 @@ STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 - [fix-loop] コードレビューの止める指摘 F1〜F6 は、元の字を読む部品（`_i710_raw_marks`）・`--` の後ろの確かめ・最上位のパスの全部の書き込みへの適用・前の区間の環境変数の確かめで直した。診断レビューは 1 回差し戻され（(a)/(b) の分類・同型の調べ・残りの穴を覆う裏付けが無い）、引用符の外の字ごとに扱いを決める表で閉じる形に選び直し、台帳の止めない指摘 F7〜F9 と同型の調べで見つけた行き先のワイルドカードも直した（診断メモ docs/reviews/I710_fix_diagnosis_20261208_1555.md・FIX_GATE: PASS）— F7〜F9 も同じ系統で同じ被害（`.git/hooks` の上書き）に至りうるため。止める側を足すだけで守りを緩めない
 STAGE_DONE: fix-loop NEXT: review-gate
+- [review-gate] 2 回目の差分のレビューは止める指摘 0 件（F1〜F9 は resolved・新しい F12〜F18 は止めない Medium・Low で台帳に残る）。BLOCKER はテスト文書のゲートの行 `python3 -c "import ast…"` がゲートの許す形に無く実走されなかったため（fail-closed）。fix-loop で行を直す
+STAGE_DONE: review-gate NEXT: fix-loop
+- [fix-loop] ゲートの行 `python3 -c …` を消し、`unreviewed.py` の構文は i599 のテストが確かめると書いた（診断メモ 20261208_1645・FIX_GATE: PASS）— ゲートの許す形を緩めないため
+STAGE_DONE: fix-loop NEXT: review-gate
