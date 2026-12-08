@@ -10,8 +10,8 @@
 - Backend/Frontend/DB/Config:
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: CI（PR #715・コミット 5fd1f155）で pytest・Vitest・E2E・型・リント・ビルドがすべて合格（review-gate の code-review.sh が CI_WAIT: OK を確かめた）。I666 の TC-01〜TC-25（TC-02b・TC-07b・TC-23d を含む）。決定論ゲートは無し（計画で作らない）
+- 手動: Claude の 4 件はすべて OK（2026-12-08 10:18〜10:19・コミット 142f72cc・Playwright MCP）。No4 は前提（共有組織の科目 0 件）を満たせず、科目 1 件の状態で確かめた（0 件の案内は既存の分岐で、画面のテストが確かめる）。Human の項目は無い
 
 ## 計画との差分
 - なし / あり（理由）
@@ -37,6 +37,9 @@
 - [review-gate] 3 回目: CI は合格。コードレビュー（docs/reviews/I666_code_review_20261208_0950.md）が HIGH で、止める指摘 F1〜F3 を fix-loop に回す（F4〜F7 の Low は台帳に残し retro）
 - [fix-loop] 3 回目: F1 は計画変更記録に理由を書く（テストは変えない）、F2 は 0027 で無効の共有組織を有効に戻す、F3 は complete でカテゴリーを行ロックで引き直して 400 にする案で直した — 診断レビュー PASS（docs/reviews/I666_fix_diagnosis_review_20261208_1002.md）。無効の組織も拾う案は is_active の意味を壊し、IntegrityError を受けるだけの案は無効化を防げない
 - [review-gate] 4 回目: 差分のコードレビュー OK（docs/reviews/I666_code_review_20261208_1006.md）・敵対的レビュー 1 周目 OK（docs/reviews/I666_adversarial_review_20261208_1017.md・未検証 0・新しい High 以上 0）。残った Low 3 件（TC-09 の区別・ユーザー ID とメールの登録済みが分かる・共有組織の管理者から見える）は計画の後に回す項目・受け入れた残余リスクと同じなので retro で扱う
+- [test-gate] 手動テスト No4 の前提（共有組織の科目 0 件）は、開発の DB に E2E の種データの科目が 1 件あって満たせなかった。科目を消すのはデータの削除（Danger Ops）なので行わず、今の状態で「メンバーとして入り、管理のメニューが出ない」ことを確かめた — 0 件の案内は I539 の既存の分岐で、画面のテストが確かめる。開発と E2E が同じ DB を使うので、手動テストの前提に E2E の種データが入り込む点は retro で扱う
+- [test-gate] 確かめで作った利用者（tg_i666_org・tg_i666_solo）と組織「<b>太字</b>塾」は開発の DB に残した — 消すのはデータの削除。開発の DB の確かめ用のデータで害は無い
+- [test-gate] 360px の科目管理で［科目を追加］のボタンの文字が 3 行に折り返して見えた（tg-no3-subject-mgmt-360.png）。I666 の変更ではない既存の画面なので retro で扱う
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -49,3 +52,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro

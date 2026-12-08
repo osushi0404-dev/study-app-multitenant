@@ -60,6 +60,10 @@
 ## 決定論ゲート（自動実走）
 （作らない。守る決まりは上の pytest・Vitest・E2E が CI で毎回確かめる。`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」）
 
+## 実行記録
+- 2026-12-08 10:16 test-gate: `bash scripts/claude/gate-check.sh I666` → exit 0（GATE_CHECK: OK）。pytest・Vitest・E2E は CI（PR #715・5fd1f155）で合格（手元では流し直さない）。test-gate で流す重いゲートは無い
+- 2026-12-08 10:21 test-gate: `bash scripts/claude/check-frontend-evidence.sh I666` → exit 0・`bash scripts/claude/check-manual-test-executor.sh I666` → exit 0
+
 ## 再発防止記録
 
 ### 2026-12-08 fix-loop: CI の E2E（I539 の会員登録）の失敗
