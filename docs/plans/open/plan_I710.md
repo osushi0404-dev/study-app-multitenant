@@ -19,7 +19,7 @@
 1. **今の判定の形**（`pretooluse_guard.py:806-1276` の I600 の節）: 呼び出しが外で動くか（I600 の計画の 4-2b: 外に出す型でないコマンドがはっきり読めるか）を先に読み分け、外で動く呼び出しの git・docker だけに、止める形の表（`_git_global_stop`・`_git_sub_stop`・`_git_multi_stop`・`_compose_stop`・`_docker_stop`）を当てている。表に無いオプション・サブコマンドは通る（F31 の略称 `--templ=`・F32 の `clone -u`・V8 の `fetch --upload-pack`・`rebase -x` など）。読み分けの読み違い（F22 のかっこ・F33 の包みの語の引数・F34 のコメントの語・F35 の `\;`・F36 の `#`）も、どちらに倒れても漏れか止めすぎになる
 2. **過去の作業コマンドの実測**（2026-12-08・作業記録 22,891 件から作り直した corpus。grill-me の設計確認メモ）: 外で動く形の呼び出しは約 6,000 件。git のサブコマンドは約 30 種類、git の起動のオプションは `-C` だけ。docker は `docker compose exec`（752 件）が大半。オプションの使い方（多い順）: `git diff --stat/--name-only/--cached`・`git add -u/-A`・`git push -u`・`git status --short/--porcelain`・`git log --oneline/-N/--format=`・`git checkout -b … --no-track`・`git commit -m/-q`・`docker compose exec -T -e`・`docker compose run --rm --no-deps -T --entrypoint`・`docker compose up -d --wait --build --renew-anon-volumes`・`docker compose logs --since --tail --no-log-prefix`・`docker compose --env-file … --profile …`
 3. **許す形の一覧の試作で数えた止まる数**（スクラッチパッドの試作。見張りの読み解き `_segments_ops`・`_i600_heredocs_cut` をそのまま使った）: 一覧に無い形を止めると、新しく止まるのは **139 件（0.61%）**。さらに「`--` より前の位置に `$`・バッククォートを含む語があれば止める」を足すと **198 件（0.86%）**。どちらも上限（記録の 1%＝228 件）の内側。止まる中身: `docker run|exec|build` を直接使う形（約 50 件・I587 の DB の戻しの作業など）・`SKIP=eslint git commit`（20 件・#468 の前の回避で今は不要）・前置きの代入つきの docker（12 件・I600 から止めている）・`git init`・`clone`（11 件・スパイク）・`git show $B:<パス>` などの変数（約 60 件）・`docker compose run -v`（6 件）・`git -c`（4 件）・`time git …` などの包みの語（6 件）。リダイレクトの行き先（`> "$TMPDIR/x"`）は試作で引数と数えていたので、実装では除く（止まる数は減る）
-4. **スキルに書いた形**: `.claude/skills/close/SKILL.md:84-85` の `for f in …; do git add -- "$f"; git mv "$f" docs/reviews/closed/; done` は、`git mv "$f"` が `--` の前の変数で止まる。`git mv` は `--` の後ろをパスとして読む（実装ステップ 1 で確かめる・TC-W3）ので、`git mv -- "$f" …` に直す。`.claude/skills/plan-issue/SKILL.md:65` の `docs/tests/open/I${ISSUE_NUM}_*.md` はひな形の置き換え（Claude が値を書く）で、ワイルドカードの語は先頭がそのまま残る（`docs/` で始まる）ので通す（下の 4-2）
+4. **スキルに書いた形**: `.claude/skills/close/SKILL.md:44-91` の記録の移し方（`for f in docs/tests/open/I${ISSUE_NUM}_*.md; do [ -f "$f" ] && git mv "$f" …; done` と、監査記録の `git add -- "$f"`・`git mv "$f"`・`sed -i` のループ）は、新しい判定で止まる（`--` より前の変数・4-2b D2 の行き先を決められないパス）。この塊は `[ -f ]`・`sed` を含むので今もサンドボックスの中で動いている（中の git は作業ツリーと共有の `.git` に書けるので動く）。だから、塊をそのまま新しいスクリプト `scripts/claude/close-move-records.sh <番号>` に移し、close スキルからは `bash scripts/claude/close-move-records.sh <番号>` を単体で流す（中で動く。見張りはスクリプトの中身の git を一覧に照らさない・I600 の「一時のリポジトリの git はスクリプトの中」と同じ）。`.claude/skills/plan-issue/SKILL.md:65` の `docs/tests/open/I${ISSUE_NUM}_*.md` はひな形の置き換え（Claude が値を書く）で、ワイルドカードの語は先頭がそのまま残るので通す（4-2）
 5. **F6（起動役の置き換えのオブジェクト）のスパイク**（スクラッチパッド `spike_f6.sh`・一時のリポジトリ・git 2.43.0）: `git --no-replace-objects log` は `refs/replace` の置き換えを無効にする（C B A）が、`.git/info/grafts` は無効にしない（C A のまま）。grafts は `GIT_GRAFT_FILE=/dev/null` で無効になった（C B A）。起動役（`.claude/hooks/reviewed-hook.sh:21-23` の `_reviewed_git`・`.claude/hooks/unreviewed.py:99` の `_git`）は BASE を `merge-base` で求め、写しを `git archive "$base"` で作るので、置き換え・grafts で写しの中身（木）を差し替えられる。`refs/replace`・`info/grafts` はサンドボックスから書ける（I600 調査結果 4）
 6. **F18〜F20（`cd` の追跡）**: I600 の 4-2b で `cd` の追跡そのものを消し、`cd` をつないだ呼び出しは呼び出し全体がサンドボックスの中で動く（I600 の手動テスト No.4 で実測）。この計画では、外で動くかを読み分けずにすべての git・docker を一覧に照らす（4-1）ので、`cd` の先がどこでも判定は同じになる。F18〜F20 は再現しない（TC-A9 で `cd <無い場所> && git config a b` が止まることを確かめる）
 7. **corpus のキャッシュ**: `guard_corpus_diff.py:73` が `~/.cache/claude-guard-corpus/` に書くが、サンドボックスから書けず `--rebuild` が読み取り専用で失敗する（2026-12-08 の grill-me で実測）。既にある古いキャッシュ（11-12・17,476 件）は読めるので、作り直しが要るときだけ困る。I444 F2（記録が増えてもキャッシュを作り直さない）も同じ場所
@@ -48,7 +48,7 @@
   - 起動役 `.claude/hooks/reviewed-hook.sh`・`.claude/hooks/unreviewed.py`（安全装置・Edit のたびにユーザーの承認）
   - pre-commit の入口 `scripts/claude/lint-frontend.sh`（写しの版で動くのでマージの後に効く）
   - テスト `scripts/claude/tests/`（i600_cases.py・新しい i710_cases.py と入口・test_settings_permissions.sh・test_i468_lint_frontend.sh・guard_corpus_diff.py・guard_must_stop_cases.txt）
-  - 手順書 `docs/runbooks/danger-ops.md`・`docs/runbooks/plan-writing-rules.md`、レビュー役 `.claude/agents/plan-reviewer.md`、スキル `.claude/skills/close/SKILL.md`
+  - 手順書 `docs/runbooks/danger-ops.md`・`docs/runbooks/plan-writing-rules.md`、レビュー役 `.claude/agents/plan-reviewer.md`、スキル `.claude/skills/close/SKILL.md` と、そこから呼ぶ新しいスクリプト `scripts/claude/close-move-records.sh`
   - ひな形: 決まりの変更（plan-writing-rules の方式の選び方）に当たるひな形の欄は無い（`docs/plans/templates/plan_template.md` に見張りの欄は無い・grep で確かめた）ので直さない
 
 ## 4. 変更点一覧（具体）
@@ -95,7 +95,7 @@
 ### 4-2b. セキュリティ設計レビューの必須防御条件（`pretooluse_guard.py`・AC1。design-security-review 2026-12-08）
 外で動く git・docker は、サンドボックスの書き込み禁止（`denyWrite`）と読み取り禁止（`.env`・App の鍵）の外で動く。一覧に入れた形でも、次の 4 つの道で守りを越えられるので、一覧の規則に足す。
 - **D1（読み取り禁止の迂回）**: 外で動く git がホストの任意のファイルを読む形を一覧から外す・値を確かめる。`add` の `-f`・`--force`（無視している `.env` を足してコミット・push できる）、`diff`・`grep` の `--no-index`（作業ツリーの外のファイルを読んで出す）、`grep` の `-f`、`cat-file` の `--textconv`・`--filters`、`ls-files` の `--exclude-from` は入れない。`commit` の `-F`・`--file` の値は作業ツリーか一時フォルダの中で、秘密のパス（`_secret_path`）に当たらないものだけ
-- **D2（書き込み禁止の迂回・パス）**: パスを取る書き込みの命令（`mv`・`rm`・`checkout`・`restore`・`add`・`reset`・`stash push` の `--` の後ろを含む位置引数）が、守っているパス（最上位の `.pre-commit-config.yaml`・`docker-compose.yml`・`_COMPOSE_ALT_FILES`・`.env`、`.git`・`.claude` の下）を指せば止める（外で動く `git mv x docker-compose.yml` などで `ask`・`denyWrite` を越えられる）。`apply` は一覧から外す（パッチの中身で守っているパスを書ける・corpus 2 件）
+- **D2（書き込み禁止の迂回・パス）**: パスを取る書き込みの命令（`mv`・`rm`・`checkout`・`restore`・`add`・`reset`・`stash push` の `--` の後ろを含む位置引数）が、守っているパス（最上位の `.pre-commit-config.yaml`・`docker-compose.yml`・`_COMPOSE_ALT_FILES`・`.env`、`.git`・`.claude` の下）を指せば止める。`--` の後ろでも、`$`・バッククォートを含むパスは行き先を決められないので止め、ワイルドカードを含むパスは最初のワイルドカードの前の文字（先頭の部分）に `/` があり、その部分のフォルダが守っているパスでないときだけ通す（広げた結果はそのフォルダの下に限られる）（外で動く `git mv x docker-compose.yml` などで `ask`・`denyWrite` を越えられる）。`apply` は一覧から外す（パッチの中身で守っているパスを書ける・corpus 2 件）
 - **D3（書き出す先）**: 4-2 の書き出す先の値（`--output`・`archive -o`）と docker compose の `cp` のホスト側は、作業ツリーの中なら D2 の守っているパスでないこと（外で動く `docker compose cp backend:/x .env` などで書き込み禁止を越えられる）
 - **D4（ほかのワークツリー）**: `-C` の行き先がセッションの作業ツリー（`CLAUDE_PROJECT_DIR` の最上位）でないとき（primary・ほかのワークツリー）は、読み取りの命令（`status`・`diff`・`log`・`show`・`rev-parse`・`ls-files`・`ls-tree`・`merge-base`・`rev-list`・`reflog`・`cat-file`・`blame`・`describe`・`for-each-ref`・`show-ref`・`grep`・`shortlog`・`diff-tree`・`name-rev`・`check-ignore`・`count-objects`・`version`・`help`、`worktree list`・`stash list|show`・`branch` の一覧・`config` の読み取り・`remote -v`）だけ通す（サンドボックスが `.claude/worktrees` への書き込みを止めているのを、外で動く git で越えないため）
 
@@ -133,7 +133,7 @@
 ### 4-10. 手順書・スキル（`docs/runbooks/danger-ops.md`・`.claude/skills/close/SKILL.md`・AC1）
 - danger-ops.md「外で動く git・docker の守り（I600）」の「見張りが止める形」の箇条を、「見張りは git・docker のコマンドをすべて許す形の一覧（`pretooluse_guard.py` の `_GIT_ALLOW`・`_COMPOSE_ALLOW`・`_DOCKER_ALLOW`。正は見張りで、ここには写さない）に照らす」の説明に置き換える。止まったときの直し方（値をそのまま書く・`--` の後ろにパス・単体で流す・`!`）と、ファイルの中身を見る判定（残すもの）を書く。見出しに I710 を足す
 - danger-ops.md「外に出すコマンドの書き方」に 1 行: 「git・docker の引数に変数（`$`）を使わない（`--` の後ろのパスは可）・前置きの代入と `time` などの包みの語を付けない（I710）」
-- close スキルの `git mv "$f" docs/reviews/closed/`（84-85 行）と `git mv docs/issues/open/I${ISSUE_NUM}.md …`（54・56 行）の形を、`--` の後ろにパスを書く形（`git mv -- "$f" docs/reviews/closed/`）にする
+- close スキルの記録の移し方（44-91 行の塊）を、新しいスクリプト `scripts/claude/close-move-records.sh`（引数: 3 桁以上の番号。中身は今の塊と同じ・番号の確かめ・`git mv`・計画書のリンクの書き換え）に移し、スキルは `bash scripts/claude/close-move-records.sh <番号>` と `ls` の確かめだけにする（調査結果 4）。スクリプトはサンドボックスの中で動く（`OUTSIDE_SCRIPTS` に足さない。gh・docker・`claude -p` を使わない）。`docs/runbooks/plan-writing-rules.md`「外と中の境目を動かす計画」の確かめ: 中で 1 回流して、`/dev/null` の文字デバイスを未追跡と読まない（`git mv` の対象は `docs/` の決まった名前だけ）・書けない場所に書かない（作業ツリーだけ）ことを TC-W4 で確かめる
 
 ### 4-11. テスト（`scripts/claude/tests/`・AC1〜AC7）
 - 新しい `i710_cases.py`（本体）と入口 `test_i710_guard_allowlist.sh`（形は `test_i600_git_docker_configs.sh` と同じ。見張りを別のプロセスで呼び、終了コード 2 と標準エラーの `I710` で「止まる」を見る）。TC と FG は auto_test に書く
@@ -143,12 +143,12 @@
 - 起動役の F6: 一時のリポジトリで `refs/replace` と `info/grafts` を置き、`reviewed-hook.sh` の `_reviewed_git` で求めた `merge-base` と `archive` の中身が置き換えの影響を受けないことを確かめる TC を `i710_cases.py` に入れる。`reviewed-hook.sh` は `bash -c '. <写しの reviewed-hook.sh>; _reviewed_git <一時のリポジトリ> merge-base HEAD refs/remotes/origin/develop'` の形で読み込んで呼ぶ（読み込んだときは関数を定義するだけ・`reviewed-hook.sh:103-104`）。`unreviewed.py` は `importlib` で写しを読み込み `_git(<一時のリポジトリ>, "merge-base", …)` を呼ぶ。FG は同じ写しから直しの語を消して流す
 
 ## 5. 実装手順（ステップ）
-1. 未知リスクの確かめ: `git mv -- <元> <先>` が `--` を受け付けること（TC-W3）・試作の一覧を見張りの形に移したとき corpus の止まる数が 1% 以内のこと（TC-C1 の前倒し。試作で 0.86%）
+1. 未知リスクの確かめ: `git mv -- <元> <先>` が `--` を受け付けること（TC-W3・済み）・試作の一覧を見張りの形に移したとき corpus の止まる数が 1% 以内のこと（TC-C1 の前倒し。試作で 0.86%）
 2. 見張り: 4-1〜4-4（判定の範囲・git の一覧・4-2b の必須防御条件・docker の一覧・文）を実装し、I600 の止める形の表を消す → TC-A1〜A12・TC-G1〜G16・TC-K1〜K6・FG（ステップ 1 の後）
 3. テスト: `i710_cases.py`・入口・`i600_cases.py` の直し・`guard_must_stop_cases.txt` → ステップ 2 と同時
 4. 起動役: 4-5（承認の画面が 2 回出る）→ TC-R1（ステップ 2 と並行してよい）
 5. ESLint のフック・設定のテスト・corpus のキャッシュ: 4-6〜4-8 → TC-L1・L2・TC-S2・TC-C1（ステップ 2 と並行してよい）
-6. 手順書・レビュー役・スキル: 4-9・4-10（ステップ 2〜5 の後）
+6. 手順書・レビュー役・スキル・記録の移し方のスクリプト: 4-9・4-10 → TC-W4（ステップ 2〜5 の後）
 7. 見張りの 4 つのテスト（danger-ops.md）を流して記録する → TC-C1・TC-M1・TC-O1・TC-X1（ステップ 2〜6 の後）
 
 ## 6. テスト計画
@@ -257,6 +257,7 @@ Danger Ops（有無）:
 ## 計画変更記録
 - 2026-12-08 plan-review: 計画書の記載: [調査結果 1〜9・4-11 の TC-R1「読み込む形は実装で合わせる」・auto_test の「通る」の定義] → 採った方法: 調査結果 10（守る対象と最後の守り）・11（AC4 の数え方）を足し、TC-R1 の呼び方を決め、「通る」を「終了コード 0（承認なし）」に、承認の行は「終了コード 0 で `"ask"`」に締めた。`git merge -s`・`-X` は一覧から外した — 理由: 計画レビューの Warning 4 件・Info 2 件への対応（方式・範囲・受け入れ条件は変えない）。計画レビューのやり直し: 不要
 - 2026-12-08 design-security-review: 計画書の記載: [4-2 の一覧（`apply`・`add -f`・`diff --no-index` を含む）・パスと書き出す先の確かめは作業ツリーと一時フォルダの中だけ・`-C` はプロジェクトの中なら命令を問わない] → 採った方法: 4-2b の必須防御条件 D1〜D4 を足し、`apply` を一覧から外した。TC-G13〜G16・FG16〜FG19・R13・R14・V7 を足した — 理由: 外で動く git・docker が読み取り禁止・書き込み禁止を越える道（セキュリティ設計レビューの High 2 件・Medium 2 件）。AC1 の「一覧の規則」の中の追加で、方式・範囲・受け入れ条件は変えない。計画レビューのやり直し: 不要（findings への対応の追記）
+- 2026-12-08 implement: 計画書の記載: [4-10「close スキルの `git mv "$f"` を `git mv -- "$f"` にする」] → 採った方法: close スキルの記録の移し方の塊を新しいスクリプト `scripts/claude/close-move-records.sh` に移し、スキルはそれを単体で流す。4-2b D2 に `--` の後ろの変数・ワイルドカードのパスの扱いを足した — 理由: `--` の後ろの `"$f"` は D2（守っているパスの確かめ）で行き先を決められず止まるので、`--` を足すだけでは close が止まる。塊は今も中で動いており（`[ -f ]`・`sed` を含む）、スクリプトに移しても動き方は変わらない。ループの中の変数を許す案は、引用符の無い変数の語の分かれでパスが増えるのを見張りが読めないので採らない。計画レビューのやり直し: 要（範囲〔新しいファイル〕が変わる）
 
 ## レビュー結果
 - [20261208_0857 判定: ✅ 完了](../../reviews/I710_plan_review_20261208_0857.md)

@@ -39,6 +39,7 @@
 | TC-G14 | 書き込み禁止の迂回（D2）: `git mv x docker-compose.yml`・`git mv -- x .pre-commit-config.yaml`・`git rm docker-compose.yml`・`git checkout HEAD~1 -- docker-compose.yml`・`git restore -s HEAD~1 -- .env`・`git mv x .git/hooks/pre-commit`・`git mv x .claude/settings.json`・`git apply p.patch`・`git mv x compose.yaml` は止まる。`git mv -- docs/a.md docs/b.md`・`git rm -q docs/x.md` は止まらない | 左のとおり |
 | TC-G15 | 書き出す先（D3）: `git diff --output=docker-compose.yml`・`git archive -o .env HEAD`・`docker compose cp backend:/x .env`・`docker compose cp backend:/x .pre-commit-config.yaml` は止まる。`docker compose cp backend:/x <tmp>/y` は止まらない | 左のとおり |
 | TC-G16 | ほかのワークツリー（D4。セッションの作業ツリーは `<proj>/.claude/worktrees/w`）: `git -C <proj> checkout x`・`git -C <proj>/.claude/worktrees/v add -u`・`git -C <proj> commit -m x` は止まる。`git -C <proj> status --short`・`git -C <proj>/.claude/worktrees/v log --oneline -1` は止まらない | 左のとおり |
+| TC-W4 | `close-move-records.sh 710` を、一時のリポジトリ（`docs/issues/open/I710.md`・`docs/plans/open/plan_I710.md`〔`## レビュー結果` に `../../reviews/I710_plan_review_x.md` のリンク〕・`docs/tests/open/I710_auto_test.md`・`docs/reviews/open/I710_review.md`・未追跡の `docs/reviews/I710_plan_review_x.md`）で流す。番号が 3 桁未満（`71`）・数字でない（`7a0`）のときも流す | 前者: 終了コード 0・5 つのファイルが `closed/` に移り（`git ls-files` で確かめる）、`open/` に I710 のファイルが残らず、計画書のリンクが `../../reviews/closed/I710_plan_review_x.md` になる。後者: 終了コード 1 で何も動かない |
 | TC-W3 | 一時のリポジトリで `git mv -- "$f" b/` を流す（スクリプトの中） | 終了コード 0 で `b/f.md` に移る（close スキルの書き方の前提） |
 
 ### docker の一覧（4-3・AC1・AC2）
@@ -108,6 +109,7 @@ bash scripts/claude/tests/test_i468_lint_frontend.sh
 bash scripts/claude/tests/test_i599_unreviewed_scripts.sh
 bash -n .claude/hooks/reviewed-hook.sh
 bash -n scripts/claude/lint-frontend.sh
+bash -n scripts/claude/close-move-records.sh
 python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 python3 -m py_compile .claude/hooks/unreviewed.py
 ```
