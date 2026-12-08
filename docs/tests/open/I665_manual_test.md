@@ -1,0 +1,20 @@
+# I665 手動テスト: 「公式」の組織と、ひとりの利用者に公式の科目・問題を見せる仕組み
+
+前提: 開発の環境（`docker compose up`）。手順 1 の前に、開発の DB に公式の組織が無いことを Django の shell で確かめて記録する（あれば、その組織と管理者を使い、手順 1 は「すでにあります」の `CommandError` が出ることを確かめる）。仮想の認証器は Playwright MCP の `browser_run_code_unsafe` で CDP から足す（`e2e/tests/registration-link.spec.ts` と同じ設定）。
+
+| No | 手順 | 期待結果 | 実施者 | 実結果 | 備考 |
+|---:|------|----------|--------|--------|------|
+| 1 | `docker compose exec backend python manage.py create_official_organization 公式の学習 tg_i665_official tg_i665_official@example.com` を流し、出た URL を開いてパスキーを登録する | 標準出力に「登録用リンク（… まで・1 回だけ）:」と `/passkey-setup#token=` の URL。登録の後ログインして `/dashboard` が開き、メニューに「問題管理」「科目管理」がある | Claude | | Playwright MCP（`docs/runbooks/frontend-verify.md`） |
+| 2 | 手順 1 の管理者で、科目管理で科目「I665 公式の科目」を作り、問題管理でその科目に選択問題（正解 1 つ）を 1 問作る | 科目の一覧に「I665 公式の科目」、問題の一覧に作った問題が出る（ふつうの組織の管理者と同じ画面と操作） | Claude | | Playwright MCP |
+| 3 | ログアウトし、`/signup` →「ひとりで使う」→ ユーザーID `tg_i665_solo`・メールアドレスを入れて仮想の認証器で登録する。設定の「学ぶ科目」を開く | `/dashboard` が開く。メニューは「ダッシュボード」「学習統計」「設定」だけ（「問題管理」「科目管理」「メンバー管理」が無い）。「学ぶ科目」に「I665 公式の科目」が出て、ほかの組織の科目（開発の DB にある組織の科目・共有の「個人用」組織の科目）が出ない | Claude | | Playwright MCP。DB で `tg_i665_solo` の組織が `is_individual=True`・`role='user'` であることも shell で確かめる |
+| 4 | 手順 3 の利用者で「I665 公式の科目」を選んで保存し、ダッシュボードからクイズを始めて 1 問答える | 手順 2 の問題文が出て、答えると正誤と解説の画面になる。学習統計に回答 1 件が出る | Claude | | Playwright MCP |
+| 5 | ログアウトし、手順 1 の公式の組織の管理者でログインする。学習統計・ダッシュボード・メンバー管理を開く | 手順 4 の回答が出ない（管理者本人の記録だけ。0 件）。メンバー管理の一覧に `tg_i665_solo` が出ない | Claude | | Playwright MCP |
+| 6 | ログアウトし、開発の DB のふつうの組織の利用者（`docs/runbooks/frontend-verify.md` のアカウント）でログインし、設定の「学ぶ科目」・ダッシュボードを開く。続けて、ブラウザのアドレス欄で手順 2 の科目の詳細の API（`/api/subjects/<id>/`）を開く | 「I665 公式の科目」がどこにも出ない。API は 404 | Claude | | Playwright MCP（API は `browser_evaluate` でトークンつきの fetch） |
+
+## 画面確認
+<!-- 書き方: docs/runbooks/frontend-verify.md -->
+| 日時 | コミット | 画面と操作 | アカウント | 期待した結果 | 実際の結果 | 画像 |
+|---|---|---|---|---|---|---|
+|  |  |  |  |  |  |  |
+
+結論:
