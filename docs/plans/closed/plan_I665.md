@@ -219,8 +219,8 @@ Danger Ops（有無）:
 -
 
 ## レビュー結果
-- [20261208_1414 判定: ✅ 完了](../../reviews/I665_plan_review_20261208_1414.md)
-- [20261208_1402 判定: 差し戻し（Blocker 1件）](../../reviews/I665_plan_review_20261208_1402.md)
+- [20261208_1414 判定: ✅ 完了](../../reviews/closed/I665_plan_review_20261208_1414.md)
+- [20261208_1402 判定: 差し戻し（Blocker 1件）](../../reviews/closed/I665_plan_review_20261208_1402.md)
 
 ## セキュリティレビュー結果
 
