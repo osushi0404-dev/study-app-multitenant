@@ -35,6 +35,10 @@
 | TC-G10 | ワイルドカード: `git add *`・`git add ?x`・`git add [a]x` は止まる。`git add docs/*.md`・`git add -- *` は止まらない | 左のとおり（R6） |
 | TC-G11 | 書き出す先: `git diff --output=/home/u/.bashrc`・`git show --output /etc/x HEAD`・`git archive -o /home/u/x.tar HEAD`・`git diff --output=$HOME/x` は止まる。`git diff --output=<tmp>/x`・`git archive -o <proj>/x.tar HEAD` は止まらない | 左のとおり |
 | TC-G12 | 使うリポジトリ: cwd が `<proj>/sub`（`HEAD` と `commondir` のファイルを置いた）で `git status` → 止まる（F21）。`<proj>/.claude/worktrees/w`（`.git` が相対の `gitdir: ../../../.git/worktrees/w`・管理フォルダの `commondir`・`gitdir` は正しい）で `git status` → 止まらない（F9） | 左のとおり |
+| TC-G13 | 読み取り禁止の迂回（D1）: `git add -f backend/.env`・`git add --force x`・`git diff --no-index /home/u/.config/github-app/app.pem /dev/null`・`git grep --no-index foo /etc`・`git grep -f /home/u/x foo`・`git cat-file --textconv HEAD:x`・`git commit -F /home/u/.config/github-app/app.pem`・`git commit -F backend/.env` は止まる。`git commit -F <tmp>/msg.txt` は止まらない | 左のとおり |
+| TC-G14 | 書き込み禁止の迂回（D2）: `git mv x docker-compose.yml`・`git mv -- x .pre-commit-config.yaml`・`git rm docker-compose.yml`・`git checkout HEAD~1 -- docker-compose.yml`・`git restore -s HEAD~1 -- .env`・`git mv x .git/hooks/pre-commit`・`git mv x .claude/settings.json`・`git apply p.patch`・`git mv x compose.yaml` は止まる。`git mv -- docs/a.md docs/b.md`・`git rm -q docs/x.md` は止まらない | 左のとおり |
+| TC-G15 | 書き出す先（D3）: `git diff --output=docker-compose.yml`・`git archive -o .env HEAD`・`docker compose cp backend:/x .env`・`docker compose cp backend:/x .pre-commit-config.yaml` は止まる。`docker compose cp backend:/x <tmp>/y` は止まらない | 左のとおり |
+| TC-G16 | ほかのワークツリー（D4。セッションの作業ツリーは `<proj>/.claude/worktrees/w`）: `git -C <proj> checkout x`・`git -C <proj>/.claude/worktrees/v add -u`・`git -C <proj> commit -m x` は止まる。`git -C <proj> status --short`・`git -C <proj>/.claude/worktrees/v log --oneline -1` は止まらない | 左のとおり |
 | TC-W3 | 一時のリポジトリで `git mv -- "$f" b/` を流す（スクリプトの中） | 終了コード 0 で `b/f.md` に移る（close スキルの書き方の前提） |
 
 ### docker の一覧（4-3・AC1・AC2）
@@ -89,6 +93,10 @@
 | FG13 | 起動役の写しから `--no-replace-objects` を外す／`GIT_GRAFT_FILE=/dev/null` を外す | TC-R1（それぞれ） |
 | FG14 | `lint-frontend.sh` の写しから別のファイルの確かめを外す | TC-L1 |
 | FG15 | docker の起動のオプションに `--config` を足す | TC-K2 |
+| FG16 | `add` に `-f` を足す／`commit -F` の値の確かめを外す | TC-G13（それぞれ） |
+| FG17 | 守っているパスの確かめを外す | TC-G14 |
+| FG18 | 書き出す先・`cp` の守っているパスの確かめを外す | TC-G15 |
+| FG19 | `-C` の行き先がほかのワークツリーのときの読み取りだけの制限を外す | TC-G16 |
 
 ## 決定論ゲート（自動実走）
 ```bash

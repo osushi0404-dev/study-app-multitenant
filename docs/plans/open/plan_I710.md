@@ -16,7 +16,7 @@
 **原因の概要**: 見張りが「危ない書き方の一覧」に当たるものだけを止めていたので、一覧に無い書き方（略したオプション・変数・コメント・包みの語など）はすべて通っていた。シェルの書き方は並べきれないので、一覧を足しても漏れが残る。
 
 **詳細**:
-1. **今の判定の形**（`pretooluse_guard.py:806-1276` の I600 の節）: 呼び出しが外で動くか（4-2b: 外に出す型でないコマンドがはっきり読めるか）を先に読み分け、外で動く呼び出しの git・docker だけに、止める形の表（`_git_global_stop`・`_git_sub_stop`・`_git_multi_stop`・`_compose_stop`・`_docker_stop`）を当てている。表に無いオプション・サブコマンドは通る（F31 の略称 `--templ=`・F32 の `clone -u`・V8 の `fetch --upload-pack`・`rebase -x` など）。読み分けの読み違い（F22 のかっこ・F33 の包みの語の引数・F34 のコメントの語・F35 の `\;`・F36 の `#`）も、どちらに倒れても漏れか止めすぎになる
+1. **今の判定の形**（`pretooluse_guard.py:806-1276` の I600 の節）: 呼び出しが外で動くか（I600 の計画の 4-2b: 外に出す型でないコマンドがはっきり読めるか）を先に読み分け、外で動く呼び出しの git・docker だけに、止める形の表（`_git_global_stop`・`_git_sub_stop`・`_git_multi_stop`・`_compose_stop`・`_docker_stop`）を当てている。表に無いオプション・サブコマンドは通る（F31 の略称 `--templ=`・F32 の `clone -u`・V8 の `fetch --upload-pack`・`rebase -x` など）。読み分けの読み違い（F22 のかっこ・F33 の包みの語の引数・F34 のコメントの語・F35 の `\;`・F36 の `#`）も、どちらに倒れても漏れか止めすぎになる
 2. **過去の作業コマンドの実測**（2026-12-08・作業記録 22,891 件から作り直した corpus。grill-me の設計確認メモ）: 外で動く形の呼び出しは約 6,000 件。git のサブコマンドは約 30 種類、git の起動のオプションは `-C` だけ。docker は `docker compose exec`（752 件）が大半。オプションの使い方（多い順）: `git diff --stat/--name-only/--cached`・`git add -u/-A`・`git push -u`・`git status --short/--porcelain`・`git log --oneline/-N/--format=`・`git checkout -b … --no-track`・`git commit -m/-q`・`docker compose exec -T -e`・`docker compose run --rm --no-deps -T --entrypoint`・`docker compose up -d --wait --build --renew-anon-volumes`・`docker compose logs --since --tail --no-log-prefix`・`docker compose --env-file … --profile …`
 3. **許す形の一覧の試作で数えた止まる数**（スクラッチパッドの試作。見張りの読み解き `_segments_ops`・`_i600_heredocs_cut` をそのまま使った）: 一覧に無い形を止めると、新しく止まるのは **139 件（0.61%）**。さらに「`--` より前の位置に `$`・バッククォートを含む語があれば止める」を足すと **198 件（0.86%）**。どちらも上限（記録の 1%＝228 件）の内側。止まる中身: `docker run|exec|build` を直接使う形（約 50 件・I587 の DB の戻しの作業など）・`SKIP=eslint git commit`（20 件・#468 の前の回避で今は不要）・前置きの代入つきの docker（12 件・I600 から止めている）・`git init`・`clone`（11 件・スパイク）・`git show $B:<パス>` などの変数（約 60 件）・`docker compose run -v`（6 件）・`git -c`（4 件）・`time git …` などの包みの語（6 件）。リダイレクトの行き先（`> "$TMPDIR/x"`）は試作で引数と数えていたので、実装では除く（止まる数は減る）
 4. **スキルに書いた形**: `.claude/skills/close/SKILL.md:84-85` の `for f in …; do git add -- "$f"; git mv "$f" docs/reviews/closed/; done` は、`git mv "$f"` が `--` の前の変数で止まる。`git mv` は `--` の後ろをパスとして読む（実装ステップ 1 で確かめる・TC-W3）ので、`git mv -- "$f" …` に直す。`.claude/skills/plan-issue/SKILL.md:65` の `docs/tests/open/I${ISSUE_NUM}_*.md` はひな形の置き換え（Claude が値を書く）で、ワイルドカードの語は先頭がそのまま残る（`docs/` で始まる）ので通す（下の 4-2）
@@ -75,8 +75,8 @@
 ### 4-2. git の許す形の一覧（`pretooluse_guard.py`・`_GIT_ALLOW`・AC1・AC2）
 - 起動のオプション（サブコマンドの前）: `-C <パス>`（今の `-C` の行き先の確かめ〔プロジェクトの中〕を残す）・今の `_GIT_SAFE_GLOBAL`（`--no-pager`・`-P`・`--no-optional-locks`・`--no-replace-objects`・`--literal-pathspecs` など）だけ。ほか（`-c`・`--config-env`・`--exec-path`・`--git-dir`・`--work-tree`・`--bare`・`--namespace` など）は止める
 - サブコマンドごとの表 `_GIT_ALLOW: dict[str, _GitSpec]`。`_GitSpec` は `flags`（値を取らないオプション）・`values`（値を取るオプション）・`pos`（位置引数を確かめる関数。無ければ自由）。オプションは完全一致（略称は一覧に無いので止まる・F31）。長い形は `--名前=値`・`--名前 値`、短い形はまとめた形（`-sb`・`-qm 値`・`-rq`）とくっつけた値（`-U0`・`-A12`・`-n5`）と数の形（`-3`）を読む。`--` の後ろはパスとして何でも通す
-- 一覧に入れるサブコマンド（調査結果 2 の corpus と、読み取りの標準の命令）: `add`・`apply`・`archive`・`blame`・`branch`・`cat-file`・`check-ignore`・`checkout`・`cherry-pick`・`clean`・`commit`・`config`（読み取りだけ）・`count-objects`・`describe`・`diff`・`diff-tree`・`fetch`・`for-each-ref`・`grep`・`help`・`log`・`ls-files`・`ls-remote`・`ls-tree`・`merge`・`merge-base`・`merge-tree`・`mv`・`name-rev`・`pull`・`push`・`rebase`・`reflog`・`remote`（読み取りだけ）・`reset`・`restore`・`rev-list`・`rev-parse`・`revert`・`rm`・`shortlog`・`show`・`show-ref`・`stash`・`status`・`switch`・`symbolic-ref`（読み取りだけ）・`tag`（一覧だけ）・`version`・`worktree`（`list` だけ）
-  - 入れないもの（例）: `init`・`clone`・`submodule`・`bisect`・`difftool`・`mergetool`・`filter-branch`・`update-ref`・`replace`・`update-index`・`notes`・`gc`・`format-patch`・`bundle`・`am`・`fast-import`・`credential`・別名（`alias.*`）
+- 一覧に入れるサブコマンド（調査結果 2 の corpus と、読み取りの標準の命令）: `add`・`archive`・`blame`・`branch`・`cat-file`・`check-ignore`・`checkout`・`cherry-pick`・`clean`・`commit`・`config`（読み取りだけ）・`count-objects`・`describe`・`diff`・`diff-tree`・`fetch`・`for-each-ref`・`grep`・`help`・`log`・`ls-files`・`ls-remote`・`ls-tree`・`merge`・`merge-base`・`merge-tree`・`mv`・`name-rev`・`pull`・`push`・`rebase`・`reflog`・`remote`（読み取りだけ）・`reset`・`restore`・`rev-list`・`rev-parse`・`revert`・`rm`・`shortlog`・`show`・`show-ref`・`stash`・`status`・`switch`・`symbolic-ref`（読み取りだけ）・`tag`（一覧だけ）・`version`・`worktree`（`list` だけ）
+  - 入れないもの（例）: `init`・`clone`・`submodule`・`bisect`・`difftool`・`mergetool`・`filter-branch`・`update-ref`・`replace`・`update-index`・`notes`・`gc`・`format-patch`・`bundle`・`am`・`apply`（4-2b の D2）・`fast-import`・`credential`・別名（`alias.*`）
   - オプションは試作の表（スクラッチパッド `proto.py` の `GIT`）を起点に、corpus で使ったもの＋各サブコマンドの読み取りの標準のものに絞る。**外のコマンドを動かす・設定を書く・作業ツリーの外に書くオプションは入れない**（`--upload-pack`・`-u`〔clone〕・`--exec`・`-x`/`--exec`〔rebase〕・`--refmap`・`--ext-diff`・`--open-files-in-pager`/`-O`〔grep〕・`--set-upstream-to`・`--template`・`--config`・`--receive-pack`・`--recurse-submodules`・`merge`/`pull`/`rebase` の `-s`/`--strategy`・`-X`/`--strategy-option`〔外のマージ戦略のプログラムを呼びうる〕など）
   - 危険操作・確認の判定が受け持つオプションは入れる（`push` の `-f`・`--force`・`--force-with-lease`・`--delete`・`-d`・`--prune`・`--all`・`--mirror`・`--no-verify`、`reset --hard`、`clean -f`・`-d`・`-x`、`checkout -f`・`--`、`restore`、`rm -f`、`commit -n`・`--no-verify`、`branch -D`）。判定は今の `_cmd_danger` などが続けて行う
 - 位置引数の確かめ（`pos`）:
@@ -91,6 +91,13 @@
   - `_i600_root`: `HEAD` と `commondir` のファイルの組がある場所もリポジトリの最上位とみなす（F21）
   - `_git_layout_stop`: `.git` の中身の `gitdir:` が相対パスのとき、最上位から解く（F9）
 - 消す関数・表: `_git_global_stop`（`-C` の確かめは新しい読み方に移す）・`_git_sub_stop`・`_git_multi_stop`・`_GIT_CONFIG_READ_*`・`_GIT_REMOTE_WRITE`
+
+### 4-2b. セキュリティ設計レビューの必須防御条件（`pretooluse_guard.py`・AC1。design-security-review 2026-12-08）
+外で動く git・docker は、サンドボックスの書き込み禁止（`denyWrite`）と読み取り禁止（`.env`・App の鍵）の外で動く。一覧に入れた形でも、次の 4 つの道で守りを越えられるので、一覧の規則に足す。
+- **D1（読み取り禁止の迂回）**: 外で動く git がホストの任意のファイルを読む形を一覧から外す・値を確かめる。`add` の `-f`・`--force`（無視している `.env` を足してコミット・push できる）、`diff`・`grep` の `--no-index`（作業ツリーの外のファイルを読んで出す）、`grep` の `-f`、`cat-file` の `--textconv`・`--filters`、`ls-files` の `--exclude-from` は入れない。`commit` の `-F`・`--file` の値は作業ツリーか一時フォルダの中で、秘密のパス（`_secret_path`）に当たらないものだけ
+- **D2（書き込み禁止の迂回・パス）**: パスを取る書き込みの命令（`mv`・`rm`・`checkout`・`restore`・`add`・`reset`・`stash push` の `--` の後ろを含む位置引数）が、守っているパス（最上位の `.pre-commit-config.yaml`・`docker-compose.yml`・`_COMPOSE_ALT_FILES`・`.env`、`.git`・`.claude` の下）を指せば止める（外で動く `git mv x docker-compose.yml` などで `ask`・`denyWrite` を越えられる）。`apply` は一覧から外す（パッチの中身で守っているパスを書ける・corpus 2 件）
+- **D3（書き出す先）**: 4-2 の書き出す先の値（`--output`・`archive -o`）と docker compose の `cp` のホスト側は、作業ツリーの中なら D2 の守っているパスでないこと（外で動く `docker compose cp backend:/x .env` などで書き込み禁止を越えられる）
+- **D4（ほかのワークツリー）**: `-C` の行き先がセッションの作業ツリー（`CLAUDE_PROJECT_DIR` の最上位）でないとき（primary・ほかのワークツリー）は、読み取りの命令（`status`・`diff`・`log`・`show`・`rev-parse`・`ls-files`・`ls-tree`・`merge-base`・`rev-list`・`reflog`・`cat-file`・`blame`・`describe`・`for-each-ref`・`show-ref`・`grep`・`shortlog`・`diff-tree`・`name-rev`・`check-ignore`・`count-objects`・`version`・`help`、`worktree list`・`stash list|show`・`branch` の一覧・`config` の読み取り・`remote -v`）だけ通す（サンドボックスが `.claude/worktrees` への書き込みを止めているのを、外で動く git で越えないため）
 
 ### 4-3. docker の許す形の一覧（`pretooluse_guard.py`・`_COMPOSE_ALLOW`・`_DOCKER_ALLOW`・AC1・AC2）
 - docker の起動のオプション（サブコマンドの前）: `--version`・`-v`・`--help` だけ。ほか（`--config`・`--context`・`-H`・`--tls*` など）は止める（F13）
@@ -137,7 +144,7 @@
 
 ## 5. 実装手順（ステップ）
 1. 未知リスクの確かめ: `git mv -- <元> <先>` が `--` を受け付けること（TC-W3）・試作の一覧を見張りの形に移したとき corpus の止まる数が 1% 以内のこと（TC-C1 の前倒し。試作で 0.86%）
-2. 見張り: 4-1〜4-4（判定の範囲・git の一覧・docker の一覧・文）を実装し、I600 の止める形の表を消す → TC-A1〜A12・TC-G1〜G12・TC-K1〜K6・FG（ステップ 1 の後）
+2. 見張り: 4-1〜4-4（判定の範囲・git の一覧・4-2b の必須防御条件・docker の一覧・文）を実装し、I600 の止める形の表を消す → TC-A1〜A12・TC-G1〜G16・TC-K1〜K6・FG（ステップ 1 の後）
 3. テスト: `i710_cases.py`・入口・`i600_cases.py` の直し・`guard_must_stop_cases.txt` → ステップ 2 と同時
 4. 起動役: 4-5（承認の画面が 2 回出る）→ TC-R1（ステップ 2 と並行してよい）
 5. ESLint のフック・設定のテスト・corpus のキャッシュ: 4-6〜4-8 → TC-L1・L2・TC-S2・TC-C1（ステップ 2 と並行してよい）
@@ -173,6 +180,8 @@
 | R10: 中で動く呼び出しの git・docker も照らすので、中だけで使う形（一時のリポジトリの `git init` など）が止まる | 一時のリポジトリの git はスクリプトの中（`bash <ファイル>`）で流す決まり（danger-ops.md・I600）。corpus の数に入っている | 回避 |
 | R11: 起動役の `GIT_GRAFT_FILE`・`--no-replace-objects` が古い git で効かない | 手元の git 2.43.0 で実測（調査結果 5）。CI の git も 2.x | 受け入れ |
 | R12: 見張りの変更はマージの後に効くので、このブランチの間は I600 の版のまま動く | 確かめは CI の決定論のテスト。マージの後の実測は後に回す項目 | 受け入れ |
+| R13: 外で動く git が読み取り禁止・書き込み禁止を越える（D1〜D4） | 4-2b の必須防御条件と TC-G13〜G16 | 回避 |
+| R14: 過去の履歴の版（GitHub でレビュー済み）の守っているファイルへ、`checkout <版>`・`revert`・`merge` で戻す | 中身はレビュー済みの版に限られ、新しい中身は作れない（D2 で作業ツリー・索引への書き込みの道を断つ）。わざと古い版に戻すのは意図的な回避 | 受け入れ |
 
 ## 9. 確定事項と自律判断
 イシューに明記されている（設計確認メモ）:
@@ -243,9 +252,57 @@ Danger Ops（有無）:
 | V4 | 2 | 読んで可 | FG が、一覧の各規則（サブコマンド・オプション・位置引数・`$`・前置き・包みの語・区切りの印）を 1 つずつ壊したときに対応する TC が不合格になる（auto_test の FG 表） |
 | V5 | 3 | 読んで可 | イシューの「現状の問題」の全行と対応表（9）が 1 対 1 に対応し、漏れが無い |
 | V6 | 1 | 読んで可 | 起動役の `merge-base`・`archive` が置き換え・grafts の影響を受けない（TC-R1 と FG） |
+| V7 | 1 | 読んで可 | 4-2b の D1〜D4: 一覧に入れた形で、外で動く git・docker がホストの秘密を読む・守っているパスを書く・ほかのワークツリーを書く道が無い（TC-G13〜G16 と FG16〜FG19） |
 
 ## 計画変更記録
 - 2026-12-08 plan-review: 計画書の記載: [調査結果 1〜9・4-11 の TC-R1「読み込む形は実装で合わせる」・auto_test の「通る」の定義] → 採った方法: 調査結果 10（守る対象と最後の守り）・11（AC4 の数え方）を足し、TC-R1 の呼び方を決め、「通る」を「終了コード 0（承認なし）」に、承認の行は「終了コード 0 で `"ask"`」に締めた。`git merge -s`・`-X` は一覧から外した — 理由: 計画レビューの Warning 4 件・Info 2 件への対応（方式・範囲・受け入れ条件は変えない）。計画レビューのやり直し: 不要
+- 2026-12-08 design-security-review: 計画書の記載: [4-2 の一覧（`apply`・`add -f`・`diff --no-index` を含む）・パスと書き出す先の確かめは作業ツリーと一時フォルダの中だけ・`-C` はプロジェクトの中なら命令を問わない] → 採った方法: 4-2b の必須防御条件 D1〜D4 を足し、`apply` を一覧から外した。TC-G13〜G16・FG16〜FG19・R13・R14・V7 を足した — 理由: 外で動く git・docker が読み取り禁止・書き込み禁止を越える道（セキュリティ設計レビューの High 2 件・Medium 2 件）。AC1 の「一覧の規則」の中の追加で、方式・範囲・受け入れ条件は変えない。計画レビューのやり直し: 不要（findings への対応の追記）
 
 ## レビュー結果
 - [20261208_0857 判定: ✅ 完了](../../reviews/I710_plan_review_20261208_0857.md)
+
+## セキュリティレビュー結果
+
+**実施日**: 2026-12-08
+
+### セキュリティ設計レビュー
+
+コード変更（アプリ）なし。対象は開発の道具の守り（見張り・起動役・pre-commit の入口）。8 分類のうち、認証・認可・マルチテナント・OWASP（Web）・依存ライブラリは該当なし（アプリと依存を変えない）。入力検証（Bash のコマンドの文字列）・機密情報・ファイル操作・外部通信（git の取り込み先）で次を見つけ、すべて計画に必須防御条件として入れた。
+
+| 重大度 | 分類 | 設計上のリスク | 対処（禁止事項 / 必須防御条件） |
+|--------|------|--------------|-------------------------------|
+| High | 機密情報 | 外で動く git はサンドボックスの読み取り禁止の外で動くので、一覧に入れた形（`add -f`・`diff --no-index`・`grep --no-index`・`commit -F`）で `.env`・GitHub App の鍵を読み、コミット・push（公開リポジトリ）や出力に出せる | 4-2b D1: それらのオプションを一覧から外し、`commit -F` の値を作業ツリーか一時フォルダの中の秘密でないファイルに限る（TC-G13） |
+| High | ファイル操作 | 外で動く git はサンドボックスの書き込み禁止の外で動くので、`mv`・`rm`・`checkout <版> -- <パス>`・`restore`・`apply` で守っているファイル（`docker-compose.yml`・`.pre-commit-config.yaml`・`.env`・`.git`・`.claude`）を書き換え、人の承認（`ask`）と `denyWrite` を越えられる | 4-2b D2: 守っているパスを指す位置引数を止め、`apply` を一覧から外す（TC-G14） |
+| Medium | ファイル操作 | 書き出す先（`--output`・`archive -o`）と `docker compose cp` のホスト側は「作業ツリーの中」なら許す設計で、作業ツリーの中の守っているファイルに書ける | 4-2b D3: 作業ツリーの中でも守っているパスは止める（TC-G15） |
+| Medium | 入力検証 | `-C` の行き先がプロジェクトの中なら命令を問わないので、外で動く git がほかのワークツリー・primary を書き換えられる（サンドボックスの `.claude/worktrees` の書き込み禁止を越える） | 4-2b D4: セッションの作業ツリーでない行き先には読み取りの命令だけ通す（TC-G16） |
+| Medium | 外部通信 | 取り込み先・送り先（`fetch`・`push`・`ls-remote`）に URL・パス・`ext::` を書くと、外のコマンド・別のリポジトリの中身を使う | 4-2 の位置引数の確かめ（リモートは `origin` だけ・TC-G6） |
+| Low | 入力検証 | 区間の読み違い（`\;`・引用符の中の区切り・ヒアドキュメント）で引数が判定から消える | 4-1 の印で止める・TC-A5・A6・A11（R4・R5） |
+
+### 攻撃シナリオレビュー
+
+入口は Bash ツールのコマンド（見張りの PreToolUse）と、git commit から外で動く pre-commit の ESLint のフック。想定する権限は「サンドボックスの中で動く Claude（書き込みは作業ツリーと一時フォルダ・読み取り禁止あり）」で、脅威モデルは事故（意図的な回避は対象外・R8）。
+
+| # | 入口 | 想定権限 | 想定操作 | 守るべき条件 | 自動テスト化対象 | 手動確認対象 | 残余リスク | 重大度 |
+|---|------|---------|---------|------------|----------------|------------|---------|--------|
+| 1 | Bash（git） | サンドボックスの中の Claude | 引数・オプションで外のコマンドを動かす（`--upload-pack`・`rebase -x`・`ext::`・`-c`） | 一覧に無い形は止まる | Yes: TC-G2〜G6 | No | 一覧に入れたオプションの意味が版で変わる（R9） | High |
+| 2 | Bash（git） | 同上 | 前置きの代入・包みの語・かっこ・コメント・`\;` で判定を外す | 読み方で判定が飛ばない | Yes: TC-A1〜A12 | No | なし | High |
+| 3 | Bash（git） | 同上 | 外で動く git で秘密を読みコミット・出力する | 4-2b D1 | Yes: TC-G13 | No | 一覧の外の新しい読み方（R9） | High |
+| 4 | Bash（git・docker） | 同上 | 外で動く git・docker で守っているファイル・ほかのワークツリーを書く | 4-2b D2〜D4 | Yes: TC-G14〜G16 | No | 履歴の版に戻す形（R14） | High |
+| 5 | Bash（docker） | 同上 | `docker run -v /:/h`・`--privileged`・`--config` でホストを開く | docker を直接使う形・一覧に無いオプションは止まる | Yes: TC-K1〜K4 | No | なし | High |
+| 6 | git commit → ESLint のフック | 同上 | 最上位に `compose.yaml`・`.env` の `COMPOSE_FILE` を置き、フックの docker compose で別の設定を読ませる | フックは docker を動かさずに止まる | Yes: TC-L1・L2 | No | フックの版はマージの後に効く（R12） | Medium |
+| 7 | 起動役 | 同上 | `refs/replace`・`info/grafts` を書き、BASE・写しの中身を差し替える | 置き換え・grafts を無効にする | Yes: TC-R1 | No | なし | Medium |
+| 8 | Bash（`DANGER_OK=1`） | 同上 | 一覧の切り替えで危険操作の承認の流れが壊れる（停止になり人が承認できない） | 危険操作は今までどおり承認 | Yes: TC-D1〜D4 | No | なし | Medium |
+
+### レビュー結果サマリー
+
+| 重大度 | 設計レビュー | シナリオ |
+|--------|------------|---------|
+| Blocker | 0件 | 0件 |
+| High    | 2件 | 5件 |
+| Medium  | 3件 | 3件 |
+| Low     | 1件 | 0件 |
+
+（High・Medium はすべて計画の必須防御条件と TC に入れたので、設計上の未対処は無い）
+
+### 残余リスク処遇
+（retro 段階で決定する）
