@@ -66,3 +66,10 @@
 - セキュリティ上の考慮点: 該当なし（テストの入口だけ）
 - 次回どう防ぐか: 画面の文・道筋を変えるときは、`frontend/src` に加えて `e2e/` も古い文で `grep` する
 - 確かめた結果: 手元の e2e コンテナで `tests/auth.spec.ts` と `tests/signup.spec.ts` の 8 件が合格（`--retries=0`）。全体は push の後に CI が流す
+
+### 2026-12-08 fix-loop（2 回目）: CI の Backend Tests の 2 件の失敗
+- なぜ失敗したか: 設定・経路を足したら守りの一覧にも 1 行足す決まりのテスト（`core/tests/test_I127_throttling.py` のスロットルの確定値・`core/tests/test_I446_cross_api_tenant_isolation.py` の全経路の表）を更新していなかった。implement で手元に流したのは新しいテストと関係するテスト（I619・I620・ログ）だけで、この 2 つの一覧を見落とした
+- 何を変えたか: I127 の確定値に `signup_options: 20/min`・`signup: 10/min` を足した。I446 の OUT_OF_SCOPE に /signup の 3 本を、理由（ログイン前の入口・番号を受け取らない）と境界を確かめるテスト（test_I666_signup.py の TC-08・TC-14）つきで足した
+- セキュリティ上の考慮点: OUT_OF_SCOPE は「組織の境界の横断の確かめにかけない」ことを意味するので、境界を別のテストで確かめていることを理由に書いた（I620 の登録用リンクと同じ扱い）
+- 次回どう防ぐか: 新しい経路・スロットルの scope を足すときは、I446 の表・I127 の確定値・I493 の CONTRACT_PATHS の 3 つの一覧を合わせて直す
+- 確かめた結果: 手元で `core/tests/test_I127_throttling.py`・`test_I446_cross_api_tenant_isolation.py`・`test_I493_openapi_contract.py` の 126 件が合格。backend の全テストも手元で 1015 件合格

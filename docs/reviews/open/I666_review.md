@@ -32,10 +32,14 @@
 - [implement] 手元の E2E で登録用リンクの TC-30 が落ちた（メンバーの表の 1 ページ目に新しい人が出ない）。今回の変更と関係しない既知の事情（I636 の記録・手元の DB にメンバーが溜まる）なので直さない — CI は毎回空の DB で流す
 - [review-gate] CI の E2E（Playwright）が失敗したので fix-loop に回す — code-review.sh が CI_WAIT: FAIL（Backend Tests・Harness Tests はまだ動いていた）
 - [fix-loop] CI の E2E の失敗（I539 の会員登録が古い入口の文を押していた）は、その E2E の入口を `/register` の直接の表示に変える案 A で直した — 診断レビュー PASS（docs/reviews/I666_fix_diagnosis_review_20261208_0936.md）。古い入口を残す案は計画の UI に反し、E2E を消す案は #668 まで回帰を失う
+- [review-gate] 2 回目: E2E は合格・CI の Backend Tests が 2 件失敗（スロットルの設定の確定値・全経路の表に /signup の 3 本が無い）ので fix-loop に回す — CI_WAIT: FAIL
+- [fix-loop] 2 回目: スロットルの確定値と全経路の表に /signup を足す案 A で直した。経路は表の決まり（番号を受け取らず中身も返さない → OUT_OF_SCOPE）に従い、境界は test_I666_signup.py が確かめると理由に書いた — 診断レビュー PASS（docs/reviews/I666_fix_diagnosis_review_20261208_0945.md）。ListCheck に入れる案は公開の共通の一覧に当てはまらず、テストを緩める案は守りを弱める
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+STAGE_DONE: review-gate NEXT: fix-loop
+STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
