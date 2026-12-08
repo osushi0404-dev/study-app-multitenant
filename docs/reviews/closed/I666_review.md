@@ -50,6 +50,7 @@
 - [retro] 見送り: CI で既存の E2E・スロットルの表・全経路の表に引っかかった 2 回の fix-loop — 既存の決定論のチェックがその場で捕まえ、手戻りは小さい（4 問の 2）。手元で関係するテストを選ぶ仕組みは #523 の範囲
 - [retro] 見送り: 「2 段の流れで 1 段目に確かめた値を 2 段目で確かめ直す」を計画レビューの観点に足す案 — コードレビューがその場で捕まえ（F3）、観点を足すと毎回のレビューが重くなる（4 問の 2）
 - [retro] 見送り: 確かめを減らした理由を計画変更記録に書き漏らした（F1） — コードレビューの決定論の数え方が捕まえた（4 問の 2・3）
+- [close] develop への追従は不要（BLOCKED・承認待ち）。gate-check OK。診断メモ（I666_fix_diagnosis_<ts>.md）は close の手順の回収の対象外なので docs/reviews/ 直下に残した — 手順の glob どおり
 
 
 ## 振り返り
@@ -93,3 +94,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
