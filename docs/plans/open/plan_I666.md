@@ -258,3 +258,51 @@ Danger Ops（有無）:
 ## レビュー結果
 - [20261208_0900 判定: ✅ 完了](../../reviews/I666_plan_review_20261208_0900.md)
 - [20261208_0859 判定: 差し戻し（Blocker 1件）](../../reviews/I666_plan_review_20261208_0859.md)
+
+## セキュリティレビュー結果
+
+**実施日**: 2026-12-08
+
+### セキュリティ設計レビュー
+
+| 重大度 | 分類 | 設計上のリスク | 対処（禁止事項 / 必須防御条件） |
+|--------|------|--------------|-------------------------------|
+| Medium | 認証・認可 | complete が役割・所属をリクエストから決めると、だれでも `admin`・ほかの組織に入れる | 必須: `role`・`organization` は challenge の行の `signup_data["kind"]` だけから決める（組織で使う＝新しい組織の `admin`、ひとりで使う＝共有の組織の `user`）。complete はシリアライザで `challenge_id`・`credential` だけを受ける。`is_staff`・`is_superuser` は `create_user` に渡さない（既定の False）。TC-11・TC-12 |
+| Medium | 認証・認可 | 目的の違う challenge（ログイン・登録用リンク）で登録を終えられる | 必須: `take_challenge(purpose=SIGNUP, user=None)` で目的と利用者なしを条件に取り出す。TC-10(c) |
+| Medium | マルチテナント | 共有の「個人用」組織に多くの人が入るので、メンバーどうしで記録・一覧が見えると、知らない人どうしの情報が混ざる | 確認済み: 学習の記録は本人で絞る（`backend/problems/querysets.py:44-52` の `for_user` が `user` と組織の両方で絞る）。メンバーの一覧は管理者だけ（`IsOrgMemberManager`）・共有の組織では管理者にも出ない（`invitable`）。運営の一覧は `IsAdminUser`。必須: TC-14 でひとりで使う人の `/api/members/`・`/api/admin/users/` が 403 |
+| Low | マルチテナント | 共有の組織の管理者（開発側）から、ひとりで使う人の一覧と記録が見える | R7 で受け入れ（設計確認メモ）。公開前に #665 |
+| Low | 入力検証 | 組織名に前後の空白・制御文字・スクリプトの文字列 | 必須: `trim_whitespace=True`・1〜100 文字。画面は React の文字の出力だけで出し、`dangerouslySetInnerHTML` を使わない |
+| Low | 入力検証 | メールアドレスの大文字・小文字違いで、同じ人のアカウントが 2 つできる（DB の一意は大文字・小文字を区別する） | 必須: options と complete の作成前に `email__iexact` で確かめる。同時の登録の取りこぼしは、ログインがパスキーでメールアドレスを識別子にしないので害が小さい（#622 で持ち方を見直す） |
+| Low | 機密情報 | `signup_data` のメールアドレス・ユーザーIDが、期限の後も次の発行まで行に残る | R6 で受け入れ。応答・ログに出さない（TC-15）。options の応答は `challenge_id`・`options` だけ（TC-05） |
+| Low | OWASP（設定ミス） | `authentication_classes = []` を広げすぎると、ほかの API の認証が外れる | 禁止: 新しい 3 本のビューだけに付ける（全体の設定・ほかのビューを変えない） |
+| Low | OWASP（資源の消費） | 認証なしで challenge の行・利用者を大量に作られる | スロットル（`signup_options` 20/min・`signup` 10/min）と全体の未認証 60/min。本格的な対策は #667（R10 で受け入れ） |
+| - | ファイル操作 | なし | - |
+| - | 外部通信 | なし（メールは送らない） | - |
+| - | 依存ライブラリ | なし（追加しない） | - |
+
+### 攻撃シナリオレビュー
+
+| # | 入口 | 想定権限 | 想定操作 | 守るべき条件 | 自動テスト化対象 | 手動確認対象 | 残余リスク | 重大度 |
+|---|------|---------|---------|------------|----------------|------------|---------|--------|
+| 1 | `/api/auth/signup/options/`・`complete/` | 未認証 | `role: admin`・`is_staff: true`・`organization: <他の組織>` を足して登録 | 組織で使う＝新しい組織の admin・ひとりで使う＝共有の組織の user・`is_staff=False` | Yes: TC-11 | No | なし | Medium |
+| 2 | `complete/` | 未認証 | options の後に complete の本文で `user_id`・`kind` を差し替える | complete は入力を受けず、行の値で作る | Yes: TC-12 | No | なし | Medium |
+| 3 | `complete/` | 未認証 | 同じ challenge で 2 回登録する・期限切れ・ログインの challenge を使う | 行は 1 回で消え、目的と期限を確かめる。作るものが 0 件 | Yes: TC-10 | No | なし | Medium |
+| 4 | `complete/` | 未認証 | 別の origin・別の challenge で作った応答を送る | py_webauthn が challenge・origin・RP ID を確かめ、失敗なら全部を巻き戻す | Yes: TC-09 | No | なし | Medium |
+| 5 | 登録後の API（科目・問題・メンバー） | 新しい組織の管理者 | ほかの組織の科目・問題・利用者を読む・ID で開く | 今の組織の絞り込みで 0 件・404 | Yes: TC-14 | No | なし | Medium |
+| 6 | 登録後の API（メンバー・運営の一覧） | ひとりで使う人 | 共有の組織のほかのメンバーを一覧する | 403 で、ほかの人のユーザーIDを返さない | Yes: TC-14 | No | なし | Medium |
+| 7 | `options/` | 未認証 | ユーザーID・メールアドレスを順に送り、登録済みかを調べる | 後に回す（設計書 12.4 は第 3 段） | No | No | 登録済みかが分かる（R8 で受け入れ） | Low |
+| 8 | `options/`・`complete/` | 未認証 | 自動で組織・利用者を大量に作る | スロットル | No | No | 1 つの IP で 10 件/分まで作れる（R10・#667） | Low |
+| 9 | `/signup` の画面 | 未認証 | 組織名に `<script>` を入れ、ダッシュボードなどの表示でスクリプトを動かす | React の文字の出力（`dangerouslySetInnerHTML` を使わない） | No（フレームワークの既定の守り・計画書の決まり） | Yes: 手動テスト No3 で入れた組織名がそのまま文字で出る | なし | Low |
+| 10 | 3 本の API | 古いトークンを持つ未認証 | 壊れた `Authorization` を付けて呼び、401 で登録できない | `authentication_classes = []` で認証を読まない | Yes: TC-16 | No | なし | Low |
+
+### レビュー結果サマリー
+
+| 重大度 | 設計レビュー | シナリオ |
+|--------|------------|---------|
+| Blocker | 0件 | 0件 |
+| High    | 0件 | 0件 |
+| Medium  | 3件 | 6件 |
+| Low     | 6件 | 4件 |
+
+### 残余リスク処遇
+（retro 段階で決定する）
