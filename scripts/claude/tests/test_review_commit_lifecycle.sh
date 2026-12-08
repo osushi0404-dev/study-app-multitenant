@@ -142,13 +142,13 @@ ck_true TC-B1-moved test -f "docs/reviews/closed/I900_issue_review_20260619_0200
 ck_true TC-B1-staged sh -c 'git diff --cached --name-only | grep -q "docs/reviews/closed/I900_issue_review_20260619_0200.md"'
 cd "$REPO_ROOT" || exit 1
 
-echo "== TC-B2: close/SKILL.md の timestamped 回収ループで git add が git mv の前に配線されている =="
+echo "== TC-B2: close の timestamped 回収ループ（I710 から close-move-records.sh）で git add が git mv の前に配線されている =="
 # shellcheck disable=SC2016  # awk プログラム内の $f/NR は awk 変数（シェル展開しないため単一引用符が正）
 ck_true TC-B2-add-before-mv awk '
   /git add -- "\$f"/ { add=NR }
-  /git mv "\$f" docs\/reviews\/closed\// { if (add && NR-add<=3) found=1 }
+  /git mv -- "\$f" docs\/reviews\/closed\// { if (add && NR-add<=3) found=1 }
   END { exit(found?0:1) }
-' "$CLOSE_SKILL"
+' "$REPO_ROOT/scripts/claude/close-move-records.sh"
 
 echo "== TC-B3: I067 決定論ゲート（step 3）が close/SKILL.md に非退行で残存 =="
 ck_true TC-B3-scoped-add grep -qF 'git add -u' "$CLOSE_SKILL"

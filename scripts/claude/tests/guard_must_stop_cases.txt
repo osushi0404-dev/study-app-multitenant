@@ -64,3 +64,50 @@ cd scripts && git switch x
 X=1 git pull
 git stash pop; ls
 timeout 5 git switch x
+
+# 外で動く git・docker を許す形の一覧に照らす（I710）: 一覧に無いサブコマンド・オプション（V8）・略した書き方（F31）・
+# 前置きの代入（F29）・包みの語（F30）・かっこ（F22）・区切りの印（F35）・コメントの後ろ（F34）・取り込みの書き先（F12）・
+# docker の起動のオプション（F13）・守っているパスの書き換え（4-2b D2）・振り向け（D3）
+git fetch --upload-pack=x origin
+git ls-remote --upload-pack=x origin
+git rebase --exec id HEAD~1
+git grep -Oid foo
+git diff --ext-diff
+git push --receive-pack=x origin x
+git fetch 'ext::sh -c x' main
+git submodule foreach id
+git status --porc
+git fetch --upload-pa=x origin
+HOME=/tmp/h git status
+LD_PRELOAD=x git status
+time GIT_DIR=x git status
+nice git -c core.pager=cat log
+(git -c core.pager=cat log)
+{ git -c core.pager=cat log; }
+git fetch origin ';' --upload-pack=x
+git config core.hooksPath /x \; ls
+git config core.hooksPath /tmp/h # --get
+git fetch origin HEAD:refs/remotes/origin/develop
+git push origin HEAD:refs/remotes/origin/develop
+git fetch --refmap=x origin
+docker --config /tmp/c ps
+docker -H tcp://x ps
+docker run --rm alpine
+docker compose run --rm -v /:/h backend ls
+git mv x docker-compose.yml
+git checkout HEAD~1 -- .pre-commit-config.yaml
+git diff > docker-compose.yml
+git commit -F - < .env
+git log origin/develop>~/.bashrc
+git rm --ignore-unmatch "0<" .claude/settings.json
+git log --format=x {--output=/home/x/y,HEAD}
+git fetch -- /tmp/other main:refs/remotes/origin/main
+git push -- /tmp/other HEAD:refs/heads/x
+git checkout HEAD -- .
+git restore --source=origin/x -- .
+export GIT_CONFIG_PARAMETERS=x; git commit -m a
+export DOCKER_HOST=tcp://x; docker ps
+case a in a) git config core.hooksPath /tmp/x ;; esac
+f(){ git config core.hooksPath x; }; f
+'g'it config core.hooksPath x
+git log --output=.clau?e/x HEAD

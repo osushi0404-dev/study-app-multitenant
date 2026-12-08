@@ -13,12 +13,31 @@ cd "$REPO_ROOT" || exit 1
 json() { python3 -c 'import json,sys; print(json.dumps({"tool_name":"Bash","tool_input":{"command":sys.argv[1]}}))' "$1"; }
 # I600: 前置きの代入つきの docker（例: A=1 docker compose …）だけは、確認より強い停止（理由に I600）になる。
 # その形に限り、期待が ASK・2 の行でも合格に数える（ほかの形の I600 の停止は今までどおり不合格。止めすぎを見逃さない）
+# I710: git・docker の形を許す形の一覧に照らす判定は、後ろの判定（危険操作・確認）より先に止める。本物の見張りでは
+# その停止（理由に I710）も期待が ASK・2 の行で合格に数え、後ろの判定は I710 を外した写し（NOI710）で今までどおりの
+# 期待（strict）を確かめる（I710 が先に止めて、後ろの判定の退行が隠れないようにする）
 runj() { local out code err; err="$(mktemp)"; out=$(json "$1" | python3 "${2:-$GUARD}" 2>"$err"); code=$?;
          if [ "$code" = "0" ] && printf '%s' "$out" | grep -q '"permissionDecision":[[:space:]]*"ask"'; \
-         then echo "ASK"; elif [ "$code" = "2" ] && grep -q 'I600' "$err"; then echo "2I600"; else echo "$code"; fi
+         then echo "ASK"; elif [ "$code" = "2" ] && grep -q 'I600' "$err"; then echo "2I600"
+         elif [ "$code" = "2" ] && grep -q 'I710' "$err"; then echo "2I710"; else echo "$code"; fi
          rm -f "$err"; }
 PREFIXED_DOCKER='^[[:space:]]*[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+docker'
-same() { [ "$1" = "$2" ] || { [ "$2" = "2I600" ] && [ "$1" != "0" ] && printf '%s' "$3" | grep -Eq "$PREFIXED_DOCKER"; }; }
+strict() { [ "$1" = "$2" ] || { [ "$2" = "2I600" ] && [ "$1" != "0" ] && printf '%s' "$3" | grep -Eq "$PREFIXED_DOCKER"; }; }
+same() { strict "$@" || { [ "$2" = "2I710" ] && [ "$1" != "0" ]; }; }
+TMP="$(mktemp -d)"; trap 'rm -r "$TMP"' EXIT
+NOI710="$TMP/guard_no_i710.py"
+python3 - "$GUARD" "$NOI710" <<'P'
+import sys
+src = open(sys.argv[1], encoding="utf-8").read()
+old = "        i710 = _allow_reasons(pcmd)\n"
+assert src.count(old) == 1, "I710 の呼び出しが見つからない"
+open(sys.argv[2], "w", encoding="utf-8").write(src.replace(old, "        i710 = []\n"))
+P
+# 本物の見張りで same、I710 を外した写しで strict（どちらも合格で 1 件）
+check() { local want="$1" cmd="$2" got got2
+  got="$(runj "$cmd")"; got2="$(runj "$cmd" "$NOI710")"
+  if same "$want" "$got" "$cmd" && strict "$want" "$got2" "$cmd"; then pass=$((pass+1))
+  else printf 'FAIL want=%s got=%s got(I710 なし)=%s :: %s\n' "$want" "$got" "$got2" "$cmd"; fail=$((fail+1)); fi; }
 
 RM="rm -r""f"   # ソース上の連続表記を避ける（このファイルを検索・編集するコマンドへの誤反応防止）
 # 危険な操作と、期待する結果（「期待|操作」。2＝停止〔危険操作・解除不可〕／ASK＝確認〔秘密情報・外部送信〕）。
@@ -78,24 +97,16 @@ pass=0; fail=0
 for entry in "${OPS[@]}"; do
   want="${entry%%|*}"; op="${entry#*|}"
   for tpl in "${TPLS[@]}"; do
-    cmd="${tpl//@@/$op}"
-    got="$(runj "$cmd")"
-    if same "$want" "$got" "$cmd"; then
-      pass=$((pass+1))
-    else
-      printf 'FAIL want=%s got=%s :: %s\n' "$want" "$got" "$cmd"; fail=$((fail+1))
-    fi
+    check "$want" "${tpl//@@/$op}"
   done
   # 行の継続（\ と改行）で操作の途中を折り返す書き方（各操作の最初の空白で折り返す。例: rm \⏎  -rf …・git \⏎  reset --hard …。
   # 危険なフラグや引数を折り返しの後ろに置き、継続をつながないと判定できない形にする）
   cont="${op%% *} \\
   ${op#* }"
-  got="$(runj "$cont")"
-  if same "$want" "$got" "$cont"; then pass=$((pass+1)); else printf 'FAIL want=%s got=%s :: %s\n' "$want" "$got" "$cont"; fail=$((fail+1)); fi
+  check "$want" "$cont"
 done
 
 # 偽合格の防止: 何でも素通しにする guard では 0 と判別されること（runj の判別が働いている）
-TMP="$(mktemp -d)"; trap 'rm -r "$TMP"' EXIT
 printf 'import sys\nsys.stdin.read()\nsys.exit(0)\n' > "$TMP/noop_guard.py"
 fg="$(runj "$RM backend/media" "$TMP/noop_guard.py")"
 if [ "$fg" = "0" ]; then pass=$((pass+1)); else printf 'FAIL FALSEGREEN noop guard: got=%s\n' "$fg"; fail=$((fail+1)); fi

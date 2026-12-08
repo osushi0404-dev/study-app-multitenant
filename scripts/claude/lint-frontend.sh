@@ -7,6 +7,21 @@
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
+# I710（I600 V1/V9）: compose が docker-compose.yml より先に読む・重ねて読むファイルや、.env の COMPOSE_ で始まる変数
+# （設定の場所・名前を変える）があれば、人の見ていない設定で動くので docker を呼ばずに止める（見張りの
+# _COMPOSE_ALT_FILES・_COMPOSE_ENV_KEY_RE と同じ一覧）
+for f in compose.yaml compose.yml docker-compose.yaml docker-compose.override.yml docker-compose.override.yaml \
+         compose.override.yml compose.override.yaml; do
+  if [ -e "$f" ] || [ -L "$f" ]; then
+    echo "⛔ 人の見ていない compose の設定があるので ESLint を流しません: 最上位に $f があります（docker-compose.yml の代わりに読まれる・I710）。消してからコミットしてください" >&2
+    exit 1
+  fi
+done
+if [ -e .env ] && grep -qE '^[[:space:]]*(export[[:space:]]+)?COMPOSE_[A-Za-z0-9_]*[[:space:]]*=' .env; then
+  echo "⛔ 人の見ていない compose の設定があるので ESLint を流しません: .env に COMPOSE_ で始まる変数があります（compose の設定の場所・名前を変える・I710）" >&2
+  exit 1
+fi
+
 # デーモンに届くか（docker info より軽い。デーモンが止まっていれば 0 以外）
 if command -v docker >/dev/null 2>&1 && docker version --format '{{.Server.Version}}' >/dev/null 2>&1; then
   # パイプにしない（pipefail の下で grep -q の早い終了が前のコマンドを落としうる・I210）。1 行ちょうどの一致で見る

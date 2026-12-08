@@ -399,7 +399,8 @@ gsrc = open(GUARD, encoding="utf-8").read()
 
 def same_defs(lsrc_, gsrc_):
     safe = " ".join(u.GIT_SAFE_OPTS)
-    return u.BASE_REF == "refs/remotes/origin/develop" and "merge-base HEAD refs/remotes/origin/develop" in lsrc_ and f"{VCS[0]} {safe} -C" in lsrc_ \
+    lsrc_ = re.sub(r"\\\n\s*", "", lsrc_)            # 行の折り返し（\ と改行）をつなぐ
+    return u.BASE_REF == "refs/remotes/origin/develop" and "merge-base HEAD refs/remotes/origin/develop" in lsrc_ and f"{VCS[0]} --no-replace-objects {safe} -C" in lsrc_ \
         and "_GIT_SAFE_OPTS = (" + ", ".join(f'"{x}"' for x in u.GIT_SAFE_OPTS) + ")" in gsrc_
 
 
@@ -582,7 +583,10 @@ rs = make_repo("shared")
 ck("TC-I615-04 フックの起動役と入口の起動役が同じ写しを使う（AC4）", shared_case(rs))
 ck("TC-I615-05 写しの作成は置いてある写しを消さない（AC5・I610 F1）", keep_case(rs))
 ck("TC-I615-06 フックが sys.executable で起こす子はすべて -I（AC5・I610 F2）", all_child_isolated(HOOK_SRCS))
-ck("TC-I615-07 見張りは git の更新を中で動く形で流すのを止め、単独の形は止めない（AC6）", git_inside_case(rg))
+# I710 の一覧の判定（包みの語・前置きの代入など）は I615 より先に止めるので、I615 の判定は I710 を外した写しで確かめる
+NO_I710 = ("        i710 = _allow_reasons(pcmd)\n", "        i710 = []\n")
+g_no_i710 = broken_judge("guard_no_i710", *NO_I710, src_path=GUARD)
+ck("TC-I615-07 見張りは git の更新を中で動く形で流すのを止め、単独の形は止めない（AC6）", git_inside_case(rg, g_no_i710))
 
 # FG（I615）
 r21 = make_repo("fg_worktree_exec", broken_judge("worktree_exec", 'os.execvp("bash", ["bash", entry, *args])',
@@ -612,7 +616,7 @@ assert '[sys.executable, "-I", ' in HOOK_SRCS[SS]
 fg.append(("FG TC-I615-06: sessionstart の子から -I を外すと不合格",
            not all_child_isolated({**HOOK_SRCS, SS: HOOK_SRCS[SS].replace('[sys.executable, "-I", ', "[sys.executable, ")})))
 g_off = broken_judge("guard_no_inside", "def _git_update_inside(cmd: str, subs: list):\n",
-                     "def _git_update_inside(cmd: str, subs: list):\n    return None\n", src_path=GUARD)
+                     "def _git_update_inside(cmd: str, subs: list):\n    return None\n", *NO_I710, src_path=GUARD)
 fg.append(("FG TC-I615-07: 見張りの判定を外すと、止める形が通り不合格", not git_inside_case(rg, g_off)))
 
 # ---- I593（TC-05）: 審査の入口は、写しに新しい仕組み（reviewer-agents-lib.sh）があれば写しの版で流す ----

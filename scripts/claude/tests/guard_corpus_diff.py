@@ -26,6 +26,8 @@ REPO, _COMMON = (subprocess.run(["git", "rev-parse", "--path-format=absolute", "
 PRIMARY = os.path.dirname(_COMMON) if _COMMON else REPO
 GUARD_REL = "scripts/claude/hooks/pretooluse_guard.py"
 CACHE_DIR = os.path.expanduser("~/.cache/claude-guard-corpus")
+# I710（I444 F2）: ~/.cache に書けない（サンドボックスの中など）ときの置き場所。読むときは両方を見て新しい方を使う
+TMP_CACHE_DIR = os.path.join(os.environ.get("TMPDIR") or tempfile.gettempdir(), "claude-guard-corpus")
 UPSTREAM = "origin/develop"
 
 
@@ -50,10 +52,41 @@ def _project_dirs(primary: str = PRIMARY) -> list:
     return [d for d in [base] + sorted(glob.glob(base + "--claude-worktrees-*")) if os.path.isdir(d)]
 
 
-def build_corpus(path: str) -> list:
-    """作業記録から Bash コマンドを抜き出す（同じ呼び出し ID は 1 件）。"""
+def _jsonl_files() -> list:
+    return [f for d in _project_dirs() for f in glob.glob(d + "/**/*.jsonl", recursive=True)]
+
+
+def cache_paths() -> list:
+    """キャッシュの置き場所の候補（~/.cache と $TMPDIR の下）。"""
+    name = os.path.basename(PRIMARY) + ".json"
+    return [os.path.join(CACHE_DIR, name), os.path.join(TMP_CACHE_DIR, name)]
+
+
+def fresh_cache():
+    """候補のうち一番新しいキャッシュ。無い・作業記録（*.jsonl）のどれかの方が新しければ None（作り直す・I444 F2）。"""
+    have = [p for p in cache_paths() if os.path.exists(p)]
+    if not have:
+        return None
+    path = max(have, key=os.path.getmtime)
+    newest = max((os.path.getmtime(f) for f in _jsonl_files()), default=0)
+    return None if newest > os.path.getmtime(path) else path
+
+
+def _write_cache(path: str, out: list) -> None:
+    d = os.path.dirname(path)
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    os.chmod(d, 0o700)
+    # 作業のコマンドには秘密が含まれうるので、作る時点から本人だけが読める権限にする
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as fh:
+        json.dump(out, fh, ensure_ascii=False)
+    os.chmod(path, 0o600)
+
+
+def build_corpus(path=None) -> list:
+    """作業記録から Bash コマンドを抜き出す（同じ呼び出し ID は 1 件）。path を省くと候補に順に書き、書けない
+    （OSError）ときは次の候補に書く（I710）。"""
     seen, out = set(), []
-    files = [f for d in _project_dirs() for f in glob.glob(d + "/**/*.jsonl", recursive=True)]
+    files = _jsonl_files()
     for f in files:
         for line in open(f, encoding="utf-8", errors="replace"):
             try:
@@ -69,12 +102,12 @@ def build_corpus(path: str) -> list:
                     if isinstance(cmd, str) and cmd.strip() and c.get("id") not in seen:
                         seen.add(c.get("id"))
                         out.append(cmd)
-    os.makedirs(CACHE_DIR, mode=0o700, exist_ok=True)
-    os.chmod(CACHE_DIR, 0o700)
-    # 作業のコマンドには秘密が含まれうるので、作る時点から本人だけが読める権限にする
-    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as fh:
-        json.dump(out, fh, ensure_ascii=False)
-    os.chmod(path, 0o600)
+    for p in [path] if path else cache_paths():
+        try:
+            _write_cache(p, out)
+            break
+        except OSError as e:
+            print(f"  キャッシュを書けない（{p}: {type(e).__name__}）。次の置き場所を使う")
     return out
 
 
@@ -175,14 +208,19 @@ def main() -> int:
     if a.cases:
         return run_cases(a, git, cur)
 
-    path = os.path.join(CACHE_DIR, os.path.basename(PRIMARY) + ".json")
-    if os.path.isdir(CACHE_DIR):
-        os.chmod(CACHE_DIR, 0o700)                   # 以前の版で作ったキャッシュも本人だけに絞る
-    if a.rebuild or not os.path.exists(path):
-        if not _project_dirs():
-            print("SKIP: 作業記録が無い環境です（CI 等）")
-            return 0
-        cmds = build_corpus(path)
+    for d in (CACHE_DIR, TMP_CACHE_DIR):
+        if os.path.isdir(d):
+            try:
+                os.chmod(d, 0o700)                   # 以前の版で作ったキャッシュも本人だけに絞る
+            except OSError:
+                pass
+    # 作業記録が無い環境では、一時フォルダに残った前のキャッシュを使わない（I710・キャッシュを一時フォルダにも置くため）
+    if not _project_dirs():
+        print("SKIP: 作業記録が無い環境です（CI 等）")
+        return 0
+    path = None if a.rebuild else fresh_cache()
+    if path is None:
+        cmds = build_corpus()
     else:
         cmds = json.load(open(path, encoding="utf-8"))
     if not cmds:
