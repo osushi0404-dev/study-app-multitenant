@@ -1,5 +1,5 @@
-"""I710 の確かめの本体（docs/tests/open/I710_auto_test.md の TC-A1〜A12・TC-G1〜G17・TC-K1〜K6・TC-D1〜D5・TC-R1・
-TC-W4 と FG1〜FG38〔FG14・FG26 は test_i468_lint_frontend.sh〕）。入口は test_i710_guard_allowlist.sh
+"""I710 の確かめの本体（docs/tests/open/I710_auto_test.md の TC-A1〜A12・TC-G1〜G23・TC-K1〜K6・TC-D1〜D5・TC-R1・
+TC-W4 と FG1〜FG48〔FG14・FG26 は test_i468_lint_frontend.sh〕）。入口は test_i710_guard_allowlist.sh
 （引数: 本物のリポジトリの最上位・一時フォルダ）。
 
 見張り（scripts/claude/hooks/pretooluse_guard.py）を別のプロセスで呼び、「止める」= 終了コード 2 で標準エラーに I710 か
@@ -213,6 +213,30 @@ G15_OK = ["docker compose cp backend:/x <tmp>/y"]
 G17_STOP = ["git diff > docker-compose.yml", "git show HEAD:x >> .pre-commit-config.yaml", "git log &> .git/config",
             "git diff > ../x", "git commit -F - < .env", "git log 2> ~/x"]
 G17_OK = ["git log 2>/dev/null", "git status 2>&1", "git diff > docs/x.patch"]
+# TC-G18 語に分けた後では見分けられない形（review-gate F1・F3・F5）
+G18_REDIR = ["git log origin/develop>docs/x", "git log HEAD>.claude/settings.json"]
+G18_QUOTED = ['git rm --ignore-unmatch "0<" .claude/settings.json', "git log '>x' HEAD"]
+G18_BRACE = ["git log --format=x {--output=docs/x,HEAD}", "git archive {-odocs/x.tar,HEAD}", "git log HEAD{--output=x,}",
+             "git log {1..3}"]
+G18_OK = ["git log --oneline -5 2>&1", "git log HEAD@{1}", "git diff HEAD &>/dev/null", "git commit -m 'a > b'",
+          "git log --format='%h %s' -3", "git status # a>b"]
+# TC-G19 -- の後ろのリモート名・refspec（F2）
+G19_STOP = ["git fetch -- other main", "git push -- other HEAD:refs/heads/x", "git fetch origin -- main:refs/heads/x"]
+G19_OK = ["git fetch origin", "git push origin HEAD:refs/heads/feature/x"]
+# TC-G20 作業ツリーの最上位を指すパス（F4）
+G20_STOP = ["git checkout HEAD -- .", "git restore --source=HEAD -- .", "git checkout .", "git clean -n -- ."]
+G20_OK = ["git checkout -- docs/a.md", "git restore docs/a.md"]
+# TC-G21 前の区間で設定した環境変数（F6）
+G21_STOP = ["export GIT_CONFIG_PARAMETERS=x; git status", "GIT_DIR=x; git status", "export DOCKER_HOST=tcp://x; docker ps",
+            "declare -x GIT_DIR=x && git status", "source x.sh && git status"]
+G21_OK = ["X=1; git status", "export FOO=1; git status"]
+# TC-G22 中のコマンドの先頭を読めない書き方（F7）と、引用符・\ で綴った名前（F8）
+G22_SHELL = ["case a in a) git config core.hooksPath x ;; esac", "f(){ git status; }; f", "function f { git status; }"]
+G22_NAME = ["'g'it config core.hooksPath x", "g\\it status", "'docker' ps"]
+G22_OK = ["git status", "echo 'use git' && git status", "for f in a; do git status; done"]
+# TC-G23 書き出す先・振り向けの行き先のワイルドカード（bash がほかのパスに広げる）
+G23_STOP = ["git log --output=.clau?e/x HEAD", "git log HEAD > .clau*/settings.json"]
+G23_OK = ["git log --output=docs/x HEAD"]
 
 
 def g12(guard):
@@ -234,7 +258,8 @@ G16_V = worktree(G16_PROJ, "v")
 def g16(guard):
     def f(c):
         return c.replace("<proj>", G16_PROJ).replace("<v>", G16_V)
-    stop = [f(c) for c in ["git -C <proj> checkout x", "git -C <v> add -u", "git -C <proj> commit -m x"]]
+    stop = [f(c) for c in ["git -C <proj> checkout x", "git -C <v> add -u", "git -C <proj> commit -m x",
+                           "git -C <proj> branch -- newb"]]
     ok = [f(c) for c in ["git -C <proj> status --short", "git -C <v> log --oneline -1"]]
     return both(G16_W, stop, ok, guard=guard)
 
@@ -422,6 +447,12 @@ ck("TC-G15 書き出す先（D3）", both(R, G15_STOP, fill(G15_OK)))
 ck("TC-G16 ほかのワークツリーは読み取りだけ（D4）", g16(GUARD_T))
 ck("TC-G17 振り向け（D1・D3）", both(R, G17_STOP, G17_OK))
 ck("TC-G17 /tmp への振り向けは本物の見張りで通る", all_pass(R, ["git diff > /tmp/x"], guard=GUARD))
+ck("TC-G18 語の途中・引用符で包んだリダイレクト・ブレース展開", both(R, G18_REDIR + G18_QUOTED + G18_BRACE, G18_OK))
+ck("TC-G19 -- の後ろのリモート名・refspec", both(R, G19_STOP, G19_OK))
+ck("TC-G20 作業ツリーの最上位を指すパス", both(R, G20_STOP, G20_OK))
+ck("TC-G21 前の区間で設定した環境変数", both(R, G21_STOP, G21_OK))
+ck("TC-G22 case・関数・引用符で綴った名前", both(R, G22_SHELL + G22_NAME, G22_OK))
+ck("TC-G23 書き出す先・振り向けの行き先のワイルドカード", both(R, G23_STOP, G23_OK))
 ck("TC-K1 docker を直接使う形は止まる", all_stop(R, K1))
 ck("TC-K2 docker の起動のオプションは止まる", all_stop(R, K2))
 ck("TC-K3 compose の起動のオプション", both(R, K3_STOP, K3_OK))
@@ -445,7 +476,7 @@ ck("FG3 $・バッククォートの規則を外すと TC-G9 が不合格", not 
     '        if "$" in p or "`" in p:\n            out.append(f"位置引数に変数',
     '        if False:\n            out.append(f"位置引数に変数')])))
 ck("FG4 区切りの印の規則を外すと TC-A5・A6 が不合格", not all_stop(R, A5 + A6, guard=fg("4", [(
-    "    if _I710_HEAD_RE.search(body) and _i710_split_marks(body):", "    if False:")])))
+    "    if has_gd and _i710_split_marks(body):", "    if False:")])))
 ck("FG5 包みの語の規則を外すと TC-A2・A3 が不合格", not all_stop(R, A2 + A3, guard=fg("5", [(
     "            if head in _I710_WRAPPERS:", "            if False:")])))
 ck("FG6 前置きの代入の規則を外すと TC-A4 が不合格", not all_stop(R, A4, guard=fg("6", [(
@@ -485,7 +516,7 @@ ck("FG17 守っているパスの確かめを外すと TC-G14 が不合格", not
 ck("FG18 書き出す先・cp の守っているパスの確かめを外すと TC-G15 が不合格", not both(R, G15_STOP, fill(G15_OK), guard=fg("18", [(
     "    if _i600_under(ap, root) and _i710_protected(ap, root):", "    if False:")])))
 ck("FG19 -C の行き先がほかのワークツリーのときの制限を外すと TC-G16 が不合格", not g16(fg("19", [(
-    "    if _path_key(root) != _path_key(sess_root) and not _git_is_read(sub, pos, used):", "    if False:")])))
+    "    if _path_key(root) != _path_key(sess_root) and not _git_is_read(sub, pos, used, after):", "    if False:")])))
 ck("FG20 -- の後ろの $ のパスの規則を外すと TC-G9 が不合格", not both(R, G9_STOP, G9_OK, guard=fg("20", [(
     '    if "$" in p or "`" in p or p.startswith(("~", ":")):\n        return f"パス {p} の行き先',
     '    if False:\n        return f"パス {p} の行き先')])))
@@ -538,6 +569,30 @@ FG37 = fg("37", [("_DOCKER_ALLOW = {", '_DOCKER_ALLOW = {"stop": _i710_spec(), "
 ck("FG37 compose でない docker の表に stop を足すと TC-D5・K1 が不合格", not (d5(FG37) and all_stop(R, K1, guard=FG37)))
 ck("FG38 振り向けの行き先・元の確かめを外すと TC-G17 が不合格", not both(R, G17_STOP, G17_OK, guard=fg("38", [(
     "    out = []\n    for d, tgt in reds:", "    out = []\n    return out\n    for d, tgt in reds:")])))
+ck("FG39 語の途中のリダイレクトの確かめを外すと TC-G18 が不合格", not all_stop(R, G18_REDIR, guard=fg("39", [(
+    "            if w and not (w.isdigit() and not any(quoted)):", "            if False:")])))
+ck("FG40 引用符で包んだリダイレクトの印の確かめを外すと TC-G18 が不合格", not all_stop(R, G18_QUOTED, guard=fg("40", [(
+    "        if m and quoted[len(m.group(1))]:", "        if False:")])))
+ck("FG41 ブレース展開の確かめを外すと TC-G18 が不合格", not all_stop(R, G18_BRACE, guard=fg("41", [(
+    "            if braces.pop():", "            if braces.pop() and False:")])))
+ck("FG42 -- の後ろを外すと TC-G19 が不合格", not all_stop(R, G19_STOP, guard=fg("42", [(
+    "    pos = list(pos) + list(after)\n", "")])))
+ck("FG43 最上位の確かめを rm だけにすると TC-G20 が不合格", not all_stop(R, G20_STOP, guard=fg("43", [(
+    "whole=True, index_only=", 'whole=(sub == "rm"), index_only=')])))
+ck("FG44 前の区間の環境変数の確かめを外すと TC-G21 が不合格", not all_stop(R, G21_STOP, guard=fg("44", [(
+    "        env = _i710_env_set(toks) if has_gd else None", "        env = None")])))
+ck("FG45 case・関数の確かめを外すと TC-G22 が不合格", not all_stop(R, G22_SHELL, guard=fg("45", [
+    ('        if w in ("case", "function") and not any(quoted):', "        if False:"),
+    ('            if c == "(" and word and body[i + 1:].lstrip(" \\t").startswith(")"):', "            if False:")])))
+ck("FG46 引用符で綴った名前の確かめを外すと TC-G22 が不合格", not all_stop(R, G22_NAME, guard=fg("46", [
+    ("        if any(quoted) and os.path.basename(w) in _I710_HEADS:", "        if False:"),
+    ('    plain = _I710_QUOTE_CHARS_RE.sub("", cmd) ', "    plain = cmd "),
+    ('    has_gd = bool(_I710_HEAD_RE.search(body) or _I710_HEAD_RE.search(_I710_QUOTE_CHARS_RE.sub("", body)))',
+     "    has_gd = bool(_I710_HEAD_RE.search(body))")])))
+ck("FG47 行き先のワイルドカードの確かめを外すと TC-G23 が不合格", not all_stop(R, G23_STOP, guard=fg("47", [(
+    "    if _I710_WILD_RE.search(v):\n        return f\"{v} にワイルドカード", "    if False:\n        return f\"{v} にワイルドカード")])))
+ck("FG48 branch の -- の後ろを読み取りに数えると TC-G16 が不合格", not g16(fg("48", [(
+    "        return not pos and not after and not used", "        return not pos and not used")])))
 
 print(f"pass={sum(results)} fail={len(results) - sum(results)}")
 sys.exit(0 if all(results) else 1)

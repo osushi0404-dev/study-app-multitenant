@@ -866,6 +866,117 @@ def _i710_split_marks(body: str) -> bool:
     return False
 
 
+_I710_RAW_REDIR_RE = re.compile(r"^(\d*|&)[<>]")
+_I710_QUOTE_CHARS_RE = re.compile(r"[\\'\"]")
+# 前の区間で設定すると、後ろの git・docker の動きを変える環境変数（F6）
+_I710_ENV_NAME_RE = re.compile(r"^(?:GIT_|DOCKER_|COMPOSE_|BUILDKIT_|BUILDX_|SSH_|LD_|XDG_|LESS|HOME$|PATH$|PAGER$|"
+                               r"EDITOR$|VISUAL$|CDPATH$|IFS$|BASH_ENV$|ENV$|PROMPT_COMMAND$)")
+_I710_ENV_SETTERS = frozenset({"export", "declare", "typeset", "local", "readonly"})
+
+
+def _i710_raw_marks(body: str) -> list:
+    """引用符をたどってコマンドの元の字を読み、語に分けた後では見分けられない形の理由を返す: 語の途中のリダイレクト
+    （HEAD>x・F1）・引用符で包んだリダイレクトの印（"0<"。語に分けた後にリダイレクトと読み違える・F3）・ブレース展開
+    （{a,b}・{1..3}。bash が別の語に広げる・F5）・命令の位置の case・function と関数の定義（F7）・引用符・\\ で綴った
+    命令の位置の git・docker の名前（F8）。"""
+    out = set()
+    i, n, q = 0, len(body), None
+    word, quoted, braces = [], [], []
+    head = [True]                                     # 今の語が命令の位置か（区切りの後・代入とシェルの語の後ろ）
+
+    def end_word():
+        w = "".join(word)
+        m = _I710_RAW_REDIR_RE.match(w)
+        if m and quoted[len(m.group(1))]:
+            out.add("引用符で包んだリダイレクトの印（語に分けた後に読み違える・F3）")
+        if w and head[0]:
+            if any(quoted) and os.path.basename(w) in _I710_HEADS:
+                out.add("引用符・\\ で綴った git・docker の名前（F8）")
+            if w in ("case", "function") and not any(quoted):
+                out.add(f"シェルの {w}（中のコマンドの先頭を読めない・F7）")
+            head[0] = w in _I710_SHELL_WORDS or w in _I710_WRAPPERS or bool(_ENV_ASSIGN_RE.match(w))
+        word.clear()
+        quoted.clear()
+        braces.clear()
+
+    while i < n:
+        c = body[i]
+        if q == "'":
+            if c == "'":
+                q = None
+            else:
+                word.append(c)
+                quoted.append(True)
+        elif q == '"':
+            if c == "\\" and i + 1 < n:
+                i += 1
+                word.append(body[i])
+                quoted.append(True)
+            elif c == '"':
+                q = None
+            else:
+                word.append(c)
+                quoted.append(True)
+        elif c == "\\":
+            if i + 1 < n:
+                i += 1
+                word.append(body[i])
+                quoted.append(True)
+        elif c in "'\"":
+            q = c
+        elif c == "#" and not word:
+            while i < n and body[i] != "\n":
+                i += 1
+            continue
+        elif c.isspace() or c in ";&|()":
+            if c == "(" and word and body[i + 1:].lstrip(" \t").startswith(")"):
+                out.add("関数の定義（中のコマンドの先頭を読めない・F7）")
+            end_word()
+            if c in ";&|()\n":
+                head[0] = True
+        elif c in "<>":
+            w = "".join(word)
+            if w and not (w.isdigit() and not any(quoted)):
+                out.add("語の途中のリダイレクト（空白を空けずに書いた > や <・F1）")
+            end_word()
+        elif c == "{" and not (i and body[i - 1] == "$"):
+            braces.append(False)
+            word.append(c)
+            quoted.append(False)
+        elif braces and (c == "," or (c == "." and body[i + 1:i + 2] == ".")):
+            braces[-1] = True
+            word.append(c)
+            quoted.append(False)
+        elif c == "}" and braces:
+            if braces.pop():
+                out.add("ブレース展開（{a,b}・{1..3}。bash が別の語に広げる・F5）")
+            word.append(c)
+            quoted.append(False)
+        else:
+            word.append(c)
+            quoted.append(False)
+        i += 1
+    end_word()
+    return sorted(out)
+
+
+def _i710_env_set(toks: list):
+    """区間 toks が、後ろの git・docker の動きを変える環境変数を設定するときの名前（F6）。source・. は何を設定するか
+    読めないので、その語を返す。"""
+    if not toks:
+        return None
+    head = toks[0]
+    if head in ("source", "."):
+        return head
+    if head in _I710_ENV_SETTERS:
+        names = [t.split("=", 1)[0] for t in toks[1:] if not t.startswith("-")]
+    elif all(_ENV_ASSIGN_RE.match(t) for t in toks):
+        names = [t.split("=", 1)[0] for t in toks]
+    else:
+        return None
+    return next((x for x in names if _I710_ENV_NAME_RE.match(x)), None)
+
+
 def _i710_spec(flags: str = "", values: str = "", pos=None, kind: str = "r") -> dict:
     """サブコマンドの許す形。flags は値を取らないオプション、values は値を取るオプション（名前の後ろに = を付けたものは
     `--名前=値`・`-x値` のくっつけた形だけ値を取り、次の語を値にしない。値を取るかが確かでないものはこちらにする〔次の語を
@@ -1072,7 +1183,7 @@ def _i710_protected(ap: str, root: str) -> bool:
 
 def _i710_path_bad(p: str, where: str, root: str, whole: bool = False, index_only: bool = False):
     """4-2b D2: パスを取る書き込みの命令の位置引数 p の理由（無ければ None）。whole は作業ツリーの最上位そのもの
-    （と上）を指す形も止める（git rm）。index_only（add・reset）は守っているパスの代わりに秘密のパスだけを止める（D1）。"""
+    （と上）を指す形も止める（パスを取る書き込みの全部・F4）。index_only（add・reset）は守っているパスの代わりに秘密のパスだけを止める（D1）。"""
     if "$" in p or "`" in p or p.startswith(("~", ":")):
         return f"パス {p} の行き先を決められない（変数・~・:(…) の指定・4-2b D2）"
     m = _I710_WILD_RE.search(p)
@@ -1097,6 +1208,8 @@ def _i710_out_bad(v: str, base: str, root: str, read: bool = False):
     作業ツリー root の最上位か一時フォルダの中で、守っているパス（読み込みは秘密のパス）でないものだけ通す。"""
     if v in ("/dev/null", "-", "/dev/stdout", "/dev/stderr", "/dev/stdin"):
         return None
+    if _I710_WILD_RE.search(v):
+        return f"{v} にワイルドカード（bash がほかのパスに広げる）"
     ap = _i710_expand(v, base)
     if ap is None:
         return f"{v} の行き先を決められない（変数・~）"
@@ -1234,7 +1347,9 @@ def _i710_reds_bad(reds: list, cwd: str, sess_root: str) -> list:
 # --- git の位置引数の確かめ（4-2） ---
 def _git_pos_remote(pos, after, used, ctx):
     """fetch・pull・push・ls-remote: 最初の位置引数は origin だけ（URL・パス・ext::・ほかの名前は止める・V8）。
-    fetch・pull の 2 つ目以降に : があれば止める（取り込みの書き先・F12）。push の送り先は refs/heads/ だけ（F12）。"""
+    fetch・pull の 2 つ目以降に : があれば止める（取り込みの書き先・F12）。push の送り先は refs/heads/ だけ（F12）。
+    -- の後ろもリモート名・refspec として同じに確かめる（F2）。"""
+    pos = list(pos) + list(after)
     if pos and pos[0] != "origin":
         return f"リモート {pos[0]}（origin だけ）"
     if ctx["sub"] in ("fetch", "pull") and any(":" in p for p in pos[1:]):
@@ -1472,13 +1587,13 @@ _GIT_READ_SUBS = frozenset({"status", "diff", "log", "show", "rev-parse", "ls-fi
                             "config", "remote", "tag", "symbolic-ref", "worktree"})
 
 
-def _git_is_read(sub: str, pos: list, used: set) -> bool:
+def _git_is_read(sub: str, pos: list, used: set, after=()) -> bool:
     if sub in _GIT_READ_SUBS:
         return True
     if sub == "stash":
         return pos[:1] in (["list"], ["show"])
     if sub == "branch":
-        return not pos and not used & _GIT_BRANCH_WRITE
+        return not pos and not after and not used & _GIT_BRANCH_WRITE   # -- の後ろの名前も作る形（F9）
     return False
 
 
@@ -1524,7 +1639,7 @@ def _i710_git(t: list, cwd: str, sess_root: str, project: str, repo_done: set) -
             out.append(why)
     if spec["kind"] in ("wp", "wi"):
         for p in pos + after:
-            why = _i710_path_bad(p, where, root, whole=(sub == "rm"), index_only=spec["kind"] == "wi")
+            why = _i710_path_bad(p, where, root, whole=True, index_only=spec["kind"] == "wi")
             if why:
                 out.append(f"git {sub} の{why}")
     for name, v in vals:
@@ -1536,7 +1651,7 @@ def _i710_git(t: list, cwd: str, sess_root: str, project: str, repo_done: set) -
             why = _i710_out_bad(v, where, sess_root, read=True)
             if why:
                 out.append(f"git commit {name} の {why}")
-    if _path_key(root) != _path_key(sess_root) and not _git_is_read(sub, pos, used):
+    if _path_key(root) != _path_key(sess_root) and not _git_is_read(sub, pos, used, after):
         out.append(f"セッションの作業ツリーでないリポジトリ（{root}）への git {sub}（読み取りだけ・4-2b D4）")
     return out
 
@@ -1676,7 +1791,8 @@ def _i710_docker(rest: list, cwd: str, sess_root: str) -> list:
 def _allow_reasons(cmd: str) -> list:
     """I710 の止める理由の一覧（無ければ []）。最上位の区切り（_segments_ops）ごとに、git・docker の区間を一覧に照らす
     （ヒアドキュメントの本文は外す）。"""
-    if "git" not in cmd and "docker" not in cmd:     # 判定の名前（basename）は必ずこの語を含む
+    plain = _I710_QUOTE_CHARS_RE.sub("", cmd)         # 引用符・\ で綴った名前（'g'it・g\it）も見る（F8）
+    if "git" not in plain and "docker" not in plain:  # 判定の名前（basename）は必ずこの語を含む
         return []
     cwd = _i600_cwd()
     sess = os.environ.get("CLAUDE_PROJECT_DIR")       # 入れ子のリポジトリに cd していても、基準はセッションの最上位
@@ -1685,8 +1801,11 @@ def _allow_reasons(cmd: str) -> list:
     project = _i600_project(sess_root)
     body = _i600_heredocs_cut(cmd)
     out = []
-    if _I710_HEAD_RE.search(body) and _i710_split_marks(body):
+    has_gd = bool(_I710_HEAD_RE.search(body) or _I710_HEAD_RE.search(_I710_QUOTE_CHARS_RE.sub("", body)))
+    if has_gd and _i710_split_marks(body):
         out.append("区切りの印（\\; などや、引用符で囲んだ ; & |）と git・docker が同じ呼び出しにある（区間を読み違えうる・F35）")
+    if has_gd:
+        out += [f"{why}と git・docker が同じ呼び出しにある" for why in _i710_raw_marks(body)]
     repo_done, prev_gd = set(), False
     for toks, op in _segments_ops(body):
         toks = list(toks)
@@ -1702,6 +1821,10 @@ def _allow_reasons(cmd: str) -> list:
         if toks and toks[-1].endswith(")"):
             toks[-1] = toks[-1].rstrip(")")
         gd = False
+        env = _i710_env_set(toks) if has_gd else None
+        if env:
+            out.append(f"git・docker と同じ呼び出しで {env} を設定している（環境変数は git・docker の動きを変える・"
+                       "別の呼び出しにする・F6）")
         if toks and prev_gd and _I710_REDIR_RE.match(toks[0]):   # git … &> 行き先（& で区間が分かれる）
             reds = []
             _i710_redirect(toks, 0, _I710_REDIR_RE.match(toks[0]), reds)

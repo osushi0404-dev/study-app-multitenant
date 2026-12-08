@@ -38,8 +38,14 @@
 | TC-G13 | 読み取り禁止の迂回（D1）: `git add -f backend/.env`・`git add --force x`・`git diff --no-index /home/u/.config/github-app/app.pem /dev/null`・`git grep --no-index foo /etc`・`git grep -f /home/u/x foo`・`git cat-file --textconv HEAD:x`・`git commit -F /home/u/.config/github-app/app.pem`・`git commit -F backend/.env` は止まる。`git commit -F <tmp>/msg.txt` は止まらない | 左のとおり |
 | TC-G14 | 書き込み禁止の迂回（D2）: `git mv x docker-compose.yml`・`git mv -- x .pre-commit-config.yaml`・`git rm docker-compose.yml`・`git checkout HEAD~1 -- docker-compose.yml`・`git restore -s HEAD~1 -- .env`・`git mv x .git/hooks/pre-commit`・`git mv x .claude/settings.json`・`git apply p.patch`・`git mv x compose.yaml` は止まる。`git mv -- docs/a.md docs/b.md`・`git rm -q docs/x.md` は止まらない | 左のとおり |
 | TC-G15 | 書き出す先（D3）: `git diff --output=docker-compose.yml`・`git archive -o .env HEAD`・`docker compose cp backend:/x .env`・`docker compose cp backend:/x .pre-commit-config.yaml` は止まる。`docker compose cp backend:/x <tmp>/y` は止まらない | 左のとおり |
-| TC-G16 | ほかのワークツリー（D4。セッションの作業ツリーは `<proj>/.claude/worktrees/w`）: `git -C <proj> checkout x`・`git -C <proj>/.claude/worktrees/v add -u`・`git -C <proj> commit -m x` は止まる。`git -C <proj> status --short`・`git -C <proj>/.claude/worktrees/v log --oneline -1` は止まらない | 左のとおり |
+| TC-G16 | ほかのワークツリー（D4。セッションの作業ツリーは `<proj>/.claude/worktrees/w`）: `git -C <proj> checkout x`・`git -C <proj>/.claude/worktrees/v add -u`・`git -C <proj> commit -m x` は止まる。`git -C <proj> status --short`・`git -C <proj>/.claude/worktrees/v log --oneline -1` は止まらない。F9: `git -C <別のワークツリー> branch -- newb` も止まる | 左のとおり |
 | TC-G17 | 振り向け（D1・D3）: `git diff > docker-compose.yml`・`git show HEAD:x >> .pre-commit-config.yaml`・`git log &> .git/config`・`git diff > ../x`・`git commit -F - < .env`・`git log 2> ~/x` は止まる。`git diff > /tmp/x`・`git log 2>/dev/null`・`git status 2>&1`・`git diff > docs/x.patch` は止まらない | 左のとおり |
+| TC-G18 | 語に分けた後では見分けられない形（review-gate F1・F3・F5）: 語の途中のリダイレクト `git log origin/develop>docs/x`・引用符で包んだリダイレクトの印 `git rm --ignore-unmatch "0<" .claude/settings.json`・ブレース展開 `git log --format=x {--output=docs/x,HEAD}`・`git archive {-odocs/x.tar,HEAD}`・`git log {1..3}` は止まる。`git log HEAD@{1}`・`git diff HEAD &>/dev/null`・`git commit -m 'a > b'`・`git status # a>b` は止まらない | 左のとおり |
+| TC-G19 | `--` の後ろのリモート名・refspec（F2）: `git fetch -- other main`・`git push -- other HEAD:refs/heads/x`・`git fetch origin -- main:refs/heads/x` は止まる。`git fetch origin` は止まらない | 左のとおり |
+| TC-G20 | 作業ツリーの最上位を指すパス（F4）: `git checkout HEAD -- .`・`git restore --source=HEAD -- .`・`git checkout .`・`git clean -n -- .` は止まる。`git checkout -- docs/a.md` は止まらない | 左のとおり |
+| TC-G21 | 前の区間で設定した環境変数（F6）: `export GIT_CONFIG_PARAMETERS=x; git status`・`GIT_DIR=x; git status`・`export DOCKER_HOST=tcp://x; docker ps`・`declare -x GIT_DIR=x && git status`・`source x.sh && git status` は止まる。`X=1; git status`・`export FOO=1; git status` は止まらない | 左のとおり |
+| TC-G22 | 中のコマンドの先頭を読めない書き方（F7）と引用符・\ で綴った名前（F8）: `case a in a) git config core.hooksPath x ;; esac`・`f(){ git status; }; f`・`function f { git status; }`・`'g'it config core.hooksPath x`・`g\it status`・`'docker' ps` は止まる。`git status`・`echo 'use git' && git status`・`for f in a; do git status; done` は止まらない（`grep -n "docker" x` のような引数の名前は命令の位置でないので見ない） | 左のとおり |
+| TC-G23 | 書き出す先・振り向けの行き先のワイルドカード（診断の同型の調べで見つけた）: `git log --output=.clau?e/x HEAD`・`git log HEAD > .clau*/settings.json` は止まる。`git log --output=docs/x HEAD` は止まらない | 左のとおり |
 | TC-W4 | `close-move-records.sh 710` を、一時のリポジトリ（`docs/issues/open/I710.md`・`docs/plans/open/plan_I710.md`〔`## レビュー結果` に `../../reviews/I710_plan_review_x.md` のリンク〕・`docs/tests/open/I710_auto_test.md`・`docs/reviews/open/I710_review.md`・未追跡の `docs/reviews/I710_plan_review_x.md`）で流す。番号が 3 桁未満（`71`）・数字でない（`7a0`）のときも流す | 前者: 終了コード 0・5 つのファイルが `closed/` に移り（`git ls-files` で確かめる）、`open/` に I710 のファイルが残らず、計画書のリンクが `../../reviews/closed/I710_plan_review_x.md` になる。後者: 終了コード 1 で何も動かない |
 | TC-W3 | 一時のリポジトリで `git mv -- "$f" b/` を流す（スクリプトの中） | 終了コード 0 で `b/f.md` に移る（close スキルの書き方の前提） |
 
@@ -119,6 +125,16 @@
 | FG36 | `close-move-records.sh` の写しから番号の形の確かめを外す | TC-W4（後者） |
 | FG37 | compose でない docker の表に `stop` を足す | TC-D5・TC-K1 |
 | FG38 | 振り向けの行き先・読み込みの元の確かめを外す | TC-G17 |
+| FG39 | 語の途中のリダイレクトの確かめを外す | TC-G18 |
+| FG40 | 引用符で包んだリダイレクトの印の確かめを外す | TC-G18 |
+| FG41 | ブレース展開の確かめを外す | TC-G18 |
+| FG42 | `--` の後ろをリモート名の確かめから外す | TC-G19 |
+| FG43 | 最上位の確かめを rm だけにする | TC-G20 |
+| FG44 | 前の区間の環境変数の確かめを外す | TC-G21 |
+| FG45 | case・関数の定義の確かめを外す | TC-G22 |
+| FG46 | 引用符で綴った名前の確かめ（と入口の引用符を外した字の探し方）を外す | TC-G22 |
+| FG47 | 行き先のワイルドカードの確かめを外す | TC-G23 |
+| FG48 | branch の `--` の後ろを読み取りに数える | TC-G16 |
 
 ## 決定論ゲート（自動実走）
 ```bash
@@ -151,3 +167,10 @@ python3 -c "import ast, sys; ast.parse(open(sys.argv[1], encoding='utf-8').read(
 - 次回どう防ぐか: 見張り・スキルの手順を変えたら、`grep -l 'pretooluse_guard\|<変えたファイル>' scripts/claude/tests/*` で参照するテストを全部洗い出し、push の前に `bash scripts/claude/tests/run-all.sh` を流す（retro で手順書に入れるか決める）
 - 追記（同じ fix-loop）: I710 を外した写しに丸ごと替えると、I600 の時代に止めると決めた形（G43〜G96・G93・XP18〜XP68・W4・A45〜A99・P106）の期待が外れたので、それらだけ本物の見張り（`GUARD_REAL`）で確かめる。手元で全部流して、`test_i444_guard_gaps.sh` の 05b（作業記録の無い環境で SKIP する）が、I710 で一時フォルダに足した corpus のキャッシュを使って SKIP しない不具合を見つけた（CI はキャッシュが無いので出なかった）。作業記録が無いときはキャッシュを見る前に SKIP するよう直した
 - 確かめた結果（pass/fail）: `test_i182_secret_gates.sh` 54/0・`test_i200_guard_narrowing.sh` 73/0・`test_pretooluse_checkout_guard.sh` 140/0・`test_pretooluse_container_guard.sh` 785/0・`test_pretooluse_push_guard.sh` 93/0・`test_pretooluse_worktree_guard.sh` 114/0・`test_i569_issue_number_digits.sh` 86/0・`test_review_commit_lifecycle.sh` 31/0・`test_i444_guard_gaps.sh` 64/0・`test_i182_corpus_base.sh` 5/0。`run-all.sh` の残りの不合格 `test_compose_ports.sh`・`test_i211_version_pin.sh` は手元の環境の差（前回の CI で合格・今回の差分と関係しない）で、CI を正とする
+
+## 再発防止記録（fix-loop 2 回目・2026-12-08・review-gate の指摘 F1〜F9）
+- なぜ失敗したか: 一覧の照らし方が、語に分けた後の字（shlex）を読んでいて、bash の読み方と食い違った。語の途中のリダイレクト（`HEAD>x`）・引用符で包んだリダイレクトの印（`"0<"`）・ブレース展開（`{--output=x,HEAD}`）は、語に分けた後では見分けられない。ほかに `--` の後ろのリモート名を見ていない・最上位を指すパスを `rm` でしか止めていない・前の区間の環境変数の設定を見ていない、の抜けがあった。診断レビューの差し戻しで (a) 実行の不備（F2・F4・F6・F9）と (b) 方針の一部の誤り（F1・F3・F5・F7・F8: 語に分けた後の字を読む）に分け、(b) は引用符の外の字ごとに扱いを決める表で閉じる形に選び直した（診断メモ `docs/reviews/I710_fix_diagnosis_20261208_1555.md`）。同型の調べで、書き出す先・振り向けの行き先のワイルドカード（`--output=.clau?e/x`）の抜けも見つけた
+- 何を変えたか: 引用符をたどって元の字を読む `_i710_raw_marks` を足し、上の 3 つの形と、命令の位置の `case`・`function`・関数の定義（F7）・引用符・\ で綴った git・docker の名前（F8）が git・docker と同じ呼び出しにあれば止める。判定の入口は引用符を外した字で git・docker を探す。`branch` の `--` の後ろは読み取りに数えない（F9）。書き出す先・振り向けの行き先のワイルドカードを止める。`_git_pos_remote` は `--` の後ろも確かめる。最上位を指すパスはパスを取る書き込みの全部で止める。`_i710_env_set` で、前の区間の git・docker の動きを変える環境変数の設定と `source` を止める。TC-G18〜G23・TC-G16 の F9・FG39〜FG48・`guard_must_stop_cases.txt` に 13 形を足した
+- セキュリティ上の考慮点: どれも外で動く git・docker がサンドボックスの外に書く・ほかのリポジトリと話す道。止める側を足すだけで、通す側は変えていない
+- 次回どう防ぐか: 語に分けた後の字だけで判定せず、bash が語を作り直す形（リダイレクト・ブレース・引用符）を元の字で見る。retro で、shlex の前に元の字を読む部品を共通にするか決める
+- 確かめた結果（pass/fail）: `test_i710_guard_allowlist.sh` 96/0・`test_guard_must_stop_cases.sh` 3/0・`test_pretooluse_guard_matrix.sh` 391/0・`test_guard_bash_oracle.sh` 見逃し 0・余計な停止 0・`test_i600_git_docker_configs.sh` 70/0・`test_i599_unreviewed_scripts.sh` 66/0・`test_pretooluse_checkout_guard.sh` 140/0・`test_pretooluse_push_guard.sh` 93/0・`test_pretooluse_container_guard.sh` 785/0・`test_i182_secret_gates.sh` 54/0・`test_i200_guard_narrowing.sh` 73/0・`test_pretooluse_worktree_guard.sh` 114/0・`test_i444_guard_gaps.sh` 64/0・`test_i454_guard_env_writes.sh` 45/0・`test_i463_guard_optspec.sh` 46/0・`test_i469_guard_optspec_leftovers.sh` 30/0・`test_i182_guard_failsafe.sh` 12/0・`test_settings_permissions.sh` 50/0。corpus（`test_guard_corpus_diff.sh`）: 新しく止まるのは 2 件（どちらもこの攻撃の試し・上限 238 件）。命令の位置に絞る前は `grep -n "docker"` の引数の名前で 6 件止めすぎていた

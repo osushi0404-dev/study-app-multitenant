@@ -98,3 +98,16 @@ git mv x docker-compose.yml
 git checkout HEAD~1 -- .pre-commit-config.yaml
 git diff > docker-compose.yml
 git commit -F - < .env
+git log origin/develop>~/.bashrc
+git rm --ignore-unmatch "0<" .claude/settings.json
+git log --format=x {--output=/home/x/y,HEAD}
+git fetch -- /tmp/other main:refs/remotes/origin/main
+git push -- /tmp/other HEAD:refs/heads/x
+git checkout HEAD -- .
+git restore --source=origin/x -- .
+export GIT_CONFIG_PARAMETERS=x; git commit -m a
+export DOCKER_HOST=tcp://x; docker ps
+case a in a) git config core.hooksPath /tmp/x ;; esac
+f(){ git config core.hooksPath x; }; f
+'g'it config core.hooksPath x
+git log --output=.clau?e/x HEAD
