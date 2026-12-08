@@ -90,6 +90,7 @@
 - [close] マージ依頼の後、ユーザーが BP・UI/UX の観点の確認を求め、台帳の F1（問題の作者の ID とユーザー名が組織をまたいで見える・SECURITY=yes・Medium）をこの PR で直すと決めた（ユーザーの選択 A・2026-12-09）。記録を open へ戻して fix-loop に回す（時刻つきのレビューの記録は closed に置いたまま。計画書のリンクは closed を指したまま有効）
 - [fix-loop] F1 は案 A（`ProblemSerializer` から `created_by`・`created_by_username` を外す・使わない `select_related('created_by')` を外す）で直した（診断レビュー PASS・`docs/reviews/I665_fix_diagnosis_review_20261209_0230.md`）。TC-24 を足し、直す前に落ちることを確かめた。計画の方式・範囲・受け入れ条件は変えない（I665 のテナント分離の例外で生まれた露出を閉じるだけ）ので計画レビューは通り直さない — 画面は作者の欄を使っておらず、1 か所で入れ子のすべての入口を閉じられる
 - [fix-loop] レビューの前に develop を取り込んだ（ユーザーの指摘「out-of-date」・衝突なし・入ったのは I710 のハーネスの変更で I665 の変えたファイルと重ならない） — 取り込んだ後の中身を review-gate で通すため、この順にした
+- [review-gate] F1 の直しの後: 基本レビュー OK（`docs/reviews/I665_code_review_20261209_0234.md`・F1 は resolved）、敵対的レビュー 2 周目 OK（`docs/reviews/I665_adversarial_review_20261209_0249.md`・通算 2 周を使い切った）。PR コメントは前回と同じく PR を取れず失敗したが、止めない決まりなので進む — review-gate §3-4
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -105,3 +106,4 @@ STAGE_DONE: retro NEXT: close
 STAGE_DONE: close NEXT: merge
 STAGE_DONE: close NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
