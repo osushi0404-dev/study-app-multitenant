@@ -73,7 +73,7 @@
   1. `passkeys.take_challenge(challenge_id=..., purpose=SIGNUP, user=None)` で行を消して取り出す（自分の atomic でコミット。失敗した試行でも 2 度使わせない＝今の `consume_challenge` と同じ考え）。行が無い・期限切れ・`signup_data` が無いなら `PasskeyError(VERIFY_FAILED)`
   2. `transaction.atomic()` の中で: 組織で使うなら `Organization.objects.create(name, slug=new_organization_slug(), type, category_id, is_individual=False, is_active=True)`。ひとりで使うなら `get_shared_personal_organization()`（無ければ `ValidationError({'kind': [SIGNUP_UNAVAILABLE]})`）
   3. 同じ atomic の中のセーブポイントで `User.objects.create_user(id=user_uuid, user_id=..., email=..., password=None, organization=org, role='admin' か 'user')`。`IntegrityError` なら、`user_id` と `email` のどちらが使われているかを確かめて、その欄の `ValidationError`（`DUPLICATE_USER_ID`・`DUPLICATE_EMAIL`）を投げる（外側の atomic ごと巻き戻る）
-  4. 同じ atomic の中で `passkeys.verify_and_create_passkey(user=..., challenge=..., credential=..., user_agent=...)`。失敗（`PasskeyError`）なら atomic ごと巻き戻る
+  4. 同じ atomic の中で `passkeys.verify_and_create_passkey(user=..., challenge=bytes(row.challenge), credential=..., user_agent=...)`（手順 1 で取り出した行の challenge を bytes で渡す）。失敗（`PasskeyError`）なら atomic ごと巻き戻る
   5. atomic の後で `logger.info('signup completed user_id=%s organization_id=%s kind=%s', user.pk, org.pk, kind)`（メールアドレス・ユーザーIDは出さない。`user.pk` は UUID）し、`passkeys.complete_login(user=user)` を返す
 - 文（利用者向け・定数）: `DUPLICATE_USER_ID = 'このユーザーIDは使えません'`・`DUPLICATE_EMAIL = 'このメールアドレスは使えません'`・`SIGNUP_UNAVAILABLE = 'いまは「ひとりで使う」で登録できません'`
 
@@ -253,7 +253,8 @@ Danger Ops（有無）:
 | V6 | 3 | 読んで可 | 認証なしの 3 本の API が、利用者・組織の情報（ほかの人のユーザーID・組織名など）を返さない（TC-04・TC-05・TC-08） |
 
 ## 計画変更記録
--
+- 2026-12-08 plan-review: 計画書の記載: [4-3 手順 4 の `challenge=...`] → 採った方法: `challenge=bytes(row.challenge)` と明記。TC-14 にひとりで使う人の `/api/members/`・`/api/admin/users/` を足し、手動テスト No4 の期待結果を 1 つに決めた — 理由: 計画レビュー（20261208_1000）の Warning 3 件への対応。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 
 ## レビュー結果
+- [20261208_0900 判定: ✅ 完了](../../reviews/I666_plan_review_20261208_0900.md)
 - [20261208_0859 判定: 差し戻し（Blocker 1件）](../../reviews/I666_plan_review_20261208_0859.md)
