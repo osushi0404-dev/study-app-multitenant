@@ -4,8 +4,16 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.validators import RegexValidator
 from django.db import transaction
-from .models import Passkey, User, UserSettings, StudyStreak
-from .services import create_personal_organization
+from .models import Organization, OrganizationCategory, Passkey, User, UserSettings, StudyStreak
+from .services import (
+    SIGNUP_DUPLICATE_EMAIL,
+    SIGNUP_DUPLICATE_USER_ID,
+    SIGNUP_KIND_INDIVIDUAL,
+    SIGNUP_KINDS,
+    create_personal_organization,
+    email_in_use,
+    user_id_in_use,
+)
 
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
@@ -396,6 +404,62 @@ class LoginResponseSerializer(serializers.Serializer):
     access = serializers.CharField()
     refresh = serializers.CharField()
     user = UserSerializer()
+
+
+# ---------------------------------------------------------------- /signup（I666） ----
+class SignupCategorySerializer(serializers.ModelSerializer):
+    """/signup で選べる組織のカテゴリー（公開の情報だけ）"""
+    class Meta:
+        model = OrganizationCategory
+        fields = ['id', 'name', 'description']
+
+
+class SignupOptionsSerializer(serializers.Serializer):
+    """/signup の入力。決まった欄だけを受ける（role・organization などは受けない＝サーバーが決める）"""
+    # 組織の種類のうち、/signup で選べるもの（personal は本人だけの組織・共有の組織の印なので選ばせない）
+    ORGANIZATION_TYPE_CHOICES = [t for t, _ in Organization.TYPE_CHOICES if t != Organization.TYPE_PERSONAL]
+
+    kind = serializers.ChoiceField(choices=SIGNUP_KINDS)
+    # 形の検証は User.user_id と同じもの（3 文字以上・半角英数字と _）を使う
+    user_id = serializers.CharField(max_length=30, validators=User._meta.get_field('user_id').validators)
+    email = serializers.EmailField(max_length=254)
+    organization_name = serializers.CharField(max_length=100, required=False, allow_blank=True,
+                                              trim_whitespace=True)
+    organization_type = serializers.ChoiceField(choices=ORGANIZATION_TYPE_CHOICES, required=False)
+    category_id = serializers.IntegerField(required=False)
+
+    def validate_user_id(self, value):
+        if user_id_in_use(value):
+            raise serializers.ValidationError(SIGNUP_DUPLICATE_USER_ID)
+        return value
+
+    def validate_email(self, value):
+        value = User.objects.normalize_email(value)
+        if email_in_use(value):
+            raise serializers.ValidationError(SIGNUP_DUPLICATE_EMAIL)
+        return value
+
+    def validate_category_id(self, value):
+        selectable = (OrganizationCategory.objects.filter(pk=value, is_active=True)
+                      .exclude(slug=OrganizationCategory.PERSONAL_SLUG))
+        if not selectable.exists():
+            raise serializers.ValidationError('選べないカテゴリーです')
+        return value
+
+    def validate(self, attrs):
+        if attrs['kind'] == SIGNUP_KIND_INDIVIDUAL:
+            # ひとりで使うときは組織の欄を使わない（送られても捨てる）
+            return {**attrs, 'organization_name': None, 'organization_type': None, 'category_id': None}
+        errors = {}
+        if not attrs.get('organization_name'):
+            errors['organization_name'] = ['組織名を入力してください']
+        if not attrs.get('organization_type'):
+            errors['organization_type'] = ['組織の種類を選んでください']
+        if attrs.get('category_id') is None:
+            errors['category_id'] = ['カテゴリーを選んでください']
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
 
 
 class EmailVerificationSerializer(serializers.Serializer):

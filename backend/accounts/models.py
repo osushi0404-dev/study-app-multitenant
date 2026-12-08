@@ -287,12 +287,16 @@ class WebAuthnChallenge(models.Model):
         LOGIN = 'login'
         REAUTH = 'reauth'
         LINK_REGISTER = 'link_register'  # 登録用リンクからの登録（I620）。ログイン済みの登録と混ぜない
+        SIGNUP = 'signup'  # /signup の登録（I666）。利用者はまだいない（user は null）
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     purpose = models.CharField(max_length=16, choices=Purpose.choices)
     # CASCADE: 利用者を消したら、その人の未使用の challenge も要らない。ログイン用は null（まだ誰か分からない）
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True, related_name='+')
     challenge = models.BinaryField()
+    # /signup の入力（I666・purpose='signup' の行だけが持つ）。options で確かめた値を complete で使い、
+    # 画面から送り直させない。中身は accounts.signup の signup_options が作る
+    signup_data = models.JSONField(null=True, blank=True)
     expires_at = models.DateTimeField()
     created_at = models.DateTimeField(auto_now_add=True)
 

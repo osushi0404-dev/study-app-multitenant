@@ -254,6 +254,11 @@ Danger Ops（有無）:
 
 ## 計画変更記録
 - 2026-12-08 plan-review: 計画書の記載: [4-3 手順 4 の `challenge=...`] → 採った方法: `challenge=bytes(row.challenge)` と明記。TC-14 にひとりで使う人の `/api/members/`・`/api/admin/users/` を足し、手動テスト No4 の期待結果を 1 つに決めた — 理由: 計画レビュー（20261208_1000）の Warning 3 件への対応。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+- 2026-12-08 implement: 計画書の記載: [TC-01「マイグレーション後（テストの DB）に」] → 採った方法: pytest は `--no-migrations` で流れるので、テストでマイグレーション 0027 の関数を直接呼んで確かめる（何度呼んでも 1 行・既にあれば作らない）— 理由: テストの DB にマイグレーションのデータは入らない。計画レビューのやり直し: 不要（確かめる中身は同じ）
+- 2026-12-08 implement: 計画書の記載: [4-7 トースト「登録しました」（`NotificationContext` 経由）] → 採った方法: `showSuccessToast`（`components/ErrorToast`・`AuthContext` と同じ）— 理由: `NotificationContext` には学習の通知の関数だけでトーストの関数が無い。計画レビューのやり直し: 不要（画面に出る文と動きは同じ）
+- 2026-12-08 implement: 計画書の記載: [4-7 の部品は `SignupKindChooser`・`SignupForm`] → 採った方法: カテゴリーの欄（読み込み中・失敗・0 件・あり）を `frontend/src/components/signup/SignupCategoryField.tsx` に分けた — 理由: `SignupForm` を 200 行の目安に収める（規約）。計画レビューのやり直し: 不要（画面の動きは同じ）
+- 2026-12-08 implement: 計画書の記載: [影響範囲に無い `frontend/src/services/api.ts`] → 採った方法: 期限切れでログイン画面へ移さない公開の画面の一覧（`publicPaths`）に `SIGNUP_PATH` を足し、`api.refresh.test.ts` に TC-23d を足した — 理由: E2E（TC-25）で、ログインしていない人が `/signup` を直に開くと 401 の後にログイン画面へ移されて登録できなかった（`/passkey-setup` と同じ扱いが要る）。AC1・AC2 を満たすための必要な直しで、範囲は変えない。計画レビューのやり直し: 不要
+- 2026-12-08 implement: 計画書の記載: [4-8 E2E の種データ] → 採った方法: 今の場面 `quiz_session` の終わりで共有の組織の科目・問題を作る（新しい場面は足さない）— 理由: E2E の流し方（`docker-compose.yml`・`.github/workflows/e2e.yml`）を変えずに済む。計画レビューのやり直し: 不要
 
 ## レビュー結果
 - [20261208_0900 判定: ✅ 完了](../../reviews/I666_plan_review_20261208_0900.md)

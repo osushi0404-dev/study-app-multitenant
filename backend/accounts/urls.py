@@ -19,6 +19,10 @@ urlpatterns = [
          name='registration_link_complete'),
 
     # Passkeys（I619）。router の include より前に置く
+    # I666: /signup の登録
+    path('auth/signup/categories/', views.SignupCategoryListView.as_view(), name='signup_categories'),
+    path('auth/signup/options/', views.SignupOptionsView.as_view(), name='signup_options'),
+    path('auth/signup/complete/', views.SignupCompleteView.as_view(), name='signup_complete'),
     path('auth/passkeys/login/options/', views.PasskeyLoginOptionsView.as_view(), name='passkey_login_options'),
     path('auth/passkeys/login/', views.PasskeyLoginView.as_view(), name='passkey_login'),
     path('auth/passkeys/reauth/options/', views.PasskeyReauthOptionsView.as_view(),

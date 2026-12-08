@@ -46,6 +46,7 @@
 | TC-21 | サーバーの誤り: `options` が 400・`details: {user_id: ["このユーザーIDは使えません"]}` を返す。別の場合で `complete` が 400（`VERIFY_FAILED`）を返す | 前者: 「ユーザーID」の欄の下に「このユーザーIDは使えません」。後者: `role="alert"` に「パスキーを確かめられませんでした。もう一度お試しください」。どちらも画面を移らない |
 | TC-22 | 成功: 正しく入れて送る | `options` に `{kind: 'organization', organization_name, organization_type: 'school', category_id, user_id, email}` を送り、`createPasskeyCredential` の結果で `completeSignup({challengeId, credential})` を呼び、`/dashboard` へ `replace` で移る。送信中はボタンが押せない |
 | TC-23 | 非対応のブラウザ（`browserSupportsWebAuthn` が `false`）・カテゴリーの読み込み中・失敗・0 件 | 非対応: 送るボタンが押せず `PASSKEY_UNSUPPORTED` の文。読み込み中: 進み具合の表示。失敗: 「カテゴリーを読み込めませんでした」と［再読み込み］（押すと取り直す）。0 件: 「選べるカテゴリーがありません」で送るボタンが押せない |
+| TC-23d | `api.refresh.test.ts`: `/signup` を開いている間に 401・延長も 401 | ログイン画面へ移す関数が呼ばれない（`/login`・`/passkey-setup` と同じ。implement で足した・計画変更記録） |
 
 ## E2E（`e2e/tests/signup.spec.ts`・CI の e2e が流す）
 

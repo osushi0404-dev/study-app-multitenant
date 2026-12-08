@@ -175,6 +175,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/signup/categories/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description /signup で選べる組織のカテゴリー（有効なもので、個人利用を除く） */
+        get: operations["auth_signup_categories_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/signup/complete/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description パスキーを登録し、組織（組織で使うときだけ）と利用者を作って、ログインした状態にする */
+        post: operations["auth_signup_complete_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/signup/options/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 入力を確かめ、パスキーの登録の options を返す（組織・利用者はまだ作らない） */
+        post: operations["auth_signup_options_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dashboard/analytics/": {
         parameters: {
             query?: never;
@@ -493,6 +544,12 @@ export interface components {
         MemberCreate: {
             user_id: string;
         };
+        /**
+         * @description * `school` - school
+         *     * `corporate` - corporate
+         * @enum {string}
+         */
+        OrganizationTypeEnum: "school" | "corporate";
         PaginatedMemberList: {
             /** @example 123 */
             count: number;
@@ -522,6 +579,21 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["Passkey"][];
+        };
+        PaginatedSignupCategoryList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["SignupCategory"][];
         };
         /** @description パスキーの一覧・名前の変更（I619）。鍵・認証器の ID・署名回数は出さない */
         Passkey: {
@@ -596,6 +668,30 @@ export interface components {
          * @enum {string}
          */
         RoleEnum: "user" | "admin";
+        /** @description /signup で選べる組織のカテゴリー（公開の情報だけ） */
+        SignupCategory: {
+            readonly id: number;
+            /** カテゴリー名 */
+            name: string;
+            /** 説明 */
+            description?: string;
+        };
+        /** @description /signup の入力。決まった欄だけを受ける（role・organization などは受けない＝サーバーが決める） */
+        SignupOptions: {
+            kind: components["schemas"]["SignupOptionsKindEnum"];
+            user_id: string;
+            /** Format: email */
+            email: string;
+            organization_name?: string;
+            organization_type?: components["schemas"]["OrganizationTypeEnum"];
+            category_id?: number;
+        };
+        /**
+         * @description * `organization` - organization
+         *     * `individual` - individual
+         * @enum {string}
+         */
+        SignupOptionsKindEnum: "organization" | "individual";
         /**
          * @description * `light` - Light
          *     * `dark` - Dark
@@ -913,6 +1009,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RegistrationLinkOptions"];
+                };
+            };
+        };
+    };
+    auth_signup_categories_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedSignupCategoryList"];
+                };
+            };
+        };
+    };
+    auth_signup_complete_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebAuthnCredential"];
+                "multipart/form-data": components["schemas"]["WebAuthnCredential"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+        };
+    };
+    auth_signup_options_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignupOptions"];
+                "multipart/form-data": components["schemas"]["SignupOptions"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebAuthnOptions"];
                 };
             };
         };
