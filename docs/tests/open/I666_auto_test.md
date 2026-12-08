@@ -57,3 +57,12 @@
 
 ## 決定論ゲート（自動実走）
 （作らない。守る決まりは上の pytest・Vitest・E2E が CI で毎回確かめる。`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」）
+
+## 再発防止記録
+
+### 2026-12-08 fix-loop: CI の E2E（I539 の会員登録）の失敗
+- なぜ失敗したか: ログイン画面の新規登録の入口を「アカウントをお持ちでない方はこちら」（`/register`）から「使い始める」（`/signup`）に変えたが、既存の E2E（`e2e/tests/auth.spec.ts`「招待なしの会員登録（I539）」）がその古い文を押していた。implement で古い文の参照を `frontend/src` だけで探し、`e2e/` を見落とした
+- 何を変えたか: I539 の E2E の入口を `page.goto('/register')` にした（`/register` は撤去〔#668〕まで残る画面。ログイン画面の入口は TC-18・TC-24 が確かめる）
+- セキュリティ上の考慮点: 該当なし（テストの入口だけ）
+- 次回どう防ぐか: 画面の文・道筋を変えるときは、`frontend/src` に加えて `e2e/` も古い文で `grep` する
+- 確かめた結果: 手元の e2e コンテナで `tests/auth.spec.ts` と `tests/signup.spec.ts` の 8 件が合格（`--retries=0`）。全体は push の後に CI が流す
