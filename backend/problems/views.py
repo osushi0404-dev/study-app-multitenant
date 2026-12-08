@@ -176,7 +176,7 @@ class ProblemViewSet(MultipartFormDataMixin, viewsets.ModelViewSet):
             if difficulty_value:
                 queryset = queryset.filter(difficulty=difficulty_value)
 
-        return queryset.select_related('subject', 'created_by').prefetch_related('choices')
+        return queryset.select_related('subject').prefetch_related('choices')
 
     def list(self, request, *args, **kwargs):
         """

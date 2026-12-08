@@ -30,6 +30,7 @@
 | TC-22 | 公式の組織は招待の引き当てに出ない: 認証なしで `GET /api/subjects/public/?slug=<公式の slug>`・`GET /api/organizations/subjects/public/?slug=<公式の slug>`。`POST /api/auth/register/<公式の slug>/`（正しい入力）。`official_admin` で `GET /api/auth/me/` | 科目の一覧は 200・`[]`（存在しない組織と同じ応答）。登録は 400・`error.main_message == "組織の設定に失敗しました"`（存在しない slug と同じ）で、公式の組織の利用者が増えない。me の `can_manage_members is False` |
 | TC-11c | 公式の問題の論理削除の後の記録（計画 9 節の解釈）: TC-01b の後、公式の管理者が `DELETE /api/problems/<official_problem>/` | 204。`official_problem.is_deleted is True`。`solo` の `QuizAnswer`・`SpacedRepetitionCard` の行は残る（数が変わらない）。`solo` の新しい回の `next_problem` で `official_problem` が出ない |
 | TC-12 | 公式の組織のメンバーと、公式でない共有の「個人用」組織（`slug='personal'`）のメンバー: 共有の組織のメンバーで `GET /api/subjects/<official_subject>/` | 404（共有の組織は `is_individual=False` で、例外に当たらない） |
+| TC-24 | ひとりの利用者に問題を作った人が届かない（fix-loop で追加・#721 F1）: TC-01b の手順で `solo` が公式の問題に答えた後、`solo` で `GET /api/quiz/<回>/`・`GET /api/study/sr-cards/` | どちらも 200 で、`answers[0].problem.id`・カードの `problem.id` が公式の問題。応答のどの階層のキーにも `created_by`・`created_by_username` が無く、本文に `official_admin` のユーザーID・メールが無い（失敗の注入: 直す前の `ProblemSerializer` で落ちることを確認済み） |
 
 ## pytest（`backend/accounts/tests/test_I665_official_org.py`）
 
@@ -84,3 +85,10 @@
 - セキュリティ上の考慮点: `seed_e2e` は DEBUG の環境だけ。足す管理者はパスワード無しで、登録用リンクを出さない限り誰も入れない
 - 次回どう防ぐか: 全体で 1 つだけのもの（制約で 1 つに絞るもの）を種データが作るときは、すでにある場合と、その付属物（管理者など）が無い場合をテストに入れる
 - 確かめた結果: `pytest accounts/tests/test_I665_official_org.py -k tc16` → 9 passed。失敗注入（管理者を足す処理を外す）で TC-16c の 2 件が落ちることを確かめて戻した
+
+## 再発防止記録（fix-loop・2026-12-09・台帳の F1・ユーザー判断でこの PR で直す）
+- なぜ失敗したか: `ProblemSerializer` が `created_by`（作った人の内部の主キー）を返していた。同じ組織の中だけで読む前提の形のまま、I665 でひとりの利用者が公式の組織の問題を読むようになり、回の詳細（`answers[].problem`）と復習のカード（`problem`）の入れ子の応答で、公式の組織の管理者の主キーがひとりの利用者に届いた
+- 何を変えたか: `ProblemSerializer` の `fields` から `created_by`・`created_by_username` を外し、`created_by_username` の欄の定義を消した（継ぐ `ProblemAdminSerializer`・AI の生成の応答からも消える。画面は使っていない）。使われなくなった `select_related('created_by')` を外した。作成の時の作者は `ProblemService` が保存するので変わらない
+- セキュリティ上の考慮点: 過剰なデータの露出（他の組織の利用者の識別子）を、入れ子のすべての入口で一度に閉じた。欄を `fields` から外したので、書き込みの入力からも作者を指定できない
+- 次回どう防ぐか: テナントの分離の例外で読み取りを広げるときは、入れ子の応答に入る他の組織の利用者を指す欄を確かめる（TC-24 は応答の全体のキーと本文の文字列で判定するので、別の入れ子の欄で漏れても落ちる）
+- 確かめた結果: TC-24 は直す前に失敗（キーの判定）・直した後に合格。`docker compose exec -T backend python -m pytest problems studylogs` → 325 passed（exit 0）。OpenAPI を作り直して差分なし（これらの入口の応答の型に作者の欄は無かった）

@@ -426,3 +426,32 @@ def test_tc22_official_is_not_invitable(w):
     assert resp.json()["error"]["main_message"] == "組織の設定に失敗しました"
     assert User.objects.filter(organization=w["official"]).count() == before
     assert _client(w["official_admin"]).get("/api/auth/me/").json()["can_manage_members"] is False
+
+
+# ---- TC-24: ひとりの利用者に、問題を作った人（公式の組織の管理者）の情報が届かない（#721 F1） ----
+def _keys(node):
+    if isinstance(node, dict):
+        for key, value in node.items():
+            yield key
+            yield from _keys(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _keys(item)
+
+
+@pytest.mark.django_db
+def test_tc24_individual_does_not_receive_problem_creator(w):
+    session_id = _answer_official(w)
+    client = _client(w["solo"])
+    detail = client.get(f"/api/quiz/{session_id}/")
+    cards = client.get("/api/study/sr-cards/")
+    assert detail.status_code == status.HTTP_200_OK and cards.status_code == status.HTTP_200_OK
+    # 問題が応答に入っていること（空の応答で合格しない）
+    assert detail.json()["answers"][0]["problem"]["id"] == w["official_problem"].id
+    assert _results(cards)[0]["problem"]["id"] == w["official_problem"].id
+    admin = w["official_admin"]
+    for resp in (detail, cards):
+        keys = set(_keys(resp.json()))
+        assert not keys & {"created_by", "created_by_username"}, keys
+        text = resp.content.decode()
+        assert admin.user_id not in text and admin.email not in text
