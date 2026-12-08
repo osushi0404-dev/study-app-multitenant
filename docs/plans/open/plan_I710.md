@@ -316,4 +316,7 @@ Danger Ops（有無）:
 （High・Medium はすべて計画の必須防御条件と TC に入れたので、設計上の未対処は無い）
 
 ### 残余リスク処遇
-（retro 段階で決定する）
+（retro・2026-12-08 に決定）
+- シナリオ 1〜4（High）の残り: 一覧に入れたオプションの働きの見落とし・一覧の外の新しい読み方（R9）・履歴の版に戻す形（R14）は、敵対的レビュー 2 周目で未検証 0・新しい Critical/High 0。コードレビューの残り F12〜F17（命令の位置の読み方の残り・SECURITY=yes）は #712 に同梱し「次のハーネスの作業で最優先」と書いた（High 以上はイシュー化の決まりのとおり、Medium も見張りなので同じ扱い）
+- シナリオ 6（フックの compose）の残り: F10（`.env` を読めないときの `COMPOSE_` の確認・Low）は `docs/reviews/backlog/I710.md` に回した
+- 最後の守り: 外で動く git・docker が書けるのは手元だけで、develop・main は GitHub のブランチ保護が守る（docs/runbooks/danger-ops.md「GitHub から復旧できる範囲」）
