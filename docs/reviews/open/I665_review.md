@@ -93,6 +93,8 @@
 - [fix-loop] レビューの前に develop を取り込んだ（ユーザーの指摘「out-of-date」・衝突なし・入ったのは I710 のハーネスの変更で I665 の変えたファイルと重ならない） — 取り込んだ後の中身を review-gate で通すため、この順にした
 - [review-gate] F1 の直しの後: 基本レビュー OK（`docs/reviews/I665_code_review_20261209_0234.md`・F1 は resolved）、敵対的レビュー 2 周目 OK（`docs/reviews/I665_adversarial_review_20261209_0249.md`・通算 2 周を使い切った）。PR コメントは前回と同じく PR を取れず失敗したが、止めない決まりなので進む — review-gate §3-4
 - [test-gate] F1 の直しの後、手動テスト（画面）はやり直さなかった — 変えたのは API の応答から画面が使っていない欄を外しただけで、画面の表示・操作は変わらない。クイズ・復習の流れは CI の E2E が新しい HEAD で通っている
+- [retro] F1 の直しの後の台帳の残り: F3・F4・F5・F6・F7 → #721（変わらず・F1 は resolved）。一覧（backlog）は 0 件。計画の後に回した項目は check-plan-followups exit 0。#721 に F1 を #720 で直したとコメントした
+- [retro] F1 が止まらなかった件（この変更が生んだ SECURITY=yes・Medium・再現ありの露出が、変えた行の外のため SCOPE=outside で止める指摘にならず、マージ依頼の後にユーザーの BP の確認で見つかった）→ #640 に同梱（止める判定に「このブランチの変更が原因」の目印を足す案・対象 code-review.sh・code-reviewer.md・review-rules.md）。実害: マージの手前まで穴が残った（本番は無い）。決定論の判定を直せば足りるので新しい手順は足さない
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -110,3 +112,4 @@ STAGE_DONE: close NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
+STAGE_DONE: retro NEXT: close
