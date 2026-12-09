@@ -16,6 +16,9 @@ from django.db.models import QuerySet
 
 from accounts.models import Organization, User
 
+# 本人ひとりの組織の slug の頭（I539 の 0023・I734 より前の /signup が作った形。type は personal）
+LEGACY_SOLO_ORG_SLUG_PREFIX = 'p-'
+
 
 class LegacyCleanupUnavailable(Exception):
     """流せる環境でない（DEBUG が偽）"""
@@ -34,12 +37,19 @@ def _shared_personal_orgs() -> QuerySet[Organization]:
     return Organization.objects.shared_personal().filter(is_official=False)
 
 
+def _legacy_solo_orgs() -> QuerySet[Organization]:
+    """本人ひとりの組織（0030 で公式の組織へ移らなかった /signup のひとりで使う人がいる。T3 から外す・I734）"""
+    return Organization.objects.filter(
+        type=Organization.TYPE_PERSONAL, slug__startswith=LEGACY_SOLO_ORG_SLUG_PREFIX)
+
+
 def _legacy_members() -> QuerySet[User]:
     """T3: 以前の共通の招待リンクのメンバー（登録用リンクのメンバーはメールアドレスを持たない）"""
     return (User.objects
             .filter(role='user', is_superuser=False, organization__is_official=False)
             .exclude(email__isnull=True).exclude(email='')
-            .exclude(organization__in=_shared_personal_orgs()))
+            .exclude(organization__in=_shared_personal_orgs())
+            .exclude(organization__in=_legacy_solo_orgs()))
 
 
 def _user_ids(users: QuerySet[User]) -> list[str]:

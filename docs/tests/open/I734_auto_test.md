@@ -69,3 +69,10 @@
 
 ## 決定論ゲート（自動実走）
 （このイシューの確かめは pytest・Vitest・E2E で、CI が PR ごとに流す。grep などの決定論ゲートは作らない。理由は計画書の V5）
+
+## 再発防止記録（fix-loop・2026-12-09・コードレビュー F1）
+- なぜ失敗したか: 片付けの T3（以前の共通の招待リンクのメンバー）は「公式でない組織の role='user'・メールアドレスあり」で見分け、同じ形のひとりで使う人を `is_individual=False` で外していた。I734 で列を消したときに代わりの手がかりを入れなかったので、0030 で公式の組織へ移らなかったひとりで使う人（公式の組織が無い DB・中身のある本人ひとりの組織）が T3 に当たり、`--execute` で消えた
+- 何を変えたか: `backend/accounts/legacy_cleanup.py` の T3 から、本人ひとりの組織の形（`type='personal'` かつ `slug` が `p-` で始まる。0023・I734 より前の `/signup` が作った形）の組織のメンバーを外した。テストに、移らなかったひとりで使う人（`p-0123456789ab`・role=user・メールあり）を足し（TC-02・TC-03 で数えない・残る）、TC-20b `test_tc20_solo_org_exclusion_needs_personal_type_and_prefix`（`p-` でも種類が personal でない組織のメンバーは T3 に数えて消す）を足した
+- セキュリティ上の考慮点: 認可・入力・露出の変更は無い（DEBUG の開発の DB だけで流す管理コマンド）。見分け損ねたときは消さない側に倒れる
+- 次回どう防ぐか: 見分けに使う列を消すときは、その列を読む所（`grep is_individual`）ごとに「代わりの手がかり」か「対象から外す」かを計画に書く
+- 確かめた結果: `docker compose exec -T backend python -m pytest accounts/tests/test_I668_legacy_cleanup.py` 7 passed。失敗注入: 本人ひとりの組織の除外を外す → TC-02・TC-03・TC-20b の 3 本が落ちる／種類の条件を外す → TC-20b が落ちる（どちらも戻して 7 passed）

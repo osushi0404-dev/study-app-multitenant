@@ -85,6 +85,11 @@ def world(db, settings):
         w["legacy_solo_org"], w["legacy_solo"], "ひとり科目I668")
     # /signup のひとりの利用者（「公式」の組織の role='user'・メールアドレスあり。T3 に数えず残す・I734 TC-20）
     w["new_solo"] = _user("i668_new_solo", w["official"], email="i668_new_solo@example.com")
+    # 0030 で公式の組織へ移らなかった /signup のひとりの利用者（本人ひとりの組織・role='user'・メールあり。
+    # 公式の組織が無い DB・中身のある組織のとき。T3 に数えず残す・I734 の fix-loop F1）
+    w["unmoved_solo_org"] = Organization.objects.create(
+        name="unmoved_soloさんの学習", slug="p-0123456789ab", type=Organization.TYPE_PERSONAL, category=cat)
+    w["unmoved_solo"] = _user("i668_unmoved_solo", w["unmoved_solo_org"], email="i668_unmoved_solo@example.com")
     return w
 
 
@@ -108,7 +113,7 @@ def test_tc02_default_only_counts(world):
     assert "組織 1" in out and "利用者 1" in out
     for user_id in ("i668_shared_user", "i668_legacy_member"):
         assert user_id in out
-    for user_id in ("i668_legacy_solo", "i668_new_solo"):
+    for user_id in ("i668_legacy_solo", "i668_new_solo", "i668_unmoved_solo"):
         assert user_id not in out
     assert "@" not in out
 
@@ -117,7 +122,7 @@ def test_tc02_default_only_counts(world):
 def test_tc03_execute_keeps_everything_else(world):
     _run("--execute")
     for key in ("official", "official_admin", "official_subject", "official_problem", "org_a", "admin_a",
-                "member_a", "subject_a", "problem_a", "session_a", "new_solo",
+                "member_a", "subject_a", "problem_a", "session_a", "new_solo", "unmoved_solo_org", "unmoved_solo",
                 "legacy_solo_org", "legacy_solo", "legacy_solo_subject", "legacy_solo_problem"):
         assert _exists(world[key]), key
 
@@ -147,3 +152,17 @@ def test_tc06_second_run_is_noop(world):
     assert _counts() == before
     assert "組織 0" in out and "利用者 0" in out
     assert "組織 1" not in out and "利用者 1" not in out
+
+
+# ---- TC-20（I734 fix-loop F1）: 本人ひとりの組織の外し方は type と slug の頭の両方で見る ----
+def test_tc20_solo_org_exclusion_needs_personal_type_and_prefix(world):
+    # slug が p- でも種類が personal でない組織のメンバーは、以前の招待リンクのメンバーとして数える
+    other_org = Organization.objects.create(
+        name="p始まりの学校I668", slug="p-school-i668", type="school", category=world["org_a"].category)
+    other_member = _user("i668_p_school_member", other_org, email="i668_p_school_member@example.com")
+    out = _run()
+    assert "利用者 2" in out
+    assert "i668_p_school_member" in out and "i668_unmoved_solo" not in out
+    _run("--execute")
+    assert not _exists(other_member)
+    assert _exists(world["unmoved_solo"])

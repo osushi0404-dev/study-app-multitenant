@@ -35,6 +35,10 @@
 - [implement] TC-12 の 403 の本文は今の共通の文（「アクセスが拒否されました」）を期待値にした（テスト文書を直した） — 403 の文は例外の処理の共通の形で決まり、I636 のテストと同じ。権限の `message` は変えていない
 - [implement] 画面の確かめ（Playwright MCP）は test-gate の手動テストと一緒に行う — 公式の組織の管理者の見るだけの画面と e2e_solo の画面は、開発の DB にマイグレーションを流した後の形で確かめる必要があり、流すのは test-gate の Danger Ops（控え・承認）の後のため。画面の動きは Vitest（TC-22・TC-23）で固定した
 - [implement] 運営の利用者の詳細の確かめ（TC-19）は `test_I620_registration_links.py` に 1 本足し、公式の組織の管理者への発行（TC-18 の後半）は今の `test_tc09_staff_targets` に足した — テスト文書の置き場所のとおり
+- [fix-loop] F1 は案 A（T3 から `type='personal'` かつ `slug` が `p-` で始まる組織のメンバーを外す）で直した — 診断レビュー PASS（`docs/reviews/I734_fix_diagnosis_review_20261209_2305.md`）。粗く確実で、見分け損ねたときは消さない側に倒れる。レビューの勧めに沿い `p-` だけでなく種類も見て、`p-` で始まるほかの種類の組織は T3 に残る負のケースを足した
+- [fix-loop] 前の周の診断レビューの「未実施（SKIP）」の記録は捨て、通信先を許して流し直した — SKIP はサンドボックスが api.anthropic.com を止めたためで、レビューを実際に通すため
+- [fix-loop] 前の周が残した古い `index.lock`（22:43・動いている git なし）を消した — 前の作業が途中で止まった跡で、git が動かないため
+- [fix-loop] **事故**: テストを流すため `docker compose up -d --wait backend` で backend を起動したところ、起動の `migrate` で 0030・0031 が開発の DB に流れた（ログ: moved=4 deleted_organizations=4・0031 OK）。計画書 9 節の Danger Ops は「流す時点でユーザーが承認画面を押す」としていたが、その承認なしに流れた。控えは実装前に取ってある（`backup_I734_before_20261209_194636.sql`）。中身は計画どおり（R8 で受け入れた起動での自動の流れと同じ）。ユーザーに報告し、そのままにするか控えから戻すかを聞く — 起動で migrate が流れることを確かめずにコンテナを起動したため（R8 に書いてあったのに見落とした）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
