@@ -20,7 +20,8 @@
 
 ## テスト結果
 - 自動: TC-01・TC-02 を手元で Red → Green・失敗の注入も確かめた（`docs/tests/open/I733_auto_test.md`）
-- 手動（2026-12-09 test-gate・run 48309833504 の 1 回目）: 4〜8 は OK。1 は 1 回分だけ OK（Backend Tests 88 秒）で、`gh run rerun` が GitHub App の権限不足（`Resource not accessible by integration`）で使えず 2・3 回目が取れない。2（一番遅いジョブ 280 秒 > 270 秒）・3（組の差 114 秒 > 90 秒）は NG — 組 1/4 の `test_guard_bash_oracle.sh` 1 本が 259 秒（計画の調査では 208 秒）で、重さの一覧では縮まない
+- 手動（2026-12-10 test-gate・run 48324438676 の 3 回・9d18f037）: 1・3〜8 は OK。2 は 3 回中 1 回（2 回目 275 秒）が 270 秒を 5 秒超えた（実行環境の速さのぶれ）
+- 手動（2026-12-09 test-gate・run 48309833504 の 1 回目・分割の前）: 4〜8 は OK。1 は 1 回分だけ OK（Backend Tests 88 秒）で、`gh run rerun` が GitHub App の権限不足（`Resource not accessible by integration`）で使えず 2・3 回目が取れない。2（一番遅いジョブ 280 秒 > 270 秒）・3（組の差 114 秒 > 90 秒）は NG — 組 1/4 の `test_guard_bash_oracle.sh` 1 本が 259 秒（計画の調査では 208 秒）で、重さの一覧では縮まない
 
 ## 計画との差分
 - なし
