@@ -64,3 +64,10 @@ bash scripts/claude/tests/test_i710_guard_allowlist.sh
 bash scripts/claude/tests/test_pretooluse_container_guard.sh
 python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 ```
+
+## 再発防止記録（fix-loop・2026-12-10・CI の Harness Tests 4/4）
+- なぜ失敗したか: `scripts/claude/tests/test_i185_harness_docs.sh` の TC-14pin が `docs/runbooks/workflow.md` の「止めて聞く条件」を写し（`scripts/claude/tests/fixtures/i185/workflow_stop_conditions.txt`）と 1 文字ずつ比べて固定している。止める条件 2 に I725 の 1 句を足したが、写しを作り直していなかった（計画の段階で、変える文書がテストの写しで固定されているかを調べていなかった）
+- 何を変えたか: `bash scripts/claude/tests/test_i185_harness_docs.sh --update` で写しを作り直した。差分は止める条件 2 の 1 行だけ（足した 1 句）
+- セキュリティ上の考慮点: なし（手順書の文章とその写しだけ）
+- 次回どう防ぐか: 計画の段階で、変える文書を `scripts/claude/tests/` の写し（`fixtures/`）とテストの中の参照で探し、計画の変更点に写しの更新を入れる（retro で改善案として扱う）
+- 確かめた結果: `bash scripts/claude/tests/test_i185_harness_docs.sh` が pass=15 fail=0。変えた文書を読むほかのテスト 8 本（`test_adversarial_trigger`・`test_i107_track_label_docs`・`test_i109_dependency_audit`・`test_i179_worktree_docs`・`test_i181_review_slim`・`test_i182_docs`・`test_i193_official_flow`・`test_i197_adversarial_process`）も手元で終了コード 0
