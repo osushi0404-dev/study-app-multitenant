@@ -27,6 +27,8 @@
 - [plan] Danger Ops とほかのワークツリーへの影響（R6・R8）の承認 — 2026-12-09 ユーザー「BPの観点でベストなやり方で進めて。」。マイグレーションでの移し替え（控え・冪等・データを消さない）を BP として承認されたものと受け取った。公式の組織が無い DB で移せなかった人の数は警告のログに出す
 - [plan-review] R6・R8 はユーザーに具体的に聞き「推奨で（受け入れる）」を設計確認メモ（写し）に記録 — 計画レビューの Blocker（一般的な任せの言葉は根拠にならない）
 - [plan-review] 2 回目の Warning（承認の根拠のずれ・記録の API の洗い出し）は直し、再レビューはしない — 方式・範囲・受け入れ条件を変えない追記だけ
+- [design-security-review] Blocker なし。High の「組織だけで絞る記録の API」は実装のステップ 3 で全 API を洗い出して記録し、見つかればこのイシューで直す — 公式の組織に全員が入ると、組織で絞るだけの読み取りが他人の記録の漏れになるため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement
