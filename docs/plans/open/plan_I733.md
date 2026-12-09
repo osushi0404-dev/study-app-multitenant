@@ -169,3 +169,31 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 
 ## レビュー結果
 - [20261209_1900 判定: ✅ 完了](../../reviews/I733_plan_review_20261209_1900.md)
+
+## セキュリティレビュー結果
+
+**実施日**: 2026-12-09
+
+アプリのコード（View・シリアライザ・モデル・URL・権限）の変更は無い。変えるのは、テストのときだけの設定（`backend/core/settings_test.py`・`backend/pytest.ini`）・開発用の依存・新しいテスト・CI の `Run pytest` の 1 行・ハーネスの重さの一覧。
+
+### セキュリティ設計レビュー
+
+| 重大度 | 分類 | 設計上のリスク | 対処（禁止事項 / 必須防御条件） |
+|--------|------|--------------|-------------------------------|
+| Medium | 機密情報・セキュリティ設定ミス | テストのときだけの MD5 のパスワードの方式が、本番・開発のサーバーに入ると、パスワードが弱い方式で保存される | 必須: `core.settings_test` を指すのは `backend/pytest.ini` だけにする。`manage.py`・`core/wsgi.py`・`core/asgi.py`・`core/celery.py`・`docker-compose.yml`・`backend/Dockerfile` の `DJANGO_SETTINGS_MODULE` は `core.settings` のまま（R7）。禁止: `core/settings.py` に MD5 を書く・`core/settings_test.py` を `core/settings.py` から読み込む。手動テスト 8（変えたファイルの一覧）で確かめる |
+| Low | 依存ライブラリ | 新しい依存（pytest-xdist・execnet）に既知の脆弱性・すり替えがある | 必須: `requirements-dev.txt` をハッシュつきで作り直す（`compile-requirements.sh`）・`pip-audit` と CI の Backend Lint & Security（依存の固定の確かめ・監査）を通す。開発用の一覧だけに入れ、本番のイメージ（`backend/Dockerfile` の production）には入らない |
+| Low | セキュリティ設定ミス（CI） | CI の変更でジョブの権限・秘密の扱いが広がる | 禁止: `.github/workflows/ci.yml` で `Run pytest` の 1 行以外（`permissions`・`on`・`runs-on`・`services`・secrets）を変えない（V3） |
+| Low | 依存ライブラリ（CI の判定） | 並列にすると、落ちたテストがあっても成功扱いになる（必須チェックが守りにならない） | 必須: `pytest -n 4` の終了コードをそのまま手順の結果にする（`|| true`・`continue-on-error` を付けない）。手動テスト 6 で 1 件落ちると非ゼロになることを確かめる（V1） |
+
+認証・認可／マルチテナント／入力検証／ファイル操作／外部通信: なし（アプリの振る舞いを変えない。並列のプロセスは別のテスト用の DB を使い、ほかの組織のデータの分け方を確かめる既存のテスト〔`core/tests/test_I446_cross_api_tenant_isolation.py` など〕はそのまま全部流れる）
+
+### 攻撃シナリオレビュー
+
+| # | 入口 | 想定権限 | 想定操作 | 守るべき条件 | 自動テスト化対象 | 手動確認対象 | 残余リスク | 重大度 |
+|---|------|---------|---------|------------|----------------|------------|---------|--------|
+| 1 | 本番・開発のサーバーの起動 | 運用者（誤り） | テスト用の設定（MD5）で起動してしまう | サーバーの入口は `core.settings` だけを読む | No（入口の設定は変えないため。変えれば計画外の変更としてレビューで止まる） | Yes: 手動テスト 8 で変えたファイルの一覧に入口のファイルが無いこと | なし | Low |
+| 2 | PR の CI（Backend Tests） | PR を作れる人 | 並列の結果の集め方で、落ちたテストを隠して必須チェックを通す | 1 件でも落ちれば Backend Tests が失敗する | No（pytest-xdist の既定の振る舞い） | Yes: 手動テスト 6 | なし | Low |
+| 3 | 依存の導入（CI・手元のイメージ） | 依存の配布元を乗っ取った攻撃者 | 版をすり替えた pytest-xdist を入れさせる | ハッシュつきの固定で入れる | Yes: CI の Backend Lint & Security（依存の固定の確かめ） | No | 固定した版そのものが悪意を持つ場合は防げない（既存のすべての依存と同じ） | Low |
+
+### 残余リスク処遇
+（retro 段階で決定する）
