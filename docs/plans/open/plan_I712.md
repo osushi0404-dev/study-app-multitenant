@@ -241,7 +241,7 @@ Danger Ops（有無）:
 ### 後に回す項目
 | 項目 | 行き先（#番号） | 理由 |
 |---|---|---|
-| I712 の見張りのマージの後の実測（今のセッションで gh の一覧の外の形〔`gh alias set x y`・`gh browse --no-browser`・`gh issue comment 999999999 --body-file /nonexistent_i712/x`。どれも実行されても困らない形〕が止まる・普段の gh〔`gh issue view 712 --json title`・`gh pr checks`〕が通る） |  | 写しで動くのでマージの後でないと効かない。次のハーネスのイシューの着手のときに確かめるよう、close でそのイシューに手順をコメントで書く（I710 → I712 と同じ） |
+| I712 の見張りのマージの後の実測（今のセッションで gh の一覧の外の形〔`gh alias set x y`・`gh browse --no-browser`・`gh issue comment 999999999 --body-file /nonexistent_i712/x`。どれも実行されても困らない形〕が止まる・普段の gh〔`gh issue view 712 --json title`・`gh pr checks`〕が通る） | #724 | 写しで動くのでマージの後でないと効かない。次のハーネスのイシューの着手のときに確かめるよう、close でそのイシューに手順をコメントで書く（I710 → I712 と同じ） |
 
 ## 必ず確かめる項目（高リスク時の敵対的レビューが判定に使う）
 | 項目 | 観点 | 確かめ方 | 内容 |
@@ -306,4 +306,8 @@ Danger Ops（有無）:
 （High・Medium はすべて計画の必須防御条件と TC に入れたので、設計上の未対処は無い）
 
 ### 残余リスク処遇
-（retro 段階で決定する）
+（retro・2026-12-09）
+- 設計レビューの High（`--jq` の env）・Medium（作業フォルダのリポジトリ）は G2・G3 で塞いだ（TC-H13・H14・FG）
+- コードレビューの High（F1 `-F=値`・F2 `gh <グループ> --help` の振り向け）は fix-loop で直した（TC-H15・H16・FG）
+- 残り（コードレビューの F3〜F8。Medium 4・Low 2。どれも SECURITY=yes）と、docker・compose の同型の読み違いの疑いは #724（次のハーネスの作業で最優先）へ。敵対的レビューで新しい Critical/High は無かった
+- 受け入れて残すもの: なし
