@@ -67,7 +67,7 @@
   - `harness-tests`（name `Harness Tests`）: `needs: [harness-tests-1, harness-tests-2, harness-tests-3, harness-tests-4]`・`if: always()`・`runs-on: ubuntu-latest`・`timeout-minutes: 5`。step は 1 つで、`env: RESULTS: ${{ join(needs.*.result, ' ') }}` を受け、空なら失敗・1 つでも `success` 以外（failure・cancelled・skipped）なら `::error::` を出して失敗。checkout しない（コードを読まない）
   - 権限は最上位の `contents: read` のまま。ジョブに `permissions`・secrets を足さない
 - **4-5. `scripts/claude/tests/test_i204_tool_sync.sh` の C の節**: 何を達成するか — 分けた全部のジョブで「版の正だけを読む」を今までどおり確かめる
-  - `jobs.harness-tests` の steps の代わりに、id が `harness-tests-<数字>` の全部のジョブを見る（1 つも無ければ不合格）。最後の step は `bash scripts/claude/tests/run-all.sh --shard "$HARNESS_SHARD"` と完全一致。写しを作る `ci_mut` は `harness-tests-1` の steps を書き換える（アンカーで全部が同じ物なので、全部に効く）
+  - `jobs.harness-tests` の steps の代わりに、id が `harness-tests-<数字>` の全部のジョブを見る（1 つも無ければ不合格）。最後の step は `bash scripts/claude/tests/run-all.sh --shard "$HARNESS_SHARD"` と完全一致。写しを作る `ci_mut` は、PyYAML で読んだ後に `harness-tests-1` の steps を書き換えて書き出す（PyYAML はエイリアスを同じ物として読むので全部のジョブに効き、書き出すときもアンカーとエイリアスで出る）。実装で、書き出した写しで FG-C が全部不合格になることを確かめる
 - **4-6. 新規 `scripts/claude/tests/test_i727_harness_shard.sh`**: 何を達成するか — AC2・AC3・AC4 を CI で毎回確かめる（4-7 の TC）
 - **4-7. `scripts/claude/code-review.sh:234-236` のコメント**: 「Harness Tests」を「Harness Tests の分けた各ジョブ（`Harness Tests 1/4` など・それぞれ timeout-minutes: 30）」に直す。値（1980）と処理は変えない
 - **4-8. `docs/runbooks/branch-protection-setup.md:93`**: `Harness Tests` は分けた 4 つのジョブ（`Harness Tests 1/4`〜`4/4`）の結果をまとめるジョブで、必須にするのはこの 1 つだけ（分けたジョブは必須にしない。組の数を変えても設定を変えずに済む）と書く
@@ -115,6 +115,8 @@ Claude が決めた（技術的な選択と理由。要件・基本設計・UI/U
 - 組分けを Python（`shard.py`）にする — bash で重みの並べ替えと貪欲の割り当てを書くより読みやすく、テストしやすい。run-all は uv の環境の python3 で動く
 - 分けた各ジョブの `timeout-minutes: 30` を変えない — `code-review.sh` の待ちの上限 1980 秒の根拠（調査結果 11）を変えずに済む
 - まとめのジョブの判定は ci.yml の中の短いシェル（`RESULTS`）— 別のスクリプトにすると checkout が要る。TC-06 は ci.yml からその step を取り出して実際に流す
+- R5（順番待ち）を受け入れにした根拠は、イシュー本文の解決方針の「同時に動かせるジョブの数の上限…超えた分は待ちになる（料金は増えない）。分ける数はこれも考えて決める」。データを失わず、ほかのワークツリーの CI は待つだけ（料金・結果は変わらない）
+- TC-07 は既存の `test_i204_tool_sync.sh` そのもので、新しいテストの中からは呼ばない（二重に流さない）。新しいテストは TC-02〜TC-04 で `run-all.sh` をダミーの `TEST_DIR` で何度か呼ぶので数十秒かかりうる。手順 5 の実測で 30 秒以上なら重みの一覧に足す
 - 遅い 5 本の表示を run-all に足す — 重みの見直し（R6）のため。表示だけで判定は変えない
 - 入力の検証: `--shard` の値は正規表現と大小で確かめ、外れたら流さない（4-3）。セキュリティ影響: ワークフローに secrets・`pull_request_target`・権限の拡大・`detect-secrets` の SKIP を足さない（`docs/runbooks/review-rules.md`「GitHub から復旧できない変更のレビュー観点」）。依存の追加なし。アプリのコードの変更なし
 - P3/P5/P8 影響なし（DB・外部 API・新しいインフラなし。料金 0）。P6 影響なし（画面なし）。P9 影響なし（個人情報を扱わない）
@@ -148,4 +150,7 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 | V5 | 1 | 実験必須 | この PR の CI で、4 つの分けたジョブと `Harness Tests` が実際に動き、一番遅い分けたジョブが 6 分以内で、Claude の CI 待ちが `CI_WAIT: OK` を出す（本物の GitHub でしか観測できない。手動テスト 1〜3 の記録を読む） |
 
 ## 計画変更記録
--
+- 2026-12-09 plan-review: 計画書の記載: 4-5 の `ci_mut` の書き方・R5 の根拠・TC-07 の流し方が無い → 採った方法: 4-5 に「読んで書き換えて書き出す・FG-C の全部の不合格を確かめる」、9 に R5 の根拠と TC-07 を新しいテストから呼ばないこと・新しいテストの重みを実測で決めることを追記 — 理由: 計画レビューの Warning 3 件への対応（追記だけ）。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件は変えない）
+
+## レビュー結果
+- [20261209_1627 判定: ✅ 完了](../../reviews/I727_plan_review_20261209_1627.md)
