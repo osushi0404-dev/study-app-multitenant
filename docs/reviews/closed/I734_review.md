@@ -107,6 +107,8 @@
 - [retro] クイズの画面の `ImageModal` の React の警告 → #700 に同梱（I734 の範囲の外・既存）
 - [retro] 見送り: 前の作業が途中で止まった跡（空の仮のファイル 17 個・古い index.lock）が流れを止めた件 — 作業が途中で落ちたときだけのまれな事象で、敵対的レビューの DIRTY の判定が安全側に止め、ユーザーの 2 つのコマンドで片付いた。新しい手順を足す重さに見合わない
 - [retro] 見送り: 公式の管理者の画面確認でパスキーを作る手間（運営で登録用リンクを出してから入る） — 手順書 frontend-verify.md のパスキーの手順で足り、手戻りも無かった
+- [close] base 追従は不要（mergeStateStatus=BLOCKED＝承認待ち）・gate-check OK — develop に遅れていない
+- [close] `close-move-records.sh` が移さなかった診断メモ `I734_fix_diagnosis_20261209_2240.md` を手で closed へ移した — 同じイシューの記録を 1 か所にまとめるため（スクリプトの対象の形〔fix_diagnosis_<ts>〕の漏れは軽いので起票しない）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -117,3 +119,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
