@@ -24,3 +24,5 @@
 - [plan] 上流のブランチの設定（`git push -u` の upstream）は `.git/config.lock` が残っていて書けなかったので、設定しないまま進めた（push は `origin <ブランチ>` を明示する）— ロックはほかの作業が持っている可能性があり、消すと壊しうるため
 - [plan] I539 の TC-12（作った科目は学ぶ科目に増えない）を消す — 12-09 の grill-me のユーザー判断で決まりが逆になったため（確かめは I543 の TC-01）
 - [plan] AC1 の画面の流れは E2E にせず、API の結合テストと Claude の画面確認で見る — E2E で組織 A に科目を作ると、TC-27（`user_c` の学ぶ科目 0 件）の前提を崩すため
+
+STAGE_DONE: plan NEXT: plan-review
