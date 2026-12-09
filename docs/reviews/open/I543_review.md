@@ -10,8 +10,8 @@
 - Backend/Frontend/DB/Config:
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: CI（PR #738・ebe163e3）が成功（review-gate の CI_WAIT: OK）。手元でも I543 の 11 件と関係する既存のテスト計 88 件が通った。失敗の注入 3 件（TC-04・05・07）は守りを外すと落ちた（`docs/tests/open/I543_auto_test.md`）
+- 手動: Claude が Playwright MCP で No.1・No.2 とも OK（`docs/tests/open/I543_manual_test.md`）。人の手動テストは無い
 
 ## 計画との差分
 - なし / あり（理由）
@@ -41,3 +41,6 @@ STAGE_DONE: implement NEXT: review-gate
 - [review-gate] 基本レビュー OK（Low 3 件は台帳へ）・敵対的レビュー 1 周目 OK（V1〜V3 確認済み）。develop に I735（I733）が入ったが、重なるファイルが無いので取り込みはマージ前の pr-base-sync に任せた
 
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] No.2 は科目が 1 つだと保存できない（I494 の最低 1 つ）ので、2 つ目の科目を作ってから外す手順に調整した — 不具合ではなく今の決まりのため。クイズの画面のコンソールの ImageModal.tsx:48 の警告は既存のもので、retro で扱う
+
+STAGE_DONE: test-gate NEXT: retro
