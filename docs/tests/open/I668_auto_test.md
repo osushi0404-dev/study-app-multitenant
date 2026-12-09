@@ -43,3 +43,6 @@ FG（失敗の注入）の確かめ（実装のときに行い、結果をここ
 - T2 の条件を `is_individual=True` だけにする → TC-03 が落ちた
 - `DEBUG` の確かめを外す → TC-05 が落ちた
 - 0029 の条件から利用者の確かめを外す → TC-08 が落ちた
+
+## 実行記録
+- 2026-12-09 test-gate: 決定論ゲートで test-gate に委譲されたものは無し（pytest・Vitest・E2E は CI が PR #722 で流して成功・review-gate が確かめた）。`bash scripts/claude/gate-check.sh I668` exit 0
