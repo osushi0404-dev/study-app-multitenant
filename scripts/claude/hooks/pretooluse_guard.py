@@ -1966,6 +1966,8 @@ def _i712_gh_values(sub: str, vals: list, cwd: str, sess_root: str) -> list:
     """4-2・4-2b G1・G2: 値の確かめ（読み込むファイル・-R の形・--jq の env）。"""
     out = []
     for name, v in vals:
+        if not name.startswith("--") and v.startswith("="):
+            v = v[1:]                                 # gh（pflag）は短い形の -F=値 の = を外して読む（git と違う）
         if name in ("-R", "--repo") and not all(_GH_REPO_RE.match(x) for x in v.split(",")):
             out.append(f"gh {sub} {name} {v}（OWNER/REPO だけ。ホストの付いた形は別の行き先に通信する）")
         if name in ("-q", "--jq") and _GH_JQ_ENV_RE.search(v):
@@ -2015,8 +2017,14 @@ def _i712_gh_reasons(rest: list, cwd: str, sess_root: str, project: str, repo_do
     if group in _GH_TOP:
         sub, spec, args = group, _GH_TOP[group], rest[k + 1:]
     elif group in _GH_ALLOW:
-        if k + 1 >= len(rest) or rest[k + 1] == "--help":
+        if k + 1 >= len(rest):
             return out
+        if rest[k + 1] == "--help":                   # gh <グループ> --help の後ろは振り向けだけ（行き先を確かめる）
+            reds = []
+            why, pos, _vals, after, _remain, _used = _i710_parse(rest[k + 2:], _i710_spec(), reds)
+            if why or pos or after:
+                return out + [f"gh {group} --help の後ろの語（振り向けだけ）"]
+            return out + _i710_reds_bad(reds, cwd, sess_root)
         sub = f"{group} {rest[k + 1]}"
         spec = _GH_ALLOW[group].get(rest[k + 1])
         if spec is None:

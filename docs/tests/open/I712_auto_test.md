@@ -89,3 +89,9 @@ bash scripts/claude/tests/test_guard_must_stop_cases.sh
   - TC-C1: `test_guard_corpus_diff.sh` exit 0。作業記録 24,146 件、確認＋停止 509（2.11%）→ 535（2.22%）、新しく止まる 26 件（上限 241 件）。内訳: gh の引数に変数（ループの `$n`・`"$(gh …)"`・`id=$(gh …)` など）15 件、前置きの代入つきの gh（中で動いて鍵を読めない形・2 件は I712 の試しの文字列）3 件、一覧に無いサブコマンド（`gh run download`・`gh co`・`gh pr checkout`）3 件、包みの語（`timeout 30 gh …`）1 件、値が `-` で始まる（`--search "-label:harness"`。`--search=-label:harness` と書けば通る）1 件、表示が途中で切れて形を特定できない長いコマンド 3 件（`gh pr edit --body "…"`・`cd … && grep …; …`・ヒアドキュメントの後ろ）。どれも止める理由のある形か、書き方を変えれば通る形で、普段の形を一覧に足す必要は無かった
   - `guard_no_i710.sh`: 今の作り方（`_allow_reasons` を空にする）のまま。gh の判定は `_allow_reasons` の中なので一緒に外れる（I710 のテストが合格したことで確かめた）
   - 手元の全体（`run-all.sh`）で `test_compose_ports.sh`・`test_i211_version_pin.sh` が不合格。どちらも I712 で変えていないファイルの確かめで、サンドボックスの中で docker compose・uv の読み書きができないための失敗（CI が正）
+- 2026-12-09 fix-loop（`docs/reviews/I712_code_review_20261209_1335.md` の止める指摘 F1・F2・診断 `docs/reviews/I712_fix_diagnosis_20261209_1352.md`）:
+  - なぜ失敗したか: F1 は、見張りの値の読み方（git の parse-options と同じく、短い形の `-F=値` の `=` を値に残す）と、gh（pflag は短い形の後ろの `=` を外す）の読み方が違うことを考えていなかった。`-F=/…/app.pem` を「cwd の下の `=` で始まる名前」と読んで通していた。F2 は、`gh <グループ> --help` の近道で後ろの語（振り向け）を読まずに返していた
+  - 何を変えたか: `_i712_gh_values` で、短い形の値の先頭の `=` を外してから確かめる（gh の値の確かめだけ。git の読み方は変えない）。`gh <グループ> --help` の後ろも help の分岐と同じく読み、位置引数・オプションは止め、振り向けの行き先を `_i710_reds_bad` で確かめる
+  - セキュリティ上の考慮点: F1 は読み取り禁止のファイル（App の鍵）が外で動く gh から GitHub に出る道、F2 は守っているパス（`.claude/settings.json`・`.git/hooks`）を外で上書きする道。どちらも止める側にだけ動く直し
+  - 次回どう防ぐか: 新しい道具を一覧に足すときは、その道具のオプションの読み方（pflag・parse-options など）を `_i710_parse` の読み方と突き合わせ、値のくっつけ方の違いを TC にする。近道の `return` を書くときは、後ろの振り向けを読む道を通るかを確かめる。docker・compose（cobra・pflag）の値の確かめにも同じ読み違いがありうるので retro で後続に回す
+  - 確かめた結果: TC-H15（短い形の `-F=値`・`-q=`・`-R=`）・TC-H16（`gh <グループ> --help` の振り向け）と FG-H16・FG-H17 を足した。`test_i712_guard_gh.sh` 53/53 合格・`test_guard_must_stop_cases.sh` 合格・`test_i223_gh_app.sh` 38/38 合格
