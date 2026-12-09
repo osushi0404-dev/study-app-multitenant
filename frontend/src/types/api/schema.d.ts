@@ -587,7 +587,11 @@ export interface components {
         };
         /** @enum {unknown} */
         NullEnum: null;
-        /** @description 組織の情報（出力）。今の値が選べる値に無いとき（種類 personal・選べないカテゴリー）は null（画面で選び直させる） */
+        /**
+         * @description 組織の情報（出力）
+         *
+         *     今の値が選べる値に無いとき（種類 personal・選べないカテゴリー）は null（画面で選び直させる）
+         */
         OrganizationSettings: {
             readonly name: string;
             readonly type: (components["schemas"]["OrganizationTypeEnum"] | components["schemas"]["NullEnum"]) | null;
