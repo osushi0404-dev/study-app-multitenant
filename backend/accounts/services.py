@@ -63,14 +63,6 @@ def user_id_in_use(user_id: str) -> bool:
     return User.objects.filter(user_id=user_id).exists()
 
 
-def get_shared_personal_organization() -> Optional[Organization]:
-    """共有の「個人用」組織（/signup の「ひとりで使う」の入れ先・I666）。マイグレーション 0027 が用意する"""
-    return (Organization.objects
-            .filter(slug=Organization.SHARED_PERSONAL_SLUG, type=Organization.TYPE_PERSONAL,
-                    is_individual=False, is_active=True)
-            .order_by('id').first())
-
-
 def get_personal_category() -> Optional[OrganizationCategory]:
     """「個人利用」カテゴリ（マイグレーション 0017 が作る）。無ければ None（環境の異常）"""
     return OrganizationCategory.objects.filter(slug=OrganizationCategory.PERSONAL_SLUG).first()

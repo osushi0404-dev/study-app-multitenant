@@ -66,7 +66,7 @@ class Command(BaseCommand):
             slug='e2e-org-a',
             defaults={'name': 'E2E Org A', 'category': cat},
         )
-        User.objects.filter(email='e2e_user_a@example.com').delete()
+        User.objects.filter(user_id='e2e_user_a').delete()
         User.objects.create_user(
             email='e2e_user_a@example.com',
             user_id='e2e_user_a',
@@ -76,9 +76,9 @@ class Command(BaseCommand):
         )
         # I102: 問題管理 authz E2E 用の非admin ユーザー（org_a・role='user'）。
         # 「問題管理」メニュー非表示・/quiz-management 遮断を検証するために必要。
-        User.objects.filter(email='e2e_user_c@example.com').delete()
+        # メンバーはメールアドレスを持たない（I668・設計書 2 節）。ログインはユーザー ID とパスワード
+        User.objects.filter(user_id='e2e_user_c').delete()
         User.objects.create_user(
-            email='e2e_user_c@example.com',
             user_id='e2e_user_c',
             password=self.e2e_password,
             organization=org_a,
@@ -92,7 +92,7 @@ class Command(BaseCommand):
             slug='e2e-org-b',
             defaults={'name': 'E2E Org B', 'category': cat},
         )
-        User.objects.filter(email='e2e_user_b@example.com').delete()
+        User.objects.filter(user_id='e2e_user_b').delete()
         User.objects.create_user(
             email='e2e_user_b@example.com',
             user_id='e2e_user_b',
@@ -110,18 +110,19 @@ class Command(BaseCommand):
         )
 
     def _seed_verification_accounts(self, cat):
-        """確かめ用の運営と本人ひとりの組織の管理者（I636。I620 の test-gate で手で作ったもの）
+        """確かめ用の運営とひとりの利用者（I636。I620 の test-gate で手で作ったもの）
 
         運営は専用の組織に置き、組織 A・B のメンバーの一覧と件数に混ぜない。運営の権限は is_staff で決まる。
+        運営はメンバー（role='user'）なのでメールアドレスを持たない（I668）。
+        ひとりの利用者は /signup と同じ形（本人だけの組織・role='user'・メールアドレスあり・I665・I668）。
         本人ひとりの組織は固定の slug にして、何度流しても組織を増やさない
         """
         org_staff, _ = Organization.objects.get_or_create(
             slug='e2e-org-staff',
             defaults={'name': 'E2E Org Staff', 'category': cat},
         )
-        User.objects.filter(email='e2e_staff@example.com').delete()
+        User.objects.filter(user_id='e2e_staff').delete()
         User.objects.create_user(
-            email='e2e_staff@example.com',
             user_id='e2e_staff',
             password=self.e2e_password,
             organization=org_staff,
@@ -133,20 +134,20 @@ class Command(BaseCommand):
             defaults={'name': 'e2e_soloさんの学習', 'category': cat,
                       'type': Organization.TYPE_PERSONAL, 'is_individual': True},
         )
-        User.objects.filter(email='e2e_solo@example.com').delete()
+        User.objects.filter(user_id='e2e_solo').delete()
         User.objects.create_user(
             email='e2e_solo@example.com',
             user_id='e2e_solo',
             password=self.e2e_password,
             organization=org_solo,
-            role='admin',
+            role='user',
         )
 
     def _seed_quiz_session(self):
         self._seed_login()
         from problems.models import Subject, Problem, Choice, UserSubjectAccess
         org_a = Organization.objects.get(slug='e2e-org-a')
-        user_a = User.objects.get(email='e2e_user_a@example.com')
+        user_a = User.objects.get(user_id='e2e_user_a')
 
         subj, _ = Subject.objects.get_or_create(
             name='E2E Quiz Subject',

@@ -28,15 +28,23 @@ class OrganizationCategory(models.Model):
 
 
 class OrganizationQuerySet(models.QuerySet):
-    def invitable(self):
-        """招待リンク（/register/<slug>）で引き当ててよい組織（I539）
+    def shared_personal(self):
+        """共有の「個人用」組織（#666 の「まずの形」。I668 の片付けで開発の DB から消す）
 
-        本人ひとりの組織（is_individual）と共有の personal 組織は外す。種類（type）の既定が
-        personal なので、種類だけでは外さない（種類を指定せずに作った招待用の組織がある）。
-        「公式」の組織（is_official）も外す（公開の科目の一覧・共通の招待リンクで入れない・I665）
+        種類（type）の既定が personal なので、種類だけでは見分けない（種類を指定せずに作った組織がある）
+        """
+        return self.filter(type=Organization.TYPE_PERSONAL, slug=Organization.SHARED_PERSONAL_SLUG,
+                           is_individual=False)
+
+    def invitable(self):
+        """メンバーを招いて管理できる組織（User.can_manage_members が使う・I539・I636）
+
+        本人ひとりの組織（is_individual）と共有の personal 組織は外す。共有の組織は I668 の片付けで開発の DB から
+        消すが、片付けを流さない DB（勉強用のワークツリーなど）に中身のあるものが残りうるので外し続ける。
+        「公式」の組織（is_official）も外す（I665）
         """
         return self.filter(is_active=True, is_individual=False, is_official=False).exclude(
-            type=Organization.TYPE_PERSONAL, slug=Organization.SHARED_PERSONAL_SLUG)
+            pk__in=self.model.objects.shared_personal())
 
 
 class Organization(models.Model):
@@ -199,7 +207,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     def can_manage_members(self) -> bool:
         """メンバー管理（I620）を使えるか。権限（IsOrgMemberManager）と画面（/api/auth/me/）が同じこれを読む（I636）
 
-        組織の条件は招待の引き当て（I539）と同じ OrganizationQuerySet.invitable() の 1 か所だけに書く
+        組織の条件は OrganizationQuerySet.invitable() の 1 か所だけに書く（招待の引き当て〔I539〕は I668 で撤去した）
         """
         if self.role != 'admin' or self.organization_id is None:
             return False

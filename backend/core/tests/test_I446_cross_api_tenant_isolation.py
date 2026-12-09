@@ -123,8 +123,6 @@ def _detail(target, actor="user", same_org=False, method="GET", body=(), fmt="js
 
 PROBLEM_FIELDS = (("question", "I446"), ("problem_type", "single"), ("difficulty", 1),
                   ("explanation", "I446"))
-REGISTER_FIELDS = (("email", "reg_i446@example.com"), ("user_id", "reg_i446"),
-                   ("password", "Passw0rd!i446"), ("password_confirm", "Passw0rd!i446"))
 SR = "api/study/spaced-repetition/"
 
 ROUTE_TABLE = {
@@ -142,12 +140,6 @@ ROUTE_TABLE = {
     # I620: 運営の登録用リンク・パスキー（組織の管理者・一般の利用者は 403）
     "GET api/admin/users/<pk>/passkeys/": DRF_STAFF,
     **{f"{m} api/admin/users/<pk>/registration-link/": DRF_STAFF for m in ("POST", "DELETE")},
-    # ---- 登録 ----
-    **{f"POST {p}": [IdCheck(
-        "anon", "body", "subject_ids", "subject", 400, list_param=True,
-        path_extra=(("organization_slug", "org-i446-a"),), body_extra=REGISTER_FIELDS,
-        writes=("count", "User"))] for p in (
-        "api/auth/register/", "api/auth/register/<organization_slug>/")},
     # ---- 本人の情報 ----
     "GET api/auth/me/": LIST,
     "GET api/settings/": LIST,
@@ -243,9 +235,7 @@ OUT_OF_SCOPE = {
     "GET api/organizations/": "ルーターの入口。経路の一覧だけを返す",
     **{f"POST api/auth/{p}/": "認証・本人の資格情報だけを扱い、問題・科目・記録の番号を受け取らない"
        for p in ("login", "logout", "refresh", "verify-email", "password-reset",
-                 "password-reset-confirm", "validate-field", "change-password")},
-    "GET api/organizations/validate-slug/<slug>/":
-        "登録画面のために slug から組織名を返す仕様（#446 の設計確認メモ）",
+                 "password-reset-confirm", "change-password")},
     **{f"{m} api/auth/me/": "本人の情報の書き換え。組織・役割は読み取り専用で、番号を受け取らない"
        for m in ("PUT", "PATCH")},
     **{f"{m} api/settings/": "本人の設定の書き換え。番号を受け取らない" for m in ("PUT", "PATCH")},
@@ -272,8 +262,6 @@ OUT_OF_SCOPE = {
         "GET api/auth/signup/categories/", "POST api/auth/signup/options/", "POST api/auth/signup/complete/")},
     **{f"POST {p}": "番号を受け取らない。組織は利用者の組織に固定（SubjectViewSet.perform_create）"
        for p in ("api/subjects/", "api/organizations/subjects/")},
-    **{f"GET {p}": "登録画面用。slug を知る人に科目名だけを出す仕様（#446 の設計確認メモ）"
-       for p in ("api/subjects/public/", "api/organizations/subjects/public/")},
 }
 
 

@@ -24,15 +24,41 @@ from django.conf import settings as django_settings
 from django.contrib.auth import get_user_model
 from django.core.cache import caches
 from django.test import override_settings
+from django.urls import path
 from rest_framework import status
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
 from rest_framework.test import APIClient
+from rest_framework.views import APIView
 
 from accounts.models import Organization, OrganizationCategory
+from core.urls import urlpatterns as project_urlpatterns
 
 User = get_user_model()
 
-# personal 組織の有無に関わらず 200/[] を返す既存仕様（I115）のためステータス検証に使える
-PUBLIC_ROUTE = "/api/organizations/subjects/public/?slug=personal"
+class _AnonProbeView(APIView):
+    """未認証で既定のスロットル（anon）だけが効く、テスト専用の経路（I668）
+
+    本物の公開の経路に頼ると、その経路を撤去するたびにこのテストが壊れる（I668 で公開の科目一覧を撤去した）。
+    スロットルは既定のまま（throttle_classes を上書きしない）にし、認証も既定のまま（未認証で匿名になる）
+    """
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response({"ok": True})
+
+
+ANON_ROUTE = "/i127-anon-probe/"
+ANON_OK = status.HTTP_200_OK
+urlpatterns = [path(ANON_ROUTE.strip("/") + "/", _AnonProbeView.as_view()), *project_urlpatterns]
+# このファイルのテストは、本物の URL にテスト専用の経路を足した URLconf で流す
+pytestmark = pytest.mark.urls(__name__)
+
+
+def _anon_request(client):
+    return client.get(ANON_ROUTE)
+
+
 AUTH_ROUTE = "/api/subjects/"
 
 # default 以外も必須（sessions はセッションミドルウェア、sessions/problems は
@@ -76,8 +102,8 @@ def test_anon_rate_limit_returns_429_with_unified_body():
         caches["default"].clear()
         client = APIClient()
         for _ in range(3):
-            assert client.get(PUBLIC_ROUTE).status_code == status.HTTP_200_OK
-        response = client.get(PUBLIC_ROUTE)
+            assert _anon_request(client).status_code == ANON_OK
+        response = _anon_request(client)
         assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
         assert 1 <= int(response.headers["Retry-After"]) <= 60
         body = response.json()
@@ -138,8 +164,8 @@ def test_throttle_disabled_when_switch_off():
     ):
         caches["default"].clear()
         client = APIClient()
-        statuses = [client.get(PUBLIC_ROUTE).status_code for _ in range(10)]
-        assert statuses == [status.HTTP_200_OK] * 10
+        statuses = [_anon_request(client).status_code for _ in range(10)]
+        assert statuses == [ANON_OK] * 10
 
 
 # ---- TC-AUTO-04: スロットル設定の settings 集約と確定値（ハードコード検知） ----
@@ -171,8 +197,8 @@ def test_normal_usage_range_is_not_throttled_anon():
     ):
         caches["default"].clear()
         client = APIClient()
-        statuses = [client.get(PUBLIC_ROUTE).status_code for _ in range(10)]
-        assert statuses == [status.HTTP_200_OK] * 10
+        statuses = [_anon_request(client).status_code for _ in range(10)]
+        assert statuses == [ANON_OK] * 10
 
 
 @pytest.mark.django_db

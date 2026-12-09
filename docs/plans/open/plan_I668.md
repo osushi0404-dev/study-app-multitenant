@@ -223,6 +223,10 @@ Danger Ops（有り）:
 ## 計画変更記録
 - 2026-12-09 plan-review: 計画書の記載: 「依存は … `problems` の最新のマイグレーション」・M-03/M-04 の基準 → 採った方法: 依存のマイグレーション名を書いた・M-03 の件数を上限に、M-04 の確かめを ORM の式と期待の出力にした・T3 のリスクの文言を直した — 理由: 計画レビューの Warning・Info への対応。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 
+- 2026-12-09 implement: 計画書の記載: 4.6 の直すテストの一覧 → 採った方法: `backend/dashboard/tests/test_I524_dashboard_verify_volume.py` も直した（確かめ用の利用者を `USER_EMAIL` で探していたので `USER_ID` に）— 理由: 4.5 の verify_data の変更で、このテストが使う定数が無くなるため。計画レビューのやり直し: 不要（同じ変更の波及で、方式・範囲・受け入れ条件は変えない）
+- 2026-12-09 implement（/simplify）: 計画書の記載: test_I127 の未認証の経路を `POST /api/auth/verify-email/` に変える → 採った方法: テストの中だけの URLconf に、既定のスロットルだけが効く小さな経路を置いて確かめる — 理由: verify-email は #716 で扱いを決める経路で、本物の経路に頼ると撤去のたびにテストが壊れる。django-ratelimit を止める細工も要らなくなる。計画レビューのやり直し: 不要（テストの組み方だけで、確かめる中身〔429・Retry-After・統一の形〕は同じ）
+- 2026-12-09 implement（/simplify）: 計画書の記載: 共有の組織の判定は片付けの処理に書く → 採った方法: `OrganizationQuerySet.shared_personal()` を足し、`invitable()` の除外と片付けの T1 の両方から使う。`frontend/src/utils/apiResponseUtils.ts` の、`getSubjects` を消して使われなくなった 4 つの関数（`normalizeToArray` など）とそのテストも消した — 理由: 同じ決まりを 1 か所に書く・撤去で死んだコードを残さない。計画レビューのやり直し: 不要（内部の整理で、振る舞いは変えない）
+
 ## レビュー結果
 - [20261209_1124 判定: ✅ 完了](../../reviews/I668_plan_review_20261209_1124.md)
 

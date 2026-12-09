@@ -16,7 +16,6 @@ interface AuthContextType {
   loginWithPasskey: () => Promise<void>;
   completeRegistrationLink: (args: { token: string; challengeId: string; credential: CredentialJSON }) => Promise<void>;
   completeSignup: (args: { challengeId: string; credential: CredentialJSON }) => Promise<void>;
-  register: (email: string, userId: string, password: string, firstName?: string, lastName?: string, organizationSlug?: string, subjectIds?: number[]) => Promise<void>;
   logout: () => Promise<void>;
   verifyEmail: (token: string) => Promise<void>;
   resendEmailVerification: (email: string) => Promise<void>;
@@ -214,25 +213,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     establishSession({ ...loginResponse, user: loginResponse.user as unknown as User });
   };
 
-  const register = async (email: string, userId: string, password: string, firstName?: string, lastName?: string, organizationSlug?: string, subjectIds?: number[]) => {
-    try {
-      await authService.register({
-        email,
-        user_id: userId,
-        password,
-        password_confirm: password,
-        first_name: firstName,
-        last_name: lastName,
-        subject_ids: subjectIds || []
-      }, organizationSlug);
-
-      showSuccessToast('会員登録が完了しました。メールアドレスに送信された確認リンクをクリックしてください。');
-    } catch (error: any) {
-      showErrorToast(error);
-      throw error;
-    }
-  };
-
   const logout = async () => {
     try {
       await handleLogout();
@@ -373,7 +353,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       loginWithPasskey,
       completeRegistrationLink,
       completeSignup,
-      register,
       logout,
       verifyEmail,
       resendEmailVerification,

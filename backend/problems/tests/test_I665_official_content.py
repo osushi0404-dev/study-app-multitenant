@@ -410,21 +410,11 @@ def test_tc12_shared_personal_member_cannot_see_official(w):
     assert resp.status_code == status.HTTP_404_NOT_FOUND
 
 
-# ---- TC-22: 公式の組織は招待の引き当てに出ない ----
+# ---- TC-22: 公式の組織はメンバー管理の対象（invitable）に出ない ----
+# （I668 で共通の招待リンク・登録 API・公開の科目一覧を撤去した。invitable は can_manage_members が使う）
 @pytest.mark.django_db
 def test_tc22_official_is_not_invitable(w):
-    anon = _client()
-    slug = w["official"].slug
-    for route in ("/api/subjects/public/", "/api/organizations/subjects/public/"):
-        resp = anon.get(f"{route}?slug={slug}")  # 存在しない組織と同じ 200・[]
-        assert resp.status_code == status.HTTP_200_OK and resp.json() == []
-    before = User.objects.filter(organization=w["official"]).count()
-    resp = anon.post(f"/api/auth/register/{slug}/", {
-        "email": "i665_joiner@example.com", "user_id": "i665_joiner", "password": "Str0ng!Pass#665",
-        "password_confirm": "Str0ng!Pass#665"}, format="json")  # pragma: allowlist secret
-    assert resp.status_code == status.HTTP_400_BAD_REQUEST
-    assert resp.json()["error"]["main_message"] == "組織の設定に失敗しました"
-    assert User.objects.filter(organization=w["official"]).count() == before
+    assert not Organization.objects.invitable().filter(pk=w["official"].pk).exists()
     assert _client(w["official_admin"]).get("/api/auth/me/").json()["can_manage_members"] is False
 
 

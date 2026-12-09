@@ -41,16 +41,6 @@ export interface LoginResponse {
   user: User;
 }
 
-export interface RegisterRequest {
-  email: string;
-  user_id: string;
-  password: string;
-  password_confirm: string;
-  first_name?: string;
-  last_name?: string;
-  subject_ids?: number[];
-}
-
 export interface TokenRefreshRequest {
   refresh: string;
 }

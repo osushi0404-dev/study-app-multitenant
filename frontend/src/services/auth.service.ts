@@ -3,7 +3,6 @@ import apiClient, { ApiClient, describeError, REFRESH_TOKEN_REQUEST } from './ap
 import {
   LoginRequest,
   LoginResponse,
-  RegisterRequest,
   User,
 } from './types';
 
@@ -17,18 +16,6 @@ export class AuthService {
     const response: AxiosResponse<LoginResponse> = await this.client.post(
       `${this.AUTH_BASE_URL}/login/`,
       credentials
-    );
-    return response.data;
-  }
-
-  async register(userData: RegisterRequest, organizationSlug?: string): Promise<{ message: string }> {
-    const endpoint = organizationSlug
-      ? `${this.AUTH_BASE_URL}/register/${organizationSlug}/`
-      : `${this.AUTH_BASE_URL}/register/`;
-
-    const response: AxiosResponse<{ message: string }> = await this.client.post(
-      endpoint,
-      userData
     );
     return response.data;
   }

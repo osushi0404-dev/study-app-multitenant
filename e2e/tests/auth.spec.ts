@@ -1,5 +1,4 @@
 import { test, expect } from '@playwright/test';
-import { randomBytes } from 'crypto';
 import * as path from 'path';
 
 // 未認証状態を自己宣言。chromium-authed で誤実行されても auth state が混入しない（二重防御）。
@@ -37,8 +36,9 @@ test.describe('ログインフロー（未認証）', () => {
 // I502: アクセストークンの延長と、延長もできないときの知らせ・戻り先（未認証のプロジェクトで動く）。
 // テストの中で新しくログインし、ほかのテストと共有する .auth/*.json の refresh トークンを入れ替えない
 test.describe('トークンの延長と期限切れ（I502）', () => {
+  // メンバーはメールアドレスを持たないので、ユーザー ID で入る（I668）
   const loginAsUserC = async (page: import('@playwright/test').Page) => {
-    await page.fill('[data-testid="email-input"]', 'e2e_user_c@example.com');
+    await page.fill('[data-testid="email-input"]', 'e2e_user_c');
     await page.fill('[data-testid="password-input"]', process.env.E2E_TEST_PASSWORD || '');
     await page.click('[data-testid="login-button"]');
   };
@@ -75,55 +75,6 @@ test.describe('トークンの延長と期限切れ（I502）', () => {
     await expect(page.getByText('セッションが期限切れです。再度ログインしてください。')).toBeVisible();
     await loginAsUserC(page);
     await expect(page).toHaveURL(/\/settings$/);
-  });
-});
-
-// I539→I665: 招待リンクなしの会員登録（以前の /register）→ ログイン → 「公式」の組織の科目を学ぶ科目に選ぶ → クイズを始める
-// （未認証のプロジェクトで動く）。I665 から、ひとりの利用者は科目・問題を作らず、公式の科目・問題を読むだけで学ぶ
-// （設計確認メモ Q3）。公式の科目は e2e-init の種データの「E2E ひとり用の科目」（問題 1 問）。ユーザー ID は時刻で毎回変える
-test.describe('招待なしの会員登録（I539・I665）', () => {
-  test('登録して、公式の科目を学ぶ科目に選び、クイズを始められる', async ({ page }) => {
-    // 登録画面のパスワードの決まり（大文字・小文字・数字）を満たす値をその場で作る。
-    // CI の E2E_TEST_PASSWORD は 16 進（小文字と数字だけ）で決まりを満たさないので使わない（I539 の fix-loop）
-    const password = `Aa1-${randomBytes(16).toString('hex')}`;
-    const userId = `i539_${Date.now()}`;
-
-    // 1) 会員登録の画面を開く（ログイン画面の入口は I666 で「使い始める」〔/signup〕に変えた。/register は撤去〔#668〕まで URL で開ける）
-    await page.goto('/register');
-
-    // 2) 科目選びの段は無く、「登録する」で登録を終える
-    await expect(page.getByText('科目選択')).toHaveCount(0);
-    await page.getByLabel('メールアドレス').fill(`${userId}@example.com`);
-    await page.getByLabel('ユーザーID').fill(userId);
-    await page.getByLabel('パスワード', { exact: true }).fill(password);
-    await page.getByLabel('パスワード確認').fill(password);
-    await page.getByRole('button', { name: '登録する' }).click();
-    await expect(page.getByText('登録が完了しました。メール認証を行ってからログインしてください。')).toBeVisible();
-
-    // 3) ログイン画面へ移り、登録した人でログインする
-    await expect(page).toHaveURL(/\/login/, { timeout: 10000 });
-    await page.fill('[data-testid="email-input"]', `${userId}@example.com`);
-    await page.fill('[data-testid="password-input"]', password);
-    await page.click('[data-testid="login-button"]');
-    await expect(page).toHaveURL(/dashboard/);
-
-    // 4) 公式の科目があるので、作る案内ではなく学ぶ科目を選ぶ案内が出て、クイズはまだ始められない
-    await expect(page.getByText(/まず科目と問題を作りましょう/)).toHaveCount(0);
-    await expect(page.locator('[data-testid="start-quiz-button"]')).toBeDisabled();
-
-    // 5) 公式の科目を学ぶ科目に選んで保存する（signup.spec.ts の TC-25 と同じ操作）
-    await page.getByRole('link', { name: '学ぶ科目を選ぶ' }).click();
-    await page.getByRole('checkbox', { name: 'E2E ひとり用の科目' }).check();
-    await page.getByRole('button', { name: '学ぶ科目を保存' }).click();
-    await expect(page.getByText('学ぶ科目を保存しました')).toBeVisible();
-
-    // 6) ダッシュボードからクイズを始めると、公式の問題が出る
-    await page.goto('/dashboard');
-    const startButton = page.locator('[data-testid="start-quiz-button"]');
-    await expect(startButton).toBeEnabled();
-    await startButton.click();
-    await expect(page).toHaveURL(/\/quiz\?subject=/);
-    await expect(page.getByText('E2E ひとり用の問題文です。')).toBeVisible();
   });
 });
 
