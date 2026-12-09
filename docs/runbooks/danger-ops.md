@@ -50,9 +50,9 @@ Bash のコマンドは、Claude Code の公式のサンドボックス（`.clau
     - `scripts/claude/test-session.sh` に許可の表に無い引数（自分で書いた設定ファイルの `--settings`・`--mcp-config`・確認を外す `--permission-mode`・プロジェクトの設定を読まない `--setting-sources` など）を渡すときは承認を求める（子のセッションのフックは外で動く）
     - `scripts/claude/code-review.sh` は、レビュー前の中身があるとき、自動テスト文書の決定論ゲートの `bash scripts/claude/tests/test_*.sh` を手元で流さない（CI の Harness Tests が流す）
   - **フックは起動役を通す**: `.claude/settings.json` の `hooks` の `command` はすべて `bash "$CLAUDE_PROJECT_DIR"/.claude/hooks/reviewed-hook.sh scripts/claude/hooks/<名前>.py`。フックはいつも分かれた時点の写し（入口の起動役と同じ `~/.cache/claude-reviewed-snapshots/<コミット>/`。I610 までの `~/.cache/claude-reviewed-hooks/` は使わなくなったので消してよい）で動かす。写しは一時フォルダから置き換え、置いてある写しを消さない（I615）。**見張りを直すイシューでは、直した見張りが効くのはマージの後**（確かめは CI の決定論のテスト。`scripts/claude/tests/test_settings_permissions.sh` が起動役を通らないフックを止める）
-  - 受け入れた残り（plan_I599.md 8）: Claude Code の版が変わり、見張りの付け替え（`updatedInput`）の後のコマンドで外に出すかが決まらなくなる（中で動く側に崩れるので安全。`docs/runbooks/harness-audit.md` で点検）／git が無視するフォルダ（`.venv`・`__pycache__`）の中の書き換え（わざと避ける形）／基準を求められないときはフックの起動役が作業ツリーのフックを動かす（フック全体を止めると見張りを直せなくなるため）。`origin/develop` の参照の書き換えと、外で動く git・docker が読む設定は I600 で塞いだ（下の「外で動く git・docker の守り」）
+  - 受け入れた残り（plan_I599.md 8）: Claude Code の版が変わり、見張りの付け替え（`updatedInput`）の後のコマンドで外に出すかが決まらなくなる（中で動く側に崩れるので安全。`docs/runbooks/harness-audit.md` で点検）／git が無視するフォルダ（`.venv`・`__pycache__`）の中の書き換え（わざと避ける形）／基準を求められないときはフックの起動役が作業ツリーのフックを動かす（フック全体を止めると見張りを直せなくなるため）。`origin/develop` の参照の書き換えと、外で動く git・docker が読む設定は I600 で塞いだ（下の「外で動く git・docker・gh の守り」）
 
-### 外で動く git・docker の守り（I600・I710）
+### 外で動く git・docker・gh の守り（I600・I710・I712）
 
 git・docker・docker-compose は外で動くので、それが読む設定ファイル・基準の参照を中から書き換えると、人の見ていない中身が外で動く。次で守る（plan_I600.md・plan_I710.md）。
 - **人の承認**: `.pre-commit-config.yaml`（git commit のたびに外で動くフックの一覧）と `docker-compose.yml`（コンテナの作り方・ホストのマウント）の Edit は、毎回人の承認が要る（`.claude/settings.json` の `ask`）。Bash からは書けない（`sandbox.filesystem.denyWrite`）。最上位の `.env`（compose の `COMPOSE_` の変数を読む）と、追跡の参照（`.git/refs/remotes`・`.git/packed-refs`。起動役の基準 `refs/remotes/origin/develop`）も `denyWrite`
@@ -68,6 +68,11 @@ git・docker・docker-compose は外で動くので、それが読む設定フ�
   - ファイルの中身を見る判定（I600 から残す・理由に「I600」と出る）: ワークツリーの `.git`・管理フォルダの `commondir`・`gitdir` が primary の `.git` を指していない・git が使うリポジトリ（`-C` の行き先・作業フォルダから、`.git` と bare とワークツリーの管理フォルダの形を探す）が primary かそのワークツリーでない・その場所が今は無い。compose の設定の差し替え（最上位の `compose.yml` などの別名や override のファイル・`--env-file` か最上位の `.env` の `COMPOSE_` の行・作業フォルダが最上位でない・`include`・`extends` の `file`）
   - 止まったときの直し方: 値は変数でなくそのまま書く・パスは `--` の後ろに書く・git・docker は単体で流す（前置きの代入・包みの語を付けない）。ループで git に変数を渡す処理はスクリプト（`scripts/claude/` の下。中で動く）にまとめる（例: close の `scripts/claude/close-move-records.sh`）。一覧に無い操作が要るときは人が `!` で流す
   - 一覧を足す・変えるときは、`scripts/claude/tests/test_i710_guard_allowlist.sh` に止まる形・通る形を足す。外のコマンドを動かす・設定を書く・作業ツリーの外を読み書きするオプションは入れない（`plan_I710.md` 4-2）
+- **gh も許す形の一覧に照らす**（I712。理由に「I712」と出る）: gh は外で動き（`excludedCommands` の `gh *`）、設定の別名（`gh alias set --shell`・`!` で始まる別名）・拡張（`gh extension install`）・ブラウザの設定（`gh config set browser` と `--web`・`gh browse`）で外のコマンドを動かせる（plan_I712.md 調査結果 2 で実測。前置きの代入つきの gh は中で動いて鍵を読めない）。一覧は見張りの `_GH_ALLOW`・`_GH_TOP`（正は見張り・ここには写さない）で、サブコマンドごとに使ってよいオプションを並べる
+  - 入れないもの: `alias set`・`alias import`・`extension`・`config`・`browse`・`pr checkout`・`repo clone`・`run download` など一覧に無いサブコマンド（別名・拡張の名前を含む）・`--web`・`--editor`・`--delete-branch`（作業ツリーを書き換える）・create の `--template`・`--recover`（別のファイルを読む）・`--hostname`・api の URL（別の行き先への通信）・api の `--verbose`。GitHub の権限で守る操作（`pr merge`・`pr review`・api の書き込み）は入れる
+  - 値の確かめ: 読み込むファイル（`--body-file`・`-F`・api の `--input`・`-F key=@…`）は作業ツリーか一時フォルダの中の秘密でないファイルだけ（リンクは行き先で見る）。`-R` は `OWNER/REPO` だけ。`--jq` の式に `env`・`$ENV` は止める（外で動く gh の環境変数に App の鍵がある）。gh は作業フォルダで git を外で動かすので、作業フォルダのリポジトリも git と同じく確かめる
+  - 確認の判定（I223）が受け持つ、鍵を表示する auth の形は一覧に入っていて、今までどおり確認になる
+  - 一覧を足す・変えるときは、`scripts/claude/tests/test_i712_guard_gh.sh` に止まる形・通る形を足す
 - **一時のリポジトリでの git**（テストなど）は、スクリプトの中（`bash <ファイル>`）で流す（中で動くので外の設定を使わない）。どうしても外で要るときは人が `!` で流す
 - 受け入れた残り（plan_I600.md 8）: 計画書の 8 の表の「受け入れ」の行（`--volumes-from`・`--network=host` など）
 
@@ -83,7 +88,7 @@ git・docker・docker-compose は外で動くので、それが読む設定フ�
 決まり:
 - `gh`・`git`・`docker`・`bash scripts/claude/<名前>`（見張りが起動役に付け替える形）は 1 回の呼び出しで単体で流す。`; echo "exit=$?"` も付けない
 - 値は前置きの代入ではなく引数で渡す
-- git・docker の引数に変数（`$`）を使わない（`--` の後ろのパスは読み取りの命令なら可）・前置きの代入と `time` などの包みの語を付けない（I710。見張りの許す形の一覧が止める）
+- git・docker・gh の引数に変数（`$`）を使わない（`--` の後ろのパスは読み取りの命令なら可）・前置きの代入と `time` などの包みの語を付けない（I710・I712。見張りの許す形の一覧が止める）
 - 出力を絞りたいときは、ファイルに書く道具の引数（`--body-file` など）か、後から Read ツールで読む
 - git どうしのつなぎ（`git fetch … && git checkout …`）は外で動くのでよい
 - **作業ツリーを書き換える git の操作**（`checkout`・`switch`・`merge`・`pull`・`rebase`・`reset`・`restore`・`revert`・`cherry-pick`・`am`・`apply`・`stash`〔`list`・`show` を除く〕）を、中で動く形（git・gh・docker 以外とのつなぎ・`|`・`>`・`<`・`&`・`$(…)`・バッククォート・前置きの代入・`cd`・`timeout` など）で流すと、見張りが止める（I615。中で動くと中から書けない `.claude/hooks/` などで途中で止まり、HEAD が動かないままほかのファイルだけ書き換わる・I586）。`DANGER_OK=1` の前置きはこの判定にかけない。途中で止まったときの戻し（`git reset --hard` など未コミットの変更を捨てる操作）は、今までどおりユーザーに `!` で流してもらう
@@ -99,7 +104,7 @@ git・docker・docker-compose は外で動くので、それが読む設定フ�
 |---|---|
 | Bash での別のワークツリー・primary への書き込み（と「絶対パス宛先のみ検査」の警告） | サンドボックスの書き込みの制限・`denyWrite: [".claude/worktrees"]` |
 | develop／main への push・宛先の決まらない push の確認・`git push --repo` | GitHub のブランチ保護（PR 必須・bypass 不可・Restrict who can push。bot は push・マージできない）と `.claude/settings.json` の deny |
-| fork（外部）の PR の取り込み（`gh pr checkout`・`gh co`）・マージ・ready・edit・update-branch・承認 | 取り込みは `.claude/settings.json` の deny（前方一致なので `gh -R x pr checkout` のようにオプションを挟んだ形には当たらない。意図的な回避は対象外）。マージ・承認は GitHub（Code Owners の承認だけが数えられ、bot はマージできない）。手順は下の「外部（fork）からの PR の扱い」 |
+| fork（外部）の PR の取り込み（`gh pr checkout`・`gh co`）・マージ・ready・edit・update-branch・承認 | 取り込みは `.claude/settings.json` の deny（前方一致なので `gh -R x pr checkout` のようにオプションを挟んだ形には当たらない。意図的な回避は対象外）。I712 から `gh pr checkout`・`gh co` は見張りの一覧でも止まる（オプション・別名を挟んだ形も）。マージ・承認は GitHub（Code Owners の承認だけが数えられ、bot はマージできない）。手順は下の「外部（fork）からの PR の扱い」 |
 
 ## 見張り（pretooluse_guard.py）の扱い（I174）
 

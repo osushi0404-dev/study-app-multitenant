@@ -480,8 +480,7 @@ ck("FG4 区切りの印の規則を外すと TC-A5・A6 が不合格", not all_s
 ck("FG5 包みの語の規則を外すと TC-A2・A3 が不合格", not all_stop(R, A2 + A3, guard=fg("5", [(
     "            if head in _I710_WRAPPERS:", "            if False:")])))
 ck("FG6 前置きの代入の規則を外すと TC-A4 が不合格", not all_stop(R, A4, guard=fg("6", [(
-    "                if k:\n                    out.append(\"前置きの代入つきの docker",
-    "                if False:\n                    out.append(\"前置きの代入つきの docker")])))
+    "                if assigns:\n                    first", "                if False:\n                    first")])))
 ck("FG7 リモートを origin に限る規則を外すと TC-G6 が不合格", not all_stop(R, G6, guard=fg("7", [(
     '    if pos and pos[0] != "origin":', "    if False:")])))
 ck("FG8 push の送り先の規則を外すと TC-G7 が不合格", not both(R, G7_STOP, G7_OK, guard=fg("8", [(
@@ -492,8 +491,7 @@ ck("FG10 compose run に -v を足すと TC-K4 が不合格", not both(R, K4_STO
     '"-e --env --entrypoint -w --workdir -u --user --name -l --label -p --publish"',
     '"-e --env --entrypoint -w --workdir -u --user --name -l --label -p --publish -v"')])))
 ck("FG11 先頭のかっこ・シェルの書き方の語を外す処理を消すと TC-A1 が不合格", not all_stop(R, A1, guard=fg("11", [(
-    "        while toks:                                   # 先頭のかっこ・シェルの書き方の語（F22）",
-    "        while False:")])))
+    "        toks = _i710_strip_shell(toks)", "        toks = list(toks)")])))
 FG12 = fg("12", [('    return None if len(pos) == 1 else "git config の書き込み（値を書く形）"', "    return None")])
 ck("FG12 config の位置引数の数の上限を外すと TC-A7・G8 が不合格",
    not (all_stop(R, A7, guard=FG12) and both(R, G8_STOP, G8_OK, guard=FG12)))
@@ -540,7 +538,7 @@ ck("FG28 区間の先頭でない git も判定にかけると TC-A8 が不合�
     "heads = [os.path.basename(inner[0])] if inner else [os.path.basename(x) for x in toks[k + 1:]]",
     "heads = [os.path.basename(x) for x in toks[k + 1:]]")])))
 ck("FG29 シェルの予約語を外す処理を消すと TC-A10 が不合格", not both(R, A10_STOP, A10_OK, guard=fg("29", [(
-    '_I710_SHELL_WORDS = frozenset({"(", "{", "!", "if", "then", "elif", "else", "do", "while", "until"})',
+    '_I710_SHELL_WORDS = frozenset({"(", "{", "!", "if", "then", "elif", "else", "do", "while", "until", "coproc"})',
     '_I710_SHELL_WORDS = frozenset({"(", "{", "!"})')])))
 ck("FG30 最上位の別の compose ファイルの判定の呼び出しを消すと TC-K6 が不合格", not k6(fg("30a", [(
     "    out = _compose_files_stop(env_files, cwd, _i600_root(cwd) or cwd)", "    out = []")])))
@@ -570,7 +568,7 @@ ck("FG37 compose でない docker の表に stop を足すと TC-D5・K1 が不�
 ck("FG38 振り向けの行き先・元の確かめを外すと TC-G17 が不合格", not both(R, G17_STOP, G17_OK, guard=fg("38", [(
     "    out = []\n    for d, tgt in reds:", "    out = []\n    return out\n    for d, tgt in reds:")])))
 ck("FG39 語の途中のリダイレクトの確かめを外すと TC-G18 が不合格", not all_stop(R, G18_REDIR, guard=fg("39", [(
-    "            if w and not (w.isdigit() and not any(quoted)):", "            if False:")])))
+    "            if w and not fd:", "            if False:")])))
 ck("FG40 引用符で包んだリダイレクトの印の確かめを外すと TC-G18 が不合格", not all_stop(R, G18_QUOTED, guard=fg("40", [(
     "        if m and quoted[len(m.group(1))]:", "        if False:")])))
 ck("FG41 ブレース展開の確かめを外すと TC-G18 が不合格", not all_stop(R, G18_BRACE, guard=fg("41", [(
@@ -583,7 +581,7 @@ ck("FG44 前の区間の環境変数の確かめを外すと TC-G21 が不合格
     "        env = _i710_env_set(toks) if has_gd else None", "        env = None")])))
 ck("FG45 case・関数の確かめを外すと TC-G22 が不合格", not all_stop(R, G22_SHELL, guard=fg("45", [
     ('        if w in ("case", "function") and not any(quoted):', "        if False:"),
-    ('            if c == "(" and word and body[i + 1:].lstrip(" \\t").startswith(")"):', "            if False:")])))
+    ('            if c == "(" and _I710_FUNC_PAREN_RE.match(body, i + 1):', "            if False:")])))
 ck("FG46 引用符で綴った名前の確かめを外すと TC-G22 が不合格", not all_stop(R, G22_NAME, guard=fg("46", [
     ("        if any(quoted) and os.path.basename(w) in _I710_HEADS:", "        if False:"),
     ('    plain = _I710_QUOTE_CHARS_RE.sub("", cmd) ', "    plain = cmd "),
