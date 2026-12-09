@@ -26,3 +26,6 @@
 - [plan] AC1 の画面の流れは E2E にせず、API の結合テストと Claude の画面確認で見る — E2E で組織 A に科目を作ると、TC-27（`user_c` の学ぶ科目 0 件）の前提を崩すため
 
 STAGE_DONE: plan NEXT: plan-review
+- [plan-review] Warning（TC-04・05・07 の失敗の注入の結果を記録に残す）は計画どおり実装の段階で結果欄に書く — 計画の方式・範囲は変わらないので再レビューしない
+
+STAGE_DONE: plan-review NEXT: design-security-review
