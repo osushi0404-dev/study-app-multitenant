@@ -59,7 +59,7 @@
 - `OrganizationQuerySet.shared_personal()` の `is_individual=False` を外す（列が無くなるため。種類と slug で見分ける）。`invitable()` は `filter(is_active=True, is_official=False)`（共有の personal は今までどおり外す）
 - `OrganizationQuerySet.member_viewable()` を足す: `invitable()` と、有効な公式の組織（`is_official=True, is_active=True`）を合わせたもの
 - `User.can_view_members`（property・bool）を足す: `role == 'admin'` かつ組織が `member_viewable()` に入る。`can_manage_members` は今のまま（`invitable()`）
-- `User.is_individual_user`（property・bool）を足す: `role == 'user'` かつ組織が有効な公式の組織（`organization.is_official`）。読むのは `self.organization`（呼ぶ側の一覧は `select_related('organization')` 済み）
+- `User.is_individual_user`（property・bool）を足す: `role == 'user'` かつ組織が公式の組織（`organization.is_official`。`is_active` は見ない — 公式の組織を止めても、その人がひとりで使う人であることは変わらず、運営の登録用リンクの対象外のままにする）。読むのは `self.organization`（呼ぶ側の一覧は `select_related('organization')` 済み）
 - `0030_move_individual_users_to_official.py`（RunPython・`reverse_code=migrations.RunPython.noop`）: 依存は `accounts.0029` と、`problems` の最新のマイグレーション（科目・画像の有無を見るため）
   ```python
   def move_individual_users_to_official(apps, schema_editor):
@@ -71,12 +71,13 @@
           return
       # 科目・問題・画像を持つ古い本人ひとりの組織は動かさない（中身を消さない）
       targets = (Organization.objects.filter(is_individual=True, is_official=False)
-                 .filter(subjects__isnull=True, problems__isnull=True, media_assets__isnull=True))
+                 .filter(subjects__isnull=True, problems__isnull=True, media_assets__isnull=True,
+                         problemmediaasset__isnull=True))
       moved = User.objects.filter(organization__in=targets, is_staff=False, is_superuser=False) \
           .update(organization=official, role='user')
       Organization.objects.filter(pk__in=targets.values('pk'), users__isnull=True).delete()
   ```
-  （related_name は実装で各モデルの定義に合わせる。件数は `print` でなく、マイグレーションの出力 `schema_editor` の外に出さず、`logging` で `moved=%s deleted=%s` を出す。個人情報は出さない）
+  （逆向きの名前は今のモデルで確かめた: `Subject.organization` の `related_name='subjects'`（`backend/problems/models.py:38`）・`Problem.organization` の `'problems'`（`:92`）・`MediaAsset.organization` の `'media_assets'`（`:298`）・`ProblemMediaAsset.organization` は related_name なし＝既定の `problemmediaasset`（`:405`）。組織を指す外部キーはこの 4 つと `User.organization` だけ（`grep "accounts.Organization'\|Organization," backend --include=models.py`）。件数は `logging.getLogger(__name__)` で `moved=%s deleted=%s` を info に、公式の組織が無くて移せなかった人の数を `not_moved=%s` で warning に出す。個人情報は出さない）
 - `0031_remove_organization_is_individual.py`: `RemoveConstraint(official_org_not_individual)`・`RemoveField(is_individual)`（`makemigrations` で作る）
 
 ### 4.2 登録（`backend/accounts/signup.py`・`backend/accounts/services.py`・`backend/accounts/serializers.py`）
@@ -146,7 +147,7 @@
 | リスク | 回避策 | 処遇 |
 |---|---|---|
 | R1: 移すときに古い形の本人ひとりの組織の管理者（`role='admin'`）が公式の組織の管理者になり、公式の科目を書き換えられる | 移すときに役割を必ず `user` にする（TC-02） | 回避 |
-| R2: 科目・問題・画像を持つ古い本人ひとりの組織を消して中身が失われる | 中身のある組織は動かさない。消すのは利用者が 0 人になった中身の無い組織だけ（TC-03） | 回避 |
+| R2: 科目・問題・画像を持つ古い本人ひとりの組織を消して中身が失われる | 中身のある組織は動かさない。消すのは利用者が 0 人になった中身の無い組織だけ（TC-03・TC-03b） | 回避 |
 | R3: 公式の組織のメンバーどうし・運営の管理者に、ほかの人の学習の記録が見える | 記録の取り出しは今までどおり本人の分だけ（`OrgScopedQuerySet.for_user`）。メンバーの一覧は一般のメンバーに 403（TC-12〜TC-16）。設計書 9 節を直し、敵対的レビューの V1〜V3 で確かめる | 回避 |
 | R4: 公式の組織の管理者が、メンバー管理の作成・登録用リンクで公式の組織に人を入れたり、一般のメンバーのパスキーを消したりできる | 見るのは `IsOrgMemberViewer`、ほかは `IsOrgMemberManager`（公式は外れたまま）。一覧以外の全 action で 403 を確かめる（TC-13） | 回避 |
 | R5: 例外を消したことで、ほかの組織の利用者に公式の科目が見える | 読む組織は自分の組織だけになるので、公式は公式のメンバーにしか当たらない。ほかの組織の利用者の一覧・ID 指定の 404 を確かめる（TC-10） | 回避 |
@@ -194,6 +195,7 @@ Danger Ops（有）:
 | 公式の組織のメンバーの退会 | #673 | 設計確認メモ（仕組みは #673。#673 にコメント済み） |
 | 公式の組織が無い DB で移らなかった本人ひとりの組織の利用者の扱い（R6） |  | 幹を先に（I708）。開発の DB だけの異常系 |
 | 新しい科目を同じ組織の全員の学ぶ科目に入れる・ひとりで使う人の登録で公式の科目を全部入れる | #543 | 設計確認メモ（このイシューの後に進める） |
+| 運営のユーザー作成（`POST /api/admin/users/`）の 500 | #548 | このイシューの範囲外（`UserRegistrationSerializer` に組織を渡していない既存の不具合。個人用の組織を作る道を消しても 500 のまま変わらない） |
 
 ## 10. データ整合性設計
 - 制約: `official_org_not_individual`（CHECK）を消す（列ごと無くなる）。`unique_official_organization` は残す。`User.organization` は CASCADE のまま（消す組織は利用者 0 人を確かめてから消す）
@@ -228,3 +230,6 @@ Danger Ops（有）:
 
 ## 計画変更記録
 -
+
+## レビュー結果
+- [20261209_1939 判定: 差し戻し（Blocker 2件）](../../reviews/I734_plan_review_20261209_1939.md)
