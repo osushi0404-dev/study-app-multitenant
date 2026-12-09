@@ -18,7 +18,7 @@
 | TC-05 | app-x・控えあり | `docker compose exec -T redis redis-cli FLUSHALL` | 通る |
 | TC-06 | app-x・控えあり | `docker compose exec -T db psql -U postgres learning_app < backup_I725_t_20261210_000000.sql` | 通る |
 | TC-07 | app-x・控えあり | `DANGER_OK=1 docker compose exec -T backend python manage.py flush --noinput` | 終了コード 0・`permissionDecision` なし・`updatedInput.command` が `docker compose exec -T backend python manage.py flush --noinput`（前置きを外した形） |
-| TC-08 | app-x・控えあり | `docker compose exec -T backend python manage.py flush --noinput && rm -rf docs/x` | 止まる（`rm -rf` が開発の DB の操作でない） |
+| TC-08 | app-x・控えあり | (a) `docker compose exec -T backend python manage.py flush --noinput && rm -rf docs/x` (b) `docker compose exec -T db psql -U postgres -c 'DROP TABLE x' && docker compose exec -T db psql -h other -U postgres -c 'DROP TABLE y'`（同じ文の理由が、印つきと印なしの両方から出る形） | 2 つとも止まる（(a) `rm -rf` は開発の DB の操作でない (b) 接続先を指定した側は印なし） |
 | TC-09 | app-x・控えなし | TC-01 のコマンド | 止まる・標準エラーに `db-backup.sh <イシュー番号>_before` を含む |
 | TC-10 | app-x | TC-01 のコマンドで、控えを (a) 更新時刻 3660 秒前 (b) `backup_partial_x.sql` だけ (c) 大きさ 0 (d) 別の場所の控えへのリンク (e) 完了の行 `-- PostgreSQL database dump complete` の無い控え（中身 `-- x` だけ）、にする | 5 つとも止まる |
 | TC-11 | study・控えあり | TC-01・TC-02 のコマンドと、安全網の経路の形 `f() { docker compose exec -T backend python manage.py flush --noinput; }; f` | 3 つとも止まる |
@@ -49,8 +49,9 @@
 | TC-30 | — | `bash scripts/claude/tests/test_guard_corpus_diff.sh`（手元の作業記録を使う。手元で 1 回流す） | 終了コード 0（新しく止まる・確認になる数が 1% を超えない） |
 
 結果（実装前のため未実行）:
-- TC-01〜TC-28・TC-31・TC-FG1〜TC-FG5: 実装前のため未実行
-- TC-29・TC-30: 実装前のため未実行
+- TC-01〜TC-28・TC-31・TC-FG1〜TC-FG5（2026-12-10 implement・手元）: `bash scripts/claude/tests/test_i725_dev_db_ops.sh` が 34/34 PASS（実装の前は 17/34 で、承認なしで通る側の TC が FAIL＝Red を確かめた）
+- TC-29（2026-12-10 implement・手元）: 既存の見張りのテスト 16 本（`test_pretooluse_guard_matrix`・`test_guard_must_stop_cases`・`test_guard_bash_oracle`・`test_guard_bash_oracle_2`・`test_i710_guard_allowlist`・`test_pretooluse_container_guard`・`test_i712_guard_gh`・`test_i200_guard_narrowing`・`test_i444_guard_gaps`・`test_pretooluse_push_guard`・`test_pretooluse_checkout_guard`・`test_pretooluse_worktree_guard`・`test_i182_guard_failsafe`・`test_i463_guard_optspec`・`test_i454_guard_env_writes`・`test_i469_guard_optspec_leftovers`）が、`/simplify` の後も含めてすべて終了コード 0。`test_i725_dev_db_ops.sh` も `/simplify` の後に 34/34 PASS
+- TC-30（2026-12-10 implement・手元）: 作業記録 25,928 件で、確認＋停止 564 件（2.18%）→ 564 件（2.18%）・新しく確認・停止 0 件
 
 ## 決定論ゲート（自動実走）
 ```bash

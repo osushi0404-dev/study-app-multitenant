@@ -115,7 +115,8 @@ KEEP_DATA=1 bash scripts/claude/wt-remove.sh <primary>/.claude/worktrees/<name>
 # 1. 持ち主を確かめる（コンテナごとの作業フォルダ・名前）
 docker ps -a --filter label=com.docker.compose.project=<名前> --format '{{.Names}} {{.Label "com.docker.compose.project.working_dir"}}'
 # 2. 撤去対象のデータだと確認できたら、必要ならバックアップ（wt-remove.sh の停止メッセージに出る 3 手順）
-# 3. 承認を得て、primary から手で消す（-p で相手を固定）
+# 3. 承認を得て、primary から消す（-p で相手を固定）。Claude が流すと見張りが承認の画面を出し、人が「はい」を押すと
+#    DANGER_OK=1 を外した形でサンドボックスの外で動く（人がコマンドを打たない・I725）
 DANGER_OK=1 docker compose -p <名前> down -v
 # 4. データが無くなったので、wt-remove.sh を再実行する（今度は「データ無し」で撤去まで進む）
 bash scripts/claude/wt-remove.sh <ワークツリーのパス>
@@ -133,7 +134,7 @@ git worktree list                    # いまあるワークツリー
 docker volume ls -f dangling=true    # どのコンテナにも使われていない volume（ラベルの無い匿名 volume を含む）
 ```
 
-- `docker compose ls -a` にあって、対応するワークツリーが無いプロジェクトは取り残し。`docker compose -p <名前> down -v` で消す。**破壊的操作**（Postgres 開発データの削除）なので `docs/runbooks/danger-ops.md` に従い、承認を得てから `DANGER_OK=1 docker compose -p <名前> down -v` の形で実行する（ガードが `DANGER_OK=1` の無い形を止める）。`<名前>` は、上の「止まったときの片付け」の手順 1 で持ち主を確かめたものだけを指定する（確かめずに primary の `study-app-multitenant` などを指定すると、そのワークツリーのデータが消える）。dangling volume の削除（`docker volume rm`・`docker volume prune`）も同じ扱い。
+- `docker compose ls -a` にあって、対応するワークツリーが無いプロジェクトは取り残し。`docker compose -p <名前> down -v` で消す。**破壊的操作**（Postgres 開発データの削除）なので `docs/runbooks/danger-ops.md` に従い、承認を得てから `DANGER_OK=1 docker compose -p <名前> down -v` の形で実行する（Claude が流し、人は承認の画面で「はい」を押すだけ・I725）（ガードが `DANGER_OK=1` の無い形を止める）。`<名前>` は、上の「止まったときの片付け」の手順 1 で持ち主を確かめたものだけを指定する（確かめずに primary の `study-app-multitenant` などを指定すると、そのワークツリーのデータが消える）。dangling volume の削除（`docker volume rm`・`docker volume prune`）も同じ扱い。
 
 ---
 

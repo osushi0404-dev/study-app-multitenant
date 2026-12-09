@@ -31,6 +31,10 @@
 - [plan-review] R2 の根拠: `ask` と `updatedInput` を合わせた形は、I599 の `test-session.sh` の承認（`pretooluse_guard.py` の `unreviewed_ask` → `_ask` が `_REWRITE` を `updatedInput` に付ける）と同じ形で、付け替えた後のコマンドで外に出すかが決まることは I599 のスパイク（`plan_I599.md:28`）で確かめ済み — 計画レビューの Warning（P7）への対応
 - [plan-review] Info 2 件（案内の文言を `<イシュー番号>_before` にそろえる・TC-27 の後者の終了コードを 0 と決める）を直した — 方式・範囲を変えない
 - [design-security-review] Blocker 0 件。必須防御条件 D1（Compose の名前の形でのぶつかりを止める・TC-31）・D2（控えに完了の行を求める・TC-10 (e)）を計画に足した — 止める側に倒す追記で範囲を広げないため、計画レビューはやり直さない
+- [implement] `/simplify` の指摘のうち、既存の部品の使い回し（`_opt_values`・`_COMPOSE_ALT_FILES`・`_COMPOSE_ENV_KEY_RE`・`_i600_read`）・2 か所の分岐の `_danger_gate` へのまとめ・結果の使い回しと確かめの順番・`-e` の記録を `_docker_parts` に移す、を直した — 振る舞いを変えない（`.env` は `COMPOSE_` のどのキーでも止める側に広げた）
+- [implement] `/simplify` の指摘のうち、理由を (文, 種別) の構造に変える・`sh -c` の中にも外側の docker の文脈を受け継がせる・Compose のプロジェクトの名前をワークツリーの作成で固定する、は見送った — 見張りの読み解きの土台を広く変える大きな変更で、このイシューの範囲を超える。今の形は読めないときに止める側に倒れる（`sh -c` の中の DB の操作は承認なしにならない）
+- [implement] `docs/runbooks/worktree.md:95`（`DANGER_OK=1 bash scripts/claude/wt-remove.sh`）は直さなかった — 先頭が bash で付け替えの対象外（`wt-remove.sh` が `DANGER_OK` を自分で読む）。書き足すことが無い
+- [implement] 新しいファイルは、Bash のヒアドキュメントで書くと作業ツリーの判定に止められたため、空のファイルを作って Edit で中身を入れた — 書き方の都合だけ
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review

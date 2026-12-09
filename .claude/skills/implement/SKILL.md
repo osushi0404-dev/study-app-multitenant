@@ -17,7 +17,7 @@ user-invocable: false
 
 ルール:
 - 計画書に書いていない実装はしない。必要になったら計画書を先に直し（計画変更記録に書く）、方式・範囲・受け入れ条件を変えたときは Skill ツールで `plan-review` を呼んで計画レビューを通してから実装する。要件・基本設計・UI/UX を変える必要があるときだけ止める（止める条件 1）。
-- Danger Ops は danger-approved + DANGER_OK=1 が必須（止める条件 2）。
+- Danger Ops（守る側の操作）は、ユーザーの承認と `DANGER_OK=1` が必須（止める条件 2）。今いるワークツリーの開発の DB・Redis の操作は、控えを取ってから承認なしで流す（docs/runbooks/danger-ops.md「開発の DB の操作（承認なし・I725）」）。
 - テストフレームワーク（pytest 等）が存在しない・追加が必要な場合、既存テストファイルのフレームワーク・形式（pytest / Django TestCase 等）を変更する場合は、依存関係ファイル（`requirements*.txt`・`package*.json`。settings の ask）の変更を伴うのでユーザーの承認を得る。
 
 手順:

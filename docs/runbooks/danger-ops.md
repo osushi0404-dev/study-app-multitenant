@@ -1,9 +1,27 @@
 # 危険操作（Danger Ops）ルール
 
-下の「例」の操作は、次の 3 つがそろったときだけ実行する。
+## 開発の DB の操作（承認なし・I725）
+
+今いるワークツリーの開発の DB・Redis の操作は、**控えを取ってから、承認なしで流す**（ユーザーの方針 2026-12-09・12-10「GitHub を壊さないことが大前提。そのうえで承認待ちで止まるのを減らす」）。開発の DB は作り直せるデータなので、人の承認で流れを止めない。
+
+- **対象の操作**: `docker compose exec|run` の中の `manage.py flush`・`sqlflush`・`reset_db`・`seed_e2e --flush`・`migrate <app> <移動先>`（巻き戻し）・`loaddata`・`dbshell`／`psql` の破壊的な SQL と流し込み（控えからの戻しを含む）・`pg_restore --clean`・`dropdb`・Python の `.delete()`／一括 `update()`／`bulk_update()`・`redis-cli FLUSHALL`／`FLUSHDB`、と `docker compose down -v`・`docker compose rm -v`
+- **場所の条件**（すべてそろったときだけ。見張りが確かめる）:
+  - 作業フォルダが `<primary>/.claude/worktrees/<名前>/` の最上位で、その名前の Compose の形（小文字にし `[a-z0-9_-]` 以外を消したもの）が `study`・primary・ほかのワークツリーの形と同じでない
+  - docker・compose の起動のオプション（`-p`・`-f`・`--project-directory`・`--env-file`・`--context`・`-H` など）・`cd` が無い
+  - 環境変数に `COMPOSE_PROJECT_NAME`・`COMPOSE_FILE`・`DOCKER_HOST`・`DOCKER_CONTEXT` が無い。コマンドの中に `COMPOSE_`・`DOCKER_` の語が無い。最上位の `.env` に `COMPOSE_` で始まる行が無い。compose のファイルの最上位に `name:` が無い
+  - コンテナの中で接続先を指定していない（`psql`・`pg_restore`・`dropdb`・`redis-cli` の `-h`・`-p` など、接続文字列、`docker compose exec|run` の `-e`／`--env`／`--env-file`、`manage.py` の `--database`／`--settings`）
+  - 同じ呼び出しに、ほかの危険な操作（`rm -rf`・git・`docker volume rm`・ホストの `psql` など）が無い
+- **控えの条件**: ワークツリーの直下に、直近 60 分以内の `bash scripts/claude/db-backup.sh <イシュー番号>_before` の控え（`backup_*.sql`。`backup_partial_*.sql`・リンク・空のファイル・完了の行 `-- PostgreSQL database dump complete` の無いものは数えない）がある。無ければ見張りが止めて、控えの取り方を出す。Claude が控えを取って流し直す（人を待たない）
+- **独自の管理コマンド**（`cleanup_legacy_register_data --execute` のようにデータを消すもの）: 今いるワークツリーの開発の DB では承認なしの側。見張りは見分けないので、**控えは決まりとして先に取る**（仕組みでは確かめない・plan_I725.md R3）
+- **計画書の Danger Ops 欄**: 控えのファイル名（ロールバック）と、流すコマンドだけを書く。承認の手順・`DANGER_OK=1` は書かない
+- 場所の条件がそろわない（primary・`study`・ほかのワークツリーの DB など）ときは、下の「守る側の操作」になる
+
+## 守る側の操作
+
+上の「開発の DB の操作」に当たらない、下の「例」の操作は、次の 3 つがそろったときだけ実行する。
 - **計画書の Danger Ops 欄に書く**（影響範囲・代替案・ロールバック・実行コマンド。形は `docs/plans/templates/plan_template.md`）
 - **ユーザーが明示して承認する**（承認の言葉と日付を計画書か `docs/reviews/open/I###_review.md` に残す）
-- **実行するコマンドの先頭に `DANGER_OK=1` を付ける**（見張りが承認画面を出す。下の「`DANGER_OK=1` を付けても人の承認」）
+- **実行するコマンドの先頭に `DANGER_OK=1` を付ける**（見張りが承認画面を出す。人は画面で「はい」を押すだけで、コマンドを打たない。下の「`DANGER_OK=1` を付けても人の承認」）
 
 前の 2 つは人の約束で、仕組みが確かめるのは 3 つ目だけ。
 
@@ -110,7 +128,7 @@ git・docker・docker-compose は外で動くので、それが読む設定フ�
 
 **確認を出す基準（I200・ユーザーの方針 2026-10-25・10-29）**: 承認画面（確認）を出すのは、次の 3 種類につながる操作だけ。それ以外の普通の開発・検証の操作は確認なしで通す。
 - **(A) GitHub の破壊**: force push・`--all`／`--mirror`・push の宛先や強制を変える設定・リモートのブランチの削除（保護ブランチへの push と fork の PR は I430 から GitHub と deny に任せた＝上の「サンドボックス（第 1 層）」）
-- **(B) 復旧できない状態**: 未コミットの変更を消す git の操作・ファイルの削除・dev DB のデータを消す操作（`down -v`・volume の削除・破壊的な SQL）。危険操作は停止し、`DANGER_OK=1` を付けたときだけ確認
+- **(B) 復旧できない状態**: 未コミットの変更を消す git の操作・ファイルの削除・dev DB のデータを消す操作（`down -v`・volume の削除・破壊的な SQL）。危険操作は停止し、`DANGER_OK=1` を付けたときだけ確認。ただし、今いるワークツリーの開発の DB・Redis の操作は、直近の控えがあれば通す（上の「開発の DB の操作（承認なし・I725）」）
 - **(C) 秘密・個人情報の流出**: 秘密情報の表示・外部への送信（メール・celery・OpenAI・`curl` など）・秘密情報を使うワークフローの書き換え・秘密の検査を弱める書き換え・DB の中身をまとめて出す操作
 - **残すと決めたもの**: `.secrets.baseline` の編集（`.claude/settings.json` の `ask`）・見張り自身が失敗して中身を読めないとき（Edit 系・MCP）
 - 「安全と確認できない」（コンテナ内の一覧外の操作・読みきれない書き方・見張りの例外）だけを理由には確認しない。その場合は、(A)〜(C) につながる**危ない語**が文字列のどこかにあるときだけ確認する（粗い文字の一致。語の一覧の正は `pretooluse_guard.py` の `_RISKY_WORDS`。ここには写さない）
@@ -127,7 +145,7 @@ PreToolUse フック（`scripts/claude/hooks/pretooluse_guard.py`）は、コマ
 - **編集の確認（I200）**: ワークフロー（`.github/workflows/**`）と pre-commit の設定（`.pre-commit-config.yaml`）の Edit／Write／MultiEdit は、見張りが書き換えの前と後の中身を比べ、秘密情報・権限・外部送信に関わる語や、検査を弱める語が**増えた**ときだけ確認にする（語の正は見張り。action の版の書き換え・フックの追加は通る）。`.secrets.baseline` は `.claude/settings.json` の `ask`。Dockerfile・`frontend/nginx.conf`・依存のファイル・マイグレーション・`backend/init-db.sql`・`.github/dependabot.yml`・`docker-compose.yml` は確認なし（git で戻せ、CI の監査・レビューで捕まる）
 - **見張りを直したら、コミットの前に 4 種類のテストを流す**: `bash scripts/claude/tests/test_guard_bash_oracle.sh` と `bash scripts/claude/tests/test_guard_bash_oracle_2.sh`（本物の bash との突き合わせ。CI の組に分けるため前半・後半の 2 本にした・I733。両方流す）・`bash scripts/claude/tests/test_pretooluse_guard_matrix.sh`（危険な操作 × 書き方の総当たり）・`bash scripts/claude/tests/test_guard_corpus_diff.sh`（過去の作業コマンドで、新しく確認・停止になったものが記録の 1% を超えないか。手元の作業記録を `~/.cache/claude-guard-corpus/` に抜き出して使い、リポジトリには入れない）・`bash scripts/claude/tests/test_guard_must_stop_cases.sh`（止めるべき形の一覧 `scripts/claude/tests/guard_must_stop_cases.txt` で、変更前より弱い判定が無いか。CI でも流れる・I463）。止める形を足したとき・取りこぼしを直したときは、その形を一覧に足す
 - **新しい秘密を置くとき**: `.claude/settings.json` の deny に名前を足す（`Read(**/<名前>)`・`Edit(**/<名前>)`。Read・Edit の deny は Bash の `cat` などの読み出し・振り向けにも効く〔公式 permissions〕）。リポジトリの外に置くときは `sandbox.filesystem.denyRead` にも場所を足す（I430 で GitHub App の鍵が読めたのを確かめた）。deny は実在する秘密ファイルの名前（`.env`・`.env.e2e`・`.env.local`・`.env.*.local`）に絞ってある（`.env.example` 等の編集を妨げないため）。`scripts/claude/tests/test_settings_permissions.sh` の期待値と、見張りの `_SECRET_PATH_RE`（`pretooluse_guard.py`）に当たるかも合わせる
-- **`DANGER_OK=1` を付けても人の承認**: 見張りは承認画面を出す。Claude が自分で `DANGER_OK=1` を付けて通すことはできない（ユーザーの明示の承認を技術的に強制する）。`DANGER_OK=1` が効くのはコマンドの先頭に書いたときだけで、`bash -c 'DANGER_OK=1 …'` のように入れ子の中に書いても解除にならず止まる
+- **`DANGER_OK=1` を付けても人の承認**: 見張りは承認画面を出す。Claude が自分で `DANGER_OK=1` を付けて通すことはできない（ユーザーの明示の承認を技術的に強制する）。`DANGER_OK=1` が効くのはコマンドの先頭に書いたときだけで、`bash -c 'DANGER_OK=1 …'` のように入れ子の中に書いても解除にならず止まる。最初のコマンドが docker・docker-compose・git・gh のときは、見張りが実行するコマンドを `DANGER_OK=1` を外した形に付け替える（`updatedInput`・I725）。外に出す型（`excludedCommands`）に当たり、承認の後にサンドボックスの外で動く（前置きのままだと中で動いて `.env`・鍵を読めず失敗した・I668）。`DANGER_OK` を自分で読むスクリプト（`wt-remove.sh` など）は付け替えない
 - **見張りが判定しないもの**: ホストで実行するシェルスクリプトの中身・コードを経由しない大量更新・secrets のうち上の 3. に当たらない操作（ファイルの編集は settings.json の deny で拒否）・ふだんの `migrate`（前進）で未適用の破壊的マイグレーションが走ること（マイグレーションは PR でレビューし、コンテナ起動時にも自動で走る）・素の `docker exec|run` の中の列挙外の操作。これらは計画書と人の承認で管理する。見張りの脅威モデルは「事故」で、意図的な回避は対象外
 - **見張りに判定を足すときの決まり（I430）**: 判定を足す計画では、次の 3 つを計画に書く（決まりの正はここ）。
   1. 足す前に、公式の仕組み（`.claude/settings.json` の deny／ask・サンドボックスの設定）や GitHub の守りで表せないかを書く。表せるなら公式・GitHub を使い、見張りに足さない

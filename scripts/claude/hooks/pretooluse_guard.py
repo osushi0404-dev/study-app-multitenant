@@ -9,8 +9,10 @@ import re
 import resource
 import shlex
 import subprocess
+import stat
 import sys
 import textwrap
+import time
 
 _INPUT = {}   # I200: 見張りが失敗したとき（_fail_safe）に、Bash のコマンドを語の判定にかけるため取っておく
 # I599: `bash scripts/claude/<一覧の名前> …` を付け替えた起動役の形（python3 .claude/hooks/unreviewed.py run …）。
@@ -2860,6 +2862,8 @@ def _docker_parts(toks: list) -> dict:
                     res["entrypoint"] = v
                 if name in ("-w", "--workdir"):
                     res["workdir"] = v
+                if name in ("-e", "--env", "--env-file"):
+                    res["env"] = True                    # I725: 接続先を環境変数で変えうる（開発の DB の印を付けない）
                 j += 1 if _eq else 2
                 continue
             if a not in _COMPOSE_EXEC_BOOL:
@@ -3067,8 +3071,10 @@ def _expand(c: dict, depth: int) -> list:
             except ValueError:
                 inner_toks = dp["entrypoint"].split() + inner_toks
         # ホスト側のリダイレクト（docker ... > /tmp/log）はコンテナ内の書き込みではないので引き継がない
+        # I725: outer は外側の docker のコマンド（接続先・プロジェクトの指定を、開発の DB の判定〔_dev_conn_override〕が見る）
         d = dict(c, toks=inner_toks, ctr=True, compose=dp["compose"], workdir=dp["workdir"], write_to=[],
-                 service=dp.get("service") or (toks[1] if head == "docker" and len(toks) > 1 else None))
+                 service=dp.get("service") or (toks[1] if head == "docker" and len(toks) > 1 else None),
+                 outer=list(toks))
         if dp["compose"] and (dp["unknown"] or dp["entrypoint"]):
             return [_unknown(d, "読めない docker compose のオプション（未知のオプション・--entrypoint）",
                              inner_toks)] + _expand(dict(d, compose=False), depth + 1)
@@ -3371,6 +3377,193 @@ def _risky_git_cfg(key: str, val: str) -> bool:
         return v in ("false", "no", "off", "0", "")             # 空の値も偽
     return False
 
+# --- I725: 今いるワークツリーの開発の DB・Redis の操作は、直近の控えがあれば承認なしで通す（plan_I725.md 4-1〜4-5） ---
+# 決まりの正は docs/runbooks/danger-ops.md「開発の DB の操作（承認なし・I725）」。許す形（条件がすべてそろったときだけ通す）
+# で、読めない・例外は「そろわない」に倒す。守るのは primary・勉強用の環境（study）・ほかのワークツリーの DB
+_DEV_DB_BACKUP_MAX_AGE = 3600                    # 控えの古さの上限（秒・設計確認メモ 3）
+_DEV_DB_BACKUP_DONE = b"-- PostgreSQL database dump complete"   # db-backup.sh が確かめる完了の行
+_PROTECTED_WORKTREES = ("study",)                # 承認なしにしないワークツリーの名前（勉強用の環境）
+_DEV_DB_BLOCK_ENV = ("COMPOSE_PROJECT_NAME", "COMPOSE_FILE", "DOCKER_HOST", "DOCKER_CONTEXT")
+_COMPOSE_FILE_NAMES = ("docker-compose.yml", *_COMPOSE_ALT_FILES)
+# 接続先を指定するオプション（コマンドごと）。読み方は _opt_values（psql は getopt と同じ・まとめ書きも読む）
+_DEV_DB_CONN_OPTS = {
+    "psql": ("-h", "--host", "-p", "--port"),
+    "pg_restore": ("-h", "--host", "-p", "--port"),
+    "dropdb": ("-h", "--host", "-p", "--port", "--maintenance-db"),
+    "redis-cli": ("-h", "-p", "-u", "-s"),
+}
+# DANGER_OK=1 を外して実行させてよい最初の語（.claude/settings.json の sandbox.excludedCommands の docker・git・gh。
+# DANGER_OK を読まない）。excludedCommands を変えるときは、ここも見直す
+_DANGER_OK_STRIP_HEADS = ("docker", "docker-compose", "git", "gh")
+_DEV_DB_NO_BACKUP = ("開発の DB の操作です。先に `bash scripts/claude/db-backup.sh <イシュー番号>_before` で控えを取ってから"
+                     "流し直してください（今いるワークツリーの直下に、直近 60 分以内の控えが要ります。"
+                     "docs/runbooks/danger-ops.md「開発の DB の操作（承認なし・I725）」）")
+
+
+def _dev_conn_override(c: dict) -> bool:
+    """コンテナの中の DB・Redis の操作が、接続先・設定を指定しているか（指定していれば開発の DB の印を付けない・R5）。
+    外側の docker のコマンド（outer）が無い（sh -c の中など。入れ子の読み解きは outer を受け継がない）ときも、指定ありと
+    みなす（読めないものは止める側）。"""
+    outer = c.get("outer")
+    if not outer:
+        return True
+    try:
+        if _docker_parts(outer).get("env"):
+            return True
+        toks = c["toks"]
+        head = os.path.basename(toks[0]) if toks else ""
+        if head in _DEV_DB_CONN_OPTS and _opt_values(toks[1:], _DEV_DB_CONN_OPTS[head], cmd=head):
+            return True
+        if head in ("psql", "pg_restore", "dropdb", "pg_dump") and any(
+                "://" in t or "host=" in t or "port=" in t for t in toks[1:]):
+            return True
+        dj = _django_sub(toks)
+        if dj and _opt_values(dj[1], ("--database", "--settings")):
+            return True
+    except Exception:  # noqa: BLE001 — 読めないときは指定ありとみなす（止める側）
+        return True
+    return False
+
+
+def _compose_globals_used(outer: list) -> bool:
+    """docker / docker-compose のコマンドに、行き先を変えうる起動のオプションがあるか。docker は `docker compose` の間に
+    何も無いこと、compose は副命令の前にオプションが無いことを求める（どの起動のオプションも、ほかの DB を指しうるとみなす）。"""
+    head = os.path.basename(outer[0]) if outer else ""
+    if head == "docker":
+        if outer[1:2] != ["compose"]:
+            return True
+        rest = outer[2:]
+    elif head == "docker-compose":
+        rest = outer[1:]
+    else:
+        return True
+    return bool(rest) and rest[0].startswith("-")
+
+
+def _compose_name(name: str) -> str:
+    """Compose がフォルダの名前から作るプロジェクトの名前の形（小文字にし、[a-z0-9_-] 以外を消す）。"""
+    return re.sub(r"[^a-z0-9_-]", "", name.lower())
+
+
+@functools.lru_cache(maxsize=None)
+def _own_dev_db(pcmd: str):
+    """今いるワークツリーの開発の DB だけに届く呼び出しなら、そのワークツリーの最上位（実体のパス）を返す。違えば None。
+    条件は plan_I725.md 4-2 の C1〜C8。安い確かめを先にし、git を呼ぶ確かめ（_trusted_repos）は最後。
+    読めない・例外は None（止める側）。1 回の起動の中では環境・入力が変わらないので結果を使い回す。"""
+    try:
+        proj = os.environ.get("CLAUDE_PROJECT_DIR")
+        cwd = _INPUT.get("cwd")
+        if not proj or not isinstance(cwd, str) or not cwd:
+            return None
+        P = os.path.realpath(proj)
+        if os.path.realpath(cwd) != P:
+            return None
+        if any(os.environ.get(k) for k in _DEV_DB_BLOCK_ENV) or "COMPOSE_" in pcmd or "DOCKER_" in pcmd:
+            return None
+        for c in _parse(pcmd):
+            if c["ctr"]:
+                outer = c.get("outer")
+                if not outer or _compose_globals_used(outer):
+                    return None
+                continue
+            toks = c["toks"]
+            if not toks:
+                continue
+            if _cd_target(toks) is not None or os.path.basename(toks[0]) == "popd":
+                return None
+            if os.path.basename(toks[0]) in _DOCKER_CLIS and _compose_globals_used(toks):
+                return None
+        envf = os.path.join(P, ".env")
+        if os.path.lexists(envf):
+            text = _i600_read(envf)
+            if text is None or _COMPOSE_ENV_KEY_RE.search(text):
+                return None
+        for fn in _COMPOSE_FILE_NAMES:
+            f = os.path.join(P, fn)
+            if os.path.lexists(f):
+                text = _i600_read(f)
+                if text is None or re.search(r"^[\"']?name[\"']?\s*:", text, re.M):
+                    return None
+        roots = [r for r, _g in _trusted_repos()]
+        if not roots:
+            return None
+        primary, name = roots[0], os.path.basename(P)
+        if P not in roots or os.path.join(primary, ".claude", "worktrees", name) != P:
+            return None
+        # primary の名前の形は、下の「ほかのワークツリーと同じ形」でも止まるが、守る相手として明示しておく
+        cn = _compose_name(name)
+        guarded = {_compose_name(x) for x in _PROTECTED_WORKTREES} | {_compose_name(os.path.basename(primary))}
+        if not cn or cn in guarded or [_compose_name(os.path.basename(r)) for r in roots].count(cn) != 1:
+            return None
+        return P
+    except Exception:  # noqa: BLE001 — 読めないときは承認なしにしない
+        return None
+
+
+@functools.lru_cache(maxsize=None)
+def _recent_backup(P: str) -> bool:
+    """P の直下に、直近 _DEV_DB_BACKUP_MAX_AGE 秒以内の控え（backup_*.sql・backup_partial_* を除く・リンクでない普通の
+    ファイル・空でない・末尾に完了の行）があるか。決まりの正は scripts/claude/db-backup.sh（置き場所・名前・完了の行）。
+    読めないときは偽。"""
+    try:
+        now = time.time()
+        for n in os.listdir(P):
+            if not (n.startswith("backup_") and n.endswith(".sql")) or n.startswith("backup_partial_"):
+                continue
+            f = os.path.join(P, n)
+            st = os.lstat(f)
+            if not stat.S_ISREG(st.st_mode) or st.st_size == 0:
+                continue
+            if not (now - st.st_mtime <= _DEV_DB_BACKUP_MAX_AGE and st.st_mtime <= now + 300):
+                continue
+            with open(f, "rb") as fh:
+                fh.seek(max(0, st.st_size - 4096))
+                if _DEV_DB_BACKUP_DONE in fh.read():
+                    return True
+        return False
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _dev_db_verdict(pcmd: str, reasons: list, net: dict):
+    """危険な操作の理由が、すべて今いるワークツリーの開発の DB の操作か。候補でなければ None、候補で控えがあれば True、
+    控えが無ければ False。net は _analyze か _safety_net の結果（devdata・danger_other・danger を持つ）。
+    danger_other（印なし）と devdata（印つき）の 2 つで確かめるのは、わざとの二重の守り（TC-08 (b)・TC-FG4）。"""
+    if not reasons or net["danger_other"] or any(x not in net["danger"] for x in reasons):
+        return None
+    if any(x not in net["devdata"] for x in reasons):
+        return None
+    P = _own_dev_db(pcmd)
+    if not P:
+        return None
+    return _recent_backup(P)
+
+
+def _rewritable_danger_ok(pcmd: str) -> bool:
+    """DANGER_OK=1 を外したコマンド pcmd を、そのまま実行させてよいか（最初の語が _DANGER_OK_STRIP_HEADS のとき）。
+    DANGER_OK を自分で読むもの（wt-remove.sh など）は外さない。"""
+    m = re.match(r"\s*(\S+)", pcmd)
+    return bool(m) and os.path.basename(m.group(1)) in _DANGER_OK_STRIP_HEADS
+
+
+def _danger_gate(pcmd: str, raw: str, reasons: list, net: dict, danger_ok: bool):
+    """危険な操作の理由があるときの扱い（精密判定と安全網で共通・I174・I725）。今いるワークツリーの開発の DB の操作は、
+    控えがあれば戻る（通す）・無ければ控えを案内して止める。ほかは DANGER_OK=1 なら確認、無ければ止める。
+    DANGER_OK=1 のときは、docker・git・gh の前置きを外した形を実行させる（外に出す型に当てる・I725）。"""
+    global _REWRITE
+    if not reasons:
+        return
+    dev = _dev_db_verdict(pcmd, reasons, net)
+    if dev is False:
+        _block(_DEV_DB_NO_BACKUP, raw)
+    if danger_ok and _REWRITE is None and _rewritable_danger_ok(pcmd):
+        _REWRITE = pcmd
+    if dev is None:
+        if danger_ok:
+            _ask("DANGER_OK=1 付きの危険操作です。内容を確認して承認してください: " + " / ".join(reasons))
+        _block(reasons[0], raw)
+
+
 def _cmd_danger(c: dict) -> list:
     """単純コマンドの危険操作の理由（DANGER_OK=1 で人の承認）。"""
     toks = c["toks"]
@@ -3426,17 +3619,25 @@ def _cmd_danger(c: dict) -> list:
         # -d / -x が無くても、追跡済みのディレクトリの中の追跡されていないファイル（未コミットの記録等）は消える
         if sub == "clean" and _has_short(args, "f", "--force") and not _has_short(args, "n", "--dry-run"):
             r.append("追跡されていないファイルの削除（git clean -f）requires DANGER_OK=1")
+    # I725: 今いるワークツリーの開発の DB・Redis だけに効く理由（開発の DB の印）。ホストの compose の down -v・rm -v と、
+    # compose のコンテナの中の DB・Redis の理由（接続先を指定する書き方は除く）だけに付ける。rm・git などには付けない
+    dev = []
     dp = c.get("docker")
     if dp:
         subs, args = dp["subs"], dp["args"]
         if subs[:2] == ["compose", "down"] and _has_short(args, "v", "--volumes"):
             r.append("docker compose down -v/--volumes requires DANGER_OK=1")
+            if not c["ctr"]:
+                dev.append(r[-1])
         if subs[:2] == ["compose", "rm"] and _has_short(args, "v", "--volumes"):
             r.append("ボリュームごと削除（docker compose rm -v）requires DANGER_OK=1")
+            if not c["ctr"]:
+                dev.append(r[-1])
         if subs[:1] == ["volume"] and args[:1] and args[0] in ("rm", "remove", "prune"):   # remove は rm の別名
             r.append(f"ボリュームの削除（docker volume {args[0]}）requires DANGER_OK=1")
         if subs[:1] == ["system"] and args[:1] == ["prune"] and "--volumes" in args:
             r.append("ボリュームの削除（docker system prune --volumes）requires DANGER_OK=1")
+    n_db = len(r)
     dj = _django_sub(toks)
     if dj:
         sub, args = dj
@@ -3470,11 +3671,18 @@ def _cmd_danger(c: dict) -> list:
         text = " ".join(toks[1:] + [c["heredoc"] or "", c["herestr"] or ""])
         if re.search(r"\bflush(all|db)\b", text, re.I):
             r.append("Redis の全消去（FLUSHALL/FLUSHDB）requires DANGER_OK=1")
+    db = r[n_db:]
     if head == "find" and "-delete" in toks:
         r.append("find -delete requires DANGER_OK=1")
     f = _code_findings(c)
     if f:
-        r += [f"{why} requires DANGER_OK=1" for why in f[1]]
+        found = [f"{why} requires DANGER_OK=1" for why in f[1]]
+        r += found
+        db += found
+    # 接続先の指定の確かめ（_dev_conn_override）は、DB・Redis の理由があるときだけ行う
+    if db and c["ctr"] and c["compose"] and not _dev_conn_override(c):
+        dev += db
+    c["devdata"] = dev
     return r
 
 def _grep_recursive_secret(c: dict) -> bool:
@@ -3890,7 +4098,9 @@ def _describe(c: dict) -> str:
     return f"{s}（{c['note']}）" if c["note"] else (s or "（コマンドなし）")
 
 # 判定結果の一覧の欄（_analyze・_sn_judge・_safety_net で共通。_analyze だけは "unsure" も持つ）
-_NET_KEYS = ("danger", "external", "container", "git_unsure", "remote_ask")
+# I725: devdata は危険な操作の理由のうち開発の DB の印の付いたもの、danger_other は印の無いもの（同じ文の理由が印つき・
+# 印なしの両方から出ても、印なしが 1 つでもあれば承認なしにしない）
+_NET_KEYS = ("danger", "external", "container", "git_unsure", "remote_ask", "devdata", "danger_other")
 
 def _empty_net() -> dict:
     """安全網（_sn_judge・_safety_net）の空の判定結果。"""
@@ -3920,6 +4130,9 @@ def _analyze(text: str) -> dict:
             res["remote_ask"].append(c["remote_ask"])
         res["danger"] += d
         res["external"] += e
+        dev = c.get("devdata") or []
+        res["devdata"] += dev
+        res["danger_other"] += [x for x in d if x not in dev]
         # I200: コンテナ内の操作は、/tmp/ 以外への書き込みと、危ない語が当たっても通す形（_container_safe）以外の危ない語で確認
         if c["compose"] and not d and not e:
             why = _container_risky(c, text)
@@ -4243,11 +4456,9 @@ def main():
 
     # 危険操作（danger-ops.md）。I174: DANGER_OK=1 は素通しではなく人の承認（ask）に切り替える。
     # settings.json の ask ルールに頼らず、決定論的に人の承認を求める（CLAUDE.md 絶対ルール 4）。
-    reasons = _danger_reasons(pcmd)
-    if reasons:
-        if danger_ok:
-            _ask("DANGER_OK=1 付きの危険操作です。内容を確認して承認してください: " + " / ".join(reasons))
-        _block(reasons[0], raw)
+    # I725: 理由がすべて今いるワークツリーの開発の DB の操作なら、控えがあれば通す（無ければ控えを案内して止める）。
+    # DANGER_OK=1 の承認・通すときは、docker・git・gh の前置きを外した形を実行させる（外に出す型に当てる）
+    _danger_gate(pcmd, raw, _danger_reasons(pcmd), an, danger_ok)
 
     # I430: fork の PR の取り込み（gh pr checkout・gh co）は .claude/settings.json の deny が、マージ・承認は GitHub の
     # ブランチ保護が止める。見張りの判定は消した
@@ -4280,10 +4491,7 @@ def main():
         _pass()
     if net["hard"]:
         _block(net["hard"], raw)
-    if net["danger"]:
-        if danger_ok:
-            _ask("DANGER_OK=1 付きの危険操作です。内容を確認して承認してください: " + " / ".join(net["danger"]))
-        _block(net["danger"][0], raw)
+    _danger_gate(pcmd, raw, net["danger"], net, danger_ok)
     if net["external"] or net["container"] or net["git_unsure"] or net["remote_ask"]:
         _ask("見張りが読み落としかけた書き方の中に、確認が必要な操作があります: "
              + " / ".join(net["external"] + net["container"] + net["git_unsure"] + net["remote_ask"]))
