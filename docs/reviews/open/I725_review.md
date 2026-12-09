@@ -44,3 +44,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] CI の Harness Tests 4/4（test_i185_harness_docs.sh の TC-14pin）は、workflow.md の止める条件 2 を写しで固定していたため。診断レビュー（PASS）を通った案 A（--update で写しを作り直す）で直した — 足した 1 句は計画書 4-6 の意図した変更
 STAGE_DONE: fix-loop NEXT: review-gate
+STAGE_DONE: review-gate NEXT: fix-loop
