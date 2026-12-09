@@ -44,6 +44,8 @@
 - [retro] #443（アプリだけの PR で Harness Tests を飛ばす）に分けた後の所要時間と、今は Backend Tests が一番遅いことをコメントした — #443 の方針 1（着手前に測り直す）の材料
 - [retro] 見送り: Backend Tests（約 7.6 分）を速くする起票 — ユーザーの困りごと（CI 待ち）に直結するが、実害（手戻り）ではなく次の改善の候補で、テスト 498 件の内訳を測っていないため。マージ依頼でユーザーに次の候補として伝える
 - [retro] 見送り: 重みの一覧が古くなる（test_guard_bash_oracle が CI で 199 秒・一覧は 105）を自動で更新する仕組み — 今の偏りは最大の組で 4 分 51 秒と目標の 6 分に収まり、run-all が組ごとに遅い 5 本を出すので、ずれたら CI の記録で見える
+- [close] pr-base-sync.sh sync は、ブランチで審査の部品（code-review.sh のコメント）を変えたため Claude からは流せず（75）、ユーザーの `!` でも鍵を読めず PR を特定できなかった。同じことを直接確かめた（mergeStateStatus=BLOCKED＝承認待ち・origin/develop は HEAD の祖先で遅れなし）ので取り込みは不要と判断して進めた
+- [close] PR #728 の本文に `Closes #442` を足した（#442 は同じ内容で、I727 で実装した）
 
 ## 振り返り
 
@@ -106,3 +108,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
