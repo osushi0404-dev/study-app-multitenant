@@ -24,6 +24,8 @@
 - [plan] matrix でなく名前を書いた 4 つのジョブ＋YAML のアンカーにした — matrix は Claude の CI 待ち（`expected_ci_jobs`）の名前の照合を壊し、直しても審査は BASE の写しで動くのでこの PR に効かない（計画の調査結果 5）
 - [plan] 組の数を 4・分け方を重み付きの LPT にした — 実測の試算で 4 組とも約 3.7 分。ファイル名の順の分け方は 5.6 分に偏る（計画の調査結果 4）
 - [plan-review] 計画レビューの Warning 3 件（R5 の根拠・ci_mut の書き方・TC-07 と新しいテストの重み）は計画書への追記で直し、再レビューはしない — 方式・範囲・受け入れ条件を変えないため
+- [design-security-review] Blocker・High は無し。Low 5 件（権限・secrets を足さない・式は env で渡す・`--shard` の検証・まとめの判定）は計画の必須条件として「## セキュリティレビュー結果」に書いた — どれも計画の 4-3・4-4・R1 と既存の test_i182 で覆える
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement
