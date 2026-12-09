@@ -809,7 +809,7 @@ def _git_update_inside(cmd: str, subs: list):
 # 中で動く呼び出しの git・docker も一覧に照らす（普段の形は一覧に入っている・plan_I710.md 調査結果 3）。
 # 判定は語が増えても緩くならない（単調）。一覧に無い形・読めない形は止め（fail-closed）、DANGER_OK=1 でも外さない。
 # 危険操作・確認の判定が受け持つ形（push --force・reset --hard など）は一覧に入れ、続く判定（_cmd_danger など）に任せる
-_I710_DOC = "（docs/runbooks/danger-ops.md「外で動く git・docker の守り」・I710）"
+_I710_DOC = "（docs/runbooks/danger-ops.md「外で動く git・docker・gh の守り」・I710・I712）"
 _I600_TAG = "（I600）"   # ファイルの中身を見る判定（I600 から残すもの）の理由に付ける
 # git の起動のオプションのうち、設定・リポジトリの場所・動かすプログラムを変えないもの（-C は行き先を別に見る）
 _GIT_SAFE_GLOBAL = frozenset({"-p", "-P", "--paginate", "--no-pager", "--no-replace-objects", "--literal-pathspecs",
@@ -824,17 +824,20 @@ _I710_PROTECTED_TOP = frozenset(f.lower() for f in (".pre-commit-config.yaml", "
                                                     *_COMPOSE_ALT_FILES))
 _I710_PROTECTED_DIRS = (".git", ".claude")
 _I710_GIT_HEADS = ("git", "git.exe")
-_I710_HEADS = (*_I710_GIT_HEADS, "docker", "docker-compose")
+_I710_HEADS = (*_I710_GIT_HEADS, "docker", "docker-compose", "gh")   # I712: gh も外で動く（excludedCommands）
 # 包みの語（後ろの git・docker は止める。中で動くか外で動くかを読み分けない・F23・F25・F30）
 _I710_WRAPPERS = frozenset({"time", "nice", "nohup", "timeout", "env", "command", "builtin", "exec", "stdbuf",
                             "ionice", "sudo", "xargs", "setsid", "watch", "flock", "parallel", "strace", "ltrace",
                             "busybox", "chroot", "unshare", "nsenter", "su", "doas", "runuser", "script", "faketime"})
-# 区間の先頭で外すシェルの書き方の語（後ろはコマンド・F22）
-_I710_SHELL_WORDS = frozenset({"(", "{", "!", "if", "then", "elif", "else", "do", "while", "until"})
+# 区間の先頭で外すシェルの書き方の語（後ろはコマンド・F22。coproc は I712 F17）
+_I710_SHELL_WORDS = frozenset({"(", "{", "!", "if", "then", "elif", "else", "do", "while", "until", "coproc"})
+# I712 F15: 命令の位置の代入（NAME=値・NAME+=値）。全体の _ENV_ASSIGN_RE（I174 の読み解きで使う）は変えない
+_I710_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\+?=")
+_I710_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 # 区間が実際より多く分かれる印のうち、引用符で囲んだ区切りの文字だけの語（';'・"&&"・$'|'。_segments_ops が区切りと
 # 読む・F35）。引用符の外のバックスラッシュの後ろの区切り（\;）は _i710_split_marks が引用符をたどって見る
 _I710_QUOTED_SEP_RE = re.compile(r"(?:^|[\s;&|(])\$?(['\"])[;&|<>()]+\1(?=$|[\s;&|()<>])")
-_I710_HEAD_RE = re.compile(r"(?:^|[\s/;&|(){}!`$])(?:git|git\.exe|docker|docker-compose)(?=$|[\s;&|()<>])")
+_I710_HEAD_RE = re.compile(r"(?:^|[\s/;&|(){}!`$])(?:git|git\.exe|docker|docker-compose|gh)(?=$|[\s;&|()<>])")
 _I710_REDIR_RE = re.compile(r"^(\d*|&)(>>|>\||>&|>|<&|<<<|<>|<)(.*)$", re.S)
 _I710_WILD_RE = re.compile(r"[*?\[]")
 _I710_NUM_RE = re.compile(r"^-\d+$")
@@ -870,7 +873,46 @@ _I710_RAW_REDIR_RE = re.compile(r"^(\d*|&)[<>]")
 _I710_QUOTE_CHARS_RE = re.compile(r"[\\'\"]")
 # 前の区間で設定すると、後ろの git・docker の動きを変える環境変数（F6）
 _I710_ENV_NAME_RE = re.compile(r"^(?:GIT_|DOCKER_|COMPOSE_|BUILDKIT_|BUILDX_|SSH_|LD_|XDG_|LESS|HOME$|PATH$|PAGER$|"
-                               r"EDITOR$|VISUAL$|CDPATH$|IFS$|BASH_ENV$|ENV$|PROMPT_COMMAND$)")
+                               r"EDITOR$|VISUAL$|CDPATH$|IFS$|BASH_ENV$|ENV$|PROMPT_COMMAND$|GH_|BROWSER$)")
+_I710_FUNC_PAREN_RE = re.compile(r"[ \t]*\)")   # f() と f () の ( の後ろ（I712 F12）
+
+
+def _i710_assign_name(t: str) -> str:
+    """代入の語（NAME=値・NAME+=値）の名前。"""
+    return t.split("=", 1)[0].rstrip("+")
+
+
+def _i710_cmd_pos(toks: list):
+    """命令の位置（I712 4-1・F15・F16）: 区間の頭の代入（NAME=値・NAME+=値）と振り向けを外し、
+    (命令の語の位置, 代入の語, 振り向け〔(r|w, 行き先)〕) を返す。シェルの書き方の語は呼び出し側が先に外す。"""
+    k, assigns, reds = 0, [], []
+    while k < len(toks):
+        m = _I710_REDIR_RE.match(toks[k])
+        if m:
+            k = _i710_redirect(toks, k, m, reds)
+        elif _I710_ASSIGN_RE.match(toks[k]):
+            assigns.append(toks[k])
+            k += 1
+        else:
+            break
+    return k, assigns, reds
+
+
+def _i710_strip_shell(toks: list) -> list:
+    """区間の頭のかっこ・シェルの書き方の語（F22）と coproc の名前（coproc N { … }・I712 F17）を外した語。"""
+    toks = list(toks)
+    while toks:
+        if toks[0] == "coproc" and len(toks) > 2 and _I710_NAME_RE.match(toks[1]) and toks[2][:1] in ("{", "("):
+            toks = toks[2:]
+        elif toks[0] in _I710_SHELL_WORDS:
+            toks = toks[1:]
+        elif toks[0].startswith("(") and len(toks[0]) > 1:
+            toks[0] = toks[0].lstrip("(")
+        else:
+            break
+    return toks
+
+
 _I710_ENV_SETTERS = frozenset({"export", "declare", "typeset", "local", "readonly"})
 
 
@@ -878,23 +920,30 @@ def _i710_raw_marks(body: str) -> list:
     """引用符をたどってコマンドの元の字を読み、語に分けた後では見分けられない形の理由を返す: 語の途中のリダイレクト
     （HEAD>x・F1）・引用符で包んだリダイレクトの印（"0<"。語に分けた後にリダイレクトと読み違える・F3）・ブレース展開
     （{a,b}・{1..3}。bash が別の語に広げる・F5）・命令の位置の case・function と関数の定義（F7）・引用符・\\ で綴った
-    命令の位置の git・docker の名前（F8）。"""
+    命令の位置の git・docker・gh の名前（F8。$'…' は入口の _join_continuations が "…" に書き換え済み・I712 F13）。振り向けの行き先の語は
+    命令の位置を変えない（>/dev/null 'g'it・I712 F16）。"""
     out = set()
     i, n, q = 0, len(body), None
     word, quoted, braces = [], [], []
     head = [True]                                     # 今の語が命令の位置か（区切りの後・代入とシェルの語の後ろ）
+    redir = [False]                                   # 次の語が振り向けの行き先か（I712 F16）
+    coproc = [False]                                  # 前の命令の位置の語が coproc か（後ろの名前も命令の位置・I712 F17）
 
     def end_word():
         w = "".join(word)
         m = _I710_RAW_REDIR_RE.match(w)
         if m and quoted[len(m.group(1))]:
             out.add("引用符で包んだリダイレクトの印（語に分けた後に読み違える・F3）")
-        if w and head[0]:
+        if w and redir[0]:
+            redir[0] = False                          # 振り向けの行き先（命令の位置を変えない）
+        elif w and head[0]:
             if any(quoted) and os.path.basename(w) in _I710_HEADS:
-                out.add("引用符・\\ で綴った git・docker の名前（F8）")
+                out.add("引用符・\\ で綴った git・docker・gh の名前（F8・I712 F13）")
             if w in ("case", "function") and not any(quoted):
                 out.add(f"シェルの {w}（中のコマンドの先頭を読めない・F7）")
-            head[0] = w in _I710_SHELL_WORDS or w in _I710_WRAPPERS or bool(_ENV_ASSIGN_RE.match(w))
+            head[0] = (w in _I710_SHELL_WORDS or w in _I710_WRAPPERS or bool(_I710_ASSIGN_RE.match(w))
+                       or coproc[0])
+            coproc[0] = w == "coproc"
         word.clear()
         quoted.clear()
         braces.clear()
@@ -929,16 +978,23 @@ def _i710_raw_marks(body: str) -> list:
                 i += 1
             continue
         elif c.isspace() or c in ";&|()":
-            if c == "(" and word and body[i + 1:].lstrip(" \t").startswith(")"):
-                out.add("関数の定義（中のコマンドの先頭を読めない・F7）")
+            if c == "(" and _I710_FUNC_PAREN_RE.match(body, i + 1):   # f() と f () の両方（I712 F12）
+                out.add("関数の定義（中のコマンドの先頭を読めない・F7・F12）")
             end_word()
             if c in ";&|()\n":
                 head[0] = True
         elif c in "<>":
             w = "".join(word)
-            if w and not (w.isdigit() and not any(quoted)):
+            fd = w.isdigit() and not any(quoted)
+            if w and not fd:
                 out.add("語の途中のリダイレクト（空白を空けずに書いた > や <・F1）")
-            end_word()
+            if fd:                                    # 2> の 2 は命令の位置の語でない
+                word.clear()
+                quoted.clear()
+                braces.clear()
+            else:
+                end_word()
+            redir[0] = True
         elif c == "{" and not (i and body[i - 1] == "$"):
             braces.append(False)
             word.append(c)
@@ -962,18 +1018,29 @@ def _i710_raw_marks(body: str) -> list:
 
 def _i710_env_set(toks: list):
     """区間 toks が、後ろの git・docker の動きを変える環境変数を設定するときの名前（F6）。source・. は何を設定するか
-    読めないので、その語を返す。"""
-    if not toks:
-        return None
-    head = toks[0]
+    読めないので、その語を返す。命令の位置は _i710_cmd_pos で読み（頭の振り向け・NAME+=値）、builtin・command の後ろと
+    eval の中身（語をつないで読み直す）も見る（I712 F14・F15）。"""
+    toks = _i710_strip_shell(toks)
+    k, assigns, _reds = _i710_cmd_pos(toks)
+    names = [_i710_assign_name(t) for t in assigns]
+    toks = toks[k:]
+    while toks and toks[0] in ("builtin", "command"):   # 後ろのオプションは包みの語と同じに外す
+        toks = _wrap_skip(toks[0], toks[1:])
+    k = 0
+    head = toks[0] if toks else None
+    if head == "eval":
+        try:
+            inner = shlex.split(" ".join(toks[k + 1:]), comments=True)
+        except ValueError:
+            return "eval（中身を読めない）"
+        found = _i710_env_set(inner) if inner != toks else None
+        return found or next((x for x in names if _I710_ENV_NAME_RE.match(x)), None)
     if head in ("source", "."):
         return head
     if head in _I710_ENV_SETTERS:
-        names = [t.split("=", 1)[0] for t in toks[1:] if not t.startswith("-")]
-    elif all(_ENV_ASSIGN_RE.match(t) for t in toks):
-        names = [t.split("=", 1)[0] for t in toks]
-    else:
-        return None
+        names = [_i710_assign_name(t) for t in toks[k + 1:] if not t.startswith("-")]
+    elif head is not None:
+        return None                                   # 前置きの代入だけの命令（X=1 cmd）は前の区間の設定でない
     return next((x for x in names if _I710_ENV_NAME_RE.match(x)), None)
 
 
@@ -1788,11 +1855,201 @@ def _i710_docker(rest: list, cwd: str, sess_root: str) -> list:
     return out
 
 
+# --- I712: gh の一覧（plan_I712.md 4-2・4-2b） ---
+# gh は外で動く（excludedCommands の gh *）。gh は設定の別名（alias set --shell・!）・拡張（extension install）・
+# ブラウザの設定（config set browser と --web・browse）で外のコマンドを動かす（plan_I712.md 調査結果 2 で実測）。
+# 一覧はサブコマンドごとの使ってよいオプション（gh 2.88.1 の --help と突き合わせた）。外のコマンドを動かす
+# （--web・-w・--editor・-e）・作業ツリーを書き換える（--delete-branch・-d）・別のファイルを読む（create の --template・
+# --recover）・通信の行き先を変える（--hostname）・中身を出す（api --verbose）オプションは入れない。GitHub の権限で守る
+# 操作（pr merge・pr review・api の書き込み）は入れる（設計確認メモ）
+_I712_TAG = "（I712）"
+_GH_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_GH_JQ_ENV_RE = re.compile(r"\$ENV|\benv\b")     # 4-2b G2: gh の jq は環境変数（入口が渡す GH_TOKEN）を読める
+_GH_FMT = " -q --jq --json -t --template"        # 出力の形（view・list の -t は --template）
+_GH_BODY = " -b --body -F --body-file"           # 本文（-F は --body-file。値のファイルを確かめる）
+
+
+def _gh(flags: str = "", values: str = "", pos=None, repo: bool = True) -> dict:
+    return _i710_spec(flags + " --help", values + (" -R --repo" if repo else ""), pos=pos)
+
+
+def _gh_pos_repo(pos, after, used, ctx):
+    """repo view の位置引数は OWNER/REPO だけ（ホストの付いた形・URL は止める）。"""
+    bad = [p for p in pos + after if not _GH_REPO_RE.match(p)]
+    return f"gh repo view の位置引数 {bad[0]}（OWNER/REPO だけ）" if bad else None
+
+
+def _gh_pos_api(pos, after, used, ctx):
+    """api の位置引数（エンドポイント）は 1 個まで・URL（://）は止める（外の行き先への通信・調査結果 4）。"""
+    pos = pos + after
+    if len(pos) > 1:
+        return f"gh api の位置引数が {len(pos)} 個（エンドポイント 1 個だけ）"
+    if pos and "://" in pos[0]:
+        return f"gh api の URL {pos[0]}（外の行き先への通信。パスか graphql だけ）"
+    return None
+
+
+_GH_ALLOW = {
+    "issue": {
+        "view": _gh("-c --comments", _GH_FMT),
+        "list": _gh("", "--app -a --assignee -A --author -l --label -L --limit --mention -m --milestone -S --search "
+                        "-s --state" + _GH_FMT),
+        "create": _gh("", "-a --assignee -l --label -m --milestone -p --project -t --title" + _GH_BODY),
+        "edit": _gh("--remove-milestone", "--add-assignee --add-label --add-project -m --milestone --remove-assignee "
+                                          "--remove-label --remove-project -t --title" + _GH_BODY),
+        "comment": _gh("--edit-last --create-if-none", _GH_BODY),
+        "close": _gh("", "-c --comment --duplicate-of -r --reason"),
+        "reopen": _gh("", "-c --comment"),
+        "status": _gh("", _GH_FMT),
+    },
+    "pr": {
+        "view": _gh("-c --comments", _GH_FMT),
+        "list": _gh("-d --draft", "--app -a --assignee -A --author -B --base -H --head -l --label -L --limit -S --search "
+                                  "-s --state" + _GH_FMT),
+        "create": _gh("-d --draft --dry-run -f --fill --fill-first --fill-verbose --no-maintainer-edit",
+                      "-a --assignee -B --base -H --head -l --label -m --milestone -p --project -r --reviewer "
+                      "-t --title" + _GH_BODY),
+        "edit": _gh("--remove-milestone", "--add-assignee --add-label --add-project --add-reviewer -B --base -m "
+                                          "--milestone --remove-assignee --remove-label --remove-project "
+                                          "--remove-reviewer -t --title" + _GH_BODY),
+        "comment": _gh("--edit-last --create-if-none", _GH_BODY),
+        "review": _gh("-a --approve -c --comment -r --request-changes", _GH_BODY),
+        "ready": _gh("--undo"),
+        "checks": _gh("--fail-fast --required --watch", "-i --interval" + _GH_FMT),
+        "diff": _gh("--name-only --patch", "--color -e --exclude"),
+        "merge": _gh("--admin --auto --disable-auto -m --merge -r --rebase -s --squash",
+                     "-A --author-email --match-head-commit -t --subject" + _GH_BODY),
+        "close": _gh("", "-c --comment"),
+        "reopen": _gh("", "-c --comment"),
+        "update-branch": _gh("--rebase"),
+        "status": _gh("-c --conflict-status", _GH_FMT),
+    },
+    "run": {
+        "list": _gh("-a --all", "-b --branch -c --commit --created -e --event -L --limit -s --status -u --user "
+                                "-w --workflow" + _GH_FMT),
+        "view": _gh("--exit-status --log --log-failed -v --verbose", "-a --attempt -j --job" + _GH_FMT),
+        "watch": _gh("--compact --exit-status", "-i --interval"),
+        "rerun": _gh("-d --debug --failed", "-j --job"),
+    },
+    "label": {
+        "list": _gh("", "-L --limit --order -S --search --sort" + _GH_FMT),
+        "create": _gh("-f --force", "-c --color -d --description"),
+        "edit": _gh("", "-c --color -d --description -n --name"),
+    },
+    "repo": {"view": _gh("", "-b --branch" + _GH_FMT, pos=_gh_pos_repo, repo=False)},
+    "search": {
+        "issues": _gh("--archived --include-prs --locked --no-assignee --no-label --no-milestone --no-project",
+                      "--app --assignee --author --closed --commenter --comments --created --interactions --involves "
+                      "--label --language -L --limit --match --mentions --milestone --order --owner --project "
+                      "--reactions --sort --state --team-mentions --updated --visibility" + _GH_FMT),
+        "prs": _gh("--archived --draft --locked --merged --no-assignee --no-label --no-milestone --no-project",
+                   "--app --assignee --author -B --base --checks --closed --commenter --comments --created -H --head "
+                   "--interactions --involves --label --language -L --limit --match --mentions --merged-at "
+                   "--milestone --order --owner --project --reactions --review --review-requested --reviewed-by "
+                   "--sort --state --team-mentions --updated --visibility" + _GH_FMT),
+    },
+    # auth は確認の判定（_cmd_external）が受け持つ形（token・status -t）を入れる。-h は --hostname なので入れない
+    "auth": {"status": _i710_spec("-a --active -t --show-token --help", "--jq --json --template"),
+             "token": _i710_spec("--help", "-u --user")},
+    "secret": {"list": _gh("-u --user", "-a --app -e --env -o --org" + _GH_FMT)},
+    "alias": {"list": _i710_spec("--help")},
+}
+_GH_TOP = {
+    "api": _i710_spec("-i --include --paginate --silent --slurp --help",
+                      "--cache -F --field -H --header --input -q --jq -X --method -p --preview -f --raw-field "
+                      "-t --template", pos=_gh_pos_api),
+    "version": _i710_spec("--help"),
+}
+
+
+def _i712_gh_values(sub: str, vals: list, cwd: str, sess_root: str) -> list:
+    """4-2・4-2b G1・G2: 値の確かめ（読み込むファイル・-R の形・--jq の env）。"""
+    out = []
+    for name, v in vals:
+        if not name.startswith("--") and v.startswith("="):
+            v = v[1:]                                 # gh（pflag）は短い形の -F=値 の = を外して読む（git と違う）
+        if name in ("-R", "--repo") and not all(_GH_REPO_RE.match(x) for x in v.split(",")):
+            out.append(f"gh {sub} {name} {v}（OWNER/REPO だけ。ホストの付いた形は別の行き先に通信する）")
+        if name in ("-q", "--jq") and _GH_JQ_ENV_RE.search(v):
+            out.append(f"gh {sub} {name} の式に env・$ENV（外で動く gh の環境変数〔App の鍵〕を出す・4-2b G2）")
+        path = None
+        if name in ("--body-file", "--input") or (name == "-F" and sub != "api"):
+            path = v
+        elif sub == "api" and name in ("-F", "--field"):
+            fv = v.split("=", 1)[1] if "=" in v else ""
+            path = fv[1:] if fv.startswith("@") else None
+        if path is not None:
+            why = _i710_out_bad(path, cwd, sess_root, read=True)
+            if why:
+                out.append(f"gh {sub} {name} の {why}（外で動く gh が読んで GitHub に出す・4-2b G1）")
+    return out
+
+
+def _i712_gh(rest: list, cwd: str, sess_root: str, project: str, repo_done: set) -> list:
+    """gh の区間（rest は gh の後ろの語）の理由。リポジトリの確かめ（I600）のほかは I712 の印を付ける。"""
+    return [r if _I600_TAG in r else r + _I712_TAG for r in _i712_gh_reasons(rest, cwd, sess_root, project, repo_done)]
+
+
+def _i712_gh_reasons(rest: list, cwd: str, sess_root: str, project: str, repo_done: set) -> list:
+    out = []
+    if cwd not in repo_done:                          # 4-2b G3: gh は作業フォルダで git を外で動かす
+        repo_done.add(cwd)
+        why = _git_repo_stop(cwd, project)
+        if why:
+            out.append(why + "（gh が作業フォルダで外で動かす git）" + _I600_TAG)
+    k, info = 0, None
+    while k < len(rest) and rest[k].startswith("-"):
+        if rest[k] not in ("--version", "--help", "-h"):
+            return out + [f"gh の起動のオプション {rest[k].split('=', 1)[0]}（一覧に無い）"]
+        info = info or rest[k]
+        k += 1
+    if info or (k < len(rest) and rest[k] == "help"):   # --version・--help・help <名前> の後ろは名前と振り向けだけ
+        reds = []
+        why, pos, _vals, after, _remain, _used = _i710_parse(rest[k if info else k + 1:], _i710_spec(), reds)
+        if info and (why or pos or after):
+            return out + [f"gh {info} の後ろの語（振り向けだけ）"]
+        if why:
+            return out + ["gh help の後ろの語（サブコマンドの名前だけ）"]
+        return out + _i710_pos_common(pos + after) + _i710_reds_bad(reds, cwd, sess_root)
+    if k >= len(rest):
+        return out
+    group = rest[k]
+    if group in _GH_TOP:
+        sub, spec, args = group, _GH_TOP[group], rest[k + 1:]
+    elif group in _GH_ALLOW:
+        if k + 1 >= len(rest):
+            return out
+        if rest[k + 1] == "--help":                   # gh <グループ> --help の後ろは振り向けだけ（行き先を確かめる）
+            reds = []
+            why, pos, _vals, after, _remain, _used = _i710_parse(rest[k + 2:], _i710_spec(), reds)
+            if why or pos or after:
+                return out + [f"gh {group} --help の後ろの語（振り向けだけ）"]
+            return out + _i710_reds_bad(reds, cwd, sess_root)
+        sub = f"{group} {rest[k + 1]}"
+        spec = _GH_ALLOW[group].get(rest[k + 1])
+        if spec is None:
+            return out + [f"gh {sub}（一覧に無いサブコマンド）"]
+        args = rest[k + 2:]
+    else:
+        return out + [f"gh {group}（一覧に無いサブコマンド・別名・拡張の名前）"]
+    reds = []
+    why, pos, vals, after, _remain, used = _i710_parse(args, spec, reds)
+    if why:
+        return out + [f"gh {sub} の{why}"]
+    out += _i710_pos_common(pos + after) + _i710_reds_bad(reds, cwd, sess_root)
+    if spec["pos"]:
+        why = spec["pos"](pos, after, used, {"sub": sub})
+        if why:
+            out.append(why)
+    return out + _i712_gh_values(sub, vals, cwd, sess_root)
+
+
 def _allow_reasons(cmd: str) -> list:
-    """I710 の止める理由の一覧（無ければ []）。最上位の区切り（_segments_ops）ごとに、git・docker の区間を一覧に照らす
-    （ヒアドキュメントの本文は外す）。"""
+    """I710・I712 の止める理由の一覧（無ければ []）。最上位の区切り（_segments_ops）ごとに、git・docker・gh の区間を
+    一覧に照らす（ヒアドキュメントの本文は外す）。"""
     plain = _I710_QUOTE_CHARS_RE.sub("", cmd)         # 引用符・\ で綴った名前（'g'it・g\it）も見る（F8）
-    if "git" not in plain and "docker" not in plain:  # 判定の名前（basename）は必ずこの語を含む
+    # 判定の名前（basename）は必ずこの語を含む（$'\x67it' は入口で "git" に書き換え済み・I712 F13）
+    if "git" not in plain and "docker" not in plain and "gh" not in plain:
         return []
     cwd = _i600_cwd()
     sess = os.environ.get("CLAUDE_PROJECT_DIR")       # 入れ子のリポジトリに cd していても、基準はセッションの最上位
@@ -1803,19 +2060,12 @@ def _allow_reasons(cmd: str) -> list:
     out = []
     has_gd = bool(_I710_HEAD_RE.search(body) or _I710_HEAD_RE.search(_I710_QUOTE_CHARS_RE.sub("", body)))
     if has_gd and _i710_split_marks(body):
-        out.append("区切りの印（\\; などや、引用符で囲んだ ; & |）と git・docker が同じ呼び出しにある（区間を読み違えうる・F35）")
+        out.append("区切りの印（\\; などや、引用符で囲んだ ; & |）と git・docker・gh が同じ呼び出しにある（区間を読み違えうる・F35）")
     if has_gd:
-        out += [f"{why}と git・docker が同じ呼び出しにある" for why in _i710_raw_marks(body)]
+        out += [f"{why}と git・docker・gh が同じ呼び出しにある" for why in _i710_raw_marks(body)]
     repo_done, prev_gd = set(), False
     for toks, op in _segments_ops(body):
-        toks = list(toks)
-        while toks:                                   # 先頭のかっこ・シェルの書き方の語（F22）
-            if toks[0] in _I710_SHELL_WORDS:
-                toks = toks[1:]
-            elif toks[0].startswith("(") and len(toks[0]) > 1:
-                toks[0] = toks[0].lstrip("(")
-            else:
-                break
+        toks = _i710_strip_shell(toks)                # 先頭のかっこ・シェルの書き方の語（F22・I712 F17）
         while toks and toks[-1] in (")", "}"):
             toks = toks[:-1]
         if toks and toks[-1].endswith(")"):
@@ -1823,34 +2073,38 @@ def _allow_reasons(cmd: str) -> list:
         gd = False
         env = _i710_env_set(toks) if has_gd else None
         if env:
-            out.append(f"git・docker と同じ呼び出しで {env} を設定している（環境変数は git・docker の動きを変える・"
+            out.append(f"git・docker・gh と同じ呼び出しで {env} を設定している（環境変数は git・docker・gh の動きを変える・"
                        "別の呼び出しにする・F6）")
         if toks and prev_gd and _I710_REDIR_RE.match(toks[0]):   # git … &> 行き先（& で区間が分かれる）
             reds = []
             _i710_redirect(toks, 0, _I710_REDIR_RE.match(toks[0]), reds)
             out += _i710_reds_bad(reds, cwd, sess_root)
-        k = 0
-        while k < len(toks) and _ENV_ASSIGN_RE.match(toks[k]):
-            k += 1
+        k, assigns, pre_reds = _i710_cmd_pos(toks)    # 頭の代入（+= を含む）と振り向け（I712 F15・F16）
         if k < len(toks):
             head = os.path.basename(toks[k])
             if head in _I710_WRAPPERS:
                 inner = _wrap_skip(head, toks[k + 1:])
-                while inner and _ENV_ASSIGN_RE.match(inner[0]):   # time GIT_DIR=x git（包みの語の後ろの代入・F30）
-                    inner = inner[1:]
+                if inner:   # time GIT_DIR=x git・time >/dev/null git（包みの語の後ろの代入・振り向け・F30・I712）
+                    inner = inner[_i710_cmd_pos(inner)[0]:]
                 heads = [os.path.basename(inner[0])] if inner else [os.path.basename(x) for x in toks[k + 1:]]
                 if any(h in _I710_HEADS for h in heads):
-                    out.append(f"{head} の後ろの git・docker（包みの語を付けずに単体で流す）")
+                    out.append(f"{head} の後ろの git・docker・gh（包みの語を付けずに単体で流す）")
             elif head in _I710_HEADS:
                 gd = op == "&"
-                if k:
+                out += _i710_reds_bad(pre_reds, cwd, sess_root)
+                if assigns:
+                    first = _i710_assign_name(assigns[0])
                     out.append("前置きの代入つきの docker は使わない。値は前置きでなく、上書きのファイルを "
                                "--env-file .env --env-file <ファイル> で重ねて渡す" if head in _DOCKER_CLIS else
-                               f"前置きの代入（{toks[0].split('=', 1)[0]}）つきの git（環境変数は git の起動のオプションと同じ働き）")
+                               f"前置きの代入（{first}）つきの gh（中で動いて鍵を読めない。値は引数で渡す）{_I712_TAG}"
+                               if head == "gh" else
+                               f"前置きの代入（{first}）つきの git（環境変数は git の起動のオプションと同じ働き）")
                 elif head in _I710_GIT_HEADS:
                     out += _i710_git(toks[k:], cwd, sess_root, project, repo_done)
                 elif head == "docker-compose":
                     out += _i710_compose(toks[k + 1:], cwd, sess_root)
+                elif head == "gh":
+                    out += _i712_gh(toks[k + 1:], cwd, sess_root, project, repo_done)
                 else:
                     out += _i710_docker(toks[k + 1:], cwd, sess_root)
         prev_gd = gd
@@ -3962,15 +4216,15 @@ def main():
     # DANGER_OK=1 の前置で見逃さないため。DANGER_OK=1 の扱いは danger_ok で別に決める）。
     # 読み解き（_analyze）は改行を保ったコマンドで行う（ヒアドキュメントの本文と区切りを失わないため）。
     pcmd = re.sub(r"^\s*DANGER_OK=1[ \t]+", "", raw)
-    # I710: git・docker のコマンドは、すべて許す形の一覧に照らす（I600 のファイルの中身を見る判定を含む。DANGER_OK=1 でも
-    # 外さない）。判定に失敗したときは、git・docker の語があれば止める側に倒す
+    # I710・I712: git・docker・gh のコマンドは、すべて許す形の一覧に照らす（I600 のファイルの中身を見る判定を含む。
+    # DANGER_OK=1 でも外さない）。判定に失敗したときは、git・docker・gh の語があれば止める側に倒す
     try:
         i710 = _allow_reasons(pcmd)
     except Exception as e:  # noqa: BLE001
-        i710 = [f"判定に失敗した（{type(e).__name__}）"] if re.search(r"\b(git|docker|docker-compose)\b", pcmd) else []
+        i710 = [f"判定に失敗した（{type(e).__name__}）"] if re.search(r"\b(git|docker|docker-compose|gh)\b", pcmd) else []
     if i710:
-        _block("許す形の一覧に無い git・docker の形です" + _I710_DOC + ": " + " / ".join(i710)
-               + "。値は変数でなくそのまま書く・パスは -- の後ろに書く・git・docker は単体で流す（前置きの代入・time などの"
+        _block("許す形の一覧に無い git・docker・gh の形です" + _I710_DOC + ": " + " / ".join(i710)
+               + "。値は変数でなくそのまま書く・パスは -- の後ろに書く・git・docker・gh は単体で流す（前置きの代入・time などの"
                "包みの語を付けない）。一時のリポジトリの git はスクリプトの中（bash <ファイル>）で、一覧に無い操作が要るときは"
                "人が ! で流してください", raw)
     # I430: Bash での別のワークツリー・primary への書き込みは、公式のサンドボックス（.claude/settings.json の sandbox。
