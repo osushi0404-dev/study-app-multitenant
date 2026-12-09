@@ -79,8 +79,9 @@ def org_b(category):
 
 @pytest.fixture
 def solo_org(category):
+    """ひとりで使う人の組織＝「公式」の組織（I734。本人ひとりの組織は無くなった）"""
     return Organization.objects.create(
-        name="soloさんの学習", slug="p-i620solo", category=category, is_individual=True)
+        name="公式I620", slug="official-i620", category=category, is_official=True)
 
 
 def _user(name, org, **extra):
@@ -96,7 +97,8 @@ def people(org_a, org_b, solo_org):
         "ghost": _user("ghost", org_a, is_active=False),
         "admin_b": _user("admin_b", org_b, role="admin"),
         "bob": _user("bob", org_b),
-        "solo": _user("solo", solo_org, role="admin"),
+        "solo": _user("solo", solo_org),
+        "op_admin": _user("op_admin", solo_org, role="admin"),
         "staff": _user("staff", org_a, is_staff=True, role="admin"),
         "root": _user("root", org_b, is_staff=True, is_superuser=True, role="admin"),
     }
@@ -183,7 +185,7 @@ def test_tc01_list_scoped_to_own_org(people):
     assert rows["admin_a2"]["registration_link_expires_at"] is not None
     assert rows["admin_a"]["is_self"] is True and rows["alice"]["is_self"] is False
     assert rows["ghost"]["is_active"] is False
-    assert set(rows["alice"]) == {"id", "user_id", "role", "is_active", "last_login", "created_at",
+    assert set(rows["alice"]) == {"id", "user_id", "email", "role", "is_active", "last_login", "created_at",
                                   "passkey_count", "registration_link_expires_at", "is_self"}
 
 
@@ -719,6 +721,18 @@ def test_tc09_staff_targets(people):
         assert sub_message(response) == message
     response = client_for(staff).get(f"{ADMIN_USERS}{people['solo'].id}/passkeys/")
     assert response.status_code == status.HTTP_400_BAD_REQUEST and sub_message(response) == INDIVIDUAL_TARGET
+    # 公式の組織の管理者（運営の管理者）は、ひとりで使う人ではないので発行できる（I734 TC-18）
+    assert issue(staff, people["op_admin"], ADMIN_USERS).status_code == status.HTTP_201_CREATED
+
+
+@pytest.mark.django_db
+def test_i734_tc19_admin_user_detail_flag(people):
+    """運営の利用者の詳細は is_individual_user を返し、organization_is_individual を返さない（I734 TC-19）"""
+    staff = people["staff"]
+    body = client_for(staff).get(f"{ADMIN_USERS}{people['solo'].id}/").json()
+    assert body["is_individual_user"] is True
+    assert "organization_is_individual" not in body
+    assert client_for(staff).get(f"{ADMIN_USERS}{people['op_admin'].id}/").json()["is_individual_user"] is False
 
 
 @pytest.mark.django_db

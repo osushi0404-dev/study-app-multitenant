@@ -18,7 +18,7 @@ vi.mock('react-hot-toast', () => ({
   default: { error: vi.fn(), success: vi.fn() },
 }));
 
-const DEFAULT_USER: { id: string; organization_is_individual?: boolean } = { id: 'user-1' };
+const DEFAULT_USER: { id: string; is_individual_user?: boolean } = { id: 'user-1' };
 let mockUser = DEFAULT_USER;
 vi.mock('../../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: mockUser }),
@@ -186,7 +186,7 @@ describe('LearningSubjectsCard', () => {
   });
 
   it('I665 TC-19: ひとりの利用者で公式の科目が 0 件なら「まだ科目がありません」だけを出し、管理者への依頼を出さない', async () => {
-    mockUser = { ...DEFAULT_USER, organization_is_individual: true };
+    mockUser = { ...DEFAULT_USER, is_individual_user: true };
     mockGetAvailable.mockResolvedValue([]);
     try {
       mountCard();

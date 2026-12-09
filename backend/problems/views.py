@@ -35,17 +35,14 @@ from common.mixins import MultipartFormDataMixin
 class IsOrgAdmin(permissions.BasePermission):
     """組織管理者（role='admin'）のみを許可するパーミッション
 
-    本人ひとりの組織の利用者は、role が admin でも断る（ひとりの利用者は科目・問題の作成・管理をしない。
-    公式の科目・問題は読むだけ・設計書 9.1・I665）
+    ひとりで使う人は「公式」の組織の一般のメンバー（role='user'）なので断られる（科目・問題は読むだけ・
+    設計書 9.1・I734）。この判定から role を外さない。組織の無い管理者は通し、読み書きの絞り込みで何も当たらない（I446）
     """
     message = '管理者権限が必要です'
 
     def has_permission(self, request, view):
         user = request.user
-        if not (user and user.is_authenticated and user.role == 'admin'):
-            return False
-        # 組織の無い管理者は今までどおり通し、読み書きの絞り込みで何も当たらない（I446）
-        return user.organization_id is None or not user.organization.is_individual
+        return bool(user and user.is_authenticated and user.role == 'admin')
 
 
 class SubjectViewSet(viewsets.ModelViewSet):

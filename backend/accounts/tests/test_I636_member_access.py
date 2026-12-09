@@ -23,7 +23,7 @@ ME = "/api/auth/me/"
 ORG_KINDS = {
     "invitable": {},
     "inactive": {"is_active": False},
-    "individual": {"is_individual": True},
+    "official": {"is_official": True},
     "shared_personal": {"type": Organization.TYPE_PERSONAL, "slug": Organization.SHARED_PERSONAL_SLUG},
     "personal_other_slug": {"type": Organization.TYPE_PERSONAL},
 }
@@ -51,7 +51,7 @@ ACTORS = [
     # (ユーザー ID, 組織の種類〔None は組織なし〕, 属性, メンバー管理を使えるか)
     ("admin_invitable", "invitable", {"role": "admin"}, True),
     ("admin_inactive", "inactive", {"role": "admin"}, False),
-    ("admin_individual", "individual", {"role": "admin"}, False),
+    ("admin_official", "official", {"role": "admin"}, False),
     ("admin_shared", "shared_personal", {"role": "admin"}, False),
     ("admin_personal", "personal_other_slug", {"role": "admin"}, True),
     ("user_invitable", "invitable", {"role": "user"}, False),
@@ -69,22 +69,29 @@ def test_i636_can_manage_members_matches_api(category, user_id, kind, extra, exp
     me = client.get(ME)
     assert me.status_code == status.HTTP_200_OK
     assert me.json()["can_manage_members"] is expected
+    # 一覧は見る権限（can_view_members）で決まる。公式の組織の管理者は見るだけ（I734）
+    can_view = expected or kind == "official"
+    assert me.json()["can_view_members"] is can_view
     response = client.get(MEMBERS)
-    if expected:
+    if can_view:
         assert response.status_code == status.HTTP_200_OK
     else:
         assert response.status_code == status.HTTP_403_FORBIDDEN
         assert response.json()["error"]["main_message"] == "アクセスが拒否されました"
+    if not expected:
+        # 管理（作成）は can_manage_members だけ。見るだけの管理者も断る
+        created = client.post(MEMBERS, {"user_id": "i636_new"}, format="json")
+        assert created.status_code == status.HTTP_403_FORBIDDEN
 
 
 @pytest.mark.django_db
 def test_i636_individual_flag_is_not_the_member_menu_judgement(category):
-    """メンバー管理の判定は can_manage_members だけ（I636）。organization_is_individual は I665 で
-    空の文の出し分けのために戻したが、本人ひとりの組織でない管理者でも can_manage_members が偽になりうる"""
+    """メンバー管理の判定は can_manage_members だけ（I636）。is_individual_user（I734）は空の文の出し分けのためで、
+    ひとりで使う人でない利用者でも can_manage_members が偽になりうる"""
     actor = User.objects.create_user(
         user_id="plain", password=TEST_PASSWORD, organization=make_org(category, "invitable"))
     body = client_for(actor).get(ME).json()
-    assert body["organization_is_individual"] is False
+    assert body["is_individual_user"] is False
     assert body["can_manage_members"] is False  # role=user（判定は印ではなく can_manage_members）
 
 
@@ -102,12 +109,13 @@ def test_i636_seed_e2e_creates_staff_and_solo(settings):
     staff = User.objects.get(user_id="e2e_staff")
     assert (staff.is_staff, staff.role) == (True, "user")
     assert staff.organization.slug == "e2e-org-staff"
-    # ひとりの利用者は /signup と同じ形（role='user'・メールアドレスあり・I668）
+    # ひとりの利用者は /signup と同じ形（「公式」の組織の role='user'・メールアドレスあり・I668・I734 TC-21）
     solo = User.objects.get(user_id="e2e_solo")
     assert solo.role == "user"
-    assert solo.organization.is_individual is True
-    assert solo.can_manage_members is False
-    assert Organization.objects.filter(slug="e2e-org-solo").count() == 1
+    assert solo.organization.is_official is True and solo.is_individual_user is True
+    assert solo.can_manage_members is False and solo.can_view_members is False
+    assert not Organization.objects.filter(slug="e2e-org-solo").exists()
+    assert Organization.objects.filter(is_official=True).count() == 1
     for user_id in ("e2e_user_a", "e2e_user_b", "e2e_user_c", "e2e_staff", "e2e_solo"):
         assert User.objects.filter(user_id=user_id).count() == 1
     # メンバーはメールアドレスを持たず、管理者とひとりの利用者は持つ（I668 TC-09）

@@ -385,7 +385,10 @@ paths:
   /api/members/:
     get:
       operationId: members_list
-      description: 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+      description: |-
+        組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+
+        一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
       parameters:
       - name: page
         required: false
@@ -406,7 +409,10 @@ paths:
           description: ''
     post:
       operationId: members_create
-      description: 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+      description: |-
+        組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+
+        一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
       tags:
       - members
       requestBody:
@@ -430,7 +436,10 @@ paths:
   /api/members/{id}/passkeys/:
     get:
       operationId: members_passkeys_list
-      description: 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+      description: |-
+        組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+
+        一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
       parameters:
       - in: path
         name: id
@@ -458,7 +467,10 @@ paths:
   /api/members/{id}/passkeys/{passkey_id}/:
     delete:
       operationId: members_passkeys_destroy
-      description: 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+      description: |-
+        組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+
+        一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
       parameters:
       - in: path
         name: id
@@ -482,7 +494,10 @@ paths:
   /api/members/{id}/registration-link/:
     post:
       operationId: members_registration_link_create
-      description: 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+      description: |-
+        組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+
+        一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
       parameters:
       - in: path
         name: id
@@ -503,7 +518,10 @@ paths:
           description: ''
     delete:
       operationId: members_registration_link_destroy
-      description: 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+      description: |-
+        組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+
+        一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
       parameters:
       - in: path
         name: id
@@ -1032,6 +1050,11 @@ components:
           readOnly: true
           nullable: true
           description: 半角英数字とアンダースコアのみ使用可能
+        email:
+          type: string
+          format: email
+          readOnly: true
+          nullable: true
         role:
           allOf:
           - $ref: '#/components/schemas/RoleEnum'
@@ -1061,6 +1084,7 @@ components:
           readOnly: true
       required:
       - created_at
+      - email
       - id
       - is_active
       - is_self
@@ -1450,18 +1474,21 @@ components:
         can_manage_members:
           type: boolean
           readOnly: true
-        organization_is_individual:
+        can_view_members:
           type: boolean
           readOnly: true
-          default: false
+        is_individual_user:
+          type: boolean
+          readOnly: true
       required:
       - can_manage_members
+      - can_view_members
       - created_at
       - id
+      - is_individual_user
       - is_staff
       - is_superuser
       - last_login
-      - organization_is_individual
       - organization_name
       - role
       - user_id

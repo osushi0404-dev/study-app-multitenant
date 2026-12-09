@@ -98,7 +98,6 @@ def test_tc08_other_organization_data_is_not_counted(org_a, org_b, admin_a):
 # ------------------------------------------------------------------ TC-09 ----
 OUTSIDERS = {
     "member": ({}, "user"),
-    "individual": ({"is_individual": True}, "admin"),
     "official": ({"is_official": True}, "admin"),
     "shared": ({"type": Organization.TYPE_PERSONAL, "slug": Organization.SHARED_PERSONAL_SLUG}, "admin"),
     "inactive": ({"is_active": False}, "admin"),

@@ -30,7 +30,6 @@ ORG_ATTRS = {
     "org_a": {"type": "school"},
     "org_b": {"type": "corporate"},
     "org_untyped": {"type": Organization.TYPE_PERSONAL},
-    "org_individual": {"type": "school", "is_individual": True},
     "org_official": {"type": "school", "is_official": True},
     "org_shared": {"type": Organization.TYPE_PERSONAL, "slug": Organization.SHARED_PERSONAL_SLUG},
     "org_inactive": {"type": "school", "is_active": False},
@@ -70,7 +69,7 @@ def valid_body(cats):
 
 def snapshot(org):
     org.refresh_from_db()
-    return (org.name, org.type, org.category_id, org.slug, org.is_individual, org.is_official, org.is_active)
+    return (org.name, org.type, org.category_id, org.slug, org.is_official, org.is_active)
 
 
 # ------------------------------------------------------------------ TC-01 ----
@@ -111,14 +110,14 @@ def test_tc03_put_changes_only_three_fields(orgs, admins, cats):
     response = client_for(admins["org_a"]).put(URL, body, format="json")
     assert response.status_code == status.HTTP_200_OK
     assert response.json() == {"name": "新しい名前", "type": "corporate", "category_id": cats["active2"].id}
-    name, type_, category_id, slug, is_individual, is_official, is_active = snapshot(org_a)
+    name, type_, category_id, slug, is_official, is_active = snapshot(org_a)
     assert (name, type_, category_id) == ("新しい名前", "corporate", cats["active2"].id)
-    assert (slug, is_individual, is_official, is_active) == before[3:]
-    assert (slug, is_individual, is_official, is_active) == ("i678-org_a", False, False, True)
+    assert (slug, is_official, is_active) == before[3:]
+    assert (slug, is_official, is_active) == ("i678-org_a", False, True)
 
 
 # ------------------------------------------------------------------ TC-04 ----
-OUTSIDERS = ["anonymous", "member", "org_individual", "org_official", "org_shared", "org_inactive"]
+OUTSIDERS = ["anonymous", "member", "org_official", "org_shared", "org_inactive"]
 
 
 def outsider(key, admins, member):

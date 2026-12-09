@@ -52,7 +52,7 @@ def ensure_target(*, actor: User, target: User, scope: Scope, for_issue: bool) -
     if scope == 'staff':
         if target.is_staff or target.is_superuser:
             raise passkeys.PasskeyError(STAFF_TARGET)
-        if target.organization is not None and target.organization.is_individual:
+        if target.is_individual_user:
             raise passkeys.PasskeyError(INDIVIDUAL_TARGET)
     if for_issue and not target.is_active:
         raise passkeys.PasskeyError(INACTIVE_TARGET)

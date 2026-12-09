@@ -1,16 +1,16 @@
 """
-会員登録で作る、本人ひとりの組織（個人用の組織）の作り方（I539）
+会員登録・「公式」の組織・組織の情報の編集の決まり
 
-名前・slug・カテゴリの決まりをここ 1 か所に置く。データマイグレーション 0023 は過去のモデルで
-同じ決まりを自分の中に書く（後でここが変わってもマイグレーションの意味が変わらないように）。
+ひとりで使う人は「公式」の組織の一般のメンバーになる（I734。本人ひとりの組織〔I539〕は作らない）。
+データマイグレーション 0023 は以前の本人ひとりの組織の作り方を自分の中に持つ（後でここが変わっても
+マイグレーションの意味が変わらないように）。
 """
 import itertools
 import secrets
-from typing import Iterable, Optional
+from typing import Iterable
 
 from .models import Organization, OrganizationCategory, User
 
-PERSONAL_ORG_SLUG_PREFIX = 'p-'
 # /signup の入力の誤り（I666。シリアライザと登録のサービスで同じ文を使う）
 SIGNUP_DUPLICATE_USER_ID = 'このユーザーIDは使えません'
 SIGNUP_DUPLICATE_EMAIL = 'このメールアドレスは使えません'
@@ -35,23 +35,12 @@ class OfficialOrganizationError(Exception):
     """「公式」の組織を作れない理由（管理コマンドが CommandError にする）"""
 
 
-def personal_org_name(user_id: str) -> str:
-    """個人用の組織の名前（ユーザー ID は 3〜30 文字なので name の 100 文字に収まる）"""
-    return f'{user_id}さんの学習'
-
-
 def pick_unused_slug(candidates: Iterable[str]) -> str:
     """候補のうち、どの組織の slug とも重ならない最初のもの（画像の置き場所 org/<slug>/ を重ねない）"""
     for candidate in candidates:
         if not Organization.objects.filter(slug=candidate).exists():
             return candidate
     raise ValueError('使える slug の候補がありません')
-
-
-def new_personal_org_slug() -> str:
-    """推測されない slug（p- と 12 桁の 16 進）。ユーザー ID は URL・画像の置き場所に出さない"""
-    return pick_unused_slug(
-        PERSONAL_ORG_SLUG_PREFIX + secrets.token_hex(6) for _ in itertools.count())
 
 
 def email_in_use(email: str) -> bool:
@@ -61,23 +50,6 @@ def email_in_use(email: str) -> bool:
 
 def user_id_in_use(user_id: str) -> bool:
     return User.objects.filter(user_id=user_id).exists()
-
-
-def get_personal_category() -> Optional[OrganizationCategory]:
-    """「個人利用」カテゴリ（マイグレーション 0017 が作る）。無ければ None（環境の異常）"""
-    return OrganizationCategory.objects.filter(slug=OrganizationCategory.PERSONAL_SLUG).first()
-
-
-def create_personal_organization(*, user_id: str, category: OrganizationCategory) -> Organization:
-    """本人ひとりの組織を作る（呼ぶ側のトランザクションの中で使う）"""
-    return Organization.objects.create(
-        name=personal_org_name(user_id),
-        slug=new_personal_org_slug(),
-        type=Organization.TYPE_PERSONAL,
-        is_individual=True,
-        category=category,
-        is_active=True,
-    )
 
 
 def create_official_organization(*, name: str, user_id: str, email: str) -> tuple[Organization, User]:
@@ -103,7 +75,6 @@ def create_official_organization(*, name: str, user_id: str, email: str) -> tupl
             [OFFICIAL_ORG_SLUG], (f'{OFFICIAL_ORG_SLUG}-{secrets.token_hex(4)}' for _ in itertools.count()))),
         type=OFFICIAL_ORG_TYPE,
         is_official=True,
-        is_individual=False,
         category=category,
         is_active=True,
     )

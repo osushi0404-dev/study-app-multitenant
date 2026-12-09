@@ -1,7 +1,7 @@
 """
 組織の境界（ユーザーが読む組織の科目・問題）の判定
 
-読む組織は problems.querysets.learning_org_id で決める（本人ひとりの組織の利用者は「公式」の組織・I665）。
+読む組織は problems.querysets.learning_org_id で決める（自分の組織だけ・I734）。
 境界の判定のためキャッシュは使わない。読む組織の無いユーザーは何も扱えない。
 全体共有科目（Subject.organization が空）は含めない。
 記録の絞り込みの本体（scope_to_user_org・各モデルの for_user の土台）は problems.querysets にある。

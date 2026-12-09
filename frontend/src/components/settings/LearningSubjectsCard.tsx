@@ -117,7 +117,7 @@ const LearningSubjectsCard = () => {
       // ひとりの利用者は公式の科目を読むだけで、頼む相手の「組織の管理者」がいない（I665）
       return (
         <Alert severity="info">
-          {user?.organization_is_individual
+          {user?.is_individual_user
             ? NO_OFFICIAL_SUBJECTS
             : 'この組織には選べる科目がありません。組織の管理者に科目の登録を依頼してください'}
         </Alert>
