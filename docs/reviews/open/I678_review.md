@@ -26,3 +26,5 @@
 - [plan] フォームは yup・通知は `toast.success` — Zod は未導入（#552）・NotificationContext にトーストの入口が無い。規約との差は後に回す項目に書いた
 - [plan] 画面の文言・配置の細部（済み／まだ・準備中・保存の通知・カードの位置）は Claude が決めた — grill-me でユーザーが「UI/UX 的に最適な形にしておいて」と任せた
 - [plan] 一覧（backlog）の I223 B1〜B4・I224 F9 は残す — ハーネスの行で、このイシューと関係しない
+
+STAGE_DONE: plan NEXT: plan-review
