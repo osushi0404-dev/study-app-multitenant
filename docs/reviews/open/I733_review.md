@@ -41,6 +41,7 @@
 - [fix-loop] 手動テスト 2・3 の NG は案 A（`guard_bash_oracle.py` を 2 つの part に分け、part の和が全体と同じことをテストで守る）で直す。診断レビュー PASS（docs/reviews/I733_fix_diagnosis_review_20261209_2306.md）— 案 B（目標を緩める）は CI の待ちを減らさない・案 C（組を 5 つ）は 1 本の下限に効かない。計画の「後に回す」の行を取り込むので、計画を直して計画レビューを通す
 - [fix-loop] 流し直しができない件（NG-3）はユーザーに聞く — 直し方がどれも人の手・安全装置（App の権限）・受け入れ条件の変更のどれかで、Claude だけでは決められない（止めて聞く条件 2・3）
 - [plan-review] fix-loop の計画変更の再レビュー（20261209_2310・HIGHRISK）の Warning 3 を直し、再レビューはしない — 記録の書き方だけで、方式・範囲・受け入れ条件を変えないため
+- [design-security-review] fix-loop の計画変更（見張りの差分テストの分割）の追記分: Blocker 0・High 0・Medium 0・Low 3。どれも R9・V4・TC-03 と手順書の 1 行で塞がるので計画は変えない
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -49,3 +50,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: fix-loop
 STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement
