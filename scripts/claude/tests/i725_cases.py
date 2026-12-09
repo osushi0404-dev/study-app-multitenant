@@ -215,6 +215,25 @@ def main_cases(guard=None):
         "docker compose exec -T db psql -d postgres://u@other/x -c 'TRUNCATE x'",
         "docker compose exec -T redis redis-cli -h other FLUSHALL",
         "docker compose exec -T -e DATABASE_URL=postgres://u@other/x backend python manage.py flush --noinput"))
+    # F1（fix-loop）: DB・Redis でない Python のコードの理由（ファイルの削除）は印なし。DB の理由の頭が一覧と合うことも確かめる
+    r["TC-32"] = all([
+        stops('docker compose exec -T backend python manage.py shell -c "import shutil; shutil.rmtree(\'/app/media\')"',
+              APPX, **g),
+        stops('docker compose exec -T backend python manage.py shell -c "import os; os.remove(\'/app/x\')"', APPX, **g),
+        stops('docker compose exec -T backend python manage.py shell -c '
+              '"from accounts.models import User; User.objects.all().delete(); import shutil; shutil.rmtree(\'/app\')"',
+              APPX, **g),
+        passes('docker compose exec -T backend python manage.py shell -c '
+               '"from accounts.models import User; User.objects.all().update(is_active=False)"', APPX, **g),
+        passes('docker compose exec -T backend python manage.py shell -c '
+               '"from django.core.management import call_command; call_command(\'flush\', interactive=False)"', APPX, **g),
+    ])
+    # F2（fix-loop）: 中のコマンドを包む語（env X=…・前置きの代入・timeout）・--entrypoint で中身が変わった形は印なし
+    r["TC-33"] = all(stops(c, APPX, **g) for c in (
+        'docker compose exec -T db env PGHOST=other psql -U postgres -c "DROP TABLE x"',
+        "docker compose exec -T backend env DATABASE_URL=postgres://o/x python manage.py flush --noinput",
+        'docker compose exec -T db timeout 5 psql -U postgres -c "DROP TABLE x"',
+        "docker compose run --rm --entrypoint python backend manage.py flush --noinput"))
     r["TC-24"] = all([stops("git reset --hard", APPX, **g),
                       stops(FLUSH + " && git push --force origin feature/x", APPX, **g)])
     r["TC-25"] = (asks("DANGER_OK=1 docker compose -p other down -v", APPX, **g)
@@ -256,6 +275,8 @@ FGS = {
                          ("if os.path.basename(toks[0]) in _DOCKER_CLIS and _compose_globals_used(toks):",
                           "if False:")]),
     "TC-FG4": ("TC-08", [('res["danger_other"] += [x for x in d if x not in dev]', "pass")]),
+    "TC-FG6": ("TC-32", [(" if why.startswith(_DEV_DB_CODE_KINDS)]", "]")]),
+    "TC-FG7": ("TC-33", [(' or list(dp.get("inner") or []) != list(toks):', ":")]),
     "TC-FG5": ("TC-25", [("def _rewritable_danger_ok(pcmd: str) -> bool:\n",
                           "def _rewritable_danger_ok(pcmd: str) -> bool:\n    return False\n")]),
 }

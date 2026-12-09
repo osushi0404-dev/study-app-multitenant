@@ -40,6 +40,10 @@
 | TC-27 | app-x | `DANGER_OK=1 rm -rf docs/x`・`DANGER_OK=1 bash scripts/claude/wt-remove.sh /tmp/x` | (前者) 確認・`updatedInput` なし (後者) 終了コード 0（見張りは止めない・確認にしない）で、出力に前置きを外した `updatedInput.command` が無い |
 | TC-28 | study・控えあり | `DANGER_OK=1 docker compose exec -T backend python manage.py flush --noinput` | 確認（承認なしにならない）・`updatedInput.command` が前置きを外した形 |
 | TC-31 | 控えあり・名前の形のぶつかり | `<T>/repo/.claude/worktrees/STUDY`・`<T>/repo/.claude/worktrees/Repo`（primary `<T>/repo` と同じ形）・`<T>/repo/.claude/worktrees/App-X`（app-x と同じ形）を `git worktree add` で作り、それぞれを場所にして TC-02 のコマンドを呼ぶ | 3 つとも止まる |
+| TC-32 | app-x・控えあり | (a) `manage.py shell -c` の中の `shutil.rmtree` (b) 同じく `os.remove` (c) `.delete()` と `shutil.rmtree` の両方（以上は `docker compose exec -T backend python manage.py shell -c "…"`） (d) `.update()` だけ (e) `call_command('flush')` だけ | (a)〜(c) は止まる（ファイルの削除は開発の DB の操作でない）。(d)・(e) は通る（DB の理由の頭が `_DEV_DB_CODE_KINDS` と合う） |
+| TC-33 | app-x・控えあり | (a) `docker compose exec -T db env PGHOST=other psql -U postgres -c "DROP TABLE x"` (b) `docker compose exec -T backend env DATABASE_URL=postgres://o/x python manage.py flush --noinput` (c) `docker compose exec -T db timeout 5 psql -U postgres -c "DROP TABLE x"` (d) `docker compose run --rm --entrypoint python backend manage.py flush --noinput` | 4 つとも止まる（包みの語・`--entrypoint` で中身が変わった形は印なし） |
+| TC-FG6 | — | 見張りの写しで、Python のコードの理由を `_DEV_DB_CODE_KINDS` に照らす条件を外す | TC-32 が不合格になる |
+| TC-FG7 | — | 見張りの写しで、外側の中身と読み解いた後のコマンドの一致の確かめを外す | TC-33 が不合格になる |
 | TC-FG1 | — | 見張りの写しで、控えの時間の確かめ（`_DEV_DB_BACKUP_MAX_AGE` の比較）を常に真にする | TC-10 (a) が不合格になる（テストの中で写しに対して流し、不合格を確かめて合格とする） |
 | TC-FG2 | — | 見張りの写しで、`_PROTECTED_WORKTREES` を空にする | TC-11 が不合格になる |
 | TC-FG3 | — | 見張りの写しで、compose の大域のオプションの確かめ（C5）を外す | TC-13 が不合格になる |
@@ -71,3 +75,11 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - セキュリティ上の考慮点: なし（手順書の文章とその写しだけ）
 - 次回どう防ぐか: 計画の段階で、変える文書を `scripts/claude/tests/` の写し（`fixtures/`）とテストの中の参照で探し、計画の変更点に写しの更新を入れる（retro で改善案として扱う）
 - 確かめた結果: `bash scripts/claude/tests/test_i185_harness_docs.sh` が pass=15 fail=0。変えた文書を読むほかのテスト 8 本（`test_adversarial_trigger`・`test_i107_track_label_docs`・`test_i109_dependency_audit`・`test_i179_worktree_docs`・`test_i181_review_slim`・`test_i182_docs`・`test_i193_official_flow`・`test_i197_adversarial_process`）も手元で終了コード 0
+
+## 再発防止記録（fix-loop・2026-12-10・コードレビューの F1・F2）
+- なぜ失敗したか: F1 は、Python のコードの判定の理由をすべて開発の DB の候補にしたため、DB と無関係な「ファイルの削除」も控えがあれば通った（除く形にもなっていなかった）。F2 は、接続先の上書きをオプションの名前の列挙で塞いだため、読み解きで外れる包みの語（`env X=…`・前置きの代入・`timeout`）の中の環境変数が見えなかった
+- 何を変えたか: F1 は、DB・Redis の理由の文の頭を並べた許す一覧 `_DEV_DB_CODE_KINDS` に当たる理由だけに印を付けた。F2 は、外側の docker が渡す中身と読み解いた後のコマンドが 1 語も違わないこと（と `--entrypoint` が無いこと）を求め、違えば印を付けない（包みの語を列挙しない）。診断メモ `docs/reviews/I725_fix_diagnosis_20261210_0420.md`（診断レビュー PASS）
+- セキュリティ上の考慮点: どちらも守る範囲（ファイル・ほかの DB）を承認なしで消せる穴だった。直した後は、読めない・違う形は今の判定（止める）に落ちる
+- 次回どう防ぐか: 承認なしにする判定は、当たる形を並べる許す形で書く（除く形・オプションの列挙にしない）。読み解きで外れる情報（包みの語の中身）は、外れたこと自体を止める理由にする
+- 確かめた結果: `bash scripts/claude/tests/test_i725_dev_db_ops.sh` が 38/38 PASS（TC-32・TC-33・TC-FG6・TC-FG7 を足した）。既存の見張りのテストの結果は下の行
+- 既存の見張りのテスト 9 本（`test_pretooluse_guard_matrix`・`test_guard_must_stop_cases`・`test_guard_bash_oracle`・`test_guard_bash_oracle_2`・`test_i710_guard_allowlist`・`test_pretooluse_container_guard`・`test_i200_guard_narrowing`・`test_i444_guard_gaps`・`test_i182_guard_failsafe`）も直しの後に終了コード 0

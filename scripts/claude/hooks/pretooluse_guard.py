@@ -3395,6 +3395,10 @@ _DEV_DB_CONN_OPTS = {
 # DANGER_OK=1 を外して実行させてよい最初の語（.claude/settings.json の sandbox.excludedCommands の docker・git・gh。
 # DANGER_OK を読まない）。excludedCommands を変えるときは、ここも見直す
 _DANGER_OK_STRIP_HEADS = ("docker", "docker-compose", "git", "gh")
+# Python のコードの判定（_code_findings）の理由のうち、DB・Redis の操作のもの（文の頭）。ここに無い理由（ファイルの削除など・
+# 将来足される理由）には開発の DB の印を付けない（許す一覧・I725 の fix-loop 2026-12-10 の F1）
+_DEV_DB_CODE_KINDS = ("データ削除", "QuerySet の一括更新", "一括更新", "キャッシュ（Redis）の全消去", "ループでの一括操作",
+                      "管理コマンドによる", "文字列中の破壊的 SQL")
 _DEV_DB_NO_BACKUP = ("開発の DB の操作です。先に `bash scripts/claude/db-backup.sh <イシュー番号>_before` で控えを取ってから"
                      "流し直してください（今いるワークツリーの直下に、直近 60 分以内の控えが要ります。"
                      "docs/runbooks/danger-ops.md「開発の DB の操作（承認なし・I725）」）")
@@ -3408,9 +3412,12 @@ def _dev_conn_override(c: dict) -> bool:
     if not outer:
         return True
     try:
-        if _docker_parts(outer).get("env"):
-            return True
+        dp = _docker_parts(outer)
         toks = c["toks"]
+        # 包みの語（env X=…・前置きの代入・timeout・nice など）や --entrypoint が外れて中身が変わった形は、外した中身
+        # （接続先の環境変数など）が見えないので、指定ありとみなす（包みの語を列挙しない・fix-loop の F2）
+        if dp.get("env") or dp.get("entrypoint") or list(dp.get("inner") or []) != list(toks):
+            return True
         head = os.path.basename(toks[0]) if toks else ""
         if head in _DEV_DB_CONN_OPTS and _opt_values(toks[1:], _DEV_DB_CONN_OPTS[head], cmd=head):
             return True
@@ -3676,9 +3683,8 @@ def _cmd_danger(c: dict) -> list:
         r.append("find -delete requires DANGER_OK=1")
     f = _code_findings(c)
     if f:
-        found = [f"{why} requires DANGER_OK=1" for why in f[1]]
-        r += found
-        db += found
+        r += [f"{why} requires DANGER_OK=1" for why in f[1]]
+        db += [f"{why} requires DANGER_OK=1" for why in f[1] if why.startswith(_DEV_DB_CODE_KINDS)]
     # 接続先の指定の確かめ（_dev_conn_override）は、DB・Redis の理由があるときだけ行う
     if db and c["ctr"] and c["compose"] and not _dev_conn_override(c):
         dev += db
