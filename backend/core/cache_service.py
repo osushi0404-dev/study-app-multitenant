@@ -7,7 +7,7 @@ Redis キャッシュサービス
 
 import json
 import hashlib
-from typing import Any, Optional, List, Dict
+from typing import Any, Optional, List, Dict, Iterable
 
 from django.core.cache import caches
 from django.conf import settings
@@ -150,6 +150,12 @@ class CacheService:
         """科目キャッシュを無効化"""
         key = self._generate_key(cache_key)
         self.default_cache.delete(key)
+
+    def invalidate_subjects_cache_many(self, cache_keys: Iterable[str]) -> None:
+        """科目キャッシュをまとめて無効化（何人分かを 1 回で消す・I543）"""
+        keys = [self._generate_key(cache_key) for cache_key in cache_keys]
+        if keys:
+            self.default_cache.delete_many(keys)
 
     # 分析データ関連
     def get_analytics_cache(

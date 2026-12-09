@@ -25,6 +25,7 @@ from .services.quiz_service import (
 )
 from .selectors import media_asset_data, visible_media_assets
 from .services.tenant_scope import available_problems, available_subjects, scope_to_user_org
+from .services.user_subject_service import add_subject_to_org_members
 from .utils import ALLOWED_IMAGE_FORMATS
 from core.cache_service import cache_service
 from core.exceptions import create_error_response
@@ -86,6 +87,8 @@ class SubjectViewSet(viewsets.ModelViewSet):
         try:
             with transaction.atomic():
                 serializer.save(organization_id=org_id, slug=slug)
+                # 作った時点の組織の全員の学ぶ科目に入れる（科目の作成と同じトランザクション・I543）
+                add_subject_to_org_members(subject=serializer.instance, granted_by=self.request.user)
                 subject_service.invalidate_cache(org_id)
                 # 画像は DB に保存するので、科目ごとのフォルダは作らない（I587）
         except IntegrityError:

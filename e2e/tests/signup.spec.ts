@@ -4,7 +4,7 @@ import { test, expect, Page, BrowserContext } from '@playwright/test';
 // 共有の storageState を使わない（ログアウトで共有の refresh を失効させないため）。
 // ユーザー ID・メールアドレスは毎回ちがう値にする（何度流しても同じに確かめられる）。
 // ひとりで使う人の科目は、e2e-init の種データが「公式」の組織に置く「E2E ひとり用の科目」（問題 1 問）。ひとりで使う人は
-// 本人だけの組織に入り、公式の科目を読むだけで学ぶ（I665 TC-21）
+// 公式の組織のメンバーになり（I734）、登録の時点で公式の科目が学ぶ科目に入る（I543）
 test.use({ storageState: { cookies: [], origins: [] } });
 
 async function addVirtualAuthenticator(context: BrowserContext, page: Page) {
@@ -70,7 +70,7 @@ test('TC-24: 組織で使う — 登録してダッシュボードが開き、�
   await page.waitForURL('**/dashboard');
 });
 
-test('TC-25: ひとりで使う — 用意された科目を学ぶ科目に選び、クイズの問題が出る', async ({ page, context }) => {
+test('TC-25: ひとりで使う — 登録の直後から公式の科目でクイズの問題が出る', async ({ page, context }) => {
   test.setTimeout(60_000);
   const userId = uniqueId('e2e_solo');
   await addVirtualAuthenticator(context, page);
@@ -82,13 +82,11 @@ test('TC-25: ひとりで使う — 用意された科目を学ぶ科目に選�
   await page.getByLabel('メールアドレス').fill(`${userId}@example.com`);
   await page.getByRole('button', { name: 'パスキーを登録して始める' }).click();
 
+  // I543 TC-10: 登録の時点で公式の科目が学ぶ科目に入るので、設定画面を開かずに始められる。
+  // 開発の DB では公式の組織にほかの科目もありうるので、科目を明示して選ぶ
   await page.waitForURL('**/dashboard');
-  await page.getByRole('link', { name: '学ぶ科目を選ぶ' }).click();
-  await page.getByRole('checkbox', { name: 'E2E ひとり用の科目' }).check();
-  await page.getByRole('button', { name: '学ぶ科目を保存' }).click();
-  await expect(page.getByText('学ぶ科目を保存しました')).toBeVisible();
-
-  await page.goto('/dashboard');
+  await page.getByRole('combobox', { name: '科目を選択' }).click();
+  await page.getByRole('option', { name: 'E2E ひとり用の科目' }).click();
   await page.click('[data-testid="start-quiz-button"]');
   await expect(page).toHaveURL(/\/quiz\?subject=\d+/);
   await expect(page.getByText('E2E ひとり用の問題文です。')).toBeVisible();

@@ -32,3 +32,5 @@ STAGE_DONE: plan-review NEXT: design-security-review
 - [design-security-review] Blocker・High なし。Medium は計画の変更点 1・TC-02・TC-05・TC-09 で塞いでいるので計画は変えない — 組織は本文から決められない（SubjectSerializer に組織の欄が無い）ことを確かめた
 
 STAGE_DONE: design-security-review NEXT: implement
+- [implement] TC-04 の下準備を直した（先に 1 科目を持たせ、キャッシュに入ったことも確かめる）— 0 件はキャッシュに入らず、最初の形は守りを外しても通ったため（計画変更記録に記載）
+- [implement] E2E の TC-10（TC-25 の直し）は手元で流さず CI で確かめる — 手元の e2e コンテナはパスキーの設定の上書きが要り、CI が PR ごとに流すため

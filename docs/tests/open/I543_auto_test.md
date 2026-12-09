@@ -3,8 +3,13 @@
 実行コマンド（例）: `docker compose exec backend pytest problems/tests/test_I543_new_subject_members.py accounts/tests/test_I543_signup_official_subjects.py accounts/tests/test_I539_personal_org_signup.py` / E2E は CI（`e2e/tests/signup.spec.ts`）
 
 結果:
-- backend: 実装前のため未実行
-- e2e: 実装前のため未実行
+- backend（2026-12-10 implement・手元）: Red で TC-01〜TC-04・TC-06〜TC-09 の 8 件が落ちることを確かめた（TC-05・公式 0 件・組織で使う人の 3 件は今と同じ動きを確かめるので直す前から通る）。実装の後、I543 の 11 件と関係する既存のテスト（I539・I494・I666・I734・I006・I104）の計 88 件が通った
+- 失敗の注入（plan-review の Warning）:
+  - TC-04: キャッシュを消す呼び出しを外すと落ちた（`{'数学'} == {'数学', '試し英単語'}`）。最初の形（学ぶ科目 0 件の利用者で確かめる）は 0 件がキャッシュに入らないため外しても通ったので、先に 1 科目を持たせ、作る前にキャッシュに値が入っていることを確かめる形に直した
+  - TC-05: `organization_id is None` の判定を外すと落ちた（組織の無い利用者 2 人に行ができ `2 == 0`）
+  - TC-07: 1 人ずつ `create` する形に変えると落ちた（クエリの数 `10 == 30`）
+  - どれも戻した後に通ることを確かめた
+- e2e: TC-10 は CI で確かめる（手元の e2e コンテナはパスキーの設定の上書きが要る・frontend-verify.md §8）
 
 ## 共通の下準備
 - 組織 A（学校）・組織 B（学校）・公式の組織（`is_official=True`）。組織 A に管理者 `admin_a`（`role='admin'`）と一般の利用者 `member_a`（`role='user'`）、組織 B に一般の利用者 `member_b`、組織の無い利用者 `user_none`（`role='user'`）、公式の組織に管理者 `official_admin` と一般の利用者 `solo`
@@ -19,7 +24,7 @@
 | TC-01 | `admin_a` が「試し英単語」を作る（AC1・AC2） | `POST` が `201`。`UserSubjectAccess` に (`admin_a`, 作った科目)・(`member_a`, 作った科目) の 2 行があり、`granted_by` は `admin_a`。`admin_a`・`member_a` の `GET /api/user/subjects/` が `200` で、`name` の一覧に「試し英単語」がある |
 | TC-02 | 組織の境界（AC5）: `member_b`・`user_none` の作る前と作った後 | 作った科目を指す `UserSubjectAccess` は組織 A の 2 人分だけ（`filter(subject=作った科目).count() == 2`）。`member_b`・`user_none` の `UserSubjectAccess` の件数が作る前と同じ。`member_b` の `GET /api/user/subjects/` の `name` に「試し英単語」が無い |
 | TC-03 | 公式の組織で `official_admin` が科目を作る（AC3） | `POST` が `201`。`solo` の `GET /api/user/subjects/` の `name` にその科目がある。組織 A の 2 人には入らない |
-| TC-04 | キャッシュ（AC2・R2）: キャッシュの置き場を全部 LocMem にして（I494 のテストと同じ `override_settings(CACHES=...)`）、`member_a` が先に `GET /api/user/subjects/` を読む → `admin_a` が作る → `member_a` がもう一度読む | 1 回目の `name` に「試し英単語」が無く、2 回目にある。失敗の注入: `add_subject_to_org_members` の中のキャッシュを消す呼び出しを外すと、2 回目に無くて落ちる（実装時に確かめて結果を書く） |
+| TC-04 | キャッシュ（AC2・R2）: キャッシュの置き場を全部 LocMem にして（I494 のテストと同じ `override_settings(CACHES=...)`）、`member_a` が先に `GET /api/user/subjects/` を読む → `admin_a` が作る → `member_a` がもう一度読む | （0 件はキャッシュに入らないので、先に `member_a` に組織 A の科目「数学」を持たせる）1 回目の `name` の集合が `{"数学"}` で、作る前にキャッシュのキーに値が入っている。2 回目は `{"数学", "試し英単語"}`。失敗の注入: `add_subject_to_org_members` の中のキャッシュを消す呼び出しを外すと、2 回目が `{"数学"}` で落ちる（結果は上） |
 | TC-05 | 組織の無い管理者（`organization=None`・`role='admin'`）が科目を作る（AC5・R1） | `POST` が `201`。作った科目を指す `UserSubjectAccess` が 0 行で、`user_none` の行も増えない。失敗の注入: `organization_id is None` の判定を外すと `user_none` に行ができて落ちる（実装時に確かめて結果を書く） |
 | TC-06 | 外した科目が戻らない（AC6）: 組織 A に科目「数学」「英語」があり、`member_a` が `PUT /api/user/subjects/`（`{"subject_ids": [英語の id]}`）で「数学」を外す → `admin_a` が「物理」を作る | `member_a` の `GET /api/user/subjects/` の `name` の集合が `{"英語", "物理"}`（「数学」が無い） |
 | TC-07 | 人数でクエリの数が増えない（R3）: 組織 A のメンバーが 2 人のときと 12 人のときに、それぞれ科目を 1 つ作る | `CaptureQueriesContext` で数えた `POST` のクエリの数が 2 つの場合で同じ。12 人のとき作った科目を指す `UserSubjectAccess` が 12 行。失敗の注入: 1 人ずつ `create` する形に変えると数が違って落ちる（実装時に確かめて結果を書く） |
