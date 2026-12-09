@@ -86,41 +86,55 @@ ck "FG-P2 Skipped（対象外）でも TC-C1 は不合格" "no yes" \
 # ---------- C: CI の Harness Tests が版の正だけを読むこと（I211） ----------
 # 版は scripts/claude/tests/ の pyproject.toml（uv）・.python-version（python）・uv.lock（道具）が正。
 # CI はそれを setup-uv と run-all.sh（uv run --locked で流し直す）で読むだけにし、版の指定・install を書かない。
+# I727: Harness Tests は組に分けたジョブ（id が harness-tests-<数字>）で流すので、その全部を同じ決まりで見る。
 # $1=ci.yml。食い違いを出して 1、無ければ 0
 ci_check() {
   python3 -I - "$1" <<'PY'
 import re, sys, yaml
-errs = []
-job = (yaml.safe_load(open(sys.argv[1], encoding="utf-8")).get("jobs") or {}).get("harness-tests") or {}
-steps = job.get("steps") or []
-if not steps:
-    errs.append("Harness Tests（harness-tests）のジョブの step がありません")
+LAST_RUN = 'bash scripts/claude/tests/run-all.sh --shard "$HARNESS_SHARD"'
 allowed = {"actions/checkout", "astral-sh/setup-uv"}
-uv_steps = []
-for s in steps:
-    uses = s.get("uses")
-    if not uses:
-        continue
-    name = uses.split("@")[0]
-    if name not in allowed:
-        errs.append(f"版の正を通らない uses: {uses}")
-    if name == "astral-sh/setup-uv":
-        uv_steps.append(s)
-if len(uv_steps) != 1:
-    errs.append(f"astral-sh/setup-uv はちょうど 1 つ（今 {len(uv_steps)} 個）")
-for s in uv_steps:
-    # uses の書き方（コミットの SHA＋版のコメント）は test_i213_dependabot.sh の W1 が全ワークフローで見る（I213）
-    w = s.get("with") or {}
-    if w != {"version-file": "scripts/claude/tests/pyproject.toml"}:
-        errs.append(f"setup-uv の with は version-file: scripts/claude/tests/pyproject.toml だけ（今 {w}）")
 # install の検出: 道具の名前の後に、オプション（- で始まる語）と pip・tool の語を挟んで install の動詞が来る形
 INSTALL = re.compile(r"\b(?:pip3?|pipx|uv|apt-get|apt|brew|npm|pnpm|yarn|conda)(?:\s+(?:-\S+|pip|tool))*\s+(?:install|i|ci|add|sync)\b")
-runs = [s.get("run") or "" for s in steps]
-n = sum(len(INSTALL.findall(r)) for r in runs)
-if n:
-    errs.append(f"install を書かない（版の正を通らずに入る。今 {n} 個）")
-if not steps or (steps[-1].get("run") or "").strip() != "bash scripts/claude/tests/run-all.sh":
-    errs.append("最後の step が bash scripts/claude/tests/run-all.sh ではない")
+
+
+def check_job(job):
+    errs = []
+    steps = job.get("steps") or []
+    if not steps:
+        errs.append("step がありません")
+    uv_steps = []
+    for s in steps:
+        uses = s.get("uses")
+        if not uses:
+            continue
+        name = uses.split("@")[0]
+        if name not in allowed:
+            errs.append(f"版の正を通らない uses: {uses}")
+        if name == "astral-sh/setup-uv":
+            uv_steps.append(s)
+    if len(uv_steps) != 1:
+        errs.append(f"astral-sh/setup-uv はちょうど 1 つ（今 {len(uv_steps)} 個）")
+    for s in uv_steps:
+        # uses の書き方（コミットの SHA＋版のコメント）は test_i213_dependabot.sh の W1 が全ワークフローで見る（I213）
+        w = s.get("with") or {}
+        if w != {"version-file": "scripts/claude/tests/pyproject.toml"}:
+            errs.append(f"setup-uv の with は version-file: scripts/claude/tests/pyproject.toml だけ（今 {w}）")
+    runs = [s.get("run") or "" for s in steps]
+    n = sum(len(INSTALL.findall(r)) for r in runs)
+    if n:
+        errs.append(f"install を書かない（版の正を通らずに入る。今 {n} 個）")
+    if not steps or (steps[-1].get("run") or "").strip() != LAST_RUN:
+        errs.append(f"最後の step が {LAST_RUN} ではない")
+    return errs
+
+
+errs = []
+jobs_all = yaml.safe_load(open(sys.argv[1], encoding="utf-8")).get("jobs") or {}
+shards = {jid: (j or {}) for jid, j in jobs_all.items() if re.fullmatch(r"harness-tests-[0-9]+", jid)}
+if not shards:
+    errs.append("Harness Tests の組のジョブ（harness-tests-<数字>）がありません")
+for jid, job in sorted(shards.items()):
+    errs.extend(f"{jid}: {e}" for e in check_job(job))
 for e in errs:
     print(e)
 sys.exit(1 if errs else 0)
@@ -129,10 +143,12 @@ PY
 # 写しの ci.yml を作る（$1=種類 $2=出力 $3=足す run の中身）
 ci_mut() {
   python3 -I - "$CI" "$2" "$1" "${3:-}" <<'PY'
-import sys, yaml
+import copy, sys, yaml
 src, dst, kind, extra = sys.argv[1:5]
 d = yaml.safe_load(open(src, encoding="utf-8"))
-steps = d["jobs"]["harness-tests"]["steps"]
+# 組のジョブは steps をアンカーで共有する（I727）。PyYAML はエイリアスを同じ物として読むので、
+# harness-tests-1 の steps を書き換えると全部の組に効き、書き出すときもアンカーとエイリアスで出る
+steps = d["jobs"]["harness-tests-1"]["steps"]
 uv = [s for s in steps if (s.get("uses") or "").startswith("astral-sh/setup-uv")]
 if kind == "py312":
     uv[0]["with"]["python-version"] = "3.12"
@@ -146,12 +162,20 @@ elif kind == "extra_uses":
     steps.insert(-1, {"uses": "some/setup-tool@v1"})
 elif kind == "run":
     steps.insert(-1, {"name": "extra", "run": extra})
+elif kind == "one_job_plain_run":
+    # 1 つの組だけが共有の steps から外れ、--shard の無い run-all を流す（全部を流す・組の意味が無くなる）
+    own = copy.deepcopy(steps)
+    own[-1]["run"] = "bash scripts/claude/tests/run-all.sh"
+    d["jobs"]["harness-tests-3"]["steps"] = own
+elif kind == "no_shard_jobs":
+    for jid in [j for j in d["jobs"] if j.startswith("harness-tests-")]:
+        del d["jobs"][jid]
 yaml.safe_dump(d, open(dst, "w", encoding="utf-8"), allow_unicode=True, sort_keys=False)
 PY
 }
 OUT="$(ci_check "$CI")"; rc=$?
 ck "C1 CI の Harness Tests は版の正だけを読む" "0 []" "$rc [$OUT]"
-for kind in py312 uv_ver no_version_file setup_python extra_uses; do
+for kind in py312 uv_ver no_version_file setup_python extra_uses one_job_plain_run no_shard_jobs; do
   ci_mut "$kind" "$TMP/ci_$kind.yml"
   ci_check "$TMP/ci_$kind.yml" >/dev/null; rc=$?
   ck "FG-C 写しの ci.yml（${kind}）は不合格" 1 "$rc"

@@ -202,11 +202,17 @@ jobs:
 
   # I193（I185 P8）: ハーネス（スキル・スクリプト・見張り）の回帰テストを PR ごとに流す。
   # ユーザーの確認を減らした流れで、ハーネスの退行を GitHub で止めるため。秘密情報は使わない。
-  harness-tests:
-    name: Harness Tests
+  # I727: 1 本で約 15 分かかるので、4 つの組（Harness Tests 1/4〜4/4）に分けて同時に流し、結果を下の Harness Tests にまとめる。
+  # matrix にしない（Claude の CI 待ち〔scripts/claude/code-review.sh の expected_ci_jobs〕がジョブの name をそのまま待つため）。
+  # steps は harness-tests-1 のアンカーを全部の組で使い、組の番号は env の HARNESS_SHARD で渡す（マージキー <<: は使わない）。
+  # 組を足す・減らすときは、ジョブ・HARNESS_SHARD の N・harness-tests の needs をそろえる（test_i727_harness_shard.sh が食い違いを止める）
+  harness-tests-1:
+    name: Harness Tests 1/4
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    steps:
+    env:
+      HARNESS_SHARD: "1/4"
+    steps: &harness_steps
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0   # 履歴を見るテスト（採番・レビュー記録など）があるため
@@ -221,4 +227,54 @@ jobs:
           git config --global user.name "harness-tests"
           git config --global user.email "harness-tests@example.invalid"
       - name: Run harness tests
-        run: bash scripts/claude/tests/run-all.sh
+        run: bash scripts/claude/tests/run-all.sh --shard "$HARNESS_SHARD"
+
+  harness-tests-2:
+    name: Harness Tests 2/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HARNESS_SHARD: "2/4"
+    steps: *harness_steps
+
+  harness-tests-3:
+    name: Harness Tests 3/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HARNESS_SHARD: "3/4"
+    steps: *harness_steps
+
+  harness-tests-4:
+    name: Harness Tests 4/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HARNESS_SHARD: "4/4"
+    steps: *harness_steps
+
+  # I727: ブランチ保護の必須の check（Harness Tests）。分けた組が全部 success のときだけ成功にする。
+  # if: always() が無いと、組が落ちたときにこのジョブが飛ばされ、飛ばされた check は成功扱いになりうる。
+  # 結果は env で渡す（${{ }} を run に直に書かない）。コードは動かさない（checkout しない）
+  harness-tests:
+    name: Harness Tests
+    needs: [harness-tests-1, harness-tests-2, harness-tests-3, harness-tests-4]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All harness test shards succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          if [ -z "$RESULTS" ]; then
+            echo "::error::分けたハーネスのテストの結果がありません"
+            exit 1
+          fi
+          for r in $RESULTS; do
+            if [ "$r" != success ]; then
+              echo "::error::分けたハーネスのテストに success でないものがあります（${RESULTS}）"
+              exit 1
+            fi
+          done
+          echo "分けたハーネスのテストは全部 success（${RESULTS}）"
