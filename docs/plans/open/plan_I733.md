@@ -37,7 +37,7 @@
 - [ ] Backend Tests のジョブの時間が、3 回とも **3 分 30 秒以下**（今は 4 分 32 秒〜7 分 37 秒）
 - [ ] CI の全部のジョブのうち一番遅いジョブの時間が、3 回とも **4 分 30 秒以下**（今は約 4.5〜7.6 分）
 - [ ] Harness Tests 1/4〜4/4 の 4 つのジョブの時間の最大と最小の差が、3 回とも **90 秒以下**（今は 2 分 40 秒）
-- [ ] テストの件数と結果が変える前と同じ: 3 回とも `1058 + このイシューで足したテストの数` が passed で、failed・skipped・error が 0
+- [ ] テストの件数と結果が変える前と同じ: 3 回とも `1060 passed`（変える前の 1058 件＋このイシューで足す TC-01・TC-02 の 2 件。どちらも parametrize にしない）で、failed・skipped・error が 0
 - [ ] 同じコミットで 3 回続けて Backend Tests が成功する（並列で流しても不安定にならない）
 - [ ] 実行環境は全部 `ubuntu-latest` のままで、料金は 0
 - [ ] テストが 1 件でも落ちれば、Backend Tests のジョブが失敗する
@@ -82,7 +82,8 @@
   # テストではパスワードの強さを見ない。計算を軽くする（Django の手引き「Speeding up the tests」）
   PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
   ```
-  - キャッシュの `LOCATION` の DB の番号（末尾の `/0`）を付け替える。Celery の `CELERY_BROKER_URL`・`CELERY_RESULT_BACKEND` は付け替えない — Celery を Redis で使うテストは `core/tests/test_I499_celery_worker_redis.py`（専用のキュー `i499-worker-check` だけを聞く）と `core/tests/test_I698_broker_socket_timeout.py` の 2 件だけで、キャッシュが DB 1〜4 に移れば、キャッシュの全消しが broker の DB 0 を消すことも無くなる
+  - キャッシュの `LOCATION` の DB の番号（末尾の `/0`）を付け替える。Celery の `CELERY_BROKER_URL`・`CELERY_RESULT_BACKEND` は付け替えない — Celery を Redis で使うテストは `core/tests/test_I499_celery_worker_redis.py`（専用のキュー `i499-worker-check` だけを聞く）と `core/tests/test_I698_broker_socket_timeout.py` の 2 件だけ。pytest のプロセス（gw0〜gw3）のキャッシュは DB 1〜4 に移るので、そのキャッシュの全消しが broker の DB 0 を消すことは無くなる
+  - 子のプロセスを `DJANGO_SETTINGS_MODULE=core.settings` で起こすテスト 2 件（`accounts/tests/test_I620_registration_links.py:783-803`・`core/tests/test_I127_throttling.py:132-148`）は、子のプロセスでは DB 0 のままになる。どちらも子は `django.setup()` の後に設定の値を `print` するだけで、キャッシュを読み書き・全消ししない（コードを読んで確かめた）ので、取り合いは起きない。変えない
   - キャッシュの設定を自分で差し替えるテスト（`LOCATION` を locmem や待ち受けに替える 6 ファイル）は、差し替えた値がそのまま使われるので影響しない
   - `os` は `core.settings` の `*` で入る。明示のために `import os` を書く
 - **4-2. `backend/pytest.ini`**: `DJANGO_SETTINGS_MODULE = core.settings_test` に替える。`addopts` は変えない（手元の `pytest` は今までどおり 1 プロセス）
@@ -95,8 +96,9 @@
 1. 依存を足す（4-4）。→ TC は無し（CI の Backend Lint & Security が依存の固定と監査を確かめる）
 2. テストのときだけの設定と pytest.ini（4-1・4-2）と、そのテスト（4-5）を足す。→ TC-01・TC-02（失敗の注入もここで確かめる）。ステップ 1 の後（並列の側を確かめるのに pytest-xdist が要る）
 3. CI の並列のオプション（4-3）。ステップ 2 の後（Redis を分けずに並列にすると落ちる・調査結果 10）
-4. ハーネスの重さの一覧（4-6）。ステップ 1〜3 と並行してよい
-5. CI で 3 回流して時間・件数を確かめる → 手動テスト 1〜5。落ちるときの確かめ → 手動テスト 6。手元の使い方 → 手動テスト 7
+4. ハーネスの重さの一覧（4-6）と、同梱した一覧の行（`docs/reviews/backlog/I727.md` の F4）を消す（行が無くならないので、ファイルは残す）。ステップ 1〜3 と並行してよい
+5. 手元のイメージを作り直して（`docker compose up -d --build backend`）、正式な版の pytest-xdist を入れる（ステップ 2 の失敗の注入・手動テスト 6・7 の前提）。ステップ 1 の後
+6. CI で 3 回流して時間・件数を確かめる（流し直しは `gh run rerun`。見張りの gh の許す形の一覧に入っている）→ 手動テスト 1〜5。落ちるときの確かめ → 手動テスト 6。手元の使い方 → 手動テスト 7
 
 ## 6. テスト計画
 ### 自動
@@ -118,6 +120,7 @@
 | R4: 並列にしても DB の作成・依存の導入などの準備の時間は減らず、目標に届かない | 準備は約 40 秒で、pytest 本体（約 5 分 50 秒）が 4 つに分かれれば目標（3 分 30 秒）に届く見込み。届かなければ計画変更記録に書いて、組の分け方（`--dist`）や準備の見直しを計画レビューに戻す | 回避 |
 | R5: パスワードを軽い方式にすると、パスワードの方式に頼るテストが落ちる | 方式に頼るテストは無い（調査結果 5）。CI の 1058 件で確かめる | 回避 |
 | R6: CI の実行環境（地域）でハーネスのテストの時間がぶれ、組の差が 90 秒を超える | 重さは CI の値にした（試算で差 14 秒）。超えたら 3 回の各組の遅いテストで重さを直す | 回避 |
+| R8: 時間や同時の処理に頼るテスト（`core/tests/test_I703_redis_socket_timeout.py` の待ちの上限・`accounts/tests/test_I620_registration_links.py::test_tc07_concurrent_complete_only_once`）が、4 つのプロセスで CPU を取り合って不安定になる | 手元の 4 並列の試し（調査結果 10）ではどれも通った。CI の 3 回で落ちたら、落ちたテストだけを直す（時間の許容の幅・待ち方。アプリのコードは変えない）。直し方は計画変更記録に書く。テストを外す・飛ばすことはしない（AC 5） | 回避 |
 | R7: 本番・開発のサーバーが `core.settings_test` を読む | `core.settings_test` を指すのは `backend/pytest.ini` だけ。`manage.py`・`wsgi.py`・`asgi.py`・`celery.py`・`docker-compose.yml` は `core.settings` のまま（変えない） | 回避 |
 
 ## 9. 確定事項と自律判断
@@ -161,3 +164,7 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 | V3 | 3 | 読んで可 | `.github/workflows/ci.yml` の変更が `Run pytest` の 1 行だけで、ジョブの名前・`runs-on`・権限・サービス・ほかのジョブを変えていない |
 
 ## 計画変更記録
+- 2026-12-09 plan-review: 計画レビュー（20261209_1900）の Warning 5・Info 2 に対応 — 件数の期待を `1060 passed` に固定・子のプロセスを起こす 2 件がキャッシュを触らないことを 4-1 に追記・R8（時間に頼るテスト）を追加・手順 4 に F4 の行の削除・手順 5 にイメージの作り直し・TC-01 にどちらの側がどこで走るかを追記。計画レビューのやり直し: 不要（findings への対応の追記だけ。方式・範囲・受け入れ条件の中身は変えない）
+
+## レビュー結果
+- [20261209_1900 判定: ✅ 完了](../../reviews/I733_plan_review_20261209_1900.md)

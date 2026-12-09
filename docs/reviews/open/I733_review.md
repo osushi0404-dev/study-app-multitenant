@@ -21,5 +21,7 @@
 
 ## 自律判断の記録
 <!-- 各段階が、止めずに自分で決めたことを `- [段階] 決めたこと — 理由` で足す。段階の結線の行（STAGE_DONE:）はこのファイルの末尾に足す -->
+- [plan-review] 計画レビュー（20261209_1900・HIGHRISK）の Warning 5・Info 2 を計画書・テスト文書に反映し、再レビューはしない — 方式・範囲・受け入れ条件の中身を変えない追記・数の固定だけのため（計画変更記録）
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: design-security-review
