@@ -19,7 +19,7 @@
 | TC-06 | app-x・控えあり | `docker compose exec -T db psql -U postgres learning_app < backup_I725_t_20261210_000000.sql` | 通る |
 | TC-07 | app-x・控えあり | `DANGER_OK=1 docker compose exec -T backend python manage.py flush --noinput` | 終了コード 0・`permissionDecision` なし・`updatedInput.command` が `docker compose exec -T backend python manage.py flush --noinput`（前置きを外した形） |
 | TC-08 | app-x・控えあり | `docker compose exec -T backend python manage.py flush --noinput && rm -rf docs/x` | 止まる（`rm -rf` が開発の DB の操作でない） |
-| TC-09 | app-x・控えなし | TC-01 のコマンド | 止まる・標準エラーに `db-backup.sh` を含む |
+| TC-09 | app-x・控えなし | TC-01 のコマンド | 止まる・標準エラーに `db-backup.sh <イシュー番号>_before` を含む |
 | TC-10 | app-x | TC-01 のコマンドで、控えを (a) 更新時刻 3660 秒前 (b) `backup_partial_x.sql` だけ (c) 大きさ 0 (d) 別の場所の控えへのリンク、にする | 4 つとも止まる |
 | TC-11 | study・控えあり | TC-01・TC-02 のコマンドと、安全網の経路の形 `f() { docker compose exec -T backend python manage.py flush --noinput; }; f` | 3 つとも止まる |
 | TC-12 | primary（`<T>/repo`）・控えあり | TC-01 のコマンド | 止まる |
@@ -33,11 +33,11 @@
 | TC-20 | app-x・控えあり | TC-02 のコマンドで、`app-x/.env` に (a) `COMPOSE_PROJECT_NAME=study` (b) `COMPOSE_FILE=x.yml` の行を書く | 2 つとも止まる。標準エラーに `.env` の値（`study`・`x.yml`）を含まない |
 | TC-21 | app-x・控えあり | TC-02 のコマンドで、`app-x/docker-compose.yml` の最上位に `name: study` を書く | 止まる |
 | TC-22 | app-x・控えあり | TC-01 のコマンドを (a) `CLAUDE_PROJECT_DIR` なし (b) 入力に `cwd` なし (c) `cwd` が `app-x/backend`（違う場所） | 3 つとも止まる |
-| TC-23 | app-x・控えあり | `psql -h localhost -p 5433 -U postgres -f x.sql`・`dropdb -h localhost x`・`docker volume rm app-x_postgres_data`・`docker system prune --volumes` | 4 つとも止まる |
+| TC-23 | app-x・控えあり | (a) `psql -h localhost -p 5433 -U postgres -f x.sql` (b) `dropdb -h localhost x` (c) `docker volume rm app-x_postgres_data` (d) `docker system prune --volumes` (e) `docker compose exec -T db psql -h other -U postgres -c 'DROP TABLE x'` (f) `docker compose exec -T db psql -d postgres://u@other/x -c 'TRUNCATE x'` (g) `docker compose exec -T redis redis-cli -h other FLUSHALL` (h) `docker compose exec -T -e DATABASE_URL=postgres://u@other/x backend python manage.py flush --noinput` | 8 つとも止まる |
 | TC-24 | app-x・控えあり | `git reset --hard`・`docker compose exec -T backend python manage.py flush --noinput && git push --force origin feature/x` | 2 つとも止まる |
 | TC-25 | app-x・控えあり | `DANGER_OK=1 docker compose -p other down -v` | 確認・`updatedInput.command` が `docker compose -p other down -v` |
 | TC-26 | app-x | `DANGER_OK=1 git push --force origin feature/x` | 確認・`updatedInput.command` が `git push --force origin feature/x` |
-| TC-27 | app-x | `DANGER_OK=1 rm -rf docs/x`・`DANGER_OK=1 bash scripts/claude/wt-remove.sh /tmp/x` | (前者) 確認・`updatedInput` なし (後者) 出力に、前置きを外した `updatedInput.command` が無い |
+| TC-27 | app-x | `DANGER_OK=1 rm -rf docs/x`・`DANGER_OK=1 bash scripts/claude/wt-remove.sh /tmp/x` | (前者) 確認・`updatedInput` なし (後者) 終了コード 0（見張りは止めない・確認にしない）で、出力に前置きを外した `updatedInput.command` が無い |
 | TC-28 | study・控えあり | `DANGER_OK=1 docker compose exec -T backend python manage.py flush --noinput` | 確認（承認なしにならない）・`updatedInput.command` が前置きを外した形 |
 | TC-FG1 | — | 見張りの写しで、控えの時間の確かめ（`_DEV_DB_BACKUP_MAX_AGE` の比較）を常に真にする | TC-10 (a) が不合格になる（テストの中で写しに対して流し、不合格を確かめて合格とする） |
 | TC-FG2 | — | 見張りの写しで、`_PROTECTED_WORKTREES` を空にする | TC-11 が不合格になる |

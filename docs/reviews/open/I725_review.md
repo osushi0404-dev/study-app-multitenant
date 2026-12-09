@@ -27,4 +27,8 @@
 - [plan] 見分けの条件に `--env-file`・`cd`・docker の `--context`／`-H`・`DOCKER_*`・`.env`・compose の `name:` を足す — ほかの DB に届く書き方を同じ考え方で止める具体化（計画書 9）
 - [plan] 上流のブランチの設定（`git branch --set-upstream-to`）は見張りの一覧に無いので、次の push で `-u` を付けて設定する
 
+- [plan-review] R5 を受け入れから回避に変えた（コンテナの中から接続先を指定する書き方は開発の DB の印を付けず止める・TC-23 に 4 件足した） — 計画レビューの Warning（メモに根拠が無い受け入れ）。範囲を狭める向きなので再レビューはしない
+- [plan-review] R2 の根拠: `ask` と `updatedInput` を合わせた形は、I599 の `test-session.sh` の承認（`pretooluse_guard.py` の `unreviewed_ask` → `_ask` が `_REWRITE` を `updatedInput` に付ける）と同じ形で、付け替えた後のコマンドで外に出すかが決まることは I599 のスパイク（`plan_I599.md:28`）で確かめ済み — 計画レビューの Warning（P7）への対応
+- [plan-review] Info 2 件（案内の文言を `<イシュー番号>_before` にそろえる・TC-27 の後者の終了コードを 0 と決める）を直した — 方式・範囲を変えない
+
 STAGE_DONE: plan NEXT: plan-review

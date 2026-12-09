@@ -52,7 +52,7 @@
 
 ## 2. 受け入れ条件
 - [ ] AC1: 承認なしで流せる場合。今いるワークツリー（`<primary>/.claude/worktrees/<名前>/`・`<名前>` は `study` でない）の作業フォルダで流す、そのワークツリーの開発の DB・Redis を消す・書き換える操作が対象（`docker compose exec|run` の中の `flush`・`sqlflush`・`reset_db`・`seed_e2e --flush`・`migrate <app> <移動先>`・`loaddata`・`dbshell`／`psql` の破壊的 SQL と流し込み・`pg_restore --clean`・`dropdb`・Python の `.delete()`／一括 `update()`／`bulk_update()`・`redis-cli FLUSHALL`／`FLUSHDB`、と `docker compose down -v`・`docker compose rm -v`）。ワークツリーの直下に直近 60 分以内の控え（`backup_*.sql`・`backup_partial_*.sql` を除く・空でない普通のファイル）があれば、見張りは止めず、承認も求めない
-- [ ] AC2: 控えが無いとき。AC1 の操作で、控えが無い・60 分より古い・`backup_partial_*.sql` しか無いときは、見張りが止める。止めたときの文に「`bash scripts/claude/db-backup.sh <名前>`」を出す（人の承認ではない）
+- [ ] AC2: 控えが無いとき。AC1 の操作で、控えが無い・60 分より古い・`backup_partial_*.sql` しか無いときは、見張りが止める。止めたときの文に「`bash scripts/claude/db-backup.sh <イシュー番号>_before`」を出す（人の承認ではない）
 - [ ] AC3: 承認なしにならない場合（今までどおり止める／`DANGER_OK=1` で確認）。次のどれか 1 つでもあれば、承認なしにしない
   - 場所の情報（`CLAUDE_PROJECT_DIR`・フックの入力の `cwd`）が無い・2 つが違う
   - primary の作業フォルダで流す
@@ -84,6 +84,7 @@
 何を達成するか: どの危険な操作が「そのワークツリーの開発の DB・Redis だけに効く」ものかを見分ける。
 - `_cmd_danger(c)` の中で、次の理由に、開発の DB の印を付ける（`c["devdata"]` に理由を足し、`_analyze` が `res["devdata"]` に集める）。
   - (a) コンテナの中の操作（`c["ctr"]` かつ `c["compose"]`）から出た DB の理由（`_django_sub` の `flush`・`sqlflush`・`reset_db`・`loaddata`・`migrate` の巻き戻し・`seed_e2e --flush`・`dbshell`、`psql`・`dropdb`・`pg_restore --clean`）、Redis の理由（`redis-cli` の `FLUSHALL`／`FLUSHDB`）、`_code_findings` の理由
+  - (a) から除くもの（R5）: 接続先を指定する書き方。`psql`・`dbshell`・`pg_restore`・`dropdb` の `-h`／`--host`／`-p`／`--port`、`--dbname`／`-d` の値が接続文字列（`postgres://`・`host=` を含む）、`redis-cli` の `-h`／`-p`／`-u`、外側の `docker compose exec|run` の `-e`／`--env`／`--env-file`。これらは印を付けず、今までどおり止める
   - (b) ホストの `docker compose down -v`・`docker compose rm -v`（`dp["compose"]` が真のもの。`docker volume rm`・`docker system prune --volumes` は付けない）
 - 安全網（`_safety_net`）は `_analyze` を呼び直すので、同じ印が付く。`_NET_KEYS` に `devdata` を足し、安全網の結果にも集める。
 
@@ -171,7 +172,7 @@
 | R2: `ask` と `updatedInput` を合わせた形で、承認の後に外で動くか（付け替えた後のコマンドで外に出すかが決まるか）は、このブランチでは観測できない（見張りは分かれた時点の写しで動く） | 付け替えの出力は TC-25〜TC-28 で固定する。外で動くかは、I599 のスパイク（`plan_I599.md:28`）と、`test-session.sh` の承認で同じ形を使っていることを根拠にする。マージ後の最初の守る側の操作で実測する（9 の後に回す項目）。外で動かなかったときは、設計確認メモ 4 のとおり「人が `!` で打つ」形に戻す。中で動く側に崩れるだけで、データは消えない | 受け入れ（根拠: 設計確認メモ 4） |
 | R3: 独自の管理コマンド（見張りが見分けない）では、控えを仕組みで確かめられない | 決まりに「先に控えを取る」と書く（AC5）。対象は今いるワークツリーの開発の DB だけで、作り直せる | 受け入れ（根拠: 設計確認メモ 1。データは作り直せる開発の DB） |
 | R4: 控えが 60 分以内でも、その後に入ったデータは戻せない | 開発の DB は作り直せるデータで、ユーザーが 60 分を確定済み | 受け入れ（根拠: 設計確認メモ 3） |
-| R5: `docker compose run`・`exec` の中の操作で、別のホストの DB に接続する（`psql -h other-host`・Django の `DATABASES` の上書き）と、そのワークツリーの DB 以外に効く | 開発のコンテナからつながる DB は、そのプロジェクトの `db` だけ（compose のネットワークがプロジェクトごと）。ホストの別のワークツリーの DB には、公開されたポートでしか届かない。`psql -h host.docker.internal -p <別のポート>` のような書き方は普通の作業で使わない | 受け入れ（根拠: 設計確認メモ 2。意図的な回避は `danger-ops.md`「見張りに判定を足すときの決まり」3 で一覧へ） |
+| R5: `docker compose run`・`exec` の中の操作で、別のホストの DB に接続する（`psql -h other-host`・`-e DATABASE_URL=…` などで接続先を上書き）と、そのワークツリーの DB 以外に効く | 4-1 で、接続先を指定する書き方を開発の DB の印から外す（`psql`・`dbshell`・`pg_restore`・`dropdb`・`redis-cli` の `-h`／`--host`／`-p`／`--port`／`-U` 以外の接続先の指定〔`--dbname` に接続文字列〕・`-u` の URL、`docker compose exec|run` の `-e`／`--env`／`--env-file`）。印が無いので今までどおり止まる（TC-23 に足す）。Python のコードの中で接続先を作る書き方は、普通の作業で使わない意図的な回避なので一覧に回す（`danger-ops.md`「見張りに判定を足すときの決まり」3） | 回避 |
 | R6: 既存のテストが、手元の控えのファイルで結果が変わる | 新しい判定は `CLAUDE_PROJECT_DIR` と `cwd` の両方が要る。既存のテストは `CLAUDE_PROJECT_DIR` を外すので、変わらない（調査結果 6）。TC-29 で確かめる | 回避 |
 | R7: 控えのファイル（DB の中身の写し）がワークツリーに増える | 今の決まり（マージの後に消す・`.gitignore` の `backup_*.sql`）のまま。close に消す手順が無い件は一覧 `docs/reviews/backlog/I597.md` F2 にある（9 で残すと決めた） | 受け入れ（根拠: 設計確認メモ 3。git から外れ、作業ツリーの外に出ない） |
 
@@ -223,4 +224,7 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 | V4 | 1 | 読んで可 | `DANGER_OK=1` の付け替えが、docker・docker-compose・git・gh の先頭のときだけ起き、`wt-remove.sh` などは付け替えない（TC-25〜TC-28）。外で動くかの実機の確かめは R2 で受け入れ、マージ後に実測 |
 
 ## 計画変更記録
--
+- 2026-12-10 plan-review: 計画書の記載: [R5 受け入れ（コンテナの中からの別ホスト接続）] → 採った方法: 接続先を指定する書き方を開発の DB の印から外して止める（4-1・TC-23） — 理由: 計画レビューの Warning（ほかのワークツリーのデータに及びうる受け入れにメモの根拠が無い）。止める側に倒すだけで、承認なしの範囲を広げない。AC2 の案内の文言を `<イシュー番号>_before` にそろえた（Info）。計画レビューのやり直し: 不要（findings への対応の追記だけ。範囲を狭める向き）
+
+## レビュー結果
+- [20261210_0251 判定: ✅ 完了](../../reviews/I725_plan_review_20261210_0251.md)
