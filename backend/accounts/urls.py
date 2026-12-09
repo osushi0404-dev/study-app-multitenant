@@ -33,16 +33,6 @@ urlpatterns = [
     path('auth/login/', views.CustomTokenObtainPairView.as_view(), name='login'),
     path('auth/logout/', views.logout_view, name='logout'),
     path('auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
-    path('auth/register/', views.UserRegistrationView.as_view(), name='register'),
-    path('auth/register/<slug:organization_slug>/', views.UserRegistrationView.as_view(), name='register_with_org'),
-
-    # Field validation
-    path('auth/validate-field/', views.FieldValidationView.as_view(), name='validate_field'),
-
-    # Organization validation
-    path('organizations/validate-slug/<slug:slug>/',
-         views.OrganizationSlugValidationView.as_view(),
-         name='validate_org_slug'),
 
     # Email verification
     path('auth/verify-email/', views.EmailVerificationView.as_view(), name='verify_email'),

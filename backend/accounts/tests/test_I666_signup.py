@@ -2,23 +2,20 @@
 
 パスキーの応答はテスト用の認証器（SoftAuthenticator）で作り、py_webauthn の本物の検証を通す（差し替えない）。
 pytest は --no-migrations なので、共有の「個人用」組織とカテゴリーはテストの中で作る
-（データマイグレーションの関数そのものは TC-01・TC-02 で直接呼んで確かめる）。
+（共有の組織を必ず作るマイグレーション 0027 のテスト TC-01・TC-02 は I668 で消した。共有の組織は使わない）。
 """
-import importlib
 import logging
 import uuid
 from base64 import urlsafe_b64decode
 from datetime import timedelta
 
 import pytest
-from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from accounts.models import Organization, OrganizationCategory, Passkey, UserSettings, WebAuthnChallenge
-from accounts.services import get_shared_personal_organization
 from accounts.tests.webauthn_soft_authenticator import SoftAuthenticator
 from problems.models import Problem, Subject
 
@@ -118,44 +115,6 @@ def bearer(response):
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.json()['access']}")
     return client
-
-
-# ------------------------------------------------- データマイグレーション ----
-def _migration():
-    return importlib.import_module("accounts.migrations.0027_ensure_shared_personal_org")
-
-
-@pytest.mark.django_db
-def test_tc01_migration_creates_shared_personal_org_when_missing():
-    """TC-01: 共有の「個人用」組織とカテゴリーが無い DB に流すと、1 つずつ作る"""
-    _migration().ensure_shared_personal_org(django_apps, None)
-    org = Organization.objects.get(slug="personal")
-    assert (org.type, org.is_individual, org.is_active, org.name) == ("personal", False, True, "個人利用")
-    assert org.category.slug == "personal"
-    assert get_shared_personal_organization() == org
-
-
-@pytest.mark.django_db
-def test_tc02_migration_does_not_duplicate_or_rewrite(shared_org):
-    """TC-02: すでにあれば作らず、名前も書き換えない"""
-    Organization.objects.filter(pk=shared_org.pk).update(name="開発側の名前")
-    before = Organization.objects.count()
-    _migration().ensure_shared_personal_org(django_apps, None)
-    assert Organization.objects.count() == before
-    assert Organization.objects.get(pk=shared_org.pk).name == "開発側の名前"
-
-
-@pytest.mark.django_db
-def test_tc02b_migration_reactivates_inactive_shared_org(shared_org):
-    """TC-02b: 無効の共有組織があれば、作らずに有効に戻す（名前は変えない・I666 fix-loop F2）"""
-    Organization.objects.filter(pk=shared_org.pk).update(is_active=False, name="開発側の名前")
-    assert get_shared_personal_organization() is None
-    before = Organization.objects.count()
-    _migration().ensure_shared_personal_org(django_apps, None)
-    assert Organization.objects.count() == before
-    org = Organization.objects.get(pk=shared_org.pk)
-    assert (org.is_active, org.name) == (True, "開発側の名前")
-    assert get_shared_personal_organization() == org
 
 
 # ------------------------------------------------------------- カテゴリー ----

@@ -190,7 +190,7 @@ export class ApiClient {
     localStorage.removeItem('user');
 
     // ログインの前に開く画面では移らない（登録用リンクで開く画面〔I620〕・新しく使い始める登録の画面〔I666〕も）
-    const publicPaths = [LOGIN_PATH, '/register', PASSKEY_SETUP_PATH, SIGNUP_PATH];
+    const publicPaths = [LOGIN_PATH, PASSKEY_SETUP_PATH, SIGNUP_PATH];
     if (publicPaths.some((path) => window.location.pathname.includes(path)) || this.redirectingToLogin) {
       return;
     }

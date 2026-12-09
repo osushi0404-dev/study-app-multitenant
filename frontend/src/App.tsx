@@ -23,7 +23,6 @@ import AppToaster from './components/AppToaster';
 
 // Pages: 最初に開く Login 以外は、開いたときに読み込む（規約 §10・I693）
 import Login from './pages/Login';
-const Register = lazy(() => import('./pages/Register'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const QuizManagement = lazy(() => import('./pages/QuizManagement'));
 const QuizSession = lazy(() => import('./pages/QuizSession'));
@@ -61,8 +60,6 @@ function AppRoutes() {
         <Routes>
           {/* Public Routes - 組織別登録URLを先に配置 */}
           <Route path="/login" element={<Login />} />
-          <Route path="/register/:organizationSlug" element={<Register />} />
-          <Route path="/register" element={<Register />} />
           <Route path="/password-reset" element={<PasswordReset />} />
           <Route path="/verify-email" element={<EmailVerification />} />
           {/* I620: 登録用リンクで開くパスキーの登録（ログイン不要） */}

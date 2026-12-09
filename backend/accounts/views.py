@@ -5,7 +5,6 @@ from datetime import timedelta
 from django.core.mail import send_mail
 from django.conf import settings
 from django.utils import timezone
-from django.db import transaction
 from django.http import Http404
 from rest_framework import mixins, status, generics, permissions, viewsets
 from rest_framework.decorators import api_view, permission_classes, action
@@ -16,21 +15,17 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 from django_ratelimit.decorators import ratelimit
 from django.utils.decorators import method_decorator
-from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError
 from drf_spectacular.utils import extend_schema
-from rest_framework import serializers
-from core.throttling import AppAnonRateThrottle, AppScopedRateThrottle
+from core.throttling import AppScopedRateThrottle
 
 from django.db.models import Count, OuterRef, Subquery
 
 from . import passkeys, registration_links, signup
 from .models import (
-    User, EmailVerification, PasswordResetToken, UserSettings, StudyStreak, Organization, OrganizationCategory,
+    User, EmailVerification, PasswordResetToken, UserSettings, StudyStreak, OrganizationCategory,
     Passkey, RegistrationLink,
 )
 from .permissions import HasRecentReauth, IsOrgMemberManager
-from .services import get_personal_category
 from .serializers import (
     UserRegistrationSerializer,
     UserLoginSerializer,
@@ -365,181 +360,6 @@ class MemberViewSet(MemberCredentialActionsMixin, mixins.ListModelMixin, mixins.
                         status=status.HTTP_201_CREATED)
 
 
-@method_decorator(ratelimit(key='ip', rate='10/5m', method='POST'), name='post')
-class UserRegistrationView(generics.CreateAPIView):
-    queryset = User.objects.all()
-    serializer_class = UserRegistrationSerializer
-    permission_classes = [permissions.AllowAny]
-
-    def create(self, request, *args, **kwargs):
-        import logging
-        logger = logging.getLogger('django')
-
-        # URLからorganization_slugを取得
-        organization_slug = kwargs.get('organization_slug')
-        logger.info(f"Registration attempt with slug: {organization_slug}")
-
-        try:
-            # 登録先を決める。招待（slug あり）は招待で引き当ててよい組織、slug なしは
-            # 本人ひとりの組織をシリアライザが作る（組織は入力から受け取らない・I539）
-            if organization_slug:
-                organization = self._get_organization(organization_slug)
-                if not organization:
-                    return self._org_setup_failed()
-                target = {'organization': organization}
-                logger.info(f"Registration attempt for organization_id: {organization.id}")
-            else:
-                personal_category = get_personal_category()
-                if not personal_category:
-                    # 「個人利用」カテゴリは migration 0017 で常にある前提。不在は環境の異常なので
-                    # 自動作成せず、組織も利用者も作らずに断る（I140 の考え方を引き継ぐ）
-                    logger.error(
-                        "Personal organization category (slug='personal') not found. "
-                        "Environment is misconfigured; slug-less registration rejected."
-                    )
-                    return self._org_setup_failed()
-                target = {'personal_category': personal_category}
-                logger.info("Registration attempt for a new personal organization")
-
-            with transaction.atomic():
-                serializer = self.get_serializer(
-                    data=request.data, context={**self.get_serializer_context(), **target})
-                if not serializer.is_valid():
-                    logger.error(f"Validation failed: {serializer.errors}")
-                    return Response({
-                        'error': {
-                            'main_message': '入力内容にエラーがあります',
-                            'sub_message': next(iter(serializer.errors.values()))[0] if serializer.errors else None,
-                            'details': serializer.errors
-                        }
-                    }, status=status.HTTP_400_BAD_REQUEST)
-
-                logger.info("Validation passed, creating user...")
-                user = serializer.save()
-                logger.info(
-                    f"User created successfully: user_id={user.id} with organization_id: {user.organization_id}")
-
-                # Send email verification
-                try:
-                    self.send_verification_email(user)
-                    logger.info("Email verification sent")
-                except Exception as email_error:
-                    logger.error(f"Email sending failed: {str(email_error)}", exc_info=True)
-                    # Continue with registration even if email fails
-
-                return Response({
-                    'message': '登録完了。メール認証を行ってください。',
-                    'user_id': str(user.id),
-                    'organization': user.organization.name
-                }, status=status.HTTP_201_CREATED)
-        except Exception as e:
-            logger.error(f"Registration error: {str(e)}", exc_info=True)
-            return Response({
-                'error': {
-                    'main_message': 'エラーが発生しました',
-                    'sub_message': str(e) if settings.DEBUG else None,
-                    'details': {}
-                }
-            }, status=status.HTTP_400_BAD_REQUEST)
-
-    @staticmethod
-    def _org_setup_failed():
-        return Response({
-            'error': {
-                'main_message': '組織の設定に失敗しました',
-                'sub_message': '無効な組織URLまたはシステムエラー'
-            }
-        }, status=status.HTTP_400_BAD_REQUEST)
-
-    def _get_organization(self, slug):
-        """招待の slug から登録先の組織を引く（本人ひとりの組織・共有の personal 組織は引かない・I539）"""
-        import logging
-        logger = logging.getLogger('django')
-
-        organization = Organization.objects.invitable().filter(slug=slug).first()
-        if organization:
-            logger.info(f"Found organization by slug: {organization.name}")
-        else:
-            logger.warning(f"No organization found for slug: {slug}")
-        return organization
-
-    def send_verification_email(self, user):
-        token = secrets.token_urlsafe(32)
-        expires_at = timezone.now() + timedelta(hours=24)
-
-        EmailVerification.objects.create(
-            user=user,
-            token=token,
-            expires_at=expires_at
-        )
-
-        # For development, skip email sending
-        if settings.DEBUG:
-            print(f"Email verification token for user_id={user.id}: {token}")
-            return
-
-        verification_url = f"{settings.FRONTEND_URL}/verify-email?token={token}"
-
-        subject = "学習アプリ - メール認証"
-        message = f"""
-        こんにちは、
-
-        学習アプリにご登録いただき、ありがとうございます。
-
-        以下のリンクをクリックしてメール認証を完了してください：
-        {verification_url}
-
-        このリンクは24時間有効です。
-
-        学習アプリチーム
-        """
-
-        send_mail(
-            subject,
-            message,
-            settings.DEFAULT_FROM_EMAIL,
-            [user.email],
-            fail_silently=False,
-        )
-
-
-class OrganizationSlugValidationView(APIView):
-    """組織slugの妥当性を検証するエンドポイント"""
-    permission_classes = [permissions.AllowAny]
-
-    def get(self, request, slug):
-        """指定されたslugの組織が存在するか確認"""
-        import logging
-        logger = logging.getLogger('django')
-
-        logger.info(f"Organization slug validation request: {slug}")
-
-        try:
-            # 招待で引き当ててよい組織だけ（本人ひとりの組織は「見つからない」と同じ・I539）
-            organization = Organization.objects.invitable().filter(slug=slug).first()
-
-            if organization:
-                logger.info(f"Valid organization found: {organization.name}")
-                return Response({
-                    'valid': True,
-                    'organization_name': organization.name,
-                    'organization_id': organization.id
-                })
-            else:
-                logger.warning(f"No active organization found for slug: {slug}")
-                return Response({
-                    'valid': False,
-                    'message': f'組織 "{slug}" は見つかりません'
-                }, status=status.HTTP_404_NOT_FOUND)
-
-        except Exception as e:
-            logger.error(f"Error validating organization slug: {str(e)}", exc_info=True)
-            return Response({
-                'valid': False,
-                'message': 'エラーが発生しました'
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-
 class EmailVerificationView(APIView):
     permission_classes = [permissions.AllowAny]
 
@@ -837,46 +657,3 @@ class AdminUserViewSet(MemberCredentialActionsMixin, viewsets.ModelViewSet):
             'verified_users': verified_users,
             'recent_logins': recent_logins
         })
-
-
-class FieldValidationView(generics.GenericAPIView):
-    """フィールド単位のバリデーション（既存のバリデーションロジックを再利用）"""
-    permission_classes = [permissions.AllowAny]
-    serializer_class = UserRegistrationSerializer
-    throttle_classes = [AppAnonRateThrottle]
-
-    def post(self, request, *args, **kwargs):
-        field_name = request.data.get('field')
-        field_value = request.data.get('value')
-
-        if not field_name or field_value is None:
-            return Response({
-                'valid': False,
-                'message': 'フィールド名と値が必要です'
-            }, status=status.HTTP_400_BAD_REQUEST)
-
-        # 既存のSerializerのバリデーションメソッドを活用
-        serializer = self.get_serializer()
-
-        try:
-            # フィールド固有のバリデーションメソッドを呼び出し
-            if field_name == 'email' and hasattr(serializer, 'validate_email'):
-                serializer.validate_email(field_value)
-            elif field_name == 'user_id' and hasattr(serializer, 'validate_user_id'):
-                serializer.validate_user_id(field_value)
-            elif field_name == 'password':
-                # パスワードの強度チェック
-                validate_password(field_value)
-            else:
-                return Response({
-                    'valid': False,
-                    'message': f'未対応のフィールド: {field_name}'
-                }, status=status.HTTP_400_BAD_REQUEST)
-
-            return Response({'valid': True, 'message': None})
-
-        except serializers.ValidationError as e:
-            message = str(e.detail[0]) if isinstance(e.detail, list) else str(e.detail)
-            return Response({'valid': False, 'message': message})
-        except ValidationError as e:
-            return Response({'valid': False, 'message': e.messages[0] if e.messages else 'バリデーションエラー'})

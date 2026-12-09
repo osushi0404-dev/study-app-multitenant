@@ -99,16 +99,22 @@ def test_i636_seed_e2e_creates_staff_and_solo(settings):
     settings.DEBUG = True
     _seed()
     _seed()  # 何度流しても同じ
-    staff = User.objects.get(email="e2e_staff@example.com")
-    assert (staff.user_id, staff.is_staff, staff.role) == ("e2e_staff", True, "user")
+    staff = User.objects.get(user_id="e2e_staff")
+    assert (staff.is_staff, staff.role) == (True, "user")
     assert staff.organization.slug == "e2e-org-staff"
-    solo = User.objects.get(email="e2e_solo@example.com")
-    assert (solo.user_id, solo.role) == ("e2e_solo", "admin")
+    # ひとりの利用者は /signup と同じ形（role='user'・メールアドレスあり・I668）
+    solo = User.objects.get(user_id="e2e_solo")
+    assert solo.role == "user"
     assert solo.organization.is_individual is True
     assert solo.can_manage_members is False
     assert Organization.objects.filter(slug="e2e-org-solo").count() == 1
     for user_id in ("e2e_user_a", "e2e_user_b", "e2e_user_c", "e2e_staff", "e2e_solo"):
         assert User.objects.filter(user_id=user_id).count() == 1
+    # メンバーはメールアドレスを持たず、管理者とひとりの利用者は持つ（I668 TC-09）
+    emails = dict(User.objects.filter(user_id__startswith="e2e_").values_list("user_id", "email"))
+    assert emails["e2e_user_c"] is None and emails["e2e_staff"] is None
+    for user_id in ("e2e_user_a", "e2e_user_b", "e2e_solo"):
+        assert emails[user_id] == f"{user_id}@example.com"
 
 
 @pytest.mark.django_db

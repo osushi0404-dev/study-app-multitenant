@@ -60,45 +60,11 @@ class SubjectViewSet(viewsets.ModelViewSet):
             annotate_count=True
         )
 
-    @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny], url_path='public')
-    def public(self, request):
-        """
-        組織slug指定で科目を取得（未認証アクセス対応）
-        新規登録画面用エンドポイント
-
-        Query Parameters:
-            slug: 組織slug（'personal'で個人用）
-
-        Returns:
-            科目リスト [{'id': int, 'name': str, 'description': str}]
-        """
-        from accounts.models import Organization
-
-        # 未指定・'register'（レガシー）は共有の personal 組織として扱う（I539 から結果は常に空）
-        organization_slug = request.query_params.get('slug', Organization.SHARED_PERSONAL_SLUG)
-        if organization_slug == 'register':
-            organization_slug = Organization.SHARED_PERSONAL_SLUG
-
-        # 招待で引き当ててよい組織だけ（本人ひとりの組織・共有の personal 組織は「無い」と同じ空・I539）
-        organization = Organization.objects.invitable().filter(slug=organization_slug).first()
-
-        if not organization:
-            return Response([], status=status.HTTP_200_OK)
-
-        # 組織の科目を取得（キャッシュなし、未認証のため）
-        subjects = Subject.objects.filter(
-            organization=organization
-        ).order_by('name').values('id', 'name', 'description')
-
-        return Response(list(subjects))
-
     def get_permissions(self):
         """参照(list/retrieve)は認証ユーザー、更新系(create/update/partial_update/destroy)は
-        組織管理者(role=='admin')限定（I104）。public(未認証登録用)は @action の AllowAny を維持。"""
+        組織管理者(role=='admin')限定（I104）。未認証の公開の科目一覧（public）は I668 で撤去した。"""
         if self.action in ('create', 'update', 'partial_update', 'destroy'):
             return [permissions.IsAuthenticated(), IsOrgAdmin()]
-        if self.action == 'public':
-            return [permissions.AllowAny()]
         return [permissions.IsAuthenticated()]
 
     def perform_create(self, serializer):

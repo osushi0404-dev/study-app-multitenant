@@ -30,7 +30,6 @@ CATEGORY_SLUG = 'verify-i487-cat'
 CATEGORY_NAME = '確かめI487分類'
 ORG_SLUG = 'verify-i487-org'
 ORG_NAME = '確かめI487組織'
-USER_EMAIL = 'verify_i487@example.com'
 USER_ID = 'verify_i487'
 SUBJECTS = (('verify-i487-math', '確かめ数学'), ('verify-i487-english', '確かめ英語'))
 
@@ -259,14 +258,16 @@ def _ensure_user(password: str):
         org = Organization.objects.create(name=ORG_NAME, slug=ORG_SLUG, type='school', category=category)
 
     User = get_user_model()
-    user = User.objects.filter(email=USER_EMAIL).first()
+    # メンバー（role='user'）はメールアドレスを持たない。ログインはユーザー ID とパスワード（I668）
+    user = User.objects.filter(user_id=USER_ID).first()
     if user is None:
         return User.objects.create_user(
-            email=USER_EMAIL, user_id=USER_ID, password=password, organization=org, role='user'), org
+            user_id=USER_ID, password=password, organization=org, role='user'), org
     if user.organization_id != org.pk:
-        raise VerifyDataError(f'{USER_EMAIL} が確かめ用の組織（{ORG_SLUG}）にいないため、何もしません')
+        raise VerifyDataError(f'{USER_ID} が確かめ用の組織（{ORG_SLUG}）にいないため、何もしません')
     user.set_password(password)
-    user.save(update_fields=['password'])
+    user.email = None  # I668 の前に作った確かめ用の利用者もメールアドレスを外す
+    user.save(update_fields=['password', 'email'])
     return user, org
 
 

@@ -1,5 +1,4 @@
 import { apiClient } from './api';
-import { Subject, PaginatedResponse } from './types';
 import ApiResponseUtils from '../utils/apiResponseUtils';
 import { AvailableSubject, UserSubject, UserSubjectSelection } from '../types/api';
 
@@ -8,52 +7,6 @@ import { AvailableSubject, UserSubject, UserSubjectSelection } from '../types/ap
  * APIレスポンスの形式を統一し、型安全性を確保する
  */
 export class SubjectService {
-  /**
-   * 組織または個人の科目一覧を取得
-   * @param organizationSlug 組織スラッグ（個人の場合は'personal'）
-   * @returns 科目配列（常に配列を保証）
-   */
-  static async getSubjects(organizationSlug?: string): Promise<Subject[]> {
-    try {
-      const slug = organizationSlug || 'personal';
-      const response = await apiClient.get<PaginatedResponse<Subject> | Subject[]>(
-        `/api/organizations/subjects/public/?slug=${slug}`
-      );
-
-      // レスポンス形式の正規化
-      return this.normalizeSubjectsResponse(response.data);
-    } catch (error) {
-      const errorMessage = ApiResponseUtils.handleApiError(error, '科目一覧取得');
-      throw new Error(errorMessage);
-    }
-  }
-
-  /**
-   * APIレスポンスを統一された配列形式に正規化
-   * @param data APIから取得したデータ
-   * @returns 正規化された科目配列
-   */
-  private static normalizeSubjectsResponse(
-    data: PaginatedResponse<Subject> | Subject[] | any
-  ): Subject[] {
-    ApiResponseUtils.debugLog('科目APIレスポンス', data);
-    return ApiResponseUtils.normalizeToArray(data, this.isValidSubject);
-  }
-
-  /**
-   * オブジェクトが有効なSubject型かどうかを検証
-   * @param item 検証対象のオブジェクト
-   * @returns 有効なSubject型かどうか
-   */
-  private static isValidSubject(item: any): item is Subject {
-    return (
-      item &&
-      typeof item === 'object' &&
-      (typeof item.id === 'number' || typeof item.id === 'string') &&
-      typeof item.name === 'string'
-    );
-  }
-
   /**
    * ユーザーが登録した科目の一覧を取得（ダッシュボード・統計画面用）
    * @returns ユーザー登録科目配列（名前の順・科目ごとの問題数つき・I539）

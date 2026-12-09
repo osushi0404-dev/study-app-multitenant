@@ -256,7 +256,7 @@ docker compose port backend 8000
 
 開発とは別に、本物の利用者としてアプリで勉強するためのワークツリー（`study`）。勉強の記録を長く残すため、開発の作業には使わない。
 
-- **作り方**: primary で `claude --worktree study`（§2）→ そのワークツリーで `wt-ports.sh`・起動（§5）→ ユーザーが画面（`http://localhost:<FRONTEND_PORT>/register`）で会員登録する（本人ひとりの組織ができ、本人がその管理者になる）
+- **作り方**: primary で `claude --worktree study`（§2）→ そのワークツリーで `wt-ports.sh`・起動（§5）→ ユーザーが画面（`http://localhost:<FRONTEND_PORT>/signup`）の「組織で使う」で登録する（組織ができ、本人がその管理者になる。自分の科目・問題を作れる。「ひとりで使う」は公式の科目・問題を読むだけで、科目・問題を作れない・I665。`/register` は I668 で撤去）
 - **使い方の決まり**:
   - このワークツリーでほかのイシューの作業をしない（ブランチの切り替え・作業中のマイグレーション・E2E で DB が変わる）。`seed_e2e --flush` など DB を消す操作をしない
   - 起動のたびに確かめ用のデータ（`verify_i487`）が作り直されるが、本人の利用者・組織には触れない（`frontend-verify.md` §11）

@@ -31,7 +31,7 @@ from dashboard.verify_data import (
     CAP_SECONDS,
     ORG_SLUG,
     PROBLEMS_PER_SUBJECT,
-    USER_EMAIL,
+    USER_ID,
     PlannedAnswer,
     VerifyDataError,
     format_summary,
@@ -73,7 +73,7 @@ def _command(*args):
 
 
 def _verify_user():
-    return User.objects.get(email=USER_EMAIL)
+    return User.objects.get(user_id=USER_ID)
 
 
 def _rows(user):
@@ -229,7 +229,7 @@ def test_stops_when_debug_is_false_on_empty_db():
         seed_verify_data(seed=1, password=PASSWORD, now=NOW)
 
     assert not Organization.objects.filter(slug=ORG_SLUG).exists()
-    assert not User.objects.filter(email=USER_EMAIL).exists()
+    assert not User.objects.filter(user_id=USER_ID).exists()
     assert not Subject.objects.filter(slug__startswith="verify-i487").exists()
     assert not QuizAnswer.objects.exists()
 
@@ -269,7 +269,7 @@ def test_stops_without_password_on_empty_db():
         call_command("seed_dashboard_verify", "--password-env", "VERIFY_PW", stdout=StringIO())
 
     assert not Organization.objects.filter(slug=ORG_SLUG).exists()
-    assert not User.objects.filter(email=USER_EMAIL).exists()
+    assert not User.objects.filter(user_id=USER_ID).exists()
 
 
 @pytest.mark.django_db
@@ -286,7 +286,7 @@ def test_sets_password_without_printing_it():
 def test_stops_when_email_belongs_to_other_org():
     cat = OrganizationCategory.objects.create(name="ほか", slug="other-cat")
     org = Organization.objects.create(name="ほかの組織", slug="other-org", type="school", category=cat)
-    user = _other_user(USER_EMAIL, org, "verify_i487")
+    user = _other_user("verify_i487@example.com", org, USER_ID)
     before = (_session_ids(user), _answer_ids(user), user.password)
 
     with pytest.raises(VerifyDataError):
@@ -295,6 +295,25 @@ def test_stops_when_email_belongs_to_other_org():
     user.refresh_from_db()
     assert user.organization_id == org.pk
     assert (_session_ids(user), _answer_ids(user), user.password) == before
+
+
+# ---- I668 TC-10: 確かめ用の利用者はメンバーなのでメールアドレスを持たない ----
+@pytest.mark.django_db
+def test_i668_verify_user_has_no_email():
+    _seed(1)
+
+    assert _verify_user().email is None
+
+
+@pytest.mark.django_db
+def test_i668_existing_verify_user_email_is_cleared():
+    _seed(1)
+    User.objects.filter(user_id=USER_ID).update(email="verify_i487@example.com")
+
+    _seed(2)
+
+    assert _verify_user().email is None
+    assert _verify_user().check_password(PASSWORD)
 
 
 # ---- TC-48: 期待値の表記 ----

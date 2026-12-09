@@ -1,13 +1,13 @@
 """
 I539: 招待なしの会員登録を完了できるようにする（利用者ごとの個人用の組織）。
 
-- 組織を指定しない登録は、その人だけの組織（is_individual=True）を作り、その人を管理者にする
-- 招待で引き当てる組織から、本人ひとりの組織と共有の personal 組織を外す
-- 科目 0 件の組織への招待登録は科目なしで通す
-- 本人ひとりの組織で作った科目は、作った人の学ぶ科目に入る
+I668 で古い登録の API（/api/auth/register/）・共通の招待リンク・公開の科目一覧を撤去したので、
+それらを叩くテスト（TC-01〜TC-06・TC-08〜TC-10）を消した。残すのは次:
+- invitable（メンバー管理の対象の組織）から、本人ひとりの組織と共有の personal 組織を外す
+- 本人ひとりの組織の利用者は科目を作れず、ほかの個人用の組織の科目・問題は見えない
 - データマイグレーション 0023 は共有の personal 組織の一般の利用者を一人ずつ移す
 
-TC-01〜TC-16・TC-23（docs/tests/open/I539_auto_test.md）に対応。
+TC-02・TC-07・TC-07b・TC-11〜TC-16・TC-23（docs/tests/open/I539_auto_test.md）に対応。
 """
 import importlib
 import re
@@ -21,7 +21,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import Organization, OrganizationCategory
 from accounts.serializers import UserRegistrationSerializer
-from accounts.services import pick_unused_slug
+from accounts.services import create_personal_organization, pick_unused_slug
 from problems.models import Problem, Subject, UserSubjectAccess
 
 User = get_user_model()
@@ -29,12 +29,6 @@ User = get_user_model()
 # 個人用の組織の slug の形（accounts.services と 0023 の両方の規則をこの 1 つで確かめる）
 PERSONAL_SLUG_RE = re.compile(r'^p-[0-9a-f]{12}$')
 PASSWORD = "I539TestPass123!"  # pragma: allowlist secret（テスト用ダミー値）
-ORG_SETUP_FAILED = {
-    'error': {
-        'main_message': '組織の設定に失敗しました',
-        'sub_message': '無効な組織URLまたはシステムエラー',
-    }
-}
 MIGRATION = importlib.import_module('accounts.migrations.0023_move_shared_personal_users')
 
 
@@ -76,9 +70,12 @@ def _payload(user_id, **extra):
     return body
 
 
-def _register(user_id, slug=None, **extra):
-    path = f'/api/auth/register/{slug}/' if slug else '/api/auth/register/'
-    return APIClient().post(path, _payload(user_id, **extra), format='json')
+def _individual_user(user_id, category, role='user'):
+    """本人ひとりの組織の利用者（以前の /register は role='admin'・/signup は role='user'）"""
+    organization = create_personal_organization(user_id=user_id, category=category)
+    return User.objects.create_user(
+        email=f'{user_id}@example.com', user_id=user_id, password=PASSWORD,
+        organization=organization, role=role)
 
 
 def _client_for(user):
@@ -87,37 +84,7 @@ def _client_for(user):
     return client
 
 
-# ---- TC-01 / TC-01b: slug なしの登録で、本人だけの組織と管理者 ----
-@pytest.mark.django_db
-@pytest.mark.parametrize('extra', [{}, {'subject_ids': []}])
-def test_register_without_slug_creates_individual_org(personal_category, extra):
-    resp = _register('i539_a', **extra)
-
-    assert resp.status_code == status.HTTP_201_CREATED, resp.content
-    assert resp.json()['organization'] == 'i539_aさんの学習'
-    user = User.objects.get(user_id='i539_a')
-    org = user.organization
-    assert user.role == 'admin'
-    assert org.type == 'personal'
-    assert org.is_individual is True
-    assert org.is_active is True
-    assert org.name == 'i539_aさんの学習'
-    assert PERSONAL_SLUG_RE.match(org.slug)
-    assert org.category.slug == 'personal'
-    assert UserSubjectAccess.objects.filter(user=user).count() == 0
-
-
-# ---- TC-02: 2 人は別の組織・slug の重なりを避ける ----
-@pytest.mark.django_db
-def test_two_registrations_get_different_orgs(personal_category):
-    assert _register('i539_b1').status_code == status.HTTP_201_CREATED
-    assert _register('i539_b2').status_code == status.HTTP_201_CREATED
-    org1 = User.objects.get(user_id='i539_b1').organization
-    org2 = User.objects.get(user_id='i539_b2').organization
-    assert org1.id != org2.id
-    assert org1.slug != org2.slug
-
-
+# ---- TC-02: 個人用の組織の slug は使われていない候補を選ぶ ----
 @pytest.mark.django_db
 def test_pick_unused_slug_skips_taken(personal_category):
     Organization.objects.create(
@@ -125,151 +92,31 @@ def test_pick_unused_slug_skips_taken(personal_category):
     assert pick_unused_slug(['p-aaaaaaaaaaaa', 'p-bbbbbbbbbbbb']) == 'p-bbbbbbbbbbbb'
 
 
-# ---- TC-03: slug なしで科目の番号を送ると、他組織・存在しないの区別なく 400 ----
-@pytest.mark.django_db
-def test_register_without_slug_rejects_subject_ids(personal_category, school_subject):
-    users_before, orgs_before = User.objects.count(), Organization.objects.count()
-    foreign = _register('i539_c1', subject_ids=[school_subject.id])
-    missing = _register('i539_c2', subject_ids=[4539999])
-
-    for resp in (foreign, missing):
-        assert resp.status_code == status.HTTP_400_BAD_REQUEST
-        body = resp.json()
-        assert body['error']['main_message'] == '入力内容にエラーがあります'
-        assert body['error']['details']['subject_ids'] == ['選択された科目の一部が無効です']
-    assert foreign.json() == missing.json()
-    assert User.objects.count() == users_before
-    assert Organization.objects.count() == orgs_before
-
-
-# ---- TC-04: 検証の失敗で、作りかけの組織が残らない ----
-@pytest.mark.django_db
-def test_failed_registration_leaves_no_org(personal_category):
-    assert _register('i539_dup').status_code == status.HTTP_201_CREATED
-    orgs_before = Organization.objects.count()
-
-    resp = APIClient().post(
-        '/api/auth/register/',
-        _payload('i539_dup', email='other_i539@example.com'), format='json')
-
-    assert resp.status_code == status.HTTP_400_BAD_REQUEST
-    assert resp.json()['error']['details']['user_id'] == ['このユーザーIDは既に使用されています']
-    assert Organization.objects.count() == orgs_before
-
-
-# ---- TC-05: 本人の情報に組織名と管理者が出る ----
-@pytest.mark.django_db
-def test_me_shows_individual_org(personal_category):
-    _register('i539_me')
-    user = User.objects.get(user_id='i539_me')
-    data = _client_for(user).get('/api/auth/me/').json()
-    assert data['organization_name'] == 'i539_meさんの学習'
-    assert data['role'] == 'admin'
-
-
-# ---- TC-06: 本文の organization_id で他の組織に入れない ----
-@pytest.mark.django_db
-def test_register_ignores_organization_id_in_body(personal_category, school):
-    school_users_before = school.users.count()
-    resp = _register('i539_f', organization_id=school.id)
-
-    assert resp.status_code == status.HTTP_201_CREATED
-    user = User.objects.get(user_id='i539_f')
-    assert user.organization_id != school.id
-    assert user.organization.is_individual is True
-    assert school.users.count() == school_users_before
-
-
-# ---- TC-07: 本人ひとりの組織と共有の personal 組織は招待で引き当てない ----
+# ---- TC-07: 本人ひとりの組織と共有の personal 組織はメンバー管理の対象（invitable）にしない ----
+# （I668 で共通の招待リンク・登録 API・公開の科目一覧を撤去した。invitable は User.can_manage_members が使う）
 @pytest.mark.django_db
 def test_individual_and_shared_orgs_are_not_invitable(personal_category):
-    _register('i539_owner')
-    individual = User.objects.get(user_id='i539_owner').organization
-    Subject.objects.create(name='個人の科目I539', slug='ind-subj-i539', organization=individual)
+    individual = _individual_user('i539_owner', personal_category).organization
     shared = Organization.objects.create(
         name='個人利用', slug='personal', type='personal', category=personal_category)
 
-    for org in (individual, shared):
-        users_before = org.users.count()
-        reg = _register(f'i539_g_{org.id}', slug=org.slug)
-        assert reg.status_code == status.HTTP_400_BAD_REQUEST
-        assert reg.json() == ORG_SETUP_FAILED
-        assert org.users.count() == users_before
-
-        check = APIClient().get(f'/api/organizations/validate-slug/{org.slug}/')
-        assert check.status_code == status.HTTP_404_NOT_FOUND
-        assert check.json() == {'valid': False, 'message': f'組織 "{org.slug}" は見つかりません'}
-
-        for route in ('/api/organizations/subjects/public/', '/api/subjects/public/'):
-            listed = APIClient().get(f'{route}?slug={org.slug}')
-            assert listed.status_code == status.HTTP_200_OK
-            assert listed.json() == []
+    invitable = Organization.objects.invitable()
+    assert not invitable.filter(pk__in=[individual.pk, shared.pk]).exists()
 
 
-# ---- TC-07b: 種類が既定の personal のままの招待用の組織は、今のまま招待できる ----
+# ---- TC-07b: 種類が既定の personal のままの組織は、今のまま invitable ----
 @pytest.mark.django_db
 def test_default_type_invite_org_stays_invitable(edu_category):
     org = Organization.objects.create(name='E2E風I539', slug='e2e-like-i539', category=edu_category)
     assert org.type == 'personal' and org.is_individual is False
-    subject = Subject.objects.create(name='E2E風の科目', slug='e2e-like-subj', organization=org)
 
-    reg = _register('i539_h', slug=org.slug, subject_ids=[subject.id])
-    assert reg.status_code == status.HTTP_201_CREATED, reg.content
-    user = User.objects.get(user_id='i539_h')
-    assert user.role == 'user'
-    assert user.organization_id == org.id
-
-    check = APIClient().get(f'/api/organizations/validate-slug/{org.slug}/')
-    assert check.status_code == status.HTTP_200_OK
-    assert check.json()['valid'] is True
-    listed = APIClient().get(f'/api/organizations/subjects/public/?slug={org.slug}')
-    assert len(listed.json()) == 1
-
-
-# ---- TC-08: 科目 0 件の招待用の組織は科目なしで登録できる ----
-@pytest.mark.django_db
-def test_invite_to_org_without_subjects(school):
-    orgs_before = Organization.objects.count()
-    resp = _register('i539_i', slug=school.slug)
-
-    assert resp.status_code == status.HTTP_201_CREATED, resp.content
-    user = User.objects.get(user_id='i539_i')
-    assert user.role == 'user'
-    assert user.organization_id == school.id
-    assert UserSubjectAccess.objects.filter(user=user).count() == 0
-    assert Organization.objects.count() == orgs_before
-
-
-# ---- TC-09: 科目のある招待用の組織は、科目を選ばないと 400（回帰） ----
-@pytest.mark.django_db
-@pytest.mark.parametrize('extra', [{}, {'subject_ids': []}])
-def test_invite_with_subjects_requires_selection(school, school_subject, extra):
-    users_before = User.objects.count()
-    resp = _register('i539_j', slug=school.slug, **extra)
-
-    assert resp.status_code == status.HTTP_400_BAD_REQUEST
-    assert resp.json()['error']['details']['subject_ids'] == ['科目を最低1つ選択してください']
-    assert User.objects.count() == users_before
-
-
-# ---- TC-10: 科目のある招待用の組織で選べば今のまま登録できる（回帰） ----
-@pytest.mark.django_db
-def test_invite_with_selected_subject(school, school_subject):
-    resp = _register('i539_k', slug=school.slug, subject_ids=[school_subject.id])
-
-    assert resp.status_code == status.HTTP_201_CREATED
-    user = User.objects.get(user_id='i539_k')
-    assert user.role == 'user'
-    assert user.organization_id == school.id
-    assert UserSubjectAccess.objects.filter(user=user, subject=school_subject).count() == 1
+    assert Organization.objects.invitable().filter(pk=org.pk).exists()
 
 
 # ---- TC-11: 本人ひとりの組織の利用者は、管理者（以前の形）でも科目を作れない（I665・設計書 9.1） ----
 @pytest.mark.django_db
 def test_individual_org_admin_cannot_create_subject(personal_category):
-    _register('i539_l')
-    user = User.objects.get(user_id='i539_l')
-    assert user.role == 'admin' and user.organization.is_individual is True
+    user = _individual_user('i539_l', personal_category, role='admin')
     client = _client_for(user)
 
     resp = client.post('/api/subjects/', {'name': '科目I539', 'description': ''}, format='json')
@@ -297,10 +144,8 @@ def test_subject_created_in_shared_orgs_is_not_selected(school, edu_category):
 # ---- TC-13: 別の個人用の組織の科目・問題は見えない ----
 @pytest.mark.django_db
 def test_individual_admins_are_isolated(personal_category):
-    _register('i539_ma')
-    _register('i539_mb')
-    user_a = User.objects.get(user_id='i539_ma')
-    user_b = User.objects.get(user_id='i539_mb')
+    user_a = _individual_user('i539_ma', personal_category, role='admin')
+    user_b = _individual_user('i539_mb', personal_category, role='admin')
     subject_b = Subject.objects.create(name='Bの科目', slug='b-subj-i539', organization=user_b.organization)
     problem_b = Problem.objects.create(
         subject=subject_b, organization=user_b.organization, created_by=user_b,
