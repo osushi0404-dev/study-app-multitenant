@@ -39,6 +39,7 @@
 - [fix-loop] 前の周の診断レビューの「未実施（SKIP）」の記録は捨て、通信先を許して流し直した — SKIP はサンドボックスが api.anthropic.com を止めたためで、レビューを実際に通すため
 - [fix-loop] 前の周が残した古い `index.lock`（22:43・動いている git なし）を消した — 前の作業が途中で止まった跡で、git が動かないため
 - [fix-loop] **事故**: テストを流すため `docker compose up -d --wait backend` で backend を起動したところ、起動の `migrate` で 0030・0031 が開発の DB に流れた（ログ: moved=4 deleted_organizations=4・0031 OK）。計画書 9 節の Danger Ops は「流す時点でユーザーが承認画面を押す」としていたが、その承認なしに流れた。控えは実装前に取ってある（`backup_I734_before_20261209_194636.sql`）。中身は計画どおり（R8 で受け入れた起動での自動の流れと同じ）。ユーザーに報告し、そのままにするか控えから戻すかを聞く — 起動で migrate が流れることを確かめずにコンテナを起動したため（R8 に書いてあったのに見落とした）
+- [fix-loop] 承認なしに流れた 0030・0031 は、ユーザーの判断（2026-12-09「おすすめで」）でそのままにする。test-gate では開発の DB に流し直さず、流れた後の形で画面を確かめる — 中身は計画どおりで、控え（`backup_I734_before_20261209_194636.sql`）があるため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
