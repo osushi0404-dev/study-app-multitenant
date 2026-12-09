@@ -31,6 +31,8 @@
 | TC-H10 | 確認の流れ（AC7）: `gh auth token`・`gh auth status -t`・`gh auth status --show-token` は確認。`gh auth status` は通る | 左のとおり |
 | TC-H11 | 起動のオプション: `gh --help`・`gh -h`・`gh help pr` は通る。`gh --version pr`・`gh --foo pr view 1` は止まる | 左のとおり |
 | TC-H12 | 一覧の外のトップのコマンドの名前: `gh status`・`gh workflow run x`・`gh secret set X`・`gh variable list`・`gh cache delete --all` は止まる。`gh secret list` は止まらない | 左のとおり |
+| TC-H13 | 鍵の表示（4-2b G2）: `gh pr view 1 --json title --jq env.GH_TOKEN`・`gh api user -q '$ENV.GH_TOKEN'`・`gh issue list --json number --jq 'env'`・`gh pr view 1 --json title -q "env | keys"` は止まる。`gh pr view 1 --json title --jq .title`・`gh issue list --json number,title --jq '.[] \| .number'`・`gh api repos/o/r --jq .environment_url` は止まらない | 左のとおり |
+| TC-H14 | 作業フォルダのリポジトリ（4-2b G3）: cwd が `<tmp>/nested`（中に `git init` した入れ子のリポジトリ）で `gh pr view 1`・`gh issue list` → 止まる（I600）。cwd が `<proj>/docs`（プロジェクトの下のフォルダ）で `gh pr view 1` → 止まらない。リンクの値: `<tmp>/link`（`<home>/.config/github-app/app.pem` を指すリンク）で `gh issue comment 1 --body-file <tmp>/link` → 止まる（4-2b G1） | 左のとおり |
 
 ### 回帰と量（AC5・AC7）
 | TC | 内容 | 期待 |
@@ -66,6 +68,8 @@
 | FG-H11 | `_I710_HEADS` から `gh` を外す（包みの語・basename の後ろの gh を素通しする） | TC-H6 |
 | FG-H12 | 短い形の表を全サブコマンドで共通にする（`pr merge` の `-m` を値を取る側にする） | TC-H5 |
 | FG-H13 | `_I710_ENV_NAME_RE` から `GH_`・`BROWSER` を外す | TC-H6・TC-P3 |
+| FG-H14 | `--jq` の `env`・`$ENV` の確かめを外す | TC-H13 |
+| FG-H15 | gh の作業フォルダのリポジトリの確かめ（`_git_repo_stop`）を外す／値の確かめを `realpath` でなく字のまま行う | TC-H14（それぞれ） |
 
 ## 決定論ゲート（自動実走）
 ```bash

@@ -26,6 +26,8 @@
 - [plan] `.claude/settings.json` は変えない — 見張りの一覧で足り、settings の編集のユーザーの承認も要らない（計画書 9）
 - [plan] I710 のマージの後の実測は計画の前に流し、手順 1・2・4 は OK、手順 3 は review-gate で確かめる — イシューのコメントの約束（manual_test No.1〜4）
 - [plan-review] 計画レビューは HIGHRISK（Blocker なし）。Warning 5 件・Info 2 件は計画書とテスト文書に反映し、再レビューはしない — 方式・範囲・受け入れ条件の中身を変えないため（計画変更記録）
+- [design-security-review] gh の `--jq` の `env`・`$ENV`（鍵の表示）と、作業フォルダのリポジトリの確かめ（gh が外で動かす git）を必須防御条件 G2・G3 に足し、計画レビューは通り直さない — 実測で jq が環境変数を読めた。AC4 の対象の追加で方式・範囲は変えない（計画変更記録）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement
