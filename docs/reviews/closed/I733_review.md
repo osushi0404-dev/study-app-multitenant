@@ -51,6 +51,7 @@
 - [retro] 台帳の残り: F1 → #739（アプリ本体）・F2〜F4 → docs/reviews/backlog/I733.md（Low・再現なし）。組み込みのレビューの pip のキャッシュの鍵 → #739
 - [retro] 計画の後に回した項目 0 件（分割は fix-loop で取り込んだ。表に「なし」の行を足した）
 - [retro] 改善案: P1（App の権限を計画の前提で確かめる）→ #724 に同梱（鍵の渡し方の見直しと同じ場所）・P2（時間の目標の決め方）と P3（段階のスキルの禁止ツールが残る）→ I739（#739）で起票（同梱先が無く、P3 は書いた直後の確かめが走らない穴になるため）・残余リスクは全部 Low で受け入れ（計画書の残余リスク処遇）
+- [close] origin/develop（I734 など 25 コミット）を取り込んだ。食い違いは無く、gate-check も OK（取り込んだ変更はこのブランチで変えたファイルに触れていない）
 
 ## 振り返り
 
@@ -101,3 +102,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
