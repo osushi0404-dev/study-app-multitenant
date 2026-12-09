@@ -1,10 +1,10 @@
 # I733 手動テスト: Backend Tests を速くする（pytest の並列化とハーネスの組の重さの直し）
 
-比べ方（計画書 9）: 同じコミットの CI を 3 回（最初の 1 回＋`gh run rerun` で 2 回）流し、**3 回の最大値**で比べる。ジョブの時間は `gh run view <run> --json jobs` の `startedAt`〜`completedAt`。変える前の値は計画書の調査結果 1・6 と、イシューの表（3 回）。
+比べ方（計画書 9）: 同じコミットの CI を 3 回（最初の 1 回＋ユーザーが GitHub の画面で流し直す 2 回）流し、**3 回の最大値**で比べる。ジョブの時間は `gh run view <run> --json jobs` の `startedAt`〜`completedAt`。変える前の値は計画書の調査結果 1・6 と、イシューの表（3 回）。
 
 | No | 手順 | 期待結果 | 実施者 | 実結果 | 備考 |
 |---:|------|----------|--------|--------|------|
-| 1 | review-gate を通った HEAD の CI を 3 回流し（`gh run rerun <run>` を 2 回）、各回の Backend Tests のジョブの時間を読む | 3 回とも成功し、3 回とも **3 分 30 秒以下**（今の 4 分 32 秒〜7 分 37 秒より短い） | Claude | **一部 NG（1 回しか測れない）**: run 48309833504（40df45e5）の 1 回目は成功・Backend Tests **88 秒**（3 分 30 秒以下）。`gh run rerun 48309833504` は `Resource not accessible by integration`（GitHub App に Actions の書き込みの権限が無い）で流し直せず、同じコミットの 2・3 回目が取れない（2026-12-09 test-gate） | AC 2・6 |
+| 1 | review-gate を通った HEAD の CI を 3 回流し（最初の 1 回の後、ユーザーに PR の画面の「Re-run all jobs」を 1 回ずつ 2 回頼む。`gh run rerun` は GitHub App の権限不足で使えない・2026-12-09 ユーザー判断）、各回の Backend Tests のジョブの時間を `gh run view <run> --attempt <n> --json jobs` で読む | 3 回とも成功し、3 回とも **3 分 30 秒以下**（今の 4 分 32 秒〜7 分 37 秒より短い） | Claude | **一部 NG（1 回しか測れない）**: run 48309833504（40df45e5）の 1 回目は成功・Backend Tests **88 秒**（3 分 30 秒以下）。`gh run rerun 48309833504` は `Resource not accessible by integration`（GitHub App に Actions の書き込みの権限が無い）で流し直せず、同じコミットの 2・3 回目が取れない（2026-12-09 test-gate） | AC 2・6 |
 | 2 | 1 と同じ 3 回で、CI の全部のジョブのうち一番遅いジョブの時間を読む | 3 回とも **4 分 30 秒以下**（今の約 4.5〜7.6 分。変える前の 3 回の最大 7 分 37 秒） | Claude | **NG**: 1 回目の一番遅いジョブは Harness Tests 1/4 の **280 秒（4 分 40 秒）**で 4 分 30 秒を超えた。組 1/4 は `test_guard_bash_oracle.sh` 1 本だけで、その 1 本が CI で 259 秒（計画の調査では 208 秒）。重さの一覧では縮まない下限（計画の「後に回す」の行）。変える前の最大 7 分 37 秒よりは短い | AC 3 |
 | 3 | 1 と同じ 3 回で、Harness Tests 1/4〜4/4 の 4 つのジョブの時間の最大と最小の差を読む | 3 回とも差が **90 秒以下**（今は 2 分 40 秒・run 48270815841 の 5 分 04 秒 − 2 分 24 秒） | Claude | **NG**: 1 回目の組の時間は 1/4 280 秒・2/4 239 秒・4/4 184 秒・3/4 166 秒で、差は **114 秒**（90 秒を超えた）。変える前の 2 分 40 秒（160 秒）よりは縮んだ。原因は 2 と同じ（組 1/4 の 1 本の重さのぶれ） | AC 4 |
 | 4 | 1 の 3 回の Backend Tests のログの最後の集計の行（`N passed`）を読み、変える前（run 48270815841 の `1058 passed`）と比べる | 3 回とも `1060 passed`（1058＋TC-01・TC-02）・`failed`・`skipped`・`error` が 0（変える前の集計にも skipped は無い） | Claude | OK（1 回分）: `1060 passed, 12 warnings in 38.97s`・failed/skipped/error なし。2・3 回目は 1 と同じ理由で取れない | AC 5 |
