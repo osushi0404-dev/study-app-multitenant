@@ -41,3 +41,5 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] CI の失敗（openapi.yaml が古い）は案 A（スキーマと型を作り直す）で直した — 決まりの手順どおりで、lint の抑制を増やさない（診断レビュー PASS・docs/reviews/I678_fix_diagnosis_20261209_1726.md）
 STAGE_DONE: fix-loop NEXT: review-gate
+- [review-gate] 2 回目: CI OK・コードレビュー OK（docs/reviews/I678_code_review_20261209_1728.md）・高リスクのため敵対的レビュー 1 周目 OK（docs/reviews/I678_adversarial_review_20261209_1741.md・未検証 0・Low 2 件は retro へ）
+STAGE_DONE: review-gate NEXT: test-gate
