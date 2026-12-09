@@ -27,6 +27,8 @@
 - [plan] 画面の文言・配置の細部（済み／まだ・準備中・保存の通知・カードの位置）は Claude が決めた — grill-me でユーザーが「UI/UX 的に最適な形にしておいて」と任せた
 - [plan] 一覧（backlog）の I223 B1〜B4・I224 F9 は残す — ハーネスの行で、このイシューと関係しない
 - [plan-review] 計画レビューの Warning 2 件（TC-04・TC-09 の 403 の根拠／TC-13 の取得の失敗）を直した。Info は対応不要（dashboard が accounts の権限クラスを読むのは既存の形と同じ）— 方式・範囲・受け入れ条件は変えないので再レビューしない
+- [design-security-review] Blocker・High なし。Medium 3 件（権限クラスの書き忘れ・IDOR・一括代入）は計画の必須の防御と TC で覆う。Low の組織名の制御文字は登録と同じ確かめにそろえて後に回し、XSS は手動 No.9 で画面を見る — 今は組織名をメールに使わず、React の既定で文字として出るため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement
