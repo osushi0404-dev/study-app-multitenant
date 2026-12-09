@@ -38,3 +38,6 @@ STAGE_DONE: design-security-review NEXT: implement
 - [implement] 後から加わるメンバーに科目を選ぶ場所が無いと分かり、ユーザーに聞いた。「生徒が登録の画面で選ぶ形を別イシューで」と決まり、#744 を起票した（I543 の範囲は変えない）
 
 STAGE_DONE: implement NEXT: review-gate
+- [review-gate] 基本レビュー OK（Low 3 件は台帳へ）・敵対的レビュー 1 周目 OK（V1〜V3 確認済み）。develop に I735（I733）が入ったが、重なるファイルが無いので取り込みはマージ前の pr-base-sync に任せた
+
+STAGE_DONE: review-gate NEXT: test-gate
