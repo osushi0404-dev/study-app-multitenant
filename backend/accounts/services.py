@@ -110,3 +110,19 @@ def create_official_organization(*, name: str, user_id: str, email: str) -> tupl
     user = User.objects.create_user(
         user_id=user_id, email=email, password=None, organization=organization, role='admin')
     return organization, user
+
+
+def selectable_categories():
+    """組織が選べるカテゴリー（有効なもので、個人利用を除く）。/signup と組織の情報の編集で同じ条件を使う（I678）"""
+    return (OrganizationCategory.objects.filter(is_active=True)
+            .exclude(slug=OrganizationCategory.PERSONAL_SLUG).order_by('display_order', 'name'))
+
+
+def update_organization_settings(*, organization: Organization, name: str, type: str,
+                                 category_id: int) -> Organization:
+    """組織の情報（組織名・種類・カテゴリー）を直す（I678）。この 3 つの欄だけを書く（slug・印の欄は書かない）"""
+    organization.name = name
+    organization.type = type
+    organization.category_id = category_id
+    organization.save(update_fields=['name', 'type', 'category', 'updated_at'])
+    return organization

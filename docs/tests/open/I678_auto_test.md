@@ -12,9 +12,10 @@
 実行コマンド（例）: `docker compose exec backend pytest accounts/tests/test_I678_organization_settings.py dashboard/tests/test_I678_getting_started.py` / `docker compose exec frontend npx vitest run src/components/dashboard/__tests__/GettingStartedCard.test.tsx src/components/settings/__tests__/OrganizationInfoCard.test.tsx src/pages/__tests__/Dashboard.test.tsx src/pages/__tests__/Settings.test.tsx`（正は CI。手元では関係するファイルだけ流す）
 
 結果:
-- backend: 実装前のため未実行
-- frontend: 実装前のため未実行
-- E2E: 実装前のため未実行
+- backend（2026-12-09 implement・手元）: TC-01〜TC-09 の 33 件 OK。実装の前は失敗（Red）を確かめた。権限クラスを外すと TC-04 が 5 件落ちること（false-green でない）も確かめて戻した。裏側の全テスト 1058 件 OK（I446 の経路の表に新しい経路を足した後）
+- TC-10（契約）: `spectacular --validate --fail-on-warn` が警告なしで通り、型を作り直した
+- frontend（2026-12-09 implement・手元）: TC-11〜TC-14 は実装の前に失敗（Red）を確かめた後に OK。画面の全テスト 290 件 OK・`npm run build` OK
+- E2E（2026-12-09 implement・手元の e2e コンテナ）: TC-15（`tests/signup.spec.ts` の TC-24 の続き）OK・TC-25 も OK
 
 ## 共通の準備（pytest）
 - カテゴリー: `active`（`is_active=True`）・`active2`（`is_active=True`）・`inactive`（`is_active=False`）・`personal`（`slug='personal'`）

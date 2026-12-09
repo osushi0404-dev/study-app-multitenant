@@ -40,6 +40,7 @@ import { USER_SETTINGS_KEY_ROOT, userSettingsKey } from '../hooks/useDailyStudyG
 import { PatchedUserSettings, UserSettings } from '../types/api';
 import LearningSubjectsCard from '../components/settings/LearningSubjectsCard';
 import PasskeysCard from '../components/settings/PasskeysCard';
+import OrganizationInfoCard from '../components/settings/OrganizationInfoCard';
 
 interface UserSettingsData {
   dailyStudyGoalMinutes: number;
@@ -348,7 +349,14 @@ const Settings: React.FC = () => {
             </Card>
           </Grid>
 
-          {/* パスキー（I619）。「アカウント情報」「学習設定」の行のすぐ下・「学ぶ科目」の上 */}
+          {/* 組織の情報（I678）。組織の情報を直せる管理者だけ（API の権限と同じ判定） */}
+          {user?.can_manage_members && (
+            <Grid item xs={12}>
+              <OrganizationInfoCard />
+            </Grid>
+          )}
+
+          {/* パスキー（I619）。「アカウント情報」「学習設定」の行（と組織の情報）の下・「学ぶ科目」の上 */}
           <Grid item xs={12}>
             <PasskeysCard />
           </Grid>

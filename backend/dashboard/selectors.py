@@ -8,11 +8,13 @@
 from datetime import date, datetime, time, timedelta
 from typing import Optional
 
+from django.contrib.auth import get_user_model
 from django.db.models import QuerySet, Sum, Value
 from django.db.models.functions import Coalesce, Least, TruncDate
 from django.utils import timezone
 
 from core.subject_service import subject_service
+from problems.models import Problem, Subject
 from problems.services.tenant_scope import available_problems
 from problems.services.weakness import (
     ANSWER_SECONDS_CAP, WEAK_MIN_ANSWERED, answer_counts, is_weak, rate, rushed_mistakes,
@@ -319,4 +321,20 @@ def build_analytics(user, days: int, subject=None, *, now: Optional[datetime] = 
         'totals': _with_rate(totals),
         'trend': trend,
         'subject_breakdown': _subject_breakdown(_between(answers, first, today)),
+    }
+
+
+def build_getting_started(user) -> dict[str, bool]:
+    """組織の管理者の「はじめにすること」の済みの判定（I678）。数えるのは user の組織のものだけ
+
+    - 問題は科目の組織で数える（Problem.organization は null を許す移行中の列で、取りこぼしうる）
+    - メンバーはメンバー管理の一覧（accounts.views.MemberViewSet）と同じく、運営の利用者を数えない
+    """
+    org_id = user.organization_id
+    return {
+        'has_subject': Subject.objects.filter(organization_id=org_id).exists(),
+        'has_problem': Problem.objects.filter(subject__organization_id=org_id, is_deleted=False).exists(),
+        'has_other_member': (get_user_model().objects
+                             .filter(organization_id=org_id, is_staff=False, is_superuser=False)
+                             .exclude(pk=user.pk).exists()),
     }

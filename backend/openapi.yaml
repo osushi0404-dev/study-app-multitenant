@@ -347,6 +347,21 @@ paths:
               schema:
                 $ref: '#/components/schemas/DashboardAnalytics'
           description: ''
+  /api/dashboard/getting-started/:
+    get:
+      operationId: dashboard_getting_started_retrieve
+      description: 組織の管理者の「はじめにすること」の済みの判定（I678）。組織の情報の編集と同じ人だけ
+      tags:
+      - dashboard
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GettingStarted'
+          description: ''
   /api/dashboard/overview/:
     get:
       operationId: dashboard_overview_retrieve
@@ -503,6 +518,44 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/organization/:
+    get:
+      operationId: organization_retrieve
+      description: 組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）。指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）
+      tags:
+      - organization
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationSettings'
+          description: ''
+    put:
+      operationId: organization_update
+      description: 組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）。指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）
+      tags:
+      - organization
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationSettingsUpdate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrganizationSettingsUpdate'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationSettings'
+          description: ''
   /api/settings/:
     get:
       operationId: settings_retrieve
@@ -938,6 +991,20 @@ components:
         * `easy` - easy
         * `medium` - medium
         * `hard` - hard
+    GettingStarted:
+      type: object
+      description: GET /api/dashboard/getting-started/ の応答（I678。組織の管理者の「はじめにすること」の済みの判定）
+      properties:
+        has_subject:
+          type: boolean
+        has_problem:
+          type: boolean
+        has_other_member:
+          type: boolean
+      required:
+      - has_other_member
+      - has_problem
+      - has_subject
     LoginResponse:
       type: object
       description: ログインの応答（パスワード・パスキーで同じ形・I619）
@@ -1013,6 +1080,45 @@ components:
           minLength: 3
       required:
       - user_id
+    NullEnum:
+      enum:
+      - null
+    OrganizationSettings:
+      type: object
+      description: 組織の情報（出力）。今の値が選べる値に無いとき（種類 personal・選べないカテゴリー）は null（画面で選び直させる）
+      properties:
+        name:
+          type: string
+          readOnly: true
+        type:
+          nullable: true
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/OrganizationTypeEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        category_id:
+          type: integer
+          nullable: true
+          readOnly: true
+      required:
+      - category_id
+      - name
+      - type
+    OrganizationSettingsUpdate:
+      type: object
+      description: 組織の情報（入力）。この 3 つの欄だけを受ける（slug・印の欄・組織の指定は持たない＝送られても使わない）
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        type:
+          $ref: '#/components/schemas/OrganizationTypeEnum'
+        category_id:
+          type: integer
+      required:
+      - category_id
+      - name
+      - type
     OrganizationTypeEnum:
       enum:
       - school

@@ -12,8 +12,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { showSuccessToast } from '../components/ErrorToast';
 import SignupKindChooser, { SignupKind } from '../components/signup/SignupKindChooser';
 import SignupForm from '../components/signup/SignupForm';
-import type { CategoryLoad } from '../components/signup/SignupCategoryField';
-import { useSignupCategories } from '../hooks/useSignupCategories';
+import { toCategoryLoad, useSignupCategories } from '../hooks/useSignupCategories';
 import { signupService } from '../services/signup.service';
 import { createPasskeyCredential } from '../services/passkey.service';
 import type { SignupOptionsRequest } from '../types/api';
@@ -25,11 +24,7 @@ function Signup() {
   const passkeySupported = useMemo(() => browserSupportsWebAuthn(), []);
   const categories = useSignupCategories(kind === 'organization');
 
-  const categoryLoad: CategoryLoad = categories.isError
-    ? { status: 'error', retry: () => void categories.refetch() }
-    : categories.data
-      ? { status: 'ready', categories: categories.data }
-      : { status: 'loading' };
+  const categoryLoad = toCategoryLoad(categories);
 
   const handleSubmit = async (body: SignupOptionsRequest) => {
     const options = await signupService.options(body);

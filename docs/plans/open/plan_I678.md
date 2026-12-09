@@ -195,6 +195,7 @@ P9: 15 節に書く（個人情報は扱わないが、テナントのデータ�
 | 組織の情報の保存の通知を `NotificationContext` 経由にする（規約 §1 との差） | | 幹を先に（I708）・今のコードとの差。`NotificationContext` にトーストの入口が無く、ほかの画面も `toast` を直接呼ぶ |
 | 組織の情報の保存の回数の制限 | | 幹を先に（I708）・回数や量で悪用するものへの対策 |
 | 組織名の制御文字（改行など）を、登録と編集の両方で断る | | 幹を先に（I708）・今は組織名をメールに使わず、登録と同じ確かめにそろえる（セキュリティレビュー Low） |
+| 設定の「組織の情報」のカテゴリーの選択肢を、登録用（ログイン前・アドレスごとの回数制限）の `GET /api/auth/signup/categories/` でなく、ログイン後の経路（または `GET /api/organization/` の応答）から読む | | 幹を先に（I708）・implement の `/simplify` の指摘。今は選べるカテゴリーの決まりを `selectable_categories()` 1 か所にしており、登録の経路も同じ値を返す。同じアドレスの登録の流れと回数の制限を分け合う不便は、回数や量に当たる対策として後に回す |
 
 ## 13. 性能・UX設計
 - クエリ: はじめにすることは `exists()` の 3 回（件数を数えない・N+1 無し）。組織の情報は 1 行の読み書き。ページ分けは不要（1 件の応答）
@@ -218,6 +219,12 @@ P9: 15 節に書く（個人情報は扱わないが、テナントのデータ�
 
 ## 計画変更記録
 - 2026-12-09 plan-review: 計画書の記載: [TC-04・TC-09 の対象外の利用者] → 採った方法: 403 の根拠（`can_manage_members` が false になる理由）を TC に書き、テストで assert する。TC-13 に取得の失敗（f）を足し、失敗の文を「組織の情報を読み込めませんでした」に決めた — 理由: 計画レビューの Warning（P4・P6）への対応。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+- 2026-12-09 implement: 計画書の記載: [4.4 `backend/openapi.yaml`・`frontend/src/types/api/schema.d.ts` を作り直す] → 採った方法: あわせて `backend/core/openapi.py` の `CONTRACT_PATHS` に `/api/organization/`・`/api/dashboard/getting-started/` を足す — 理由: 契約に入れた道筋だけがスキーマに出る仕組みで、足さないと型が作られない（`docs/runbooks/common-commands.md`「API の形を変えたとき」の手順どおり）。計画レビューのやり直し: 不要（手順のファイルの書き漏れの追記だけ）
+- 2026-12-09 implement: 計画書の記載: [4.1 種類の欄は ChoiceField] → 採った方法: 選べる種類を `accounts/serializers.py` のモジュールの定数 `ORGANIZATION_TYPE_CHOICES` に出し、`backend/core/settings.py` の `ENUM_NAME_OVERRIDES` に `OrganizationTypeEnum` を足し、読む側の `type` に `extend_schema_field` で型を付けた — 理由: 登録と組織の情報の 2 か所で同じ選択肢を使うと spectacular が列挙の名前の重複を警告し `--fail-on-warn` で落ちるため。振る舞いは変わらない。計画レビューのやり直し: 不要（スキーマの名前の付け方だけ）
+- 2026-12-09 implement: 計画書の記載: [4.5 `getGettingStarted()`] → 採った方法: 応答の 3 つのキーが真偽値かを確かめ、違えば投げる — 理由: 既存の `getOverview` と同じく、欠けたキーを「まだ」と取り違えて出さない（C7）。計画レビューのやり直し: 不要（失敗の扱いを既存にそろえただけ）
+- 2026-12-09 implement: 計画書の記載: [4.6 保存の後に `refreshUser`] → 採った方法: 読み直しの失敗は保存の失敗として出さず、別の通知（「組織名の表示を新しくできませんでした。画面を読み直してください」）にする — 理由: 保存はできているのに失敗と見せると二重に直されるため。計画レビューのやり直し: 不要（失敗の時の文の追加だけ）
+- 2026-12-09 implement: 計画書の記載: [3 影響範囲に無い `backend/core/tests/test_I446_cross_api_tenant_isolation.py`] → 採った方法: 全経路の表に `GET api/dashboard/getting-started/`・`GET api/organization/`（一覧の確かめ・組織の管理者で呼ぶ）と `PUT api/organization/`（範囲の外・境界は I678 のテスト）を足した — 理由: 表に無い経路があると落ちる仕組み（I446）で、新しい経路を足したら 1 行足す決まり。組織をまたいで中身が出ないことの確かめが増える。計画レビューのやり直し: 不要（既存の決まりに沿った表の追記）
+- 2026-12-09 implement: 計画書の記載: [4.6 フォームの検証・400 の欄ごとの理由・カテゴリーの読み込みの状態] → 採った方法: `/simplify` の指摘で、登録の画面と同じものを共通にした（検証の決まりは `constants/organization.ts` の `organizationFieldRules`、400 の欄ごとの理由は `utils/apiError.ts` の `fieldErrorsFrom`、カテゴリーの状態は `hooks/useSignupCategories.ts` の `toCategoryLoad`）。保存の後は取り直さず、応答でキャッシュを書き換える（`setQueryData`）— 理由: 写しの食い違いを防ぐ・保存のたびの余分な取得をなくす。振る舞いは変わらない（登録の画面のテストも通る）。計画レビューのやり直し: 不要（内部の整理）
 
 ## レビュー結果
 - [20261209_1646 判定: ✅ 完了](../../reviews/I678_plan_review_20261209_1646.md)

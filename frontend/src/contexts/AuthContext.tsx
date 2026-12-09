@@ -23,6 +23,8 @@ interface AuthContextType {
   confirmPasswordReset: (token: string, newPassword: string) => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   updateProfile: (userData: Partial<User>) => Promise<void>;
+  /** ログイン中の人の情報（組織名など）をサーバーから読み直す（組織の情報を直した後・I678） */
+  refreshUser: () => Promise<void>;
   extendSession: () => void;
 }
 
@@ -274,6 +276,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
+  const refreshUser = async () => {
+    const currentUser = await authService.getCurrentUser();
+    setUser(currentUser);
+    localStorage.setItem('user', JSON.stringify(currentUser));
+  };
+
   const updateProfile = async (userData: Partial<User>) => {
     try {
       const updatedUser = await authService.updateProfile(userData);
@@ -360,6 +368,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       confirmPasswordReset,
       changePassword,
       updateProfile,
+      refreshUser,
       extendSession,
     }}>
       {children}

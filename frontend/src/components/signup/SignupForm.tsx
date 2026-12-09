@@ -4,7 +4,6 @@
  * 画面の検証の文はサーバーと同じにする。サーバーの 400 の欄ごとの理由はその欄に、欄に当たらない誤りはフォームの上に出す
  */
 import { useState } from 'react';
-import axios from 'axios';
 import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
@@ -27,11 +26,9 @@ import type { SignupOptionsRequest } from '../../types/api';
 import { MULTI_DEVICE_GUIDE, PASSKEY_UNSUPPORTED, registrationErrorText } from '../../utils/passkeyErrors';
 import { signupKindLabel, SignupKind } from './SignupKindChooser';
 import SignupCategoryField, { CategoryLoad } from './SignupCategoryField';
+import { ORGANIZATION_TYPES, organizationFieldRules } from '../../constants/organization';
+import { fieldErrorsFrom } from '../../utils/apiError';
 
-const ORGANIZATION_TYPES = [
-  { value: 'school', label: '学校' },
-  { value: 'corporate', label: '企業' },
-] as const;
 
 const accountFields = {
   userId: yup
@@ -49,9 +46,9 @@ const accountFields = {
     .max(254, 'メールアドレスは254文字以内で入力してください'),
 };
 const ORGANIZATION_SCHEMA = yup.object({
-  organizationName: yup.string().trim().required('組織名を入力してください').max(100, '組織名は100文字以内で入力してください'),
-  organizationType: yup.string().required('組織の種類を選んでください'),
-  categoryId: yup.string().required('カテゴリーを選んでください'),
+  organizationName: organizationFieldRules.name,
+  organizationType: organizationFieldRules.type,
+  categoryId: organizationFieldRules.categoryId,
   ...accountFields,
 });
 const INDIVIDUAL_SCHEMA = yup.object(accountFields);
@@ -71,17 +68,6 @@ const SERVER_FIELDS = new Map<string, keyof FormValues>([
   ['user_id', 'userId'],
   ['email', 'email'],
 ]);
-
-/** 400 の error.details のうち、画面の欄に当たる理由（無ければ空） */
-const fieldErrors = (error: unknown): [keyof FormValues, string][] => {
-  if (!axios.isAxiosError(error) || error.response?.status !== 400) return [];
-  const details = (error.response.data as { error?: { details?: Record<string, unknown> } })?.error?.details ?? {};
-  return Object.entries(details).flatMap(([key, messages]) => {
-    const field = SERVER_FIELDS.get(key);
-    const message = Array.isArray(messages) ? messages[0] : messages;
-    return field && typeof message === 'string' ? [[field, message] as [keyof FormValues, string]] : [];
-  });
-};
 
 const toRequest = (kind: SignupKind, values: FormValues): SignupOptionsRequest =>
   kind === 'organization'
@@ -119,7 +105,7 @@ function SignupForm({ kind, categoryLoad, passkeySupported, onSubmit, onBack }: 
     try {
       await onSubmit(toRequest(kind, values));
     } catch (caught) {
-      const byField = fieldErrors(caught);
+      const byField = fieldErrorsFrom(caught, SERVER_FIELDS);
       byField.forEach(([field, message]) => setError(field, { message }));
       if (byField.length === 0) setFormError(registrationErrorText(caught));
     }

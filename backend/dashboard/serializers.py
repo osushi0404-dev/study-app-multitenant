@@ -157,3 +157,11 @@ class OverviewSerializer(serializers.Serializer):
     weak_difficulties = WeakDifficultySerializer(many=True)
     # 当てはまらなければ null（キーは必ずある）
     rushed_mistakes = RushedMistakesSerializer(allow_null=True)
+
+
+@extend_schema_serializer(component_name='GettingStarted')
+class GettingStartedSerializer(serializers.Serializer):
+    """GET /api/dashboard/getting-started/ の応答（I678。組織の管理者の「はじめにすること」の済みの判定）"""
+    has_subject = serializers.BooleanField()
+    has_problem = serializers.BooleanField()
+    has_other_member = serializers.BooleanField()

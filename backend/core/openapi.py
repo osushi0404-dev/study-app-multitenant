@@ -29,6 +29,9 @@ CONTRACT_PATHS = frozenset({
     '/api/auth/signup/categories/',
     '/api/auth/signup/options/',
     '/api/auth/signup/complete/',
+    # I678: 組織の情報の編集と、組織の管理者の「はじめにすること」
+    '/api/organization/',
+    '/api/dashboard/getting-started/',
 })
 
 

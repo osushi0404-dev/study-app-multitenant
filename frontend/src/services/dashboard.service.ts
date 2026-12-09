@@ -5,6 +5,7 @@ import {
   DashboardAnalyticsGranularity,
   DashboardOverview,
   DashboardRecommendationKind,
+  GettingStarted,
   PatchedUserSettings,
   UserSettings,
 } from '../types/api';
@@ -141,6 +142,20 @@ class DashboardService {
       throw new Error('学習統計の応答の形が違います');
     }
     return response.data;
+  }
+
+  /** 組織の管理者の「はじめにすること」の済みの判定（I678）。形が違えば投げる（欠けたキーを「済み」「まだ」で埋めない） */
+  async getGettingStarted(): Promise<GettingStarted> {
+    const response: AxiosResponse<unknown> = await apiClient.get(`${this.DASHBOARD_BASE_URL}/getting-started/`);
+    const data = response.data;
+    const isGettingStarted = isRecord(data)
+      && typeof data.has_subject === 'boolean'
+      && typeof data.has_problem === 'boolean'
+      && typeof data.has_other_member === 'boolean';
+    if (!isGettingStarted) {
+      throw new Error('はじめにすることの応答の形が違います');
+    }
+    return data as GettingStarted;
   }
 
   async getUserSettings(): Promise<UserSettings> {

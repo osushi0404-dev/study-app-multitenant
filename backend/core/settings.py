@@ -188,6 +188,8 @@ SPECTACULAR_SETTINGS = {
     'ENUM_NAME_OVERRIDES': {
         'DashboardRecommendationKindEnum': 'dashboard.serializers.RECOMMENDATION_KIND_CHOICES',
         'DashboardAnalyticsGranularityEnum': 'dashboard.serializers.GRANULARITY_CHOICES',
+        # /signup の organization_type と組織の情報の type が同じ選択肢（I678）
+        'OrganizationTypeEnum': 'accounts.serializers.ORGANIZATION_TYPE_CHOICES',
     },
 }
 
