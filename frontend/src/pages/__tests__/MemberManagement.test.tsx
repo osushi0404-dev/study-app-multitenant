@@ -25,8 +25,8 @@ vi.mock('qrcode.react', () => ({
   ),
 }));
 
-let mockUser: { id: string; role: string; can_manage_members: boolean } = {
-  id: 'viewer-1', role: 'admin', can_manage_members: true,
+let mockUser: { id: string; role: string; can_manage_members: boolean; can_view_members?: boolean } = {
+  id: 'viewer-1', role: 'admin', can_manage_members: true, can_view_members: true,
 };
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: mockUser }),
@@ -55,7 +55,8 @@ const members = memberService as Mocked<typeof memberService>;
 const passkeys = passkeyService as Mocked<typeof passkeyService>;
 
 const SELF: Member = {
-  id: 'viewer-1', user_id: 'admin_self', role: 'admin', is_active: true, last_login: null,
+  id: 'viewer-1', user_id: 'admin_self', email: 'admin_self@example.com', role: 'admin', is_active: true,
+  last_login: null,
   created_at: '2026-11-01T00:00:00Z', passkey_count: 1, registration_link_expires_at: null, is_self: true,
 };
 const TARO: Member = { ...SELF, id: 'm-1', user_id: 'taro', role: 'user', passkey_count: 2, is_self: false };
@@ -94,7 +95,7 @@ const rowOf = (userId: string) =>
 
 describe('MemberManagement', () => {
   beforeEach(() => {
-    mockUser = { id: 'viewer-1', role: 'admin', can_manage_members: true };
+    mockUser = { id: 'viewer-1', role: 'admin', can_manage_members: true, can_view_members: true };
     // 各テストの前に差し替えの中身を決め直す（テストごとに同じ出発点にする）
     (credentialApi as Mock).mockReturnValue(mockApi);
     members.list.mockResolvedValue(page([SELF, HANAKO, TARO]));
@@ -152,11 +153,52 @@ describe('MemberManagement', () => {
     expect(await screen.findByText('メンバーはまだいません')).toBeInTheDocument();
   });
 
-  it('I636 TC-10: メンバー管理を使えない管理者（本人ひとり・無効・共有の personal の組織）には出さない', async () => {
-    mockUser = { id: 'solo', role: 'admin', can_manage_members: false };
+  it('I636 TC-10: メンバー管理を使えない管理者（無効・共有の personal の組織）には出さない', async () => {
+    mockUser = { id: 'solo', role: 'admin', can_manage_members: false, can_view_members: false };
     mountPage();
     expect(screen.getByText('このページにアクセスする権限がありません')).toBeInTheDocument();
     expect(members.list).not.toHaveBeenCalled();
+  });
+
+  // --------------------------------------------- I734 TC-22: 見るだけの一覧 ----
+  describe('I734 TC-22: 公式の組織の管理者（見るだけ）', () => {
+    const SOLO: Member = { ...SELF, id: 'm-9', user_id: 'solo1', email: 'solo1@example.com', role: 'user', is_self: false };
+    const NO_MAIL: Member = { ...SELF, id: 'm-8', user_id: 'nomail', email: null, role: 'user', is_self: false };
+
+    beforeEach(() => {
+      mockUser = { id: 'op-admin', role: 'admin', can_manage_members: false, can_view_members: true };
+    });
+
+    it('ユーザーID・メールアドレス・役割だけの表を出し、操作の入口を出さない', async () => {
+      members.list.mockResolvedValue(page([SOLO, NO_MAIL]));
+      mountPage();
+      expect(screen.getByRole('heading', { name: 'メンバー管理' })).toBeInTheDocument();
+      const table = await screen.findByRole('table', { name: 'メンバーの一覧' });
+      const headers = within(table).getAllByRole('columnheader').map((cell) => cell.textContent);
+      expect(headers).toEqual(['ユーザーID', 'メールアドレス', '役割']);
+      expect(within(table).getByText('solo1@example.com')).toBeInTheDocument();
+      expect(within(table).getByText('—')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'メンバーを追加' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: '登録用リンク' })).not.toBeInTheDocument();
+      expect(within(table).queryByText('操作')).not.toBeInTheDocument();
+    });
+
+    it('読み込み中を出す', () => {
+      members.list.mockReturnValue(new Promise(() => {}));
+      mountPage();
+      expect(screen.getByLabelText('メンバーを読み込み中')).toBeInTheDocument();
+    });
+
+    it('失敗（再読み込み）から 0 件の文へ', async () => {
+      const user = userEvent.setup();
+      members.list.mockReset();
+      members.list.mockRejectedValueOnce(axiosError(500)).mockResolvedValueOnce(page([]));
+      mountPage();
+      const retry = await screen.findByRole('button', { name: '再読み込み' });
+      expect(screen.getByText('メンバーを読み込めませんでした')).toBeInTheDocument();
+      await user.click(retry);
+      expect(await screen.findByText('メンバーはまだいません')).toBeInTheDocument();
+    });
   });
 
   // ------------------------------------------------------------- TC-21 ----

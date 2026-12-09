@@ -73,7 +73,7 @@ const Dashboard: React.FC = () => {
         <Grid item xs={12} md={6}>
           <StartQuizCard
             isOrgAdmin={user?.role === 'admin'}
-            isIndividual={user?.organization_is_individual === true}
+            isIndividual={user?.is_individual_user === true}
             subjects={subjects}
             onRetrySubjects={retrySubjects}
             availableSubjects={availableSubjects}

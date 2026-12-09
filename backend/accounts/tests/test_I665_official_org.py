@@ -1,8 +1,9 @@
-"""I665: /signup の「ひとりで使う」を本人だけの組織にする・/api/auth/me/ の印・「公式」の組織を作る管理コマンド
+"""I665: /signup の「ひとりで使う」・/api/auth/me/ の印・「公式」の組織を作る管理コマンド
+
+I734 から「ひとりで使う」は公式の組織に入る。
 
 TC-13〜TC-16（docs/tests/open/I665_auto_test.md）に対応。パスキーはテスト用の認証器で作り、差し替えない。
 """
-import re
 from io import StringIO
 
 import pytest
@@ -41,7 +42,13 @@ def categories(db):
 def shared_org(categories):
     return Organization.objects.create(
         name="個人利用", slug=Organization.SHARED_PERSONAL_SLUG, type=Organization.TYPE_PERSONAL,
-        is_individual=False, category=categories["personal"], is_active=True)
+        category=categories["personal"], is_active=True)
+
+
+@pytest.fixture
+def official(categories):
+    return Organization.objects.create(
+        name="公式", slug="i665-official", type="corporate", category=categories["education"], is_official=True)
 
 
 def counts():
@@ -63,34 +70,30 @@ def bearer(response):
     return client
 
 
-# ---- TC-13: ひとりで使うは本人だけの組織に role=user で入る ----
+# ---- TC-13: ひとりで使うは「公式」の組織に role=user で入る（I734。本人だけの組織は作らない） ----
 @pytest.mark.django_db
-def test_tc13_individual_signup_creates_own_org(categories, shared_org):
+def test_tc13_individual_signup_joins_official(official, shared_org):
     before_orgs = Organization.objects.count()
     response = signup(IND)
     assert response.status_code == status.HTTP_200_OK, response.content
     user = User.objects.get(user_id="solo_learner")
-    org = user.organization
-    assert Organization.objects.count() == before_orgs + 1
-    assert org.is_individual is True and org.is_official is False
-    assert re.fullmatch(r"p-[0-9a-f]{12}", org.slug)
-    assert org.category == categories["personal"]
-    assert user.role == "user"
+    assert Organization.objects.count() == before_orgs
+    assert user.organization == official and user.role == "user"
     assert not User.objects.filter(organization=shared_org).exists()
 
 
-# ---- TC-13b: パスキーの検証が失敗したら本人の組織も残らない ----
+# ---- TC-13b: パスキーの検証が失敗したら利用者も組織も増えない ----
 @pytest.mark.django_db
-def test_tc13b_failed_passkey_leaves_no_org(categories):
+def test_tc13b_failed_passkey_leaves_nothing(official):
     before = counts()
     response = signup(IND, origin="http://evil.example")
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert counts() == before
 
 
-# ---- TC-13c: 「個人利用」のカテゴリーが無いと、ひとりで使うは登録できない ----
+# ---- TC-13c: 「公式」の組織が無いと、ひとりで使うは登録できない（I734） ----
 @pytest.mark.django_db
-def test_tc13c_no_personal_category(db):
+def test_tc13c_no_official_organization(categories):
     before = WebAuthnChallenge.objects.count()
     response = APIClient().post(OPTIONS, IND, format="json")
     assert response.status_code == status.HTTP_400_BAD_REQUEST
@@ -98,11 +101,11 @@ def test_tc13c_no_personal_category(db):
     assert WebAuthnChallenge.objects.count() == before
 
 
-# ---- TC-14: /api/auth/me/ の organization_is_individual ----
+# ---- TC-14: /api/auth/me/ の is_individual_user（I734） ----
 @pytest.mark.django_db
-def test_tc14_me_shows_individual_flag(categories):
+def test_tc14_me_shows_individual_flag(categories, official):
     solo = bearer(signup(IND))
-    assert solo.get("/api/auth/me/").json()["organization_is_individual"] is True
+    assert solo.get("/api/auth/me/").json()["is_individual_user"] is True
     org = Organization.objects.create(name="塾", slug="i665-juku", type="school", category=categories["education"])
     admin = User.objects.create_user(user_id="i665_admin", email="a665@example.com", password=None,
                                      organization=org, role="admin")
@@ -110,14 +113,12 @@ def test_tc14_me_shows_individual_flag(categories):
     for user in (admin, no_org):
         client = APIClient()
         client.force_authenticate(user=user)
-        assert client.get("/api/auth/me/").json()["organization_is_individual"] is False
+        assert client.get("/api/auth/me/").json()["is_individual_user"] is False
 
 
 # ---- TC-15: /signup で登録したひとりの利用者は公式の科目だけを読む ----
 @pytest.mark.django_db
-def test_tc15_signed_up_individual_reads_official_only(categories, shared_org):
-    official = Organization.objects.create(
-        name="公式", slug="i665-official", type="corporate", category=categories["education"], is_official=True)
+def test_tc15_signed_up_individual_reads_official_only(categories, shared_org, official):
     other = Organization.objects.create(name="ほか", slug="i665-other", type="school", category=categories["education"])
     Subject.objects.create(name="公式の科目", slug="o", organization=official)
     Subject.objects.create(name="共有の科目", slug="s", organization=shared_org)
@@ -138,7 +139,7 @@ def test_tc16_command_creates_official_org_and_admin(categories):
     Organization.objects.create(name="同じ slug", slug="official", type="school", category=categories["education"])
     output = run("公式の学習", "official_admin", "official@example.com")
     org = Organization.objects.get(is_official=True)
-    assert (org.name, org.type, org.is_individual, org.is_active) == ("公式の学習", "corporate", False, True)
+    assert (org.name, org.type, org.is_active) == ("公式の学習", "corporate", True)
     assert org.slug != "official" and org.slug.startswith("official")
     assert (org.category.slug, org.category.is_active) == ("official", False)
     user = User.objects.get(user_id="official_admin")

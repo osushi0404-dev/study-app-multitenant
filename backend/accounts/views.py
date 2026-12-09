@@ -26,7 +26,7 @@ from .models import (
     Passkey, RegistrationLink,
 )
 from .services import selectable_categories, update_organization_settings
-from .permissions import HasRecentReauth, IsOrgMemberManager, IsOrgSettingsManager
+from .permissions import HasRecentReauth, IsOrgMemberManager, IsOrgMemberViewer, IsOrgSettingsManager
 from .serializers import (
     UserRegistrationSerializer,
     UserLoginSerializer,
@@ -279,7 +279,8 @@ class MemberCredentialActionsMixin:
     """1 人分のパスキーの一覧・削除と、登録用リンクの発行・失効（メンバー管理と運営で共通・I620）
 
     相手は get_object()（＝ get_queryset で絞った範囲）から取るので、範囲の外は 404 になる。
-    credential_scope が 'staff' のときは、運営のアカウントと本人ひとりの組織の利用者を 400 で拒む。
+    credential_scope が 'staff' のときは、運営のアカウントとひとりで使う人
+    （「公式」の組織の一般のメンバー・I734）を 400 で拒む。
     """
     credential_scope = 'org'
     credential_write_actions = ('delete_member_passkey', 'registration_link')
@@ -333,11 +334,20 @@ class MemberCredentialActionsMixin:
 @extend_schema(tags=['members'])
 class MemberViewSet(MemberCredentialActionsMixin, mixins.ListModelMixin, mixins.CreateModelMixin,
                     viewsets.GenericViewSet):
-    """組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）"""
+    """組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+
+    一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+    """
     serializer_class = MemberSerializer
     permission_classes = [permissions.IsAuthenticated, IsOrgMemberManager]
     lookup_value_regex = '[0-9a-f-]{36}'
     filter_backends = []  # 並びはユーザー ID 順に固定（検索・並べ替えのクエリは受けない）
+
+    def get_permissions(self):
+        """一覧だけを見る権限に替える。ほかの action は permission_classes と、mixin の書き込みの本人確認のまま"""
+        if self.action == 'list':
+            return [permissions.IsAuthenticated(), IsOrgMemberViewer()]
+        return super().get_permissions()
 
     def get_queryset(self):
         if getattr(self, 'swagger_fake_view', False):  # OpenAPI を作るとき（利用者がいない）
@@ -573,10 +583,10 @@ class AdminUserViewSet(MemberCredentialActionsMixin, viewsets.ModelViewSet):
     """
     管理者用ユーザー管理API
     """
-    queryset = User.objects.select_related('organization')  # organization_is_individual（I620）で N+1 にしない
+    queryset = User.objects.select_related('organization')  # is_individual_user（I620・I734）で N+1 にしない
     serializer_class = AdminUserSerializer
     permission_classes = [IsAdminUser]
-    credential_scope = 'staff'  # 登録用リンク・パスキー（I620）: 運営・本人ひとりの組織の人は 400
+    credential_scope = 'staff'  # 登録用リンク・パスキー（I620）: 運営・ひとりで使う人は 400（I734）
 
     def create(self, request, *args, **kwargs):
         """管理者による新規ユーザー作成"""

@@ -1,9 +1,11 @@
 """
-I665: 「公式」の組織の科目・問題を、ひとりの利用者だけが読む（テナントの分離の例外・設計書 9.3）
+I665: 「公式」の組織の科目・問題を、ひとりの利用者だけが読む（設計書 9.3）
 
-例外は「is_individual=True の利用者 × is_official=True の組織 × 読み取り」だけ。5 つの組み合わせ
-（①ひとり×公式＝読める・解答できる ②組織×公式＝見えない・解答できない ③ひとり×ほかの組織＝見えない
-④ひとり×書き込み＝できない ⑤公式の管理者×ひとりの記録＝見えない）を API の入口ごとに確かめる。
+I734 から、ひとりの利用者は公式の組織の一般のメンバー（role='user'）で、公式の科目を自分の組織として読む
+（テナントの分離に例外は無い）。5 つの組み合わせ（①ひとり×公式＝読める・解答できる ②組織×公式＝見えない・
+解答できない ③ひとり×ほかの組織＝見えない ④ひとり×書き込み＝できない ⑤公式の管理者×ひとりの記録＝見えない）を
+API の入口ごとに確かめる。本人ひとりの組織に頼る確かめ（以前の科目・以前の形の管理者・公式を本人ひとりにしない制約・
+共有の組織の例外）は I734 で消した。
 TC-01〜TC-12・TC-22（docs/tests/open/I665_auto_test.md）に対応。差し替えは失敗の注入（*_fg）だけで使う。
 """
 import hashlib
@@ -60,15 +62,12 @@ def w(db):
     """公式・ひとり・ふつうの組織 2 つと、それぞれの科目・問題（共通の前提）"""
     cat = OrganizationCategory.objects.create(name="I665", slug="i665-cat")
     official = _org(cat, "公式I665", "i665-official", is_official=True)
-    solo_org = _org(cat, "ひとりI665", "i665-solo", is_individual=True)
-    old_solo_org = _org(cat, "以前のひとりI665", "i665-old-solo", is_individual=True)
     school = _org(cat, "学校I665", "i665-school")
     other = _org(cat, "別の学校I665", "i665-other")
     data = {
-        "cat": cat, "official": official, "solo_org": solo_org, "school": school, "other": other,
+        "cat": cat, "official": official, "school": school, "other": other,
         "official_admin": _user("i665_official_admin", official, "admin"),
-        "solo": _user("i665_solo", solo_org, "user"),
-        "old_solo_admin": _user("i665_old_solo_admin", old_solo_org, "admin"),
+        "solo": _user("i665_solo", official, "user"),
         "member": _user("i665_member", school, "user"),
         "school_admin": _user("i665_school_admin", school, "admin"),
         "other_user": _user("i665_other_user", other, "user"),
@@ -80,8 +79,6 @@ def w(db):
     data["school_problem"], _ = _problem(data["school_subject"], data["school_admin"], "学校の問題")
     data["other_subject"] = _subject(other, "別の学校の科目", "i665-other-subject")
     data["other_problem"], _ = _problem(data["other_subject"], data["other_user"], "別の学校の問題")
-    data["solo_own_subject"] = _subject(solo_org, "ひとりの以前の科目", "i665-solo-own")
-    data["solo_own_problem"], _ = _problem(data["solo_own_subject"], data["solo"], "ひとりの以前の問題")
     asset = MediaAsset.objects.create(
         organization=official, subject=data["official_subject"], usage_kind="problem",
         storage_key=f"org/x/subjects/y/problem/{uuid.uuid4()}.png", original_filename="a.png",
@@ -208,17 +205,17 @@ def test_tc03_org_user_cannot_answer_official(w):
     assert not SpacedRepetitionCard.objects.filter(user=w["member"]).exists()
 
 
-# ---- TC-04: ③ひとり×公式以外のほかの組織・本人の以前の科目＝見えない・解答できない ----
+# ---- TC-04: ③ひとり×公式以外のほかの組織＝見えない・解答できない ----
 @pytest.mark.django_db
 def test_tc04_individual_cannot_see_other_orgs(w):
     client = _client(w["solo"])
-    for subject in (w["school_subject"], w["solo_own_subject"]):
+    for subject in (w["school_subject"], w["other_subject"]):
         assert client.get(f"/api/subjects/{subject.id}/").status_code == status.HTTP_404_NOT_FOUND
     assert client.post("/api/quiz/", {"subject": w["school_subject"].id},
                        format="json").status_code == status.HTTP_400_BAD_REQUEST
     session = client.post("/api/quiz/", {"subject": w["official_subject"].id}, format="json").json()
     before = QuizAnswer.objects.count()
-    for problem in (w["other_problem"], w["solo_own_problem"]):
+    for problem in (w["other_problem"], w["school_problem"]):
         resp = client.post(f"/api/quiz/{session['id']}/submit_answer/", {
             "problem_id": problem.id, "selected_choice_ids": []}, format="json")
         assert resp.status_code == status.HTTP_404_NOT_FOUND
@@ -234,26 +231,21 @@ def _assert_learning_org_ids(w, fn):
     assert fn(w["member"]) == w["school"].id
     assert fn(w["official_admin"]) == w["official"].id
     assert fn(no_org) is None
-    Organization.objects.filter(pk=w["official"].pk).update(is_active=False)
-    assert fn(User.objects.get(pk=w["solo"].pk)) is None
 
 
-# ---- TC-05: learning_org_id の値 ----
+# ---- TC-05: learning_org_id の値（自分の組織だけ・I734） ----
 @pytest.mark.django_db
 def test_tc05_learning_org_id(w):
     _assert_learning_org_ids(w, learning_org_id)
-    Organization.objects.filter(pk=w["official"].pk).update(is_active=True, is_official=False)
-    assert learning_org_id(User.objects.get(pk=w["solo"].pk)) is None
 
 
-# ---- TC-05-FG: 判定を外した関数・全員に公式を返す関数は TC-05 の確かめに落ちる ----
+# ---- TC-05-FG: 全員に公式を返す関数・組織を見ない関数は TC-05 の確かめに落ちる ----
 @pytest.mark.django_db
 def test_tc05_fg_wrong_functions_are_caught(w):
     official_id = w["official"].id
-    for wrong in (lambda user: user.organization_id, lambda user: official_id):
+    for wrong in (lambda user: official_id, lambda user: None):
         with pytest.raises(AssertionError):
             _assert_learning_org_ids(w, wrong)
-        Organization.objects.filter(pk=official_id).update(is_active=True)
 
 
 def _counts():
@@ -289,19 +281,6 @@ def test_tc06_individual_cannot_write_official(w):
     assert Problem.objects.get(pk=pid).is_deleted is False
 
 
-# ---- TC-07: 以前の形のひとりの利用者（role=admin）も書けない ----
-@pytest.mark.django_db
-def test_tc07_old_individual_admin_cannot_write(w):
-    client = _client(w["old_solo_admin"])
-    before = Subject.objects.count()
-    assert client.post("/api/subjects/", {"name": "自分の科目"},
-                       format="json").status_code == status.HTTP_403_FORBIDDEN
-    assert client.get("/api/problems/").status_code == status.HTTP_403_FORBIDDEN
-    assert client.patch(f"/api/subjects/{w['official_subject'].id}/", {"name": "y"},
-                        format="json").status_code == status.HTTP_403_FORBIDDEN
-    assert Subject.objects.count() == before
-
-
 # ---- TC-08: DB の制約 ----
 @pytest.mark.django_db
 def test_tc08_second_official_is_rejected(w):
@@ -309,15 +288,6 @@ def test_tc08_second_official_is_rejected(w):
         with transaction.atomic():
             _org(w["cat"], "2つ目の公式", "i665-official-2", is_official=True)
     assert Organization.objects.filter(is_official=True).count() == 1
-
-
-@pytest.mark.django_db
-def test_tc08_official_cannot_be_individual(db):
-    cat = OrganizationCategory.objects.create(name="I665b", slug="i665-cat-b")
-    with pytest.raises(IntegrityError, match="official_org_not_individual"):
-        with transaction.atomic():
-            _org(cat, "ひとりの公式", "i665-solo-official", is_official=True, is_individual=True)
-    assert Organization.objects.filter(is_official=True).count() == 0
 
 
 # ---- TC-09: 公式の組織の管理者はふつうに作れる・直せる（キャッシュも消える） ----
@@ -352,20 +322,15 @@ def test_tc10_official_admin_cannot_see_individual_records(w):
     overview = admin.get("/api/dashboard/overview/")
     assert overview.status_code == status.HTTP_200_OK
     assert overview.json()["totals"]["answered_count"] == 0
-    members = admin.get("/api/members/")
-    assert members.status_code == status.HTTP_403_FORBIDDEN
-    assert "i665_solo" not in members.content.decode()
+    # メンバーの一覧は見られる（I734・見るだけ）が、記録は見えない（上の確かめ）
+    assert admin.get("/api/members/").status_code == status.HTTP_200_OK
 
 
-# ---- TC-11: 公式の科目が 0 件・公式の組織が無いとき ----
+# ---- TC-11: 公式の科目が 0 件のとき（公式の組織が無いときは I734 で登録できない・TC-06） ----
 @pytest.mark.django_db
 def test_tc11_no_official_subjects(w):
     Subject.objects.filter(organization=w["official"]).delete()
     client = _client(w["solo"])
-    assert client.get("/api/user/subjects/available/").json() == []
-    assert _results(client.get("/api/subjects/")) == []
-    Organization.objects.filter(pk=w["official"].pk).update(is_official=False)
-    client = _client(User.objects.get(pk=w["solo"].pk))
     assert client.get("/api/user/subjects/available/").json() == []
     assert _results(client.get("/api/subjects/")) == []
 
@@ -395,19 +360,6 @@ def test_tc11c_soft_deleted_official_problem_keeps_records(w):
     solo = _client(w["solo"])
     session = solo.post("/api/quiz/", {"subject": w["official_subject"].id}, format="json")
     assert solo.get(f"/api/quiz/{session.json()['id']}/next_problem/").status_code == status.HTTP_404_NOT_FOUND
-
-
-# ---- TC-12: 共有の「個人用」組織（is_individual=False）のメンバーは例外に当たらない ----
-@pytest.mark.django_db
-def test_tc12_shared_personal_member_cannot_see_official(w):
-    shared = Organization.objects.filter(slug=Organization.SHARED_PERSONAL_SLUG, is_individual=False).first()
-    if shared is None:
-        shared = Organization.objects.create(
-            name="個人利用I665", slug=Organization.SHARED_PERSONAL_SLUG, type=Organization.TYPE_PERSONAL,
-            category=w["cat"], is_active=True, is_individual=False)
-    member = _user("i665_shared_member", shared, "user")
-    resp = _client(member).get(f"/api/subjects/{w['official_subject'].id}/")
-    assert resp.status_code == status.HTTP_404_NOT_FOUND
 
 
 # ---- TC-22: 公式の組織はメンバー管理の対象（invitable）に出ない ----

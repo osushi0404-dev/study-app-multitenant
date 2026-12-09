@@ -12,7 +12,6 @@ from .services import (
     SIGNUP_KIND_INDIVIDUAL,
     SIGNUP_KINDS,
     SIGNUP_UNSELECTABLE_CATEGORY,
-    create_personal_organization,
     email_in_use,
     selectable_categories,
     user_id_in_use,
@@ -54,21 +53,18 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         )
 
     def _registration_target(self):
-        """登録先（招待先の組織、または個人用の組織を作るときの「個人利用」カテゴリ）
+        """登録先の組織（入力から受け取らず、ビューが context で渡す・I539）
 
-        組織は入力から受け取らず、ビューが context で渡す（I539）。ちょうど片方が無ければ
-        設定の誤りとして止める（渡し忘れで黙って個人用の組織を作らない）
+        渡し忘れは設定の誤りとして止める。本人ひとりの組織を作る道は I734 で消した（ひとりで使う人は
+        /signup で「公式」の組織に入る）
         """
         organization = self.context.get('organization')
-        personal_category = self.context.get('personal_category')
-        if (organization is None) == (personal_category is None):
-            raise ImproperlyConfigured(
-                'UserRegistrationSerializer には context の organization か personal_category の'
-                'ちょうど片方が要ります')
-        return organization, personal_category
+        if organization is None:
+            raise ImproperlyConfigured('UserRegistrationSerializer には context の organization が要ります')
+        return organization
 
     def validate(self, attrs):
-        organization, _ = self._registration_target()
+        organization = self._registration_target()
 
         # パスワード確認
         if attrs['password'] != attrs['password_confirm']:
@@ -77,14 +73,6 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
             })
 
         subject_ids = attrs.get('subject_ids', [])
-        if organization is None:
-            # 個人用の組織はまだ無く科目も無い。番号は他組織・存在しないの区別なく同じ応答で断る（I446）
-            if subject_ids:
-                raise serializers.ValidationError({
-                    'subject_ids': '選択された科目の一部が無効です'
-                })
-            return attrs
-
         from problems.models import Subject
         org_subjects = Subject.objects.filter(organization=organization)
         if not subject_ids:
@@ -121,16 +109,8 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         subject_ids = validated_data.pop('subject_ids', [])
         validated_data.pop('password_confirm')
 
-        organization, personal_category = self._registration_target()
-        if organization is None:
-            # 本人ひとりの組織を、利用者と同じトランザクションで作り、その人を管理者にする（I539）
-            organization = create_personal_organization(
-                user_id=validated_data['user_id'], category=personal_category)
-            role = 'admin'
-        else:
-            role = 'user'
-
-        user = User.objects.create_user(**validated_data, organization=organization, role=role)
+        organization = self._registration_target()
+        user = User.objects.create_user(**validated_data, organization=organization, role='user')
 
         # 科目アクセス権限を設定
         if subject_ids:
@@ -209,9 +189,10 @@ class UserSerializer(serializers.ModelSerializer):
     )
     # メンバー管理を使えるか（画面がメニューと入口を出し分ける。API の権限と同じ判定・I636）
     can_manage_members = serializers.BooleanField(read_only=True)
-    # 本人ひとりの組織か（画面が、公式の科目が無いときの文を出し分ける・I665）
-    organization_is_individual = serializers.BooleanField(
-        source='organization.is_individual', read_only=True, default=False)
+    # メンバーの一覧を見られるか（画面がメニューと入口を出し分ける。API の権限と同じ判定・I734）
+    can_view_members = serializers.BooleanField(read_only=True)
+    # ひとりで使う人か（「公式」の組織の一般のメンバー。画面が、公式の科目が無いときの文を出し分ける・I734）
+    is_individual_user = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = User
@@ -219,12 +200,12 @@ class UserSerializer(serializers.ModelSerializer):
             'id', 'email', 'user_id', 'role',
             'is_email_verified', 'is_staff', 'is_superuser',
             'last_login', 'created_at',
-            'organization_name', 'can_manage_members', 'organization_is_individual',
+            'organization_name', 'can_manage_members', 'can_view_members', 'is_individual_user',
         )
         read_only_fields = (
             'id', 'user_id', 'role', 'is_staff', 'is_superuser',
             'last_login', 'created_at', 'organization_name', 'can_manage_members',
-            'organization_is_individual',
+            'can_view_members', 'is_individual_user',
         )
 
 
@@ -237,7 +218,8 @@ class MemberSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ('id', 'user_id', 'role', 'is_active', 'last_login', 'created_at',
+        # email: 「公式」の組織の運営の管理者が一覧で見る（I734。登録用リンクのメンバーは持たない＝null）
+        fields = ('id', 'user_id', 'email', 'role', 'is_active', 'last_login', 'created_at',
                   'passkey_count', 'registration_link_expires_at', 'is_self')
         read_only_fields = fields
 
@@ -294,9 +276,8 @@ class RegistrationLinkCompleteSerializer(RegistrationLinkTokenSerializer):
 class AdminUserSerializer(serializers.ModelSerializer):
     """管理者用の詳細なユーザーシリアライザー"""
     is_admin = serializers.BooleanField(source='is_staff', required=False)
-    # 本人ひとりの組織か（運営の画面が登録用リンクの欄を出し分ける・I620）
-    organization_is_individual = serializers.BooleanField(
-        source='organization.is_individual', read_only=True, default=False)
+    # ひとりで使う人か（運営の画面が登録用リンクの欄を出し分ける・I620・I734）
+    is_individual_user = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = User
@@ -304,7 +285,7 @@ class AdminUserSerializer(serializers.ModelSerializer):
             'id', 'email', 'user_id', 'first_name', 'last_name',
             'role', 'is_active', 'is_admin', 'is_superuser',
             'is_email_verified', 'last_login', 'created_at', 'updated_at',
-            'failed_login_attempts', 'account_locked_until', 'organization_is_individual',
+            'failed_login_attempts', 'account_locked_until', 'is_individual_user',
         )
         read_only_fields = ('id', 'created_at', 'updated_at', 'last_login')
 

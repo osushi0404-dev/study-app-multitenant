@@ -64,7 +64,7 @@ class SubjectService:
             logger.warning(f"User {getattr(user, 'id', None)} has no organization_id")
             return Subject.objects.none()
 
-        # 読む組織（本人ひとりの組織の利用者は「公式」の組織・I665）。キャッシュのキーと絞り込みに同じ値を使う
+        # 読む組織（自分の組織・I734）。キャッシュのキーと絞り込みに同じ値を使う
         # （キャッシュが当たったときは組織で絞り直さないため、キーの組織と読む組織をずらさない）
         org_id = learning_org_id(user)
         if org_id is None:
@@ -117,7 +117,7 @@ class SubjectService:
             logger.warning(f"User {getattr(user, 'id', None)} has no organization_id")
             return None
 
-        org_id = learning_org_id(user)  # 読む組織（本人ひとりの組織の利用者は「公式」の組織・I665）
+        org_id = learning_org_id(user)  # 読む組織（自分の組織・I734）
         if org_id is None:  # None で絞ると組織の無い（全体共有の）科目に当たるので、先に返す
             return None
         try:
@@ -169,7 +169,7 @@ class SubjectService:
                     cache_service.set_subjects_cache(subject_ids, cache_key)
                     logger.debug(f"Cached {len(subject_ids)} user subject ids for key: {cache_key}")
 
-        org_id = learning_org_id(user)  # 読む組織（本人ひとりの組織の利用者は「公式」の組織・I665）
+        org_id = learning_org_id(user)  # 読む組織（自分の組織・I734）
         if org_id is None:
             return Subject.objects.none()
         queryset = Subject.objects.filter(

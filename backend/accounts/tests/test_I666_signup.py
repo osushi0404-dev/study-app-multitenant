@@ -50,10 +50,18 @@ def categories(db):
 
 
 @pytest.fixture
-def shared_org(categories):
+def official(categories):
+    """「ひとりで使う」の人が入る「公式」の組織（I734）"""
+    return Organization.objects.create(
+        name="公式", slug="official-i666", type="corporate", category=categories["education"], is_official=True)
+
+
+@pytest.fixture
+def shared_org(categories, official):
+    """共有の「個人用」組織（使わない。ひとりで使う人が入らないことを確かめる）。公式の組織も一緒に用意する"""
     return Organization.objects.create(
         name="個人利用", slug=Organization.SHARED_PERSONAL_SLUG, type=Organization.TYPE_PERSONAL,
-        is_individual=False, category=categories["personal"], is_active=True)
+        category=categories["personal"], is_active=True)
 
 
 @pytest.fixture
@@ -286,8 +294,8 @@ def test_tc11_role_and_organization_are_decided_by_server(categories, shared_org
     assert response.status_code == status.HTTP_200_OK, response.content
     solo = User.objects.get(user_id="solo_learner")
     assert solo.role == "user" and solo.is_staff is False
-    # I665: ひとりで使うは本人だけの組織（送った組織・共有の組織には入らない）
-    assert solo.organization.is_individual is True
+    # I734: ひとりで使うは「公式」の組織（送った組織・共有の組織には入らない）
+    assert solo.organization.is_official is True
     assert solo.organization_id not in (other_org.id, shared_org.id)
 
 
@@ -323,14 +331,12 @@ def test_tc13_concurrent_signup_with_same_value(categories, field, second):
 
 
 @pytest.mark.django_db
-def test_tc14_tenant_isolation_after_signup(categories, shared_org, other_org, other_user):
+def test_tc14_tenant_isolation_after_signup(categories, shared_org, other_org, other_user, official):
     other_subject = Subject.objects.create(name="ほかの科目", slug="other-subj", organization=other_org)
     Problem.objects.create(subject=other_subject, organization=other_org, created_by=other_user,
                            question="ほかの問題")
     Subject.objects.create(name="共有の科目", slug="shared-subj", organization=shared_org)
-    # I665: ひとりの利用者が読むのは「公式」の組織の科目だけ
-    official = Organization.objects.create(
-        name="公式", slug="official-i666", type="corporate", category=categories["education"], is_official=True)
+    # I665・I734: ひとりの利用者が読むのは「公式」の組織の科目だけ
     official_subject = Subject.objects.create(name="公式の科目", slug="official-subj", organization=official)
 
     admin_client = bearer(signup(org_input(categories))[0])
@@ -376,7 +382,7 @@ def test_tc16_signup_organization_then_login(categories, other_org):
     assert body["user"]["user_id"] == "new_admin"
     user = User.objects.get(user_id="new_admin")
     org = user.organization
-    assert (org.name, org.type, org.is_individual) == ("サンプル学習塾", "school", False)
+    assert (org.name, org.type, org.is_official) == ("サンプル学習塾", "school", False)
     assert org.slug.startswith("o-") and len(org.slug) == 14
     assert Organization.objects.filter(slug=org.slug).count() == 1
     assert user.email == "admin@example.com" and user.has_usable_password() is False
@@ -392,15 +398,15 @@ def test_tc16_signup_organization_then_login(categories, other_org):
 
 
 @pytest.mark.django_db
-def test_tc16_signup_individual_creates_own_org(categories, shared_org):
-    """I665: ひとりで使うは本人だけの組織を 1 つ作って role=user で入る（共有の組織には入らない）"""
+def test_tc16_signup_individual_joins_official(categories, shared_org, official):
+    """I734: ひとりで使うは「公式」の組織に role=user で入る（組織を作らない・共有の組織には入らない）"""
     before = Organization.objects.count()
     response, _ = signup(ind_input())
     assert response.status_code == status.HTTP_200_OK, response.content
     user = User.objects.get(user_id="solo_learner")
-    assert user.organization.is_individual is True and user.role == "user"
+    assert user.organization_id == official.id and user.role == "user"
     assert user.organization_id != shared_org.id
-    assert Organization.objects.count() == before + 1
+    assert Organization.objects.count() == before
 
 
 @pytest.mark.django_db

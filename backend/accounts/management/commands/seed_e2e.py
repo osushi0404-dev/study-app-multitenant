@@ -114,8 +114,7 @@ class Command(BaseCommand):
 
         運営は専用の組織に置き、組織 A・B のメンバーの一覧と件数に混ぜない。運営の権限は is_staff で決まる。
         運営はメンバー（role='user'）なのでメールアドレスを持たない（I668）。
-        ひとりの利用者は /signup と同じ形（本人だけの組織・role='user'・メールアドレスあり・I665・I668）。
-        本人ひとりの組織は固定の slug にして、何度流しても組織を増やさない
+        ひとりの利用者は /signup と同じ形（「公式」の組織の一般のメンバー・role='user'・メールアドレスあり・I668・I734）
         """
         org_staff, _ = Organization.objects.get_or_create(
             slug='e2e-org-staff',
@@ -129,17 +128,13 @@ class Command(BaseCommand):
             role='user',
             is_staff=True,
         )
-        org_solo, _ = Organization.objects.get_or_create(
-            slug='e2e-org-solo',
-            defaults={'name': 'e2e_soloさんの学習', 'category': cat,
-                      'type': Organization.TYPE_PERSONAL, 'is_individual': True},
-        )
+        official, _ = self._official_org_and_admin()
         User.objects.filter(user_id='e2e_solo').delete()
         User.objects.create_user(
             email='e2e_solo@example.com',
             user_id='e2e_solo',
             password=self.e2e_password,
-            organization=org_solo,
+            organization=official,
             role='user',
         )
 
@@ -196,19 +191,10 @@ class Command(BaseCommand):
     def _seed_official_subject(self):
         """/signup の「ひとりで使う」の E2E（I666 TC-25・I665 TC-21）: 「公式」の組織に科目と問題を 1 つずつ置く
 
-        ひとりの利用者は公式の組織の科目・問題を読むだけで学ぶ（I665）。公式の組織は全体で 1 つだけで、開発の環境では
-        E2E も同じ DB を使うので、あればそれを使い、無ければ管理コマンドと同じ本体（create_official_organization）で
-        作る（登録用リンクは出さない）。問題を作った人はその組織の管理者にし、管理者がいなければ E2E の管理者を足す
+        ひとりの利用者は公式の組織の一般のメンバーで、公式の科目・問題で学ぶ（I734）。問題を作った人はその組織の管理者
         """
-        from accounts.services import create_official_organization
         from problems.models import Subject, Problem, Choice
-        official = Organization.objects.filter(is_official=True).first()
-        if official is None:
-            official, content_admin = create_official_organization(
-                name='E2E 公式', user_id=E2E_OFFICIAL_ADMIN_ID, email=f'{E2E_OFFICIAL_ADMIN_ID}@example.com')
-        else:
-            content_admin = (User.objects.filter(organization=official, role='admin').order_by('created_at').first()
-                             or self._official_admin_for(official))
+        official, content_admin = self._official_org_and_admin()
         subject, _ = Subject.objects.get_or_create(
             name='E2E ひとり用の科目', organization=official, defaults={'slug': 'e2e-individual-subject'},
         )
@@ -220,6 +206,21 @@ class Command(BaseCommand):
         )
         Choice.objects.get_or_create(problem=problem, text='正解の選択肢', defaults={'is_correct': True, 'order': 0})
         Choice.objects.get_or_create(problem=problem, text='不正解の選択肢', defaults={'is_correct': False, 'order': 1})
+
+    def _official_org_and_admin(self):
+        """「公式」の組織とその管理者（I665・I734）
+
+        公式の組織は全体で 1 つだけで、開発の環境では E2E も同じ DB を使うので、あればそれを使い、無ければ管理コマンドと
+        同じ本体（create_official_organization）で作る（登録用リンクは出さない）。管理者がいなければ E2E の管理者を足す
+        """
+        from accounts.services import create_official_organization
+        official = Organization.objects.filter(is_official=True).first()
+        if official is None:
+            return create_official_organization(
+                name='E2E 公式', user_id=E2E_OFFICIAL_ADMIN_ID, email=f'{E2E_OFFICIAL_ADMIN_ID}@example.com')
+        content_admin = (User.objects.filter(organization=official, role='admin').order_by('created_at').first()
+                         or self._official_admin_for(official))
+        return official, content_admin
 
     def _official_admin_for(self, official):
         """管理者のいない公式の組織に、E2E の管理者（パスワード無し）を足す
