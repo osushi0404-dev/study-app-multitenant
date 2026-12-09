@@ -37,3 +37,5 @@ STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+- [review-gate] CI の Backend Tests が API の形の書き出しの古さで落ちた（commit の前の lint の直しで docstring を折り返し、説明文が変わった）。fix-loop に回す — CI の失敗は fix-loop が直す決まり
+STAGE_DONE: review-gate NEXT: fix-loop
