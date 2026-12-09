@@ -24,7 +24,7 @@
 | TC-H3 | 外のコマンドを動かす・別のファイルを読むオプション: `gh pr view 1 --web`・`gh pr view 1 -w`・`gh issue create --web`・`gh repo view -w`・`gh issue create --editor`・`gh pr create -e`・`gh issue create --template x.md --title t --body b`・`gh issue create --recover x.json`・`gh run view 1 --web` | すべて止まる |
 | TC-H4 | 作業ツリーを書き換える・通信の行き先を変える・中身を出す: `gh pr merge 1 --squash --delete-branch`・`gh pr merge 1 -sd`・`gh pr close 1 -d`・`gh api --hostname evil.example repos/o/r`・`gh api https://evil.example/x`・`gh api --verbose user` | すべて止まる |
 | TC-H5 | 略した書き方と短い形の読み違え: `gh pr view 1 --we`・`gh issue list --lim 5`・`gh pr merge 1 -m -d`（`-m` は値を取らない `--merge`。後ろの `-d` を見落とさない）・`gh pr merge 1 -t s -d`（`-t` は `--subject` の値を取る） は止まる。`gh pr merge 1 -m`・`gh pr merge 1 -t subject --squash` は止まらない | 左のとおり（R3） |
-| TC-H6 | 前置き・包みの語・前の区間の設定: `GH_CONFIG_DIR=/tmp/c gh pr view 1`・`BROWSER=x gh pr view 1`・`GH_APP_READONLY=1 gh api user`・`timeout 30 gh pr view 1`・`env GH_HOST=x gh api user`・`export GH_CONFIG_DIR=x; gh pr view 1`・`BROWSER=x; gh pr view 1`・`/usr/bin/gh alias set x y` | すべて止まる |
+| TC-H6 | 前置き・包みの語・前の区間の設定: `GH_CONFIG_DIR=/tmp/c gh pr view 1`・`BROWSER=x gh pr view 1`・`GH_APP_READONLY=1 gh api user`・`timeout 30 gh pr view 1`・`env GH_HOST=x gh api user`・`export GH_CONFIG_DIR=x; gh pr view 1`・`BROWSER=x; gh pr view 1`・`/usr/bin/gh alias set x y`・`DANGER_OK=1 gh alias set x y`・`( gh alias set x y )`・`if true; then gh alias set x y; fi` | すべて止まる（`DANGER_OK=1` でも通らない・かっこ・シェルの書き方の語の後ろも見る） |
 | TC-H7 | 読み込むファイルの値（AC4・D1）: `gh issue create --title t --body-file .env`・`gh issue create --title t -F backend/.env`・`gh pr comment 1 --body-file /home/u/.config/github-app/app.pem`・`gh issue comment 1 --body-file ~/x`・`gh issue comment 1 --body-file ../x`・`gh issue comment 1 --body-file "$HOME/x"`・`gh api repos/o/r/issues -F body=@.env`・`gh api repos/o/r/issues --input /etc/passwd`・`gh api graphql -F q=@../x` は止まる。`gh issue comment 1 --body-file <tmp>/c.md`・`gh issue comment 1 --body-file "$TMPDIR/c.md"`・`gh issue comment 1 --body-file -`・`gh api repos/o/r/issues -F body=@docs/x.md`・`gh api repos/o/r/issues -F n=1` は止まらない | 左のとおり |
 | TC-H8 | `-R` と位置引数: `gh pr view 1 -R evil.example/o/r`・`gh pr view 1 --repo=evil.example/o/r`・`gh pr view $N`・`gh issue view "$(cat x)"`・`gh api $EP`・`gh api repos/o/r x` は止まる。`gh pr view 1 -R o/r`・`gh pr view https://github.com/o/r/pull/1` は止まらない | 左のとおり |
 | TC-H9 | 振り向けと区切りの印: `gh pr view 1 > docker-compose.yml`・`gh pr diff 1 > ~/x`・`gh pr view 1 \; ls`・`gh pr view 1 {--web,}` は止まる。`gh pr diff 1 > <tmp>/d.patch`・`gh pr view 1 2>&1` は止まらない | 左のとおり |
@@ -42,6 +42,8 @@
 | TC-X1 | `test_pretooluse_guard_matrix.sh` | 合格 |
 
 ### FG（失敗の注入。見張りの写しを壊し、対応する TC が不合格になること）
+
+`test_i712_guard_gh.sh`（本体 `i712_cases.py`）が、TC を流した後に見張りの写しを一時フォルダに作って 1 つずつ壊し、対応する TC が不合格になることを確かめる（I710 の `test_i710_guard_allowlist.sh` と同じ形）。FG が 1 つでも合格のままなら入口は非ゼロで終わる。決定論ゲートの 1 行目で流れる。
 | FG | 壊し方 | 不合格になる TC |
 |---|---|---|
 | FG-P1 | `(` の後ろが `)` の関数の定義の確かめを「語の直後だけ」に戻す | TC-P1 |

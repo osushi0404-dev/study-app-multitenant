@@ -63,7 +63,7 @@
 - [ ] AC2: 外でコマンド・設定・コードを動かせる gh の形の実測結果（動かせた形・動かせなかった形）が計画（調査結果 2〜4）と `docs/runbooks/danger-ops.md` に記録される
 - [ ] AC3: gh のコマンド（呼び出しの中のどの位置でも。前置きの代入・包みの語・かっこ・シェルの書き方の語の後ろを含む）は、許す形の一覧（サブコマンドごとのオプションと位置引数・値の形）に当たるときだけ見張りを通る。一覧に無いサブコマンド（`alias set`・`alias import`・`extension`・`config set`・`browse`・別名・拡張の名前）・オプション（`--web`・`--delete-branch`・`--hostname`・`--editor` など）・略した書き方・変数で中身が決まる位置引数・前置きの代入・包みの語は、理由と「値をそのまま書く・単体で流す・それでも要るときは人が `!`」の案内つきで止まる。`DANGER_OK=1` を付けても通らない
 - [ ] AC4: 一覧に入れた gh の形でも、外で動く gh が読み取り禁止のファイル（`.env`・`~/.config/github-app` など）・作業ツリーと一時フォルダの外のファイルを読む値（`--body-file`・`-F`・`api` の `-F key=@…`・`--input`）と、外の行き先への通信（`api` の位置引数の URL・`--hostname`）は止まる。普段の値（スクラッチパッド・作業ツリーの `docs/` のファイル）は通る
-- [ ] AC5: 過去の作業コマンド（corpus）で新しく止まる数が記録の 1% 以内で、新しく止まる数と内訳が記録に残る
+- [ ] AC5: 過去の作業コマンド（corpus）で新しく止まる数が記録の 1% 以内で、新しく止まる数と内訳（gh の一覧・AC4 の値と行き先の確かめ・F12〜F17 の直しを分けて）が記録に残る
 - [ ] AC6: F12〜F17 の各形（`f () { git -c a=b status; }`・`$'\x67it' -c a=b status`・`builtin export GIT_DIR=x; git status`／`command export GIT_DIR=x; git status`／`eval export GIT_DIR=x; git status`／`>/dev/null export GIT_DIR=x; git status`・`GIT_DIR+=x git status`・`>/dev/null git -c a=b status`・`coproc git -c a=b status`）が止まる。同じ形の gh（`>/dev/null gh alias set x y` など）も止まる
 - [ ] AC7: 今まで止まっていた形（`guard_must_stop_cases.txt` の全行）は、変更の後も止まる。gh の確認（`gh auth token`・`gh auth status -t`）と git・docker の危険操作の承認（`DANGER_OK=1`）は今までどおり確認に進む
 
@@ -108,7 +108,7 @@
 - 表は 2 段（グループ → サブコマンド → `_i710_spec`）。`api` は 1 段。**表の確定**: 実装の最初（ステップ 2 の始め）に、下の方針で各サブコマンドの `gh <グループ> <サブコマンド> --help`（gh 2.88.1）と突き合わせて見張りの中に確定し、入れたオプションと外したオプション（理由つき）を自動テスト文書の実行記録に残す。敵対的レビュー（V1）はその表を `--help` と突き合わせる
   - 入れるサブコマンド（調査結果 5 の corpus ＋各グループの読み取りの標準）: `issue`（`view`・`list`・`create`・`edit`・`comment`・`close`・`reopen`・`status`）・`pr`（`view`・`list`・`create`・`edit`・`comment`・`review`・`ready`・`checks`・`diff`・`merge`・`close`・`reopen`・`update-branch`・`status`）・`run`（`list`・`view`・`watch`・`rerun`）・`label`（`list`・`create`・`edit`）・`repo`（`view`）・`search`（`issues`・`prs`）・`auth`（`status`・`token`）・`secret`（`list`）・`alias`（`list`）・`api`・`version`・`help`
   - 入れないもの（例）: `alias set`・`alias import`・`alias delete`・`extension`（`ext`・`extensions`）・`config`（`get`・`list` も入れない。corpus 0 件）・`browse`・`codespace`・`gist`・`release`・`repo clone`/`sync`/`set-default`/`fork`/`create`/`edit`/`delete`・`pr checkout`・`co`・`issue develop`・`issue delete`・`issue transfer`・`run download`・`run cancel`・`run delete`・`workflow`・`auth login`/`logout`/`refresh`/`setup-git`/`switch`・`secret set`/`delete`・`variable`・`ssh-key`・`gpg-key`・`attestation`・`cache`・`ruleset`・`project`・`org`・`status`（トップの）・別名・拡張の名前
-  - **入れないオプション**: 外のコマンドを動かす（`--web`/`-w`〔ブラウザの設定のコマンド〕・`--editor`/`-e`）・作業ツリーを書き換える（`pr merge`・`pr close` の `-d`/`--delete-branch`）・別のファイルを読む（`--template`/`-T`〔issue・pr の create のひな形〕・`--recover`）・通信の行き先を変える（`api` の `--hostname`）・中身を出す（`api` の `--verbose`）
+  - **入れないオプション**: 外のコマンドを動かす（`--web`/`-w`〔ブラウザの設定のコマンド〕・`--editor`/`-e`）・作業ツリーを書き換える（`pr merge`・`pr close` の `-d`/`--delete-branch`）・別のファイルを読む（`--template`/`-T`〔issue・pr の create のひな形〕・`--recover`）・通信の行き先を変える（`--hostname`。`api`・`auth status` など全部のサブコマンドで入れない）・中身を出す（`api` の `--verbose`）
   - 入れるオプション（値を取るもの）の例: `-R`/`--repo`・`--json`・`--jq`/`-q`・`--template`/`-t`（出力の形。読み取りの view・list・api）・`--title`/`-t`・`--body`/`-b`・`--body-file`/`-F`・`--label`/`-l`・`--add-label`・`--remove-label`・`--base`/`-B`・`--head`/`-H`・`--state`/`-s`・`--limit`/`-L`・`--search`/`-S`・`--comment`/`-c`・`--reason`/`-r`・`--job`/`-j`・`--branch`/`-b`・`--workflow`/`-w`（run list の値）・`--interval`/`-i`・`--subject`・`--match-head-commit`・api の `-X`/`--method`・`-H`/`--header`・`-f`/`--raw-field`・`-F`/`--field`・`--input`・`--cache`・`-p`/`--preview`。短い形の意味はサブコマンドで違う（`pr merge -m` は値を取らない `--merge`、`-t` は `--subject`）ので、表はサブコマンドごとに持つ
   - 確認の判定が受け持つ形は入れる: `auth token`・`auth status` の `-t`/`--show-token`（続く `_cmd_external` が確認にする・AC7）
 - 値・位置引数の確かめ（`_i712_gh` の中。gh は外で動くので、I710 の 4-2b D1・D3 と同じ）:
@@ -134,13 +134,13 @@
 - 新しい `i712_cases.py`（本体）と入口 `test_i712_guard_gh.sh`（形は `test_i710_guard_allowlist.sh` と同じ。見張りを別のプロセスで呼び、終了コード 2 と標準エラーの `I712`〔gh〕・`I710`〔F12〜F17 の git〕で「止まる」を見る）。TC と FG は auto_test に書く
 - `guard_must_stop_cases.txt`: gh の止める形（TC-H2〜H6 の代表）と F12〜F17 の形を足す
 - 既存の見張りのテスト（`test_i710_guard_allowlist.sh`・`test_i600_git_docker_configs.sh`・`test_pretooluse_guard_matrix.sh`・`test_guard_bash_oracle.sh`・`test_i223_gh_app.sh`・`test_pretooluse_push_guard.sh` など）で、gh の新しい停止により期待が変わる行は、I710 と同じ扱い（I710 で止まる形は止まる側へ。後ろの判定の確かめは `guard_no_i710.sh` の I710 を外した写しで今までどおり）に直す。直した行は実行記録に書く
-- `guard_no_i710.sh`（I710 を外した写しを作る）: `_allow_reasons` を空にする今の作り方で、gh の判定も一緒に外れることを確かめる（外れなければ同じ作り方で gh も外す）
+- `guard_no_i710.sh`（I710 を外した写しを作る）: `_allow_reasons` を空にする今の作り方のままにする（gh の判定は `_allow_reasons` の中に置くので一緒に外れる。実装で確かめて実行記録に書く）
 
 ### 4-6. 台帳の残りの一覧（`docs/reviews/backlog/`・9）
 - `I600.md` の F9・F22・F27・F33・F36 と `I444.md` の F2 は、I710 で直っている（I710 の計画 9 の対応表で「同梱」・TC-G12・TC-A1・TC-A8 など）のに行が残っている。実装で、それぞれ直っていることをコード（行番号）と I710 の TC で確かめてから行を消す
 
 ## 5. 実装手順（ステップ）
-1. 未知リスクの確かめ: gh の一覧と F12〜F17 の直しの試作を見張りの写しに入れ、corpus の新しく止まる数を本番と同じ数え方で測る（TC-C1 の前倒し）。1% を超えたら、超えた分の普段の形を一覧に足すか、止める理由を 9 に書いてから進む
+1. 未知リスクの確かめ: gh の一覧と F12〜F17 の直しの試作を見張りの写しに入れ、corpus の新しく止まる数を本番と同じ数え方で測る（TC-C1 の前倒し）。1% を超えたら、超えた分の普段の形を一覧に足して 1% 以内にしてから進む。足せない（止める理由のある形だけで超える）ときは、範囲を狭める安全側の選択肢を計画変更記録に書いて計画レビューを通り直す（AC5 を満たさないまま進めない）
 2. 見張り: 4-1（命令の位置の読み方・F12〜F17）→ TC-P1〜P8・FG（ステップ 1 の後）
 3. 見張り: 4-2・4-3（gh の一覧・値の確かめ・文）。最初に表を `--help` と突き合わせて確定し実行記録に残す → TC-H1〜H12・FG（ステップ 2 の後。4-1 の `_i710_cmd_pos` を使う）
 4. テスト: `i712_cases.py`・入口・`guard_must_stop_cases.txt`・既存の見張りのテストの期待の直し（ステップ 2・3 と同時）
@@ -247,4 +247,7 @@ Danger Ops（有無）:
 | V6 | 3 | 読んで可 | イシューの「現状の問題」と同梱コメントの全行と対応表（9）が 1 対 1 に対応し、漏れが無い |
 
 ## 計画変更記録
--
+- 2026-12-09 plan-review: 計画書の記載: [手順 1 の「止める理由を 9 に書いてから進む」・AC5 の内訳・`--hostname` は api だけ・`guard_no_i710.sh` は条件つき・TC に `DANGER_OK=1`・かっこ・`if` の後ろの gh が無い・FG の流す場所が無い] → 採った方法: 1% を超えたら一覧に足すか範囲を狭めて計画レビューを通り直す（AC5 を満たさず進めない）、AC5 の内訳を 3 つに分ける、`--hostname` は全部のサブコマンドで入れない、`guard_no_i710.sh` は今の作り方のまま、TC-H6 に 3 つの形を足す、FG は `test_i712_guard_gh.sh` の中で流すと書いた — 理由: 計画レビューの Warning 5 件・Info 2 件への対応（方式・範囲・受け入れ条件の中身は変えない。AC5 は内訳の書き方だけ）。計画レビューのやり直し: 不要
+
+## レビュー結果
+- [20261209_1147 判定: ✅ 完了](../../reviews/I712_plan_review_20261209_1147.md)

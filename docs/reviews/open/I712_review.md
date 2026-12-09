@@ -25,5 +25,7 @@
 - [plan] gh の `--web`・`--delete-branch`・`config`（読み取りも）・`alias set`・`extension` は一覧に入れず、読み込むファイルの値と api の URL・`--hostname` を確かめることにした — スパイクで別名・拡張・ブラウザの設定が外でコマンドを動かすと確かめた。読み取り禁止の迂回は I710 の D1 と同じ脅威（計画書 調査結果 2〜4・9）
 - [plan] `.claude/settings.json` は変えない — 見張りの一覧で足り、settings の編集のユーザーの承認も要らない（計画書 9）
 - [plan] I710 のマージの後の実測は計画の前に流し、手順 1・2・4 は OK、手順 3 は review-gate で確かめる — イシューのコメントの約束（manual_test No.1〜4）
+- [plan-review] 計画レビューは HIGHRISK（Blocker なし）。Warning 5 件・Info 2 件は計画書とテスト文書に反映し、再レビューはしない — 方式・範囲・受け入れ条件の中身を変えないため（計画変更記録）
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: design-security-review
