@@ -3,7 +3,11 @@
 実行コマンド（例）: `docker compose exec backend pytest core/tests/test_I733_test_settings.py`（全体は CI の Backend Tests が並列で流す）
 
 結果:
-- backend: 実装前のため未実行
+- backend（2026-12-09・手元のコンテナ・implement）: Red — `core.settings_test` が無い状態で `ModuleNotFoundError`（収集の失敗・exit 2）。Green — `-n` なしで 2 passed・`-n 2` で 2 passed
+- 全体（2026-12-09・手元のコンテナ・`pytest -n 4`）: **1060 passed in 38.82s**（変える前は 1 プロセスで 4 分 08 秒・Redis を分けない 4 並列で 1 分 23 秒／1 failed）
+- 失敗の注入（2026-12-09・implement。どちらも確かめた後に元に戻した）:
+  - TC-01: `core/settings_test.py` の付け替えの行を `pass` にした写しで `-n 2` → `test_worker_redis_db` が不合格（`['redis://redis:6379/0', …]`・exit 1）
+  - TC-02: 関数の頭を `return url` にした写しで → `test_worker_redis_location_unit` が不合格（`'redis://localhost:6379/0' == 'redis://localhost:6379/1'`・exit 1）
 - frontend: 対象なし
 
 ## テストケース

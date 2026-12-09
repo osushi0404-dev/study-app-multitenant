@@ -93,7 +93,7 @@ jobs:
           pip install -r requirements-dev.txt
         working-directory: backend
       - name: Run pytest
-        run: pytest
+        run: pytest -n 4
         working-directory: backend
         env:
           DB_HOST: localhost

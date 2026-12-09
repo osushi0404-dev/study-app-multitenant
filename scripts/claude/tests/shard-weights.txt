@@ -1,13 +1,23 @@
 # shard-weights.txt: run-all.sh --shard が組を分けるときの重み（I727）。形は `<秒> <テストのファイル名>`
 # 速さの目安だけで、無い・古いときは組の時間が偏るだけ（どのテストも必ずちょうど 1 つの組で流れる）。
-# 載せるのは 30 秒ほど以上かかるテストだけ（ほかは既定の 2 秒）。見直すときは CI の各組のログの最後の
-# 「遅いテスト」を見る。測った日: 2026-12-09（手元の WSL）
-130 test_i197_adversarial_process.sh
-105 test_guard_bash_oracle.sh
-90 test_pretooluse_guard_matrix.sh
-73 test_pretooluse_container_guard.sh
-54 test_i202_ledger_cleanup.sh
-51 test_i600_git_docker_configs.sh
-43 test_i193_official_flow.sh
-42 test_sessionstart_context.sh
-38 test_i727_harness_shard.sh
+# 載せるのは CI で 7 秒ほど以上かかるテストだけ（ほかは既定の 2 秒）。値は CI の秒（手元の WSL とは違う）。
+# 見直すときは CI の各組のログの最後の「遅いテスト」を見る。
+# 測った日: 2026-12-09（CI の run 48270815841 の各組の遅いテスト・I733）。test_i727_harness_shard.sh は組 1/4 の上位に
+# 出ていない（8 秒以下）ので 8 にした
+208 test_guard_bash_oracle.sh
+81 test_i197_adversarial_process.sh
+78 test_pretooluse_guard_matrix.sh
+77 test_pretooluse_container_guard.sh
+47 test_i202_ledger_cleanup.sh
+40 test_sessionstart_context.sh
+32 test_i600_git_docker_configs.sh
+29 test_i193_official_flow.sh
+24 test_i710_guard_allowlist.sh
+12 test_pretooluse_worktree_guard.sh
+11 test_i712_guard_gh.sh
+9 test_pretooluse_checkout_guard.sh
+9 test_i200_guard_narrowing.sh
+8 test_i599_unreviewed_scripts.sh
+8 test_wt_lifecycle.sh
+8 test_i727_harness_shard.sh
+7 test_pretooluse_push_guard.sh

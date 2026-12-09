@@ -1,29 +1,40 @@
 # I733 レビュー: Backend Tests を速くする（pytest の並列化とハーネスの組の重さの直し）
 
 ## 変更概要
--
+- CI の Backend Tests で pytest を 4 つのプロセスで並列に流す（pytest-xdist）。並列のプロセスごとに Redis の DB を分け、テストのときだけパスワードの計算を軽くする。ハーネスの組の重さを CI の実測に合わせる
 
 ## 変更点
--
+- `.github/workflows/ci.yml`: Backend Tests の `Run pytest` を `pytest -n 4` に（1 行）
+- `backend/requirements-dev.in`・`backend/requirements-dev.txt`: pytest-xdist 3.8.0（と execnet 2.1.2）をハッシュつきで追加（`compile-requirements.sh` で作り直した）
+- `backend/core/settings_test.py`（新規）: `core.settings` を読み、キャッシュの Redis の DB を並列のプロセスごとに N+1 に替える・`PASSWORD_HASHERS` を MD5 に
+- `backend/pytest.ini`: `DJANGO_SETTINGS_MODULE = core.settings_test`
+- `backend/core/tests/test_I733_test_settings.py`（新規）: TC-01・TC-02
+- `scripts/claude/tests/shard-weights.txt`: CI の値（17 本）に替えた。試算で 4 組が 196〜208 秒
+- `docs/reviews/backlog/I727.md`: 同梱した F4 の行を消した
 
 ## 影響範囲
-- Backend/Frontend/DB/Config:
+- Backend: テストの設定と開発用の依存だけ（アプリのコード・サーバーの設定 `core/settings.py` は変えない）
+- Frontend/DB: なし
+- Config: CI の 1 行・ハーネスの重さの一覧。手元のイメージは作り直すと pytest-xdist が入る
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: TC-01・TC-02 を手元で Red → Green・失敗の注入も確かめた（`docs/tests/open/I733_auto_test.md`）
+- 手動: test-gate で行う
 
 ## 計画との差分
-- なし / あり（理由）
+- なし
 
 ## ロールバック
--
+- `ci.yml` の `-n 4` を外す・`pytest.ini` を `core.settings` に戻す・`settings_test.py` と新しいテストを消す・`requirements-dev.*` から pytest-xdist を外す・`shard-weights.txt` を戻す
 
 ## 自律判断の記録
 <!-- 各段階が、止めずに自分で決めたことを `- [段階] 決めたこと — 理由` で足す。段階の結線の行（STAGE_DONE:）はこのファイルの末尾に足す -->
 - [plan-review] 計画レビュー（20261209_1900・HIGHRISK）の Warning 5・Info 2 を計画書・テスト文書に反映し、再レビューはしない — 方式・範囲・受け入れ条件の中身を変えない追記・数の固定だけのため（計画変更記録）
 - [plan-review] ユーザーの承認: `.github/workflows/ci.yml` の変更と pytest-xdist 3.8.0 の追加（2026-12-09・止めて聞く条件 2）
 - [design-security-review] Blocker 0・High 0・Medium 1（テスト用の MD5 が本番に入らないこと）・Low 3。どれも計画の既存の守り（R7・V1・V3・ハッシュつきの固定）で塞がっているので計画は変えない — 必須の条件を計画書の「セキュリティレビュー結果」に書いた
+- [implement] 手元の backend のイメージを作り直した（`pip-compile: not found` で依存の固定を作り直せなかったため・`docs/runbooks/dependency-audit.md` の案内どおり）— 計画の手順 5 を先に行った
+- [implement] 重さの一覧の `test_i727_harness_shard.sh` を 8 秒にした（計画は「7 秒以上の 16 本」）— 前の重さで組 1/4 に入り、組 1/4 の CI の上位（最小 8 秒）に出ていないので CI では 8 秒以下。手元の 38 秒のまま残すと偏る・消すと既定の 2 秒になり実際より軽く見積もるため、上限の 8 にした
+- [implement] /simplify（再利用・簡潔さ・効率・深さの 4 観点）: 採った — `settings_test.py` の URL の付け替えを `urlsplit` で道の部分だけ替える形に（DB の番号の無い URL・問い合わせつきの URL でも壊れない）・明示の `import CACHES` に理由のコメント。見送った — TC-01 の期待値を `worker_redis_location` で作る案（確かめる対象の関数で答えを作るとなぞりになる・V2）／並列でないときも DB 0 から離す案（計画 R3 で「並列にしない手元の pytest は今までどおり DB 0」と決めた振る舞いを変える）／`-n auto`（公開リポジトリの `ubuntu-latest` は 4 CPU で、auto は物理コア数になりうる・計画 9）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
