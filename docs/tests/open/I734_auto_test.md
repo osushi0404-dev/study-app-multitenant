@@ -42,6 +42,7 @@
 | TC-14 | `op_admin` で `GET /api/members/` | 200。`results` は `op_admin`・`solo1`・`solo2` の 3 件（運営・ほかの組織の人は無い）。`solo1` の行に `email: "solo1@example.com"`・`role: "user"` |
 | TC-15 | `solo1` で `solo2` のクイズのセッション・回答・学習の記録を ID で指定する（今の各 API の詳細） | どれも 404 |
 | TC-16 | `op_admin` で `PATCH` の組織の情報（I678 の API）・`GET /api/dashboard/getting-started/` | どちらも 403（今の I678 の文） |
+| TC-16b | `op_admin` で `solo1` のクイズのセッション・回答・学習の記録を ID で指定する。`op_admin` でダッシュボードの概要・分析を読む | ID 指定はどれも 404。ダッシュボードの数字は `op_admin` 本人の記録だけ（`solo1` の解答 1 件を数えない） |
 | TC-17 | `a_admin` で `GET /api/members/`・`POST /api/members/` | 200（組織 A の人だけ・`email` の鍵がある）・201（今までどおり） |
 
 ### 運営の登録用リンク（`backend/accounts/tests/test_I620_registration_links.py` を直す）

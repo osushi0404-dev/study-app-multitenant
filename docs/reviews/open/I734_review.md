@@ -26,5 +26,7 @@
 - [plan] Danger Ops（マイグレーションを開発の DB に流す）の承認は test-gate の画面確認の前に取る — 流すのはその時点
 - [plan] Danger Ops とほかのワークツリーへの影響（R6・R8）の承認 — 2026-12-09 ユーザー「BPの観点でベストなやり方で進めて。」。マイグレーションでの移し替え（控え・冪等・データを消さない）を BP として承認されたものと受け取った。公式の組織が無い DB で移せなかった人の数は警告のログに出す
 - [plan-review] R6・R8 はユーザーに具体的に聞き「推奨で（受け入れる）」を設計確認メモ（写し）に記録 — 計画レビューの Blocker（一般的な任せの言葉は根拠にならない）
+- [plan-review] 2 回目の Warning（承認の根拠のずれ・記録の API の洗い出し）は直し、再レビューはしない — 方式・範囲・受け入れ条件を変えない追記だけ
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: design-security-review
