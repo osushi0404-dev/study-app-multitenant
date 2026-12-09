@@ -1,23 +1,28 @@
 # I712 レビュー: 外で動く gh の呼び出しを許す形の一覧で守る（あわせて命令の位置の読み違い F12〜F17 を直す）
 
 ## 変更概要
--
+- 外で動く gh を、git・docker と同じく見張りの許す形の一覧（`_GH_ALLOW`・`_GH_TOP`）に照らす。外のコマンドを動かす形（別名・拡張・ブラウザ・`--web`・`--editor`）・作業ツリーを書き換える `--delete-branch`・別の行き先への通信・秘密のファイルの読み込み・`--jq` の `env`・作業フォルダの入れ子のリポジトリを止める
+- 命令の位置の読み違い（F12 関数の定義 `f () {`・F14 `builtin`/`command`/`eval export`・F15 `NAME+=`・F16 頭の振り向け・F17 `coproc`）を直す。F13（`$'…'`）は入口の字の戻しで済んでいたので gh を名前の表に足すだけ
 
 ## 変更点
--
+- `scripts/claude/hooks/pretooluse_guard.py`: `_i710_cmd_pos`・`_i710_strip_shell`・`_i710_assign_name` を足し、`_i710_env_set`・`_i710_raw_marks`・`_allow_reasons` を直した。gh の表と `_i712_gh`・`_i712_gh_values`。止める文に gh を足した
+- テスト: `scripts/claude/tests/i712_cases.py`・`test_i712_guard_gh.sh`（新規）・`guard_must_stop_cases.txt` に 18 行・`i710_cases.py`・`i600_cases.py` の FG の置き換え元を新しい行に合わせた
+- 手順書: `docs/runbooks/danger-ops.md`「外で動く git・docker・gh の守り」
+- 台帳: `docs/reviews/backlog/I600.md` の F9・F22・F27・F33・F36、`I444.md` の F2（I710 で直っていた）を消した
 
 ## 影響範囲
-- Backend/Frontend/DB/Config:
+- Backend/Frontend/DB/Config: なし（ハーネスの見張りと、そのテスト・手順書だけ）。見張りの変更はマージの後に効く（写しで動く）
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: `test_i712_guard_gh.sh` 53/53・`test_i710_guard_allowlist.sh` 96/96・`test_i600_git_docker_configs.sh` 70/70・`test_guard_must_stop_cases.sh`・`test_guard_bash_oracle.sh`（見逃し 0）・`test_pretooluse_guard_matrix.sh` 391/391・`test_i223_gh_app.sh` 38/38 合格。CI（Harness Tests を含む）合格。過去の作業コマンドで新しく止まる 26 件（上限 241 件）
+- 手動: No.1〜4 OK（Claude が実施・Human の項目なし）
+- レビュー: コードレビュー 1 回目 HIGH（F1・F2）→ fix-loop → 2 回目 OK。敵対的レビュー 1 周 OK（未検証 0・新しい High 0）
 
 ## 計画との差分
-- なし / あり（理由）
+- あり: F13 の `$'…'` の字の戻しは足さなかった（入口の `_join_continuations` が済ませていた。計画変更記録）。fix-loop で gh の短い形の `-F=値` と `gh <グループ> --help` の振り向けの確かめを足した
 
 ## ロールバック
--
+- この PR のコミットを revert する PR を develop に出す（見張りは写しで動くので、revert のマージの後に元に戻る）
 
 ## 自律判断の記録
 <!-- 各段階が、止めずに自分で決めたことを `- [段階] 決めたこと — 理由` で足す。段階の結線の行（STAGE_DONE:）はこのファイルの末尾に足す -->

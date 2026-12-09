@@ -95,3 +95,4 @@ bash scripts/claude/tests/test_guard_must_stop_cases.sh
   - セキュリティ上の考慮点: F1 は読み取り禁止のファイル（App の鍵）が外で動く gh から GitHub に出る道、F2 は守っているパス（`.claude/settings.json`・`.git/hooks`）を外で上書きする道。どちらも止める側にだけ動く直し
   - 次回どう防ぐか: 新しい道具を一覧に足すときは、その道具のオプションの読み方（pflag・parse-options など）を `_i710_parse` の読み方と突き合わせ、値のくっつけ方の違いを TC にする。近道の `return` を書くときは、後ろの振り向けを読む道を通るかを確かめる。docker・compose（cobra・pflag）の値の確かめにも同じ読み違いがありうるので retro で後続に回す
   - 確かめた結果: TC-H15（短い形の `-F=値`・`-q=`・`-R=`）・TC-H16（`gh <グループ> --help` の振り向け）と FG-H16・FG-H17 を足した。`test_i712_guard_gh.sh` 53/53 合格・`test_guard_must_stop_cases.sh` 合格・`test_i223_gh_app.sh` 38/38 合格
+- 2026-12-09 test-gate: `bash scripts/claude/gate-check.sh I712` exit 0（コードレビュー 20261209_1355 OK・敵対的レビュー 20261209_1410 OK）。決定論ゲート 4 つは review-gate の CI（Harness Tests）で HEAD 30e7999c に対して合格。手元で fix-loop の後に `test_i712_guard_gh.sh`（53/53）・`test_guard_must_stop_cases.sh`・`test_i223_gh_app.sh` を流して合格（exit 0）。test-gate に委譲された重いテストは無い
