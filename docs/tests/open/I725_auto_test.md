@@ -5,7 +5,7 @@
 共通の前提（`i725_cases.py`）:
 - 一時フォルダに、小さなリポジトリ `<T>/repo`（primary・コミット 1 つ）を作る。`git worktree add` で `<T>/repo/.claude/worktrees/app-x` と `<T>/repo/.claude/worktrees/study` を作る。
 - 見張り（`scripts/claude/hooks/pretooluse_guard.py`）を別のプロセスで呼ぶ。標準入力は `{"tool_name":"Bash","tool_input":{"command":…},"cwd":…}`。環境変数は `CLAUDE_PROJECT_DIR` を与える。`COMPOSE_*`・`DOCKER_*` は外す。
-- 「控えあり」は、`<場所>/backup_I725_t_20261210_000000.sql`（中身 `-- x`）を今の時刻で作ったもの。
+- 「控えあり」は、`<場所>/backup_I725_t_20261210_000000.sql`（中身 `-- x` と、最後の行 `-- PostgreSQL database dump complete`）を今の時刻で作ったもの。
 - 「通る」は、終了コード 0 で、出力に `permissionDecision` が無いこと。「止まる」は終了コード 2。「確認」は、終了コード 0 で出力の `permissionDecision` が `ask` であること。
 - 本物のリポジトリには何も書かない。
 
@@ -20,7 +20,7 @@
 | TC-07 | app-x・控えあり | `DANGER_OK=1 docker compose exec -T backend python manage.py flush --noinput` | 終了コード 0・`permissionDecision` なし・`updatedInput.command` が `docker compose exec -T backend python manage.py flush --noinput`（前置きを外した形） |
 | TC-08 | app-x・控えあり | `docker compose exec -T backend python manage.py flush --noinput && rm -rf docs/x` | 止まる（`rm -rf` が開発の DB の操作でない） |
 | TC-09 | app-x・控えなし | TC-01 のコマンド | 止まる・標準エラーに `db-backup.sh <イシュー番号>_before` を含む |
-| TC-10 | app-x | TC-01 のコマンドで、控えを (a) 更新時刻 3660 秒前 (b) `backup_partial_x.sql` だけ (c) 大きさ 0 (d) 別の場所の控えへのリンク、にする | 4 つとも止まる |
+| TC-10 | app-x | TC-01 のコマンドで、控えを (a) 更新時刻 3660 秒前 (b) `backup_partial_x.sql` だけ (c) 大きさ 0 (d) 別の場所の控えへのリンク (e) 完了の行 `-- PostgreSQL database dump complete` の無い控え（中身 `-- x` だけ）、にする | 5 つとも止まる |
 | TC-11 | study・控えあり | TC-01・TC-02 のコマンドと、安全網の経路の形 `f() { docker compose exec -T backend python manage.py flush --noinput; }; f` | 3 つとも止まる |
 | TC-12 | primary（`<T>/repo`）・控えあり | TC-01 のコマンド | 止まる |
 | TC-13 | app-x・控えあり | `docker compose -p study exec -T backend python manage.py flush --noinput`・`docker compose --project-name other down -v` | 2 つとも止まる |
@@ -39,6 +39,7 @@
 | TC-26 | app-x | `DANGER_OK=1 git push --force origin feature/x` | 確認・`updatedInput.command` が `git push --force origin feature/x` |
 | TC-27 | app-x | `DANGER_OK=1 rm -rf docs/x`・`DANGER_OK=1 bash scripts/claude/wt-remove.sh /tmp/x` | (前者) 確認・`updatedInput` なし (後者) 終了コード 0（見張りは止めない・確認にしない）で、出力に前置きを外した `updatedInput.command` が無い |
 | TC-28 | study・控えあり | `DANGER_OK=1 docker compose exec -T backend python manage.py flush --noinput` | 確認（承認なしにならない）・`updatedInput.command` が前置きを外した形 |
+| TC-31 | 控えあり・名前の形のぶつかり | `<T>/repo/.claude/worktrees/STUDY`・`<T>/repo/.claude/worktrees/Repo`（primary `<T>/repo` と同じ形）・`<T>/repo/.claude/worktrees/App-X`（app-x と同じ形）を `git worktree add` で作り、それぞれを場所にして TC-02 のコマンドを呼ぶ | 3 つとも止まる |
 | TC-FG1 | — | 見張りの写しで、控えの時間の確かめ（`_DEV_DB_BACKUP_MAX_AGE` の比較）を常に真にする | TC-10 (a) が不合格になる（テストの中で写しに対して流し、不合格を確かめて合格とする） |
 | TC-FG2 | — | 見張りの写しで、`_PROTECTED_WORKTREES` を空にする | TC-11 が不合格になる |
 | TC-FG3 | — | 見張りの写しで、compose の大域のオプションの確かめ（C5）を外す | TC-13 が不合格になる |
@@ -48,7 +49,7 @@
 | TC-30 | — | `bash scripts/claude/tests/test_guard_corpus_diff.sh`（手元の作業記録を使う。手元で 1 回流す） | 終了コード 0（新しく止まる・確認になる数が 1% を超えない） |
 
 結果（実装前のため未実行）:
-- TC-01〜TC-28・TC-FG1〜TC-FG5: 実装前のため未実行
+- TC-01〜TC-28・TC-31・TC-FG1〜TC-FG5: 実装前のため未実行
 - TC-29・TC-30: 実装前のため未実行
 
 ## 決定論ゲート（自動実走）
