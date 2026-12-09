@@ -477,7 +477,7 @@ ck("FG TC-D9: ホストを開くオプションの判定を外すと不合格",
    not all_stop(R, D9_STOP[:1], guard=fg("d9", [('"--publish-all --quiet-pull --remove-orphans --build --no-build"',
                                                  '"--publish-all --quiet-pull --remove-orphans --build --no-build --privileged"')])))
 ck("FG TC-D6: 前置きの判定を外すと不合格",
-   not d6(fg("d6", [("                if k:\n", "                if False:\n")])))
+   not d6(fg("d6", [("                if assigns:\n", "                if False:\n")])))
 ck("FG TC-D10: 作業フォルダの判定を外すと不合格",
    not d10(fg("d10", [("if _path_key(cwd) != _path_key(root):", "if False:")])))
 ck("FG TC-G1: 起動のオプションの判定を外すと不合格",
@@ -509,7 +509,7 @@ ck("FG F5: 入れ子のリポジトリを見ないと不合格",
                          '    return None\n    if not os.path.isdir(where):\n')])))
 # I710: 外と中の読み分け（F28・TC-G9・F23・F25・F17・gh）の FG は判定ごと消えた。区間の読み方は i710_cases.py の FG が受け持つ
 ck("FG TC-G6: 前置きの代入を見ないと不合格",
-   not g6(fg("g6env", [("                if k:\n", "                if False:\n")])))
+   not g6(fg("g6env", [("                if assigns:\n", "                if False:\n")])))
 ck("FG F11a: 無い行き先を見ないと不合格",
    not bare(fg("f11a", [('    if not os.path.isdir(where):\n        return "git の場所',
                          '    if not os.path.isdir(where):\n        return None\n        return "git の場所')])))
