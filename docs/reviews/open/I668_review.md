@@ -26,3 +26,5 @@
 - [plan] 古い登録の画面だけが使う認証なしの API 3 つ（validate-slug・validate-field・公開の科目一覧）も撤去する — 未ログインで組織名・科目名・アドレスの有無を返す入口を残さない
 - [plan] 中身の無い共有の組織はデータのマイグレーション 0029 で消し、0027 は書き換えない — 規約 §4。中身が無いので失うものが無い
 - [plan] `e2e_solo` を `role='user'` にする — `/signup` のひとりの利用者と同じ形
+
+STAGE_DONE: plan NEXT: plan-review
