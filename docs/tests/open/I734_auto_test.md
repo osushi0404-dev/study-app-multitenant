@@ -1,0 +1,69 @@
+# I734 自動テスト: 個人で使う人を公式の組織のメンバーにする（本人ひとりの組織を作らない）
+
+実行コマンド（例）: `docker compose exec backend pytest accounts/tests/test_I734_official_members.py problems/tests/test_I734_official_reads.py` / `docker compose exec frontend npx vitest run src/components/members src/pages/__tests__/MemberManagement.test.tsx`（正は CI。手元では関係するファイルだけを流す）
+
+結果:
+- backend: 実装前のため未実行
+- frontend: 実装前のため未実行
+
+## テストケース
+
+共通の前提（pytest の fixture）: 有効な公式の組織 `official`（`is_official=True`）と、その管理者 `op_admin`（`role='admin'`）、ほかの組織 `org_a`（学校）とその管理者 `a_admin`・メンバー `a_user`、公式の科目 `off_subj`（問題 1 問 `off_prob`）、組織 A の科目 `a_subj`（問題 1 問）。ひとりで使う人 `solo1`・`solo2` は公式の組織の `role='user'`（メールアドレスあり）。
+
+### マイグレーション（`backend/accounts/tests/test_I734_official_members.py`・`MigrationExecutor` で 0029 → 0030 を流す・`transactional_db`）
+| TC | 内容 | 期待値 |
+|---|---|---|
+| TC-01 | 0029 の状態で、中身の無い本人ひとりの組織 2 つ（各 `role='user'` 1 人・うち 1 人は学ぶ科目 1 件とクイズのセッション 1 件）を作り、0030 を流す | 2 人の `organization_id == official.id`・`role == 'user'`。2 つの組織の行は無い。学ぶ科目・セッションの件数は流す前と同じ |
+| TC-02 | 中身の無い本人ひとりの組織の `role='admin'` の人（古い `/register` の形）を作り、0030 を流す | その人は公式の組織の `role == 'user'`（公式の管理者にならない） |
+| TC-03 | 科目を 1 つ持つ本人ひとりの組織（管理者 1 人）と、`is_staff=True` の人だけの本人ひとりの組織を作り、0030 を流す | どちらの組織の行も残り、中の人の `organization_id` と `role` は変わらない。科目は残る |
+| TC-04 | TC-01 の後にもう一度 0030 の関数を流す／公式の組織が無い状態で流す | 2 回目は組織の数・人の所属が変わらない。公式の組織が無いときは何も変わらない（本人ひとりの組織と人が残る） |
+
+### 登録（同じファイル）
+| TC | 内容 | 期待値 |
+|---|---|---|
+| TC-05 | `POST /api/auth/signup/options/`（`kind=individual`）→ `POST /api/auth/signup/complete/`（パスキーの検証は今の I666 のテストと同じ差し替え） | 200。作られた利用者は `organization_id == official.id`・`role == 'user'`。組織の数は登録の前と同じ |
+| TC-06 | 公式の組織が無い（または `is_active=False`）ときの options・complete | どちらも 400 `{"error": {"details": {"kind": ["いまは「ひとりで使う」で登録できません"]}}}`（形は今の I666 の 400 と同じ）。利用者も組織も増えない |
+| TC-07 | `GET /api/auth/me/` を TC-05 の人・`op_admin`・`a_admin` で呼ぶ | TC-05 の人: `is_individual_user: true`・`can_view_members: false`・`can_manage_members: false`。`op_admin`: `is_individual_user: false`・`can_view_members: true`・`can_manage_members: false`。`a_admin`: `can_view_members: true`・`can_manage_members: true`。どれも `organization_is_individual` の鍵が無い |
+
+### 読む組織（`backend/problems/tests/test_I734_official_reads.py`）
+| TC | 内容 | 期待値 |
+|---|---|---|
+| TC-08 | `solo1` で公式の科目の一覧（`GET /api/subjects/`）とクイズの開始（今の I665 のテストと同じ API） | 一覧に `off_subj` だけ。クイズのセッションが作られ、`off_prob` が出る |
+| TC-09 | `solo1` で `POST /api/subjects/`・`POST /api/problems/`・`PATCH /api/subjects/<off_subj>/`・`DELETE /api/problems/<off_prob>/` | どれも 403 |
+| TC-10 | `a_user`・`a_admin` で `GET /api/subjects/`・`GET /api/subjects/<off_subj>/`・公式の問題の画像の配信。`solo1` で `GET /api/subjects/<a_subj>/` | 組織 A の人の一覧に `off_subj` が無く、ID 指定は 404。`solo1` の `a_subj` は 404 |
+| TC-11 | `solo1` が公式の問題に答えた記録を、`solo1` の学習の記録の一覧・ダッシュボードの概要で読む | 記録が 1 件出る（組織が同じになった後も読める） |
+
+### メンバー管理（`backend/accounts/tests/test_I734_official_members.py`）
+| TC | 内容 | 期待値 |
+|---|---|---|
+| TC-12 | `solo1` で `GET /api/members/` | 403 `{"error": {"main_message": "メンバーを管理する権限がありません", …}}` |
+| TC-13 | `op_admin` で `POST /api/members/`（`{"user_id": "x734"}`）・`GET /api/members/<solo1>/passkeys/`・`POST` と `DELETE /api/members/<solo1>/registration-link/`・`DELETE /api/members/<solo1>/passkeys/<uuid>/`（本人確認の印つき） | どれも 403。利用者・登録用リンク・パスキーの件数は変わらない |
+| TC-14 | `op_admin` で `GET /api/members/` | 200。`results` は `op_admin`・`solo1`・`solo2` の 3 件（運営・ほかの組織の人は無い）。`solo1` の行に `email: "solo1@example.com"`・`role: "user"` |
+| TC-15 | `solo1` で `solo2` のクイズのセッション・回答・学習の記録を ID で指定する（今の各 API の詳細） | どれも 404 |
+| TC-16 | `op_admin` で `PATCH` の組織の情報（I678 の API）・`GET /api/dashboard/getting-started/` | どちらも 403（今の I678 の文） |
+| TC-17 | `a_admin` で `GET /api/members/`・`POST /api/members/` | 200（組織 A の人だけ・`email` の鍵がある）・201（今までどおり） |
+
+### 運営の登録用リンク（`backend/accounts/tests/test_I620_registration_links.py` を直す）
+| TC | 内容 | 期待値 |
+|---|---|---|
+| TC-18 | 運営（`is_staff`）が `POST /api/admin/users/<solo1>/registration-link/`・`<op_admin>` に発行 | `solo1` は 400（「個人利用の利用者には発行できません」）。`op_admin` は 201 |
+| TC-19 | `GET /api/admin/users/<solo1>/` | `is_individual_user: true`。`organization_is_individual` の鍵が無い |
+
+### 片付け・種データ
+| TC | 内容 | 期待値 |
+|---|---|---|
+| TC-20 | `backend/accounts/tests/test_I668_legacy_cleanup.py` を直す: T2 を外し、T1・T3 の数え方と消し方が今までどおり | 公式の組織の一般のメンバー（メールアドレスあり）は T3 に数えない |
+| TC-21 | `seed_e2e` を流す（今の I636 のテスト `test_I636_member_access.py` の種データの確かめ） | `e2e_solo` は公式の組織の `role='user'`。`e2e-org-solo` の組織は作られない |
+
+### 画面（Vitest）
+| TC | 内容 | 期待値 |
+|---|---|---|
+| TC-22 | `MemberManagement` を `can_view_members: true`・`can_manage_members: false` で描く（MSW で一覧 2 件・1 件はメールアドレス null） | 見出し「メンバー管理」。表の列見出しが「ユーザーID」「メールアドレス」「役割」。メールアドレスの列に `solo1@example.com` と「—」。「メンバーを追加」のボタン・「登録用リンク」「操作」の列が無い。読み込み中・失敗（［再読み込み］）・0 件（「メンバーはまだいません」）を出し分ける |
+| TC-23 | `Layout` のメニュー: `can_view_members: true`・`can_manage_members: false` | 「メンバー管理」のリンクが出る。`can_view_members: false` では出ない |
+| TC-24 | `StartQuizCard`（`isIndividual`）・`LearningSubjectsCard`・`StaffCredentialsCard` の今のテストを `is_individual_user` に直す | 今の期待値のまま通る（公式の科目が 0 件の文・運営の欄の「使えません」の文） |
+
+### E2E
+- 今の `e2e/tests/signup.spec.ts` TC-25（ひとりで使う → 学ぶ科目を選ぶ → クイズ）がそのまま通る（CI）
+
+## 決定論ゲート（自動実走）
+（このイシューの確かめは pytest・Vitest・E2E で、CI が PR ごとに流す。grep などの決定論ゲートは作らない。理由は計画書の V5）
