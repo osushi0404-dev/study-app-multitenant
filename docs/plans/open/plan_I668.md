@@ -191,9 +191,9 @@ Danger Ops（有り）:
 ### 後に回す項目
 | 項目 | 行き先（#番号） | 理由 |
 |---|---|---|
-| `auth/verify-email/`（`EmailVerificationView`）と `/verify-email` の画面・`AuthContext` の `verifyEmail`・`resendEmailVerification` の扱い（古い登録だけがトークンを作っていた） |  | `/signup` のメールの確認（#716）で作り直すか消すかを決める。幹を先に（I708） |
-| `UserRegistrationSerializer`（運営の画面の利用者の作成だけが使う）の撤去 |  | 運営の画面の撤去（#677）と一緒に消す |
-| 勉強用のワークツリーの利用者が以前の `/register` で作られていた場合、#665 の後は自分の科目が見えない。組織の管理者のアカウントへの移し方 |  | このイシューの範囲（app-1 の開発の DB）の外。勉強用の環境を使うときに確かめる |
+| `auth/verify-email/`（`EmailVerificationView`）と `/verify-email` の画面・`AuthContext` の `verifyEmail`・`resendEmailVerification` の扱い（古い登録だけがトークンを作っていた） | #716 | `/signup` のメールの確認（#716）で作り直すか消すかを決める。幹を先に（I708） |
+| `UserRegistrationSerializer`（運営の画面の利用者の作成だけが使う）の撤去 | #677 | 運営の画面の撤去（#677）と一緒に消す |
+| 勉強用のワークツリーの利用者が以前の `/register` で作られていた場合、#665 の後は自分の科目が見えない。組織の管理者のアカウントへの移し方 | #726 | このイシューの範囲（app-1 の開発の DB）の外。勉強用の環境を使うときに確かめる |
 
 ## 10. データ整合性設計
 - DB 制約: 変更なし（スキーマの変更なし）
