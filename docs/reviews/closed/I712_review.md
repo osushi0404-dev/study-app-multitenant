@@ -40,6 +40,7 @@
 - [retro] 台帳の残り: F3・F4・F5・F6・F7・F8 → #724（6 件とも `--route issue`。SECURITY=yes を含むので #724 に「次のハーネスの作業で最優先」と書いた）。一覧（`--route backlog`）は 0 件。敵対的レビューの指摘 0 件
 - [retro] 計画の後に回した項目: マージの後の実測 → #724（着手のときに最初に確かめる。手順は #724 の本文と close のコメント）
 - [retro] 改善案: (1) 新しい道具を見張りに足すとき、オプションの読み方〔値のくっつけ方・`=` の扱い〕の違いを TC にする決まり、(2) 見張りの抜けの再現はフックの入口で行う決まり → どちらも #724 に同梱（手順書 `docs/runbooks/danger-ops.md` の直しで、記録の場所の外。実害は review-gate の手戻り 1 回と計画の要らない実装で、新しい起票は要らない）。見送り: ワークツリーの隔離が `git` の字を含むヒアドキュメントを断る不便（作業の手間だけで実害なし。Edit で代わりにできた）
+- [close] develop への追従は不要だった（mergeStateStatus=BLOCKED＝承認待ち）。マージの後の実測の手順は #724 の本文に書いたので、別のコメントは付けない — 同じ手順を 2 か所に持たない
 
 ## 振り返り
 
@@ -98,3 +99,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
