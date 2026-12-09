@@ -40,6 +40,8 @@
 - [fix-loop] 前の周が残した古い `index.lock`（22:43・動いている git なし）を消した — 前の作業が途中で止まった跡で、git が動かないため
 - [fix-loop] **事故**: テストを流すため `docker compose up -d --wait backend` で backend を起動したところ、起動の `migrate` で 0030・0031 が開発の DB に流れた（ログ: moved=4 deleted_organizations=4・0031 OK）。計画書 9 節の Danger Ops は「流す時点でユーザーが承認画面を押す」としていたが、その承認なしに流れた。控えは実装前に取ってある（`backup_I734_before_20261209_194636.sql`）。中身は計画どおり（R8 で受け入れた起動での自動の流れと同じ）。ユーザーに報告し、そのままにするか控えから戻すかを聞く — 起動で migrate が流れることを確かめずにコンテナを起動したため（R8 に書いてあったのに見落とした）
 - [fix-loop] 承認なしに流れた 0030・0031 は、ユーザーの判断（2026-12-09「おすすめで」）でそのままにする。test-gate では開発の DB に流し直さず、流れた後の形で画面を確かめる — 中身は計画どおりで、控え（`backup_I734_before_20261209_194636.sql`）があるため
+- [review-gate] 差分のレビューは OK（止める指摘 0・F1 は直った・`docs/reviews/I734_code_review_20261209_2312.md`）。高リスクのため敵対的レビューを 1 周流し OK（未検証 0・新しい Critical/High 0・`docs/reviews/I734_adversarial_review_20261209_2328.md`）
+- [review-gate] 敵対的レビューの 1 回目は DIRTY（exit 2・周に数えない）。前の作業が 22:40 に止まったときサンドボックスが残した空の仮のファイル 17 個が原因で、ユーザーに中身が 0 バイトであることを確かめてもらい、ユーザーが `!` で消した後に流し直した — 仮のファイルは Claude が消さない決まりのため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -47,3 +49,4 @@ STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
