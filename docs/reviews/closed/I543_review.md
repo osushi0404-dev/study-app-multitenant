@@ -94,3 +94,6 @@ STAGE_DONE: test-gate NEXT: retro
 - 2.7 の判定: 実害は小さい（実装中に捕まり、質問 1 回と起票 1 件）。機械の判定は作れない（どの答えが前提を置くかは文から決まらない）が、パスをメモに書かせれば既存の照合に乗る。新規にせず #641 に同梱
 
 STAGE_DONE: retro NEXT: close
+- [close] develop（I733 の取り込み）をマージで取り込んだ。I543 の変えたファイルと重ならず、gate-check も OK
+
+STAGE_DONE: close NEXT: merge

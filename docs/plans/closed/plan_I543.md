@@ -175,7 +175,7 @@ Danger Ops: 無（既存の利用者への一括の更新はしない。本番�
 - 2026-12-10 implement: /simplify で、1 人分のキャッシュの消し方を複数人分の関数を呼ぶ形にまとめ（`invalidate_user_subjects_cache_now_and_on_commit` は `invalidate_users_subjects_cache_now_and_on_commit([user.id])` を呼ぶ。使われなくなった `invalidate_user_subjects_cache` を消した）、計画に無い「空なら抜ける」分岐を消した — 理由: 同じ消し方が 2 か所に並んだため（動きは同じ）。計画レビューのやり直し: 不要
 
 ## レビュー結果
-- [20261210_0142 判定: ✅ 完了](../../reviews/I543_plan_review_20261210_0142.md)
+- [20261210_0142 判定: ✅ 完了](../../reviews/closed/I543_plan_review_20261210_0142.md)
 
 ## セキュリティレビュー結果
 
