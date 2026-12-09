@@ -29,3 +29,6 @@ STAGE_DONE: plan NEXT: plan-review
 - [plan-review] Warning（TC-04・05・07 の失敗の注入の結果を記録に残す）は計画どおり実装の段階で結果欄に書く — 計画の方式・範囲は変わらないので再レビューしない
 
 STAGE_DONE: plan-review NEXT: design-security-review
+- [design-security-review] Blocker・High なし。Medium は計画の変更点 1・TC-02・TC-05・TC-09 で塞いでいるので計画は変えない — 組織は本文から決められない（SubjectSerializer に組織の欄が無い）ことを確かめた
+
+STAGE_DONE: design-security-review NEXT: implement
