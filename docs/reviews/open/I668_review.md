@@ -27,6 +27,8 @@
 - [plan] 中身の無い共有の組織はデータのマイグレーション 0029 で消し、0027 は書き換えない — 規約 §4。中身が無いので失うものが無い
 - [plan] `e2e_solo` を `role='user'` にする — `/signup` のひとりの利用者と同じ形
 - [plan-review] 消す範囲を広げる 3 点はユーザーが「BP の観点でベストなやり方で」と任せたので、計画どおりを採った — 古いテストのアカウントを残さない・控えと実行前の一覧の承認で守る・0029 は中身の無い行だけ
+- [design-security-review] Blocker・High なし。片付けのコマンドは消す対象を引数で受け取らない（`--execute` だけ）ことを必須の条件にした — 組織をまたいで消す道具の入力を最小にするため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement
