@@ -38,6 +38,8 @@
 - [review-gate] code-review.sh（REVIEWED_COMMIT 40df45e5・FINAL_VERDICT OK・REVIEW_COMPLETE YES）と adversarial-review.sh（REVIEWED_COMMIT 8324769a・1 周・VERDICT OK）は前のセッションで終わっていたので流し直さず、敵対的レビューの PR コメントと結線だけ行った — 後に足したのは記録のコミットだけで、流し直しても周を使うだけのため。台帳の F1（Low・`?db=`/`unix://` の URL）は止める指摘ではないので retro へ
 - [test-gate] 手動テスト 2・3 の NG と 1 の流し直し不可を記録して fix-loop へ回す — Claude の手動テストの NG は fix-loop の決まり。組 1/4 は 1 本だけなので R6 の「重さを直す」では直らず、目標か `test_guard_bash_oracle.sh` の扱いの見直しが要る
 - [test-gate] 手動テスト 6・7 のために、このワークツリーの backend のコンテナを `docker compose up -d backend` で起こした — 動いていなかったため
+- [fix-loop] 手動テスト 2・3 の NG は案 A（`guard_bash_oracle.py` を 2 つの part に分け、part の和が全体と同じことをテストで守る）で直す。診断レビュー PASS（docs/reviews/I733_fix_diagnosis_review_20261209_2306.md）— 案 B（目標を緩める）は CI の待ちを減らさない・案 C（組を 5 つ）は 1 本の下限に効かない。計画の「後に回す」の行を取り込むので、計画を直して計画レビューを通す
+- [fix-loop] 流し直しができない件（NG-3）はユーザーに聞く — 直し方がどれも人の手・安全装置（App の権限）・受け入れ条件の変更のどれかで、Claude だけでは決められない（止めて聞く条件 2・3）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
