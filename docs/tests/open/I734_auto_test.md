@@ -76,3 +76,11 @@
 - セキュリティ上の考慮点: 認可・入力・露出の変更は無い（DEBUG の開発の DB だけで流す管理コマンド）。見分け損ねたときは消さない側に倒れる
 - 次回どう防ぐか: 見分けに使う列を消すときは、その列を読む所（`grep is_individual`）ごとに「代わりの手がかり」か「対象から外す」かを計画に書く
 - 確かめた結果: `docker compose exec -T backend python -m pytest accounts/tests/test_I668_legacy_cleanup.py` 7 passed。失敗注入: 本人ひとりの組織の除外を外す → TC-02・TC-03・TC-20b の 3 本が落ちる／種類の条件を外す → TC-20b が落ちる（どちらも戻して 7 passed）
+
+## 実行記録
+| 日時 | コマンド | 終了コード | 結果 |
+|---|---|---|---|
+| 2026-12-09 23:07 | `docker compose exec -T backend python -m pytest accounts/tests/test_I668_legacy_cleanup.py`（fix-loop） | 0 | 7 passed |
+| 2026-12-09 23:18 | CI（pytest・Vitest・E2E・ハーネス）を `bash scripts/claude/code-review.sh I734` が待って確かめた | 0 | CI_WAIT: OK（b6f8992e） |
+| 2026-12-09 23:29 | `docker compose exec -T frontend npm run typecheck`（画面確認の前） | 0 | 型の誤りなし |
+| 2026-12-09 23:29 | test-gate に任された重いテスト | ― | 無し（決定論ゲートは作らない・計画書の V5） |

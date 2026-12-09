@@ -10,8 +10,8 @@
 - Backend/Frontend/DB/Config:
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: CI（pytest・Vitest・E2E）は review-gate の `code-review.sh` で成功を確かめた（2026-12-09・b6f8992e）。test-gate に任された重いテストは無い。fix-loop で `test_I668_legacy_cleanup.py` を手元で流し 7 passed
+- 手動: Claude 実施の 7 項目すべて OK（`docs/tests/open/I734_manual_test.md`・Playwright MCP・df5f3671）。Human の項目は無い
 
 ## 計画との差分
 - なし / あり（理由）
@@ -42,6 +42,9 @@
 - [fix-loop] 承認なしに流れた 0030・0031 は、ユーザーの判断（2026-12-09「おすすめで」）でそのままにする。test-gate では開発の DB に流し直さず、流れた後の形で画面を確かめる — 中身は計画どおりで、控え（`backup_I734_before_20261209_194636.sql`）があるため
 - [review-gate] 差分のレビューは OK（止める指摘 0・F1 は直った・`docs/reviews/I734_code_review_20261209_2312.md`）。高リスクのため敵対的レビューを 1 周流し OK（未検証 0・新しい Critical/High 0・`docs/reviews/I734_adversarial_review_20261209_2328.md`）
 - [review-gate] 敵対的レビューの 1 回目は DIRTY（exit 2・周に数えない）。前の作業が 22:40 に止まったときサンドボックスが残した空の仮のファイル 17 個が原因で、ユーザーに中身が 0 バイトであることを確かめてもらい、ユーザーが `!` で消した後に流し直した — 仮のファイルは Claude が消さない決まりのため
+- [test-gate] 手動テスト No.1 の「流す前」の数は、控え `backup_I734_before_20261209_194636.sql` の COPY の行から数えた — マイグレーションは fix-loop の起動で流れた後で、前の数をその場で数えられないため
+- [test-gate] 公式の管理者はパスワードが無いので、運営（`e2e_staff`）で登録用リンクを出し、仮想の認証器でパスキーを登録して入った。確かめの後にそのパスキーを消した。`/signup` で作った `tg_i734_solo2330` のパスキーは、認証器を付け直したので消せず残した（開発の DB の確かめ用の利用者） — frontend-verify.md の決まり（作ったパスキーは消す）に沿える分は沿った
+- [test-gate] クイズの画面のコンソールに出た `ImageModal.tsx:48` の React の警告（type is invalid）は、このブランチで変えていない既存のものとして retro に回す — I734 の範囲の外
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
