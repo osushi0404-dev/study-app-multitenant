@@ -39,3 +39,5 @@ STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 - [review-gate] CI の Backend Tests が API の形の書き出しの古さで落ちた（commit の前の lint の直しで docstring を折り返し、説明文が変わった）。fix-loop に回す — CI の失敗は fix-loop が直す決まり
 STAGE_DONE: review-gate NEXT: fix-loop
+- [fix-loop] CI の失敗（openapi.yaml が古い）は案 A（スキーマと型を作り直す）で直した — 決まりの手順どおりで、lint の抑制を増やさない（診断レビュー PASS・docs/reviews/I678_fix_diagnosis_20261209_1726.md）
+STAGE_DONE: fix-loop NEXT: review-gate

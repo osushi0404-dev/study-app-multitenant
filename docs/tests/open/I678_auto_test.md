@@ -68,3 +68,10 @@
   決定論ゲートは置かない。守る決まり（認可・組織の分離・ほかの欄が変わらない）は pytest・Vitest・E2E が CI で毎回確かめる
   （docs/runbooks/plan-writing-rules.md「決定論テストの対象の選び方」）。
 -->
+
+## 再発防止記録（fix-loop 2026-12-09・CI の Backend Tests）
+- なぜ失敗したか: commit の時の lint（ruff E501）の直しで `OrganizationSettingsSerializer` の docstring を折り返し、スキーマの description が変わったのに、`backend/openapi.yaml`・`schema.d.ts` を作り直さずに commit した（手元の全テストは折り返しの前に流していた）
+- 何を変えたか: `spectacular --file openapi.yaml --validate --fail-on-warn` と `npm --prefix tools/api-types run generate` で作り直した（差は説明文だけ）
+- セキュリティ上の考慮点: なし（説明文の文字だけ。値・認可は変わらない）
+- 次回どう防ぐか: commit の時に裏側のファイルを直したら、commit の直前に契約のテスト（`core/tests`）を流す
+- 確かめた結果: `core/tests` 159 件 OK（作り直しの後）
