@@ -19,7 +19,7 @@
 
 ## テスト結果
 - 自動: TC-01・TC-02 を手元で Red → Green・失敗の注入も確かめた（`docs/tests/open/I733_auto_test.md`）
-- 手動: test-gate で行う
+- 手動（2026-12-09 test-gate・run 48309833504 の 1 回目）: 4〜8 は OK。1 は 1 回分だけ OK（Backend Tests 88 秒）で、`gh run rerun` が GitHub App の権限不足（`Resource not accessible by integration`）で使えず 2・3 回目が取れない。2（一番遅いジョブ 280 秒 > 270 秒）・3（組の差 114 秒 > 90 秒）は NG — 組 1/4 の `test_guard_bash_oracle.sh` 1 本が 259 秒（計画の調査では 208 秒）で、重さの一覧では縮まない
 
 ## 計画との差分
 - なし
@@ -36,9 +36,12 @@
 - [implement] 重さの一覧の `test_i727_harness_shard.sh` を 8 秒にした（計画は「7 秒以上の 16 本」）— 前の重さで組 1/4 に入り、組 1/4 の CI の上位（最小 8 秒）に出ていないので CI では 8 秒以下。手元の 38 秒のまま残すと偏る・消すと既定の 2 秒になり実際より軽く見積もるため、上限の 8 にした
 - [implement] /simplify（再利用・簡潔さ・効率・深さの 4 観点）: 採った — `settings_test.py` の URL の付け替えを `urlsplit` で道の部分だけ替える形に（DB の番号の無い URL・問い合わせつきの URL でも壊れない）・明示の `import CACHES` に理由のコメント。見送った — TC-01 の期待値を `worker_redis_location` で作る案（確かめる対象の関数で答えを作るとなぞりになる・V2）／並列でないときも DB 0 から離す案（計画 R3 で「並列にしない手元の pytest は今までどおり DB 0」と決めた振る舞いを変える）／`-n auto`（公開リポジトリの `ubuntu-latest` は 4 CPU で、auto は物理コア数になりうる・計画 9）
 - [review-gate] code-review.sh（REVIEWED_COMMIT 40df45e5・FINAL_VERDICT OK・REVIEW_COMPLETE YES）と adversarial-review.sh（REVIEWED_COMMIT 8324769a・1 周・VERDICT OK）は前のセッションで終わっていたので流し直さず、敵対的レビューの PR コメントと結線だけ行った — 後に足したのは記録のコミットだけで、流し直しても周を使うだけのため。台帳の F1（Low・`?db=`/`unix://` の URL）は止める指摘ではないので retro へ
+- [test-gate] 手動テスト 2・3 の NG と 1 の流し直し不可を記録して fix-loop へ回す — Claude の手動テストの NG は fix-loop の決まり。組 1/4 は 1 本だけなので R6 の「重さを直す」では直らず、目標か `test_guard_bash_oracle.sh` の扱いの見直しが要る
+- [test-gate] 手動テスト 6・7 のために、このワークツリーの backend のコンテナを `docker compose up -d backend` で起こした — 動いていなかったため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: fix-loop
