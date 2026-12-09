@@ -33,7 +33,7 @@ interface UserData {
   updated_at: string;
   failed_login_attempts: number;
   account_locked_until?: string;
-  organization_is_individual?: boolean;
+  is_individual_user?: boolean;
 }
 
 interface UserEditFormData {

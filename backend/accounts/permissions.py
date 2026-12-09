@@ -14,12 +14,21 @@ class HasRecentReauth(BasePermission):
 
 
 class IsOrgMemberManager(BasePermission):
-    """メンバー管理（I620）: 招待で人を迎えられる組織（本人ひとりの組織・共有の personal 組織を除く）の管理者"""
+    """メンバー管理（I620）: 招待で人を迎えられる組織（「公式」の組織・共有の personal 組織を除く）の管理者"""
     message = 'メンバーを管理する権限がありません'
 
     def has_permission(self, request, view):
         user = request.user
         return getattr(user, 'is_authenticated', False) and user.can_manage_members
+
+
+class IsOrgMemberViewer(BasePermission):
+    """メンバーの一覧（I734）: メンバー管理の管理者と、「公式」の組織の管理者（見るだけ）"""
+    message = IsOrgMemberManager.message
+
+    def has_permission(self, request, view):
+        user = request.user
+        return getattr(user, 'is_authenticated', False) and user.can_view_members
 
 
 class IsOrgSettingsManager(IsOrgMemberManager):

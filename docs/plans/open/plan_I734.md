@@ -57,8 +57,7 @@
 ### 4.1 モデル・マイグレーション（`backend/accounts/models.py`・`backend/accounts/migrations/`）
 - `Organization.is_individual` と制約 `official_org_not_individual` を消す。`is_official` のコメントの「本人ひとりの組織の利用者だけが…読む」を「公式の組織のメンバーは自分の組織として読む」に直す
 - `OrganizationQuerySet.shared_personal()` の `is_individual=False` を外す（列が無くなるため。種類と slug で見分ける）。`invitable()` は `filter(is_active=True, is_official=False)`（共有の personal は今までどおり外す）
-- `OrganizationQuerySet.member_viewable()` を足す: `invitable()` と、有効な公式の組織（`is_official=True, is_active=True`）を合わせたもの
-- `User.can_view_members`（property・bool）を足す: `role == 'admin'` かつ組織が `member_viewable()` に入る。`can_manage_members` は今のまま（`invitable()`）
+- `User.can_view_members`（property・bool）を足す: `can_manage_members`、または `role == 'admin'` かつ組織が有効な公式の組織（`is_official=True, is_active=True`）。`can_manage_members` は今のまま（`invitable()`）
 - `User.is_individual_user`（property・bool）を足す: `role == 'user'` かつ組織が公式の組織（`organization.is_official`。`is_active` は見ない — 公式の組織を止めても、その人がひとりで使う人であることは変わらず、運営の登録用リンクの対象外のままにする）。読むのは `self.organization`（呼ぶ側の一覧は `select_related('organization')` 済み）
 - `0030_move_individual_users_to_official.py`（RunPython・`reverse_code=migrations.RunPython.noop`）: 依存は `accounts.0029` と、`problems` の最新のマイグレーション（科目・画像の有無を見るため）
   ```python
@@ -134,7 +133,7 @@
 ### 自動
 - テストの階層: モデル・マイグレーション・権限・登録はユニット／結合（pytest。`backend/accounts/tests/test_I734_official_members.py`・`backend/problems/tests/test_I734_official_reads.py`）。画面の出し分けは Vitest（`frontend/src/components/members/__tests__/MemberListReadOnly.test.tsx`・`frontend/src/pages/__tests__/MemberManagement.test.tsx`・`frontend/src/components/__tests__/Layout.test.tsx` のうち当たるもの）。通しは今の E2E（`e2e/tests/signup.spec.ts` の TC-25 が、ひとりで使う人の登録からクイズまでを通す）
 - 認可とテナントの境界のテスト（規約 §13）: 公式の管理者・公式の一般のメンバー・ほかの組織の管理者・ほかの組織のメンバー・認証なしの 5 者で、メンバーの一覧・作成・登録用リンク・科目の作成・公式の科目の読み取りを確かめる（TC 一覧は auto_test）
-- データマイグレーションは `MigrationExecutor` で 0029 → 0030 を流し、移す・動かさない・消す・消さないを確かめる（TC-01〜TC-04）
+- データマイグレーションは本体の関数 `move_users_to_official` を今のモデルで呼び、移す・動かさない・消す・消さないを確かめる（TC-01〜TC-04・TC-03b。計画変更記録を参照）
 - 詳細は `docs/tests/open/I734_auto_test.md`
 ### 手動
 - `docs/tests/open/I734_manual_test.md`（Claude が Playwright MCP で画面を確かめる）
@@ -229,6 +228,9 @@ Danger Ops（有）:
 | V5 | 3 | 読んで可 | `is_individual`・`organization_is_individual`・`create_personal_organization` を読む所がコード（マイグレーションの過去の版を除く）に残っていない。残れば CI が落ちる（列を読むと pytest の `FieldError`、画面の型から項目を消すので `tsc`）。決定論の grep の TC は作らない（plan-writing-rules「決定論テストの対象の選び方」: 壊れると CI で気づける） |
 
 ## 計画変更記録
+- 2026-12-09 implement（/simplify）: 計画書の記載: [`OrganizationQuerySet.member_viewable()` を足し、`can_view_members` はそれで判定する] → 採った方法: [`member_viewable()` は足さず、`can_view_members` を `can_manage_members or (admin かつ組織が有効な公式)` で判定する。画面のメンバーの一覧の外枠（読み込み中・失敗・0 件・表・ページ送り）は `MemberListBody` にまとめ、`MemberManagement` と `MemberListReadOnly` が列と行だけを渡す] — 理由: 使う所が 1 か所の QuerySet と入れ子の問い合わせが要らず、組織の行はすでに読み込んでいる。画面は同じ外枠の写しをなくし、文言・a11y のずれを防ぐ。判定の結果・画面の表示は同じ（TC-07・TC-14・TC-22・TC-23 で確かめる）。計画レビューのやり直し: 不要（内部の整理で、方式・範囲・受け入れ条件は変えない）
+- 2026-12-09 implement: 計画書の記載: [I539 の 0023 のテスト（TC-14・TC-15）を消す] → 採った方法: [I539 の 0023 のテスト（TC-14〜TC-16）に加え、I668 の 0029 のテスト（`test_I668_legacy_cleanup.py` の TC-07・TC-08）も消す。理由はそれぞれのファイルの先頭の説明に書いた] — 理由: 0029 の関数も `is_individual=False` で絞るので、今のモデル（列なし）で呼ぶと動かない（0023 と同じ理由）。0029 は流し終えた過去のマイグレーションで、中身は変えない。計画レビューのやり直し: 不要（消すテストの理由が計画書の既存の判断と同じで、方式・範囲・受け入れ条件は変えない）
+- 2026-12-09 implement: 計画書の記載: [データマイグレーションは `MigrationExecutor` で 0029 → 0030 を流し、移す・動かさない・消す・消さないを確かめる（TC-01〜TC-04）] → 採った方法: [0030 の本体を `move_users_to_official(*, organization_model, user_model, content_models, individual)` に分け、テストは今のモデルと対象の組織の QuerySet を渡して呼ぶ。本人ひとりの組織の選び方（`is_individual=True`）はマイグレーションの薄い関数に残し、手動テスト 1 で開発の DB に流して確かめる] — 理由: `backend/pytest.ini` が `--no-migrations` で、テストの DB は今のモデル（`is_individual` の列なし）から作られる。`MigrationExecutor` で過去の状態に戻すと、記録の無い DB に全マイグレーションを流し直すことになり動かない。テストの手段だけの変更で、確かめる中身（TC-01〜TC-04・TC-03b）は同じ。計画レビューのやり直し: 不要（テストの手段の変更で、方式・範囲・受け入れ条件は変えない）
 - 2026-12-09 plan-review（2 回目）: 計画書の記載: [Danger Ops の承認の根拠・R3 の洗い出し] → 採った方法: [承認の根拠を設計確認メモに揃えた。R3 に記録の API の洗い出しをステップ 3 で行い記録すると足した。TC-16 に運営の管理者の記録の API を足した] — 理由: 計画レビュー 2 回目の Warning への対応。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 - 2026-12-09 plan-review: 計画書の記載: [R6・R8 の受け入れの根拠「BPの観点でベストなやり方で進めて。」] → 採った方法: [R6・R8 の具体的な影響をユーザーに聞き、「推奨で（どちらも受け入れる）」の答えを設計確認メモ（イシューの写し）に書き、根拠を差し替えた。あわせて #548 を後に回す項目の表へ・0030 の逆向きの名前の確定・TC-03 の拡張と TC-03b・`is_individual_user` は `is_active` を見ない] — 理由: 計画レビューの Blocker 2 件と Warning への対応。計画レビューのやり直し: 要（受け入れのリスクの根拠を変えた）
 

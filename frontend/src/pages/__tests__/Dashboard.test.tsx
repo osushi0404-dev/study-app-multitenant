@@ -31,7 +31,7 @@ vi.mock('react-router-dom', async () => ({
 // 既定は管理者でない利用者。I539 の TC-43・TC-44 だけ role を 'admin' に替える
 const DEFAULT_USER = { id: 'user-1', user_id: 'u_i473' };
 let mockUser: {
-  id: string; user_id: string; role?: string; organization_is_individual?: boolean; can_manage_members?: boolean;
+  id: string; user_id: string; role?: string; is_individual_user?: boolean; can_manage_members?: boolean;
 } = DEFAULT_USER;
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: mockUser }),
@@ -463,7 +463,7 @@ describe('Dashboard', () => {
   });
 
   it('I665 TC-20: ひとりの利用者で公式の科目が 0 件なら「まだ科目がありません」を出し、管理者を待つ文を出さない', async () => {
-    mockUser = { ...DEFAULT_USER, organization_is_individual: true };
+    mockUser = { ...DEFAULT_USER, is_individual_user: true };
     respond(overview(), { daily_study_goal_minutes: 30 });
     renderDashboard();
     await screen.findByText('5分');

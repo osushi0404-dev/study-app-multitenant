@@ -12,20 +12,13 @@ from django.db.models import Q, QuerySet
 
 def learning_org_id(user) -> Optional[int]:
     """
-    利用者が科目・問題（とそれを指す記録・画像）を読む組織の id（設計書 9.3・I665）
+    利用者が科目・問題（とそれを指す記録・画像）を読む組織の id（設計書 9.3）
 
-    テナントの分離の例外はここ 1 か所だけに書く: 本人ひとりの組織（is_individual）の利用者は、
-    有効な「公式」の組織（is_official）を読む（無ければ None＝何も読めない。本人の組織の科目は読まない）。
-    それ以外の利用者は自分の組織。組織に属さない利用者は None。
-    書き込みの組織には使わない（書き込みは今までどおり user.organization_id で決める）。
+    読む組織は自分の組織だけ（組織に属さない利用者は None）。テナントの分離に例外は無い
+    （ひとりで使う人は「公式」の組織のメンバーなので、公式の科目を自分の組織として読む・I734。
+    I665 の本人ひとりの組織の例外は消した）。読む組織の決まりをここ 1 か所に置くため、関数として残す。
     """
-    if user.organization_id is None:
-        return None
-    if not user.organization.is_individual:
-        return user.organization_id
-    from accounts.models import Organization  # problems.models から import されるので関数の中で読む
-    return (Organization.objects.filter(is_official=True, is_active=True)
-            .values_list('id', flat=True).first())
+    return user.organization_id
 
 
 def scope_to_user_org(

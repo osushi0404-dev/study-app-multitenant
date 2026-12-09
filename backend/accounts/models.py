@@ -33,17 +33,16 @@ class OrganizationQuerySet(models.QuerySet):
 
         種類（type）の既定が personal なので、種類だけでは見分けない（種類を指定せずに作った組織がある）
         """
-        return self.filter(type=Organization.TYPE_PERSONAL, slug=Organization.SHARED_PERSONAL_SLUG,
-                           is_individual=False)
+        return self.filter(type=Organization.TYPE_PERSONAL, slug=Organization.SHARED_PERSONAL_SLUG)
 
     def invitable(self):
         """メンバーを招いて管理できる組織（User.can_manage_members が使う・I539・I636）
 
-        本人ひとりの組織（is_individual）と共有の personal 組織は外す。共有の組織は I668 の片付けで開発の DB から
-        消すが、片付けを流さない DB（勉強用のワークツリーなど）に中身のあるものが残りうるので外し続ける。
-        「公式」の組織（is_official）も外す（I665）
+        共有の personal 組織は外す。共有の組織は I668 の片付けで開発の DB から消すが、片付けを流さない DB
+        （勉強用のワークツリーなど）に中身のあるものが残りうるので外し続ける。
+        「公式」の組織（is_official）も外す（I665。メンバーはひとりで使う人で、招いて迎えない・I734）
         """
-        return self.filter(is_active=True, is_individual=False, is_official=False).exclude(
+        return self.filter(is_active=True, is_official=False).exclude(
             pk__in=self.model.objects.shared_personal())
 
 
@@ -75,15 +74,8 @@ class Organization(models.Model):
         verbose_name='組織タイプ'
     )
     is_active = models.BooleanField(default=True, verbose_name='有効')
-    # db_default: 列を知らない古いコード（戻した後）が組織を作っても DB が False を入れる（I539）
-    is_individual = models.BooleanField(
-        default=False,
-        db_default=False,
-        verbose_name='本人ひとりの組織',
-        help_text='会員登録で作った、その利用者だけの組織（招待で入れない）',
-    )
     # サービスが用意する公式の科目・問題を置く組織（全体で 1 つだけ・設計書 9.2・I665）。
-    # 本人ひとりの組織の利用者だけが、この組織の科目・問題を読む（problems.querysets.learning_org_id）
+    # ひとりで使う人はこの組織の一般のメンバー（role='user'）になり、自分の組織として科目・問題を読む（I734）
     is_official = models.BooleanField(
         default=False,
         db_default=False,
@@ -111,11 +103,6 @@ class Organization(models.Model):
             models.UniqueConstraint(
                 fields=['is_official'], condition=models.Q(is_official=True),
                 name='unique_official_organization'),
-            # 公式の組織は本人ひとりの組織にならない（例外の 2 つの印が同じ組織に付くと、
-            # ひとりの利用者が自分の組織として公式を書ける形になる・I665）
-            models.CheckConstraint(
-                condition=~models.Q(is_official=True, is_individual=True),
-                name='official_org_not_individual'),
         ]
 
     def __str__(self):
@@ -212,6 +199,26 @@ class User(AbstractBaseUser, PermissionsMixin):
         if self.role != 'admin' or self.organization_id is None:
             return False
         return Organization.objects.invitable().filter(pk=self.organization_id).exists()
+
+    @property
+    def can_view_members(self) -> bool:
+        """メンバーの一覧を見られるか（I734）。管理できる組織の管理者と、有効な「公式」の組織の管理者（見るだけ）
+
+        権限（IsOrgMemberViewer）と画面（/api/auth/me/）が同じこれを読む
+        """
+        if self.can_manage_members:
+            return True
+        return (self.role == 'admin' and self.organization_id is not None
+                and self.organization.is_official and self.organization.is_active)
+
+    @property
+    def is_individual_user(self) -> bool:
+        """ひとりで使う人か（「公式」の組織の一般のメンバー・I734）
+
+        組織の有効・無効は見ない（公式の組織を止めても、ひとりで使う人であることは変わらない）
+        """
+        return (self.role == 'user' and self.organization_id is not None
+                and self.organization.is_official)
 
     # パスワードの誤りでかけるロック（ログインとパスキーの本人確認で同じ・I619）
     LOCK_THRESHOLD = 5

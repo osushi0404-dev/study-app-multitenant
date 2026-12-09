@@ -1,12 +1,14 @@
 """I668: 古い登録の入口・共有の「個人用」組織で作られた開発用のデータを消す管理コマンドと、マイグレーション 0029
 
-TC-01〜TC-08（docs/tests/open/I668_auto_test.md）に対応。消す対象と残す対象を同じ DB に並べて流す。
+TC-01〜TC-06（docs/tests/open/I668_auto_test.md）に対応。消す対象と残す対象を同じ DB に並べて流す。
+I734 で本人ひとりの組織の印（is_individual）を消したので、T2（以前の /register のひとりの利用者の組織）を対象から
+外し（見分けられない。中身のある古い組織はふつうの組織として残る）、ひとりで使う人は「公式」の組織のメンバーにした。
+マイグレーション 0029 のテスト（TC-07・TC-08）は、今のモデルで過去のマイグレーションの関数を呼ぶ形で、列を消すと
+動かないので消した（0029 は流し終えた過去のマイグレーション・I734 の計画変更記録）。
 """
-import importlib
 from io import StringIO
 
 import pytest
-from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
 from django.core.management import CommandError, call_command
 
@@ -18,14 +20,9 @@ COMMAND = "cleanup_legacy_register_data"
 PASSWORD = "Pass-I668-test"  # pragma: allowlist secret（テスト用ダミー値）
 
 
-def _migration():
-    return importlib.import_module("accounts.migrations.0029_remove_empty_shared_personal_org")
-
-
 def _shared_org(category, name="個人利用I668"):
     return Organization.objects.create(
-        name=name, slug=Organization.SHARED_PERSONAL_SLUG, type=Organization.TYPE_PERSONAL,
-        is_individual=False, category=category)
+        name=name, slug=Organization.SHARED_PERSONAL_SLUG, type=Organization.TYPE_PERSONAL, category=category)
 
 
 def _user(user_id, org, *, role="user", email=None, **extra):
@@ -56,7 +53,7 @@ def _run(*args):
 def world(db, settings):
     settings.DEBUG = True
     # 新しい DB はマイグレーション 0027 が共有の組織を作り、0029 が中身の無いものを消す。残っていても数えを揃える
-    Organization.objects.filter(slug=Organization.SHARED_PERSONAL_SLUG, is_individual=False).delete()
+    Organization.objects.filter(slug=Organization.SHARED_PERSONAL_SLUG).delete()
     cat = OrganizationCategory.objects.create(name="教育I668", slug="edu-i668")
     w = {}
     # 公式の組織（どの対象からも外す）
@@ -79,19 +76,15 @@ def world(db, settings):
     w["shared"] = _shared_org(cat)
     w["shared_user"] = _user("i668_shared_user", w["shared"], email="i668_shared_user@example.com")
     w["shared_subject"], _ = _subject_with_problem(w["shared"], w["shared_user"], "共有科目I668")
-    # 以前の /register のひとりの利用者（T2）
+    # 以前の /register のひとりの利用者の組織（I734 で T2 を外したので、ふつうの組織として残る）
     w["legacy_solo_org"] = Organization.objects.create(
-        name="legacy_soloさんの学習", slug="p-i668legacy", type=Organization.TYPE_PERSONAL,
-        is_individual=True, category=cat)
+        name="legacy_soloさんの学習", slug="p-i668legacy", type=Organization.TYPE_PERSONAL, category=cat)
     w["legacy_solo"] = _user("i668_legacy_solo", w["legacy_solo_org"], role="admin",
                              email="i668_legacy_solo@example.com")
     w["legacy_solo_subject"], w["legacy_solo_problem"] = _subject_with_problem(
         w["legacy_solo_org"], w["legacy_solo"], "ひとり科目I668")
-    # /signup のひとりの利用者（role='user'・科目なし。残す）
-    w["new_solo_org"] = Organization.objects.create(
-        name="new_soloさんの学習", slug="p-i668new", type=Organization.TYPE_PERSONAL,
-        is_individual=True, category=cat)
-    w["new_solo"] = _user("i668_new_solo", w["new_solo_org"], email="i668_new_solo@example.com")
+    # /signup のひとりの利用者（「公式」の組織の role='user'・メールアドレスあり。T3 に数えず残す・I734 TC-20）
+    w["new_solo"] = _user("i668_new_solo", w["official"], email="i668_new_solo@example.com")
     return w
 
 
@@ -102,8 +95,7 @@ def _exists(obj):
 # ---- TC-01: 古い形のデータが消える ----
 def test_tc01_execute_removes_legacy_data(world):
     _run("--execute")
-    for key in ("shared", "shared_user", "shared_subject", "legacy_solo_org", "legacy_solo",
-                "legacy_solo_subject", "legacy_solo_problem", "legacy_member"):
+    for key in ("shared", "shared_user", "shared_subject", "legacy_member"):
         assert not _exists(world[key]), key
 
 
@@ -112,10 +104,12 @@ def test_tc02_default_only_counts(world):
     before = _counts()
     out = _run()
     assert _counts() == before
-    assert "T1" in out and "T2" in out and "T3" in out
+    assert "T1" in out and "T2" not in out and "T3" in out
     assert "組織 1" in out and "利用者 1" in out
-    for user_id in ("i668_shared_user", "i668_legacy_solo", "i668_legacy_member"):
+    for user_id in ("i668_shared_user", "i668_legacy_member"):
         assert user_id in out
+    for user_id in ("i668_legacy_solo", "i668_new_solo"):
+        assert user_id not in out
     assert "@" not in out
 
 
@@ -123,7 +117,8 @@ def test_tc02_default_only_counts(world):
 def test_tc03_execute_keeps_everything_else(world):
     _run("--execute")
     for key in ("official", "official_admin", "official_subject", "official_problem", "org_a", "admin_a",
-                "member_a", "subject_a", "problem_a", "session_a", "new_solo_org", "new_solo"):
+                "member_a", "subject_a", "problem_a", "session_a", "new_solo",
+                "legacy_solo_org", "legacy_solo", "legacy_solo_subject", "legacy_solo_problem"):
         assert _exists(world[key]), key
 
 
@@ -152,35 +147,3 @@ def test_tc06_second_run_is_noop(world):
     assert _counts() == before
     assert "組織 0" in out and "利用者 0" in out
     assert "組織 1" not in out and "利用者 1" not in out
-
-
-# ---- TC-07: 0029 が中身の無い共有の組織を消す ----
-def test_tc07_migration_removes_empty_shared_org(db):
-    Organization.objects.filter(slug=Organization.SHARED_PERSONAL_SLUG, is_individual=False).delete()
-    cat = OrganizationCategory.objects.create(name="個人I668", slug="personal-i668")
-    empty = _shared_org(cat)
-    _migration().remove_empty_shared_personal_org(django_apps, None)
-    assert not _exists(empty)
-
-
-# ---- TC-08: 0029 が中身のある共有の組織を残す ----
-def test_tc08_migration_keeps_shared_org_with_content(db):
-    Organization.objects.filter(slug=Organization.SHARED_PERSONAL_SLUG, is_individual=False).delete()
-    cat = OrganizationCategory.objects.create(name="個人I668", slug="personal-i668")
-    other = Organization.objects.create(name="ほかI668", slug="other-i668", type="school", category=cat)
-    author = _user("i668_author", other, role="admin", email="i668_author@example.com")
-    other_subject = Subject.objects.create(name="ほか科目I668", slug="other-subject-i668", organization=other)
-
-    with_user = _shared_org(cat, "利用者だけ")
-    _user("i668_in_shared", with_user)
-    with_subject = _shared_org(cat, "科目だけ")
-    Subject.objects.create(name="共有科目だけI668", slug="shared-subject-only-i668", organization=with_subject)
-    with_problem = _shared_org(cat, "問題だけ")
-    Problem.objects.create(subject=other_subject, organization=with_problem, created_by=author,
-                           question="問題だけI668", problem_type="single", difficulty=1)
-    with_asset = _shared_org(cat, "画像だけ")
-    MediaAsset.objects.create(organization=with_asset, storage_key="org/i668/problem/a.png")
-
-    _migration().remove_empty_shared_personal_org(django_apps, None)
-    for org in (with_user, with_subject, with_problem, with_asset):
-        assert _exists(org), org.name

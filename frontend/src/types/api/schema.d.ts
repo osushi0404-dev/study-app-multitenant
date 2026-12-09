@@ -284,10 +284,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない） */
+        /**
+         * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+         *
+         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+         */
         get: operations["members_list"];
         put?: never;
-        /** @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない） */
+        /**
+         * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+         *
+         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+         */
         post: operations["members_create"];
         delete?: never;
         options?: never;
@@ -302,7 +310,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない） */
+        /**
+         * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+         *
+         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+         */
         get: operations["members_passkeys_list"];
         put?: never;
         post?: never;
@@ -322,7 +334,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない） */
+        /**
+         * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+         *
+         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+         */
         delete: operations["members_passkeys_destroy"];
         options?: never;
         head?: never;
@@ -338,9 +354,17 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない） */
+        /**
+         * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+         *
+         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+         */
         post: operations["members_registration_link_create"];
-        /** @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない） */
+        /**
+         * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+         *
+         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+         */
         delete: operations["members_registration_link_destroy"];
         options?: never;
         head?: never;
@@ -570,6 +594,8 @@ export interface components {
             readonly id: string;
             /** @description 半角英数字とアンダースコアのみ使用可能 */
             readonly user_id: string | null;
+            /** Format: email */
+            readonly email: string | null;
             readonly role: components["schemas"]["RoleEnum"];
             readonly is_active: boolean;
             /** Format: date-time */
@@ -778,8 +804,8 @@ export interface components {
             readonly created_at: string;
             readonly organization_name: string;
             readonly can_manage_members: boolean;
-            /** @default false */
-            readonly organization_is_individual: boolean;
+            readonly can_view_members: boolean;
+            readonly is_individual_user: boolean;
         };
         UserSettings: {
             daily_study_goal_minutes?: number;

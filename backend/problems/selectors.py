@@ -14,7 +14,7 @@ def visible_media_assets(user) -> QuerySet[MediaAsset]:
     利用者に見せてよい画像（利用者が読む組織の、消されていない画像）
 
     組織は request.user から決める（規約 §5）。画像の組織と科目の組織の両方が、利用者が読む組織
-    （learning_org_id。本人ひとりの組織の利用者は「公式」の組織・I665）であること。
+    （learning_org_id＝自分の組織）であること。
     organization か subject が null の行は持ち主が分からないので返さない（I587・AC11）。
     中身は読まない（304 の判定に使うメタデータだけ）。
     """

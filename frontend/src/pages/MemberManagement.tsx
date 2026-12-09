@@ -1,27 +1,14 @@
 /**
  * メンバー管理（組織の管理者・I620）
  * - 自分の組織の利用者の一覧・ユーザー ID だけでの追加・登録用リンクの発行と取り消し・パスキーの一覧と削除
- * - メンバー管理を使えない管理者（本人ひとり・無効・共有の personal の組織）には出さない。判定は裏側の
+ * - メンバー管理を使えない管理者（無効・共有の personal の組織）には出さない。判定は裏側の
  *   can_manage_members（API の権限と同じ・I636）
+ * - 「公式」の組織の管理者（can_view_members だけが真）には、見るだけの一覧（MemberListReadOnly）を出す（I734）
  * - 本人確認（usePasskeyReauth）は画面に 1 つだけ置き、行どうしで印を共有する
  */
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import {
-  Alert,
-  Box,
-  Button,
-  Pagination,
-  Paper,
-  Skeleton,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Typography,
-} from '@mui/material';
+import { Alert, Box, Button, TableCell, TableRow, Typography } from '@mui/material';
 import { PersonAdd } from '@mui/icons-material';
 
 import { useQueryClient } from '@tanstack/react-query';
@@ -33,11 +20,13 @@ import { credentialApi, MEMBERS_BASE } from '../services/member.service';
 import { Member, RegistrationLinkIssued } from '../types/api';
 import { apiErrorText } from '../utils/passkeyErrors';
 import AddMemberDialog from '../components/members/AddMemberDialog';
+import MemberListBody, { memberRoleLabel } from '../components/members/MemberListBody';
+import MemberListReadOnly from '../components/members/MemberListReadOnly';
 import MemberCredentialActions, { ISSUE_FAILED } from '../components/members/MemberCredentialActions';
 import RegistrationLinkDialog from '../components/members/RegistrationLinkDialog';
 import PasskeyReauthDialog from '../components/settings/PasskeyReauthDialog';
 
-const PAGE_SIZE = 20;  // 裏側の REST_FRAMEWORK['PAGE_SIZE'] と同じ（ページ数を count から出すため）
+const HEADERS = ['ユーザーID', '役割', 'パスキー', '登録用リンク', '操作'];
 
 const formatTime = (value: string) =>
   new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' })
@@ -53,15 +42,19 @@ const linkLabel = (member: Member): string => {
 
 function MemberManagement() {
   const { user } = useAuth();
-  // メンバー管理を使えない人には中身を描かない（一覧の API も呼ばない）
-  if (!user?.can_manage_members) {
-    return (
-      <Box sx={{ p: 3 }}>
-        <Alert severity="error">{NO_ACCESS}</Alert>
-      </Box>
-    );
+  if (user?.can_manage_members) {
+    return <MemberManagementContent viewerId={user.id} />;
   }
-  return <MemberManagementContent viewerId={user?.id ?? ''} />;
+  // 公式の組織の運営の管理者は一覧を見るだけ（追加・登録用リンク・パスキーの操作は出さない・I734）
+  if (user?.can_view_members) {
+    return <MemberListReadOnly viewerId={user.id} />;
+  }
+  // どちらでもない人には中身を描かない（一覧の API も呼ばない）
+  return (
+    <Box sx={{ p: 3 }}>
+      <Alert severity="error">{NO_ACCESS}</Alert>
+    </Box>
+  );
 }
 
 function MemberManagementContent({ viewerId }: { viewerId: string }) {
@@ -99,7 +92,7 @@ function MemberManagementContent({ viewerId }: { viewerId: string }) {
         {/* 表のセルの min-width は効き方が決まっていないので、中のブロックの要素に持たせる（I636 F12） */}
         <Box sx={{ minWidth: 120, overflowWrap: 'anywhere' }}>{member.user_id}</Box>
       </TableCell>
-      <TableCell>{member.role === 'admin' ? '管理者' : 'メンバー'}{member.is_active ? '' : '（無効）'}</TableCell>
+      <TableCell>{memberRoleLabel(member)}</TableCell>
       <TableCell>{member.passkey_count} 個</TableCell>
       <TableCell>{linkLabel(member)}</TableCell>
       <TableCell>
@@ -121,56 +114,6 @@ function MemberManagementContent({ viewerId }: { viewerId: string }) {
     </TableRow>
   );
 
-  const renderBody = () => {
-    if (list.status === 'loading') {
-      return <Skeleton variant="rounded" height={160} aria-label="メンバーを読み込み中" />;
-    }
-    if (list.status === 'error') {
-      return (
-        <Alert severity="error" action={<Button color="inherit" onClick={list.retry}>再読み込み</Button>}>
-          メンバーを読み込めませんでした
-        </Alert>
-      );
-    }
-    if (list.data.results.length === 0) {
-      return <Typography color="text.secondary">メンバーはまだいません</Typography>;
-    }
-    const pages = Math.ceil(list.data.count / PAGE_SIZE);
-    return (
-      <>
-        {/* 狭い画面では列を縮めず、表の中で横に流す（I620 test-gate No.12）。ユーザー ID の列だけ折り返す。
-            横に流れる枠はキーボードでも動かせるよう、名前を付けて Tab で入れるようにする（I636 F10） */}
-        <TableContainer
-          component={Paper}
-          role="region"
-          aria-label="メンバーの一覧の表（横に動かせます）"
-          tabIndex={0}
-          sx={{ overflowX: 'auto' }}
-        >
-          <Table
-            size="small"
-            aria-label="メンバーの一覧"
-            sx={{ minWidth: 720, '& th, & td': { whiteSpace: 'nowrap' } }}
-          >
-            <TableHead>
-              <TableRow>
-                <TableCell component="th">ユーザーID</TableCell>
-                <TableCell component="th">役割</TableCell>
-                <TableCell component="th">パスキー</TableCell>
-                <TableCell component="th">登録用リンク</TableCell>
-                <TableCell component="th">操作</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>{list.data.results.map(renderRow)}</TableBody>
-          </Table>
-        </TableContainer>
-        {pages > 1 && (
-          <Pagination count={pages} page={page} onChange={(_, value) => setPage(value)} sx={{ mt: 2 }} />
-        )}
-      </>
-    );
-  };
-
   return (
     <Box sx={{ p: { xs: 1, sm: 3 } }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, gap: 1, flexWrap: 'wrap' }}>
@@ -185,7 +128,14 @@ function MemberManagementContent({ viewerId }: { viewerId: string }) {
           メンバーを追加
         </Button>
       </Box>
-      {renderBody()}
+      <MemberListBody
+        list={list}
+        page={page}
+        onPageChange={setPage}
+        headers={HEADERS}
+        renderRow={renderRow}
+        minWidth={720}
+      />
       <AddMemberDialog open={adding} onAdd={handleAdd} onCancel={() => setAdding(false)} />
       <RegistrationLinkDialog userId={added?.userId ?? ''} link={added?.link ?? null} onClose={() => setAdded(null)} />
       <PasskeyReauthDialog
