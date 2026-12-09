@@ -10,6 +10,7 @@
   - TC-02: 関数の頭を `return url` にした写しで → `test_worker_redis_location_unit` が不合格（`'redis://localhost:6379/0' == 'redis://localhost:6379/1'`・exit 1）
 - TC-03（2026-12-09・fix-loop の後の implement・手元）: Red — 変える前の `guard_bash_oracle.py` は `--list`・`--part` を知らず、黙って全部の組み合わせを流した（10 分で止めた。壊れた値でも止まらない）。Green — `bash scripts/claude/tests/run-all.sh scripts/claude/tests/test_i204_tool_sync.sh scripts/claude/tests/test_i733_oracle_parts.sh scripts/claude/tests/test_guard_bash_oracle.sh` → exit 0・`pass=3 fail=0`（TC-03 は pass=9・/simplify の後）。`test_guard_bash_oracle_2.sh` 単独も exit 0（`part=2/2 cases=1710 見逃し=0 余計な停止=0`）。全体は 3420 件で、1710 件ずつに分かれる
 - TC-03 の失敗の注入（テストの中で毎回行う・本物は書き換えない）: 選び方を `i % n == 0` にした写しで「和が全体と同じ」が不合格・範囲の確かめを `if False:` にした写しで `--part 0/2` が終了コード 2 にならず不合格（どちらも PASS〔不合格を検出〕）
+- 決定論ゲート（2026-12-10 test-gate）: `python3 -m py_compile scripts/claude/tests/guard_bash_oracle.py`・`bash -n scripts/claude/tests/test_guard_bash_oracle_2.sh` は review-gate で exit 0。`test_i733_oracle_parts.sh` はレビュー前の中身のため手元では流さず（I599）、CI の Harness Tests（run 48324438676 の 3 回とも成功）が流した
 - frontend: 対象なし
 
 ## テストケース
