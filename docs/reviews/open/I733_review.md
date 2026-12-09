@@ -11,6 +11,7 @@
 - `backend/core/tests/test_I733_test_settings.py`（新規）: TC-01・TC-02
 - `scripts/claude/tests/shard-weights.txt`: CI の値（17 本）に替えた。試算で 4 組が 196〜208 秒
 - `docs/reviews/backlog/I727.md`: 同梱した F4 の行を消した
+- （fix-loop）`scripts/claude/tests/guard_bash_oracle.py` に `--part K/N`・`--list`、`test_guard_bash_oracle.sh` を part 1/2・新しい `test_guard_bash_oracle_2.sh` を part 2/2、和を確かめる `test_i733_oracle_parts.sh`（TC-03）、`shard-weights.txt` を 2 回の CI の大きい方に直し直した（試算で 4 組とも 223 秒）、`docs/runbooks/danger-ops.md` の見張りを直したら流すテストに 2 本目を足した
 
 ## 影響範囲
 - Backend: テストの設定と開発用の依存だけ（アプリのコード・サーバーの設定 `core/settings.py` は変えない）
@@ -42,6 +43,9 @@
 - [fix-loop] 流し直しができない件（NG-3）はユーザーに聞く — 直し方がどれも人の手・安全装置（App の権限）・受け入れ条件の変更のどれかで、Claude だけでは決められない（止めて聞く条件 2・3）
 - [plan-review] fix-loop の計画変更の再レビュー（20261209_2310・HIGHRISK）の Warning 3 を直し、再レビューはしない — 記録の書き方だけで、方式・範囲・受け入れ条件を変えないため
 - [design-security-review] fix-loop の計画変更（見張りの差分テストの分割）の追記分: Blocker 0・High 0・Medium 0・Low 3。どれも R9・V4・TC-03 と手順書の 1 行で塞がるので計画は変えない
+- [implement] 新しいファイルは `printf` でシェルから作った — この段階の途中から REPL の write が使えなくなったため（中身は計画の 4-7・4-8 どおり）
+- [implement] TC-03 の失敗の注入はテストの中に写しで持たせた（I727 の TC と同じ形）— 手で一度だけ確かめるより、CI で毎回確かめられるため
+- [implement] /simplify（4 観点）: 採った — TC-03 の重複した判定（和と空でないことから必ず成り立つ「全体が 1 つより多い」）を消した・範囲の FG を直接比べる形にした。見送った — `_2.sh` を 1 本目から呼ぶ案（1 本目の `--part 1/2` が先に読まれて動かない）・`--list` の並列（数秒）・分ける数を shard.py の重みの一覧で一般化する案（分けるテストが 1 件だけ・2 件目が出たら）・手順書を引数なしの全体の 1 本にする案（計画 4-7 で 2 本を流すと決めた・CI と同じ入口で確かめる）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review

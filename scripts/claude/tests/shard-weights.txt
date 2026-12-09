@@ -2,10 +2,12 @@
 # 速さの目安だけで、無い・古いときは組の時間が偏るだけ（どのテストも必ずちょうど 1 つの組で流れる）。
 # 載せるのは CI で 7 秒ほど以上かかるテストだけ（ほかは既定の 2 秒）。値は CI の秒（手元の WSL とは違う）。
 # 見直すときは CI の各組のログの最後の「遅いテスト」を見る。
-# 測った日: 2026-12-09（CI の run 48270815841 の各組の遅いテスト・I733）。test_i727_harness_shard.sh は組 1/4 の上位に
-# 出ていない（8 秒以下）ので 8 にした
-208 test_guard_bash_oracle.sh
-81 test_i197_adversarial_process.sh
+# 測った日: 2026-12-09（CI の run 48270815841 と 48309833504 の各組の遅いテストの大きい方・I733）。
+# test_guard_bash_oracle.sh と _2.sh は 1 本だったときの 259 秒（48309833504）の半分＋対照の分。
+# test_i727_harness_shard.sh は CI の上位の最小（8 秒）以下なので 8 にした
+135 test_guard_bash_oracle.sh
+135 test_guard_bash_oracle_2.sh
+102 test_i197_adversarial_process.sh
 78 test_pretooluse_guard_matrix.sh
 77 test_pretooluse_container_guard.sh
 47 test_i202_ledger_cleanup.sh
@@ -13,11 +15,11 @@
 32 test_i600_git_docker_configs.sh
 29 test_i193_official_flow.sh
 24 test_i710_guard_allowlist.sh
+15 test_i712_guard_gh.sh
 12 test_pretooluse_worktree_guard.sh
-11 test_i712_guard_gh.sh
-9 test_pretooluse_checkout_guard.sh
+12 test_i599_unreviewed_scripts.sh
+10 test_pretooluse_checkout_guard.sh
 9 test_i200_guard_narrowing.sh
-8 test_i599_unreviewed_scripts.sh
 8 test_wt_lifecycle.sh
 8 test_i727_harness_shard.sh
 7 test_pretooluse_push_guard.sh
