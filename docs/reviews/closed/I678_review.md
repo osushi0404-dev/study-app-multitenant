@@ -75,3 +75,5 @@ STAGE_DONE: test-gate NEXT: retro
 |---|---------|---------|--------|------------|
 | P1 | プロセス | 関係するテストを流すのが実装の後の 1 回だけで、commit の時に入った直しの後に流す手順・仕組みが無い | 変えたファイルから関係するテストを機械で選び、push の前に流す（API の部品の変更 → 契約のテスト）。#523 に同梱 | `scripts/claude/`（#523 で作る選び方）・implement の push の前の手順 |
 STAGE_DONE: retro NEXT: close
+- [close] develop（I727 のマージを含む）を取り込んだ。取り込みはハーネスと I727 の記録だけで、I678 の変えたファイルに触れず、gate-check も OK
+STAGE_DONE: close NEXT: merge

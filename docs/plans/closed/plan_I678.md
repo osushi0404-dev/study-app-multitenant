@@ -227,7 +227,7 @@ P9: 15 節に書く（個人情報は扱わないが、テナントのデータ�
 - 2026-12-09 implement: 計画書の記載: [4.6 フォームの検証・400 の欄ごとの理由・カテゴリーの読み込みの状態] → 採った方法: `/simplify` の指摘で、登録の画面と同じものを共通にした（検証の決まりは `constants/organization.ts` の `organizationFieldRules`、400 の欄ごとの理由は `utils/apiError.ts` の `fieldErrorsFrom`、カテゴリーの状態は `hooks/useSignupCategories.ts` の `toCategoryLoad`）。保存の後は取り直さず、応答でキャッシュを書き換える（`setQueryData`）— 理由: 写しの食い違いを防ぐ・保存のたびの余分な取得をなくす。振る舞いは変わらない（登録の画面のテストも通る）。計画レビューのやり直し: 不要（内部の整理）
 
 ## レビュー結果
-- [20261209_1646 判定: ✅ 完了](../../reviews/I678_plan_review_20261209_1646.md)
+- [20261209_1646 判定: ✅ 完了](../../reviews/closed/I678_plan_review_20261209_1646.md)
 
 ## セキュリティレビュー結果
 
