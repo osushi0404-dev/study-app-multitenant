@@ -26,3 +26,4 @@
 - [plan-review] 計画レビューの Warning 3 件（R5 の根拠・ci_mut の書き方・TC-07 と新しいテストの重み）は計画書への追記で直し、再レビューはしない — 方式・範囲・受け入れ条件を変えないため
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: design-security-review
