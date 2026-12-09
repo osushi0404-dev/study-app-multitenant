@@ -35,8 +35,10 @@
 - [implement] 手元の backend のイメージを作り直した（`pip-compile: not found` で依存の固定を作り直せなかったため・`docs/runbooks/dependency-audit.md` の案内どおり）— 計画の手順 5 を先に行った
 - [implement] 重さの一覧の `test_i727_harness_shard.sh` を 8 秒にした（計画は「7 秒以上の 16 本」）— 前の重さで組 1/4 に入り、組 1/4 の CI の上位（最小 8 秒）に出ていないので CI では 8 秒以下。手元の 38 秒のまま残すと偏る・消すと既定の 2 秒になり実際より軽く見積もるため、上限の 8 にした
 - [implement] /simplify（再利用・簡潔さ・効率・深さの 4 観点）: 採った — `settings_test.py` の URL の付け替えを `urlsplit` で道の部分だけ替える形に（DB の番号の無い URL・問い合わせつきの URL でも壊れない）・明示の `import CACHES` に理由のコメント。見送った — TC-01 の期待値を `worker_redis_location` で作る案（確かめる対象の関数で答えを作るとなぞりになる・V2）／並列でないときも DB 0 から離す案（計画 R3 で「並列にしない手元の pytest は今までどおり DB 0」と決めた振る舞いを変える）／`-n auto`（公開リポジトリの `ubuntu-latest` は 4 CPU で、auto は物理コア数になりうる・計画 9）
+- [review-gate] code-review.sh（REVIEWED_COMMIT 40df45e5・FINAL_VERDICT OK・REVIEW_COMPLETE YES）と adversarial-review.sh（REVIEWED_COMMIT 8324769a・1 周・VERDICT OK）は前のセッションで終わっていたので流し直さず、敵対的レビューの PR コメントと結線だけ行った — 後に足したのは記録のコミットだけで、流し直しても周を使うだけのため。台帳の F1（Low・`?db=`/`unix://` の URL）は止める指摘ではないので retro へ
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
