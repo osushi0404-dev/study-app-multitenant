@@ -32,3 +32,4 @@
 - [plan-review] Info 2 件（案内の文言を `<イシュー番号>_before` にそろえる・TC-27 の後者の終了コードを 0 と決める）を直した — 方式・範囲を変えない
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: design-security-review
