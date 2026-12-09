@@ -33,8 +33,15 @@ vi.mock('../../components/settings/PasskeysCard', () => ({
   default: () => <section data-testid="passkeys-card">パスキー</section>,
 }));
 
+// 「組織の情報」の欄（I678）の中身は OrganizationInfoCard のテストで見る。ここでは出し分けだけを見る（TC-14）
+vi.mock('../../components/settings/OrganizationInfoCard', () => ({
+  default: () => <section data-testid="organization-card"><h2>組織の情報</h2></section>,
+}));
+
+const DEFAULT_USER = { id: 'user-1', email: 'u@example.com', role: 'user', can_manage_members: false };
+let mockUser = DEFAULT_USER;
 vi.mock('../../contexts/AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'user-1', email: 'u@example.com', role: 'user' } }),
+  useAuth: () => ({ user: mockUser }),
 }));
 
 vi.mock('../../contexts/ThemeContext', () => ({
@@ -77,6 +84,7 @@ const renderSettings = (queryClient = new QueryClient({ defaultOptions: { querie
 describe('Settings', () => {
   beforeEach(() => {
     // 各テストの前にモックの実装を決め直す（テストごとに同じ出発点にする）
+    mockUser = DEFAULT_USER;
     (SubjectService.getUserSubjects as Mock).mockResolvedValue([]);
     (SubjectService.getAvailableSubjects as Mock).mockResolvedValue([]);
     mockGet.mockResolvedValue({ data: SAVED });
@@ -218,5 +226,17 @@ describe('Settings', () => {
     // 古い応答が届いても、入力した 45 のまま（50 に戻らない）
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.getByLabelText('1日の学習目標時間（分）')).toHaveValue(45);
+  });
+
+  it('TC-14 (I678): 「組織の情報」は、組織の情報を直せる管理者（can_manage_members）にだけ出る', async () => {
+    mockUser = { ...DEFAULT_USER, role: 'admin', can_manage_members: true };
+    const { unmount } = renderSettings();
+    expect(await screen.findByRole('heading', { name: '組織の情報' })).toBeInTheDocument();
+    unmount();
+
+    mockUser = { ...DEFAULT_USER, role: 'admin', can_manage_members: false };
+    renderSettings();
+    await screen.findByLabelText('1日の学習目標時間（分）');
+    expect(screen.queryByRole('heading', { name: '組織の情報' })).not.toBeInTheDocument();
   });
 });

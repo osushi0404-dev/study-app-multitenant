@@ -20,3 +20,11 @@ class IsOrgMemberManager(BasePermission):
     def has_permission(self, request, view):
         user = request.user
         return getattr(user, 'is_authenticated', False) and user.can_manage_members
+
+
+class IsOrgSettingsManager(IsOrgMemberManager):
+    """組織の情報の編集・はじめにすること（I678）
+
+    メンバー管理と同じ組織の管理者（can_manage_members）。断る文だけを変える
+    """
+    message = '組織の情報を扱う権限がありません'

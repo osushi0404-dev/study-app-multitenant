@@ -45,6 +45,7 @@ urlpatterns = [
     path('auth/me/', views.UserProfileView.as_view(), name='user_profile'),
     path('auth/change-password/', views.ChangePasswordView.as_view(), name='change_password'),
     path('settings/', views.UserSettingsView.as_view(), name='user_settings'),
+    path('organization/', views.OrganizationSettingsView.as_view(), name='organization_settings'),
     path('streak/', views.StudyStreakView.as_view(), name='study_streak'),
 
     # Admin endpoints

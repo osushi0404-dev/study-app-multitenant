@@ -32,3 +32,8 @@ export type RegistrationLinkOptions = Schemas['RegistrationLinkOptions'];
 export type SignupCategory = Schemas['SignupCategory'];
 export type PaginatedSignupCategoryList = Schemas['PaginatedSignupCategoryList'];
 export type SignupOptionsRequest = Schemas['SignupOptions'];
+// 組織の情報の編集と、組織の管理者の「はじめにすること」（I678）
+export type OrganizationType = Schemas['OrganizationTypeEnum'];
+export type OrganizationSettings = Schemas['OrganizationSettings'];
+export type OrganizationSettingsUpdateRequest = Schemas['OrganizationSettingsUpdate'];
+export type GettingStarted = Schemas['GettingStarted'];

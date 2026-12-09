@@ -243,6 +243,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dashboard/getting-started/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 組織の管理者の「はじめにすること」の済みの判定（I678）。組織の情報の編集と同じ人だけ */
+        get: operations["dashboard_getting_started_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dashboard/overview/": {
         parameters: {
             query?: never;
@@ -325,6 +342,24 @@ export interface paths {
         post: operations["members_registration_link_create"];
         /** @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない） */
         delete: operations["members_registration_link_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organization/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）。指すのはログイン中の人の組織だけ（URL・本文で組織を指さない） */
+        get: operations["organization_retrieve"];
+        /** @description 組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）。指すのはログイン中の人の組織だけ（URL・本文で組織を指さない） */
+        put: operations["organization_update"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -517,6 +552,12 @@ export interface components {
          * @enum {string}
          */
         DifficultyEnum: "easy" | "medium" | "hard";
+        /** @description GET /api/dashboard/getting-started/ の応答（I678。組織の管理者の「はじめにすること」の済みの判定） */
+        GettingStarted: {
+            has_subject: boolean;
+            has_problem: boolean;
+            has_other_member: boolean;
+        };
         /** @description ログインの応答（パスワード・パスキーで同じ形・I619） */
         LoginResponse: {
             access: string;
@@ -543,6 +584,24 @@ export interface components {
         /** @description メンバーの作成はユーザー ID だけ（役割・組織・有効は受け取らない） */
         MemberCreate: {
             user_id: string;
+        };
+        /** @enum {unknown} */
+        NullEnum: null;
+        /**
+         * @description 組織の情報（出力）
+         *
+         *     今の値が選べる値に無いとき（種類 personal・選べないカテゴリー）は null（画面で選び直させる）
+         */
+        OrganizationSettings: {
+            readonly name: string;
+            readonly type: (components["schemas"]["OrganizationTypeEnum"] | components["schemas"]["NullEnum"]) | null;
+            readonly category_id: number | null;
+        };
+        /** @description 組織の情報（入力）。この 3 つの欄だけを受ける（slug・印の欄・組織の指定は持たない＝送られても使わない） */
+        OrganizationSettingsUpdate: {
+            name: string;
+            type: components["schemas"]["OrganizationTypeEnum"];
+            category_id: number;
         };
         /**
          * @description * `school` - school
@@ -1107,6 +1166,25 @@ export interface operations {
             };
         };
     };
+    dashboard_getting_started_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GettingStarted"];
+                };
+            };
+        };
+    };
     dashboard_overview_retrieve: {
         parameters: {
             query?: {
@@ -1257,6 +1335,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    organization_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationSettings"];
+                };
+            };
+        };
+    };
+    organization_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationSettingsUpdate"];
+                "multipart/form-data": components["schemas"]["OrganizationSettingsUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationSettings"];
+                };
             };
         };
     };

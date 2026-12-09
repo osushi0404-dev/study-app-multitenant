@@ -44,6 +44,25 @@ test('TC-24: 組織で使う — 登録してダッシュボードが開き、�
   await page.waitForURL('**/dashboard');
   await expect(page.getByText(/まず科目と問題を作りましょう/)).toBeVisible();
 
+  // I678 TC-15: 登録の後の「はじめにすること」と、組織の情報の編集
+  const gettingStarted = page.getByRole('region', { name: 'はじめにすること' });
+  await expect(gettingStarted).toBeVisible();
+  await expect(gettingStarted.getByRole('link', { name: '科目を作る' })).toBeVisible();
+  await expect(gettingStarted.getByRole('link', { name: '問題を取り込む' })).toHaveAttribute('aria-disabled', 'true');
+  await expect(gettingStarted.getByText('準備中')).toBeVisible();
+  await expect(gettingStarted.getByRole('link', { name: 'メンバーを招く' })).toBeVisible();
+
+  const newName = `E2E 改名 ${userId}`;
+  await page.goto('/settings');
+  const organizationInfo = page.getByRole('region', { name: '組織の情報' });
+  const nameField = organizationInfo.getByLabel('組織名');
+  await expect(nameField).toHaveValue(`E2E 組織 ${userId}`);
+  await nameField.fill(newName);
+  await organizationInfo.getByRole('button', { name: '保存' }).click();
+  await expect(page.getByText('組織の情報を保存しました')).toBeVisible();
+  await page.goto('/subject-management');
+  await expect(page.getByRole('heading', { name: `科目管理 — ${newName}` })).toBeVisible();
+
   await page.click('[data-testid="user-menu-button"]');
   await page.click('[data-testid="logout-button"]');
   await expect(page).toHaveURL(/login/);

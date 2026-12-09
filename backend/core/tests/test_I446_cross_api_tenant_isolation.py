@@ -226,6 +226,9 @@ ROUTE_TABLE = {
                                     IdCheck("user", "query", "subject_id", "subject", 400)],
     "GET api/dashboard/analytics/": [ListCheck(),
                                      IdCheck("user", "query", "subject_id", "subject", 400)],
+    # I678: 組織の管理者の「はじめにすること」・組織の情報。番号を受け取らず、指すのは呼んだ人の組織だけ
+    "GET api/dashboard/getting-started/": [ListCheck(actor="org_admin")],
+    "GET api/organization/": [ListCheck(actor="org_admin")],
 }
 
 OUT_OF_SCOPE = {
@@ -260,6 +263,10 @@ OUT_OF_SCOPE = {
     # 共通の名前と説明だけ）。作った組織・利用者の境界は accounts/tests/test_I666_signup.py（TC-08・TC-14）が確かめる
     **{key: "ログイン前の登録の入口。番号を受け取らない（境界は test_I666_signup.py の TC-08・TC-14）" for key in (
         "GET api/auth/signup/categories/", "POST api/auth/signup/options/", "POST api/auth/signup/complete/")},
+    # I678: 書き換えるのは呼んだ人の組織だけ。受け取る番号は全組織に共通のカテゴリーだけ（問題・科目・記録の
+    # 番号を受け取らない）。他の組織が変わらないこと・送った組織の指定を使わないことは
+    # accounts/tests/test_I678_organization_settings.py
+    "PUT api/organization/": "呼んだ人の組織だけを書き換える（境界は test_I678_organization_settings.py）",
     **{f"POST {p}": "番号を受け取らない。組織は利用者の組織に固定（SubjectViewSet.perform_create）"
        for p in ("api/subjects/", "api/organizations/subjects/")},
 }

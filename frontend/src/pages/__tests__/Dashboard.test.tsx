@@ -30,7 +30,9 @@ vi.mock('react-router-dom', async () => ({
 
 // 既定は管理者でない利用者。I539 の TC-43・TC-44 だけ role を 'admin' に替える
 const DEFAULT_USER = { id: 'user-1', user_id: 'u_i473' };
-let mockUser: { id: string; user_id: string; role?: string; organization_is_individual?: boolean } = DEFAULT_USER;
+let mockUser: {
+  id: string; user_id: string; role?: string; organization_is_individual?: boolean; can_manage_members?: boolean;
+} = DEFAULT_USER;
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: mockUser }),
 }));
@@ -1032,5 +1034,38 @@ describe('Dashboard', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'ダッシュボードの数字を読み込めませんでした'
     );
+  });
+
+  describe('I678 TC-12: はじめにすること', () => {
+    const GETTING_STARTED_URL = '/api/dashboard/getting-started/';
+    const respondWithGettingStarted = () => {
+      mockGet.mockImplementation((url: string) => {
+        if (url === URL) return Promise.resolve({ data: overview() });
+        if (url === GETTING_STARTED_URL) {
+          return Promise.resolve({ data: { has_subject: false, has_problem: false, has_other_member: false } });
+        }
+        return Promise.resolve({ data: {} });
+      });
+    };
+
+    it('組織の情報を直せる管理者（can_manage_members）には、見出しの下・科目の選択の上に出る', async () => {
+      mockUser = { ...DEFAULT_USER, role: 'admin', can_manage_members: true };
+      respondWithGettingStarted();
+      renderDashboard();
+
+      const heading = await screen.findByRole('heading', { name: 'はじめにすること' });
+      expect(isBefore(screen.getByRole('heading', { level: 1 }), heading)).toBe(true);
+      expect(isBefore(heading, screen.getByRole('button', { name: '科目5を選ぶ' }))).toBe(true);
+    });
+
+    it('can_manage_members でない管理者には出ず、取得もしない', async () => {
+      mockUser = { ...DEFAULT_USER, role: 'admin', can_manage_members: false };
+      respondWithGettingStarted();
+      renderDashboard();
+
+      await waitFor(() => expect(overviewCalls()).toBeGreaterThan(0));
+      expect(screen.queryByRole('heading', { name: 'はじめにすること' })).not.toBeInTheDocument();
+      expect(mockGet.mock.calls.filter(([url]) => url === GETTING_STARTED_URL)).toHaveLength(0);
+    });
   });
 });

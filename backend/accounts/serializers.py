@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ImproperlyConfigured, ValidationError
@@ -13,6 +14,7 @@ from .services import (
     SIGNUP_UNSELECTABLE_CATEGORY,
     create_personal_organization,
     email_in_use,
+    selectable_categories,
     user_id_in_use,
 )
 
@@ -419,17 +421,30 @@ class SignupCategorySerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'description']
 
 
+ORGANIZATION_NAME_REQUIRED = '組織名を入力してください'
+# 組織の種類のうち、利用者が選べるもの（personal は本人だけの組織・共有の組織の印なので選ばせない）。
+# /signup と組織の情報の編集が使う
+# （OpenAPI の OrganizationTypeEnum の 1 つの名前にそろえる・settings の ENUM_NAME_OVERRIDES）
+ORGANIZATION_TYPE_CHOICES = [t for t, _ in Organization.TYPE_CHOICES if t != Organization.TYPE_PERSONAL]
+ORGANIZATION_NAME_MAX_LENGTH = Organization._meta.get_field('name').max_length
+
+
+def validate_selectable_category_id(value: int) -> int:
+    """組織が選べるカテゴリーか（/signup と組織の情報の編集で同じ確かめ・I678）"""
+    if not selectable_categories().filter(pk=value).exists():
+        raise serializers.ValidationError(SIGNUP_UNSELECTABLE_CATEGORY)
+    return value
+
+
 class SignupOptionsSerializer(serializers.Serializer):
     """/signup の入力。決まった欄だけを受ける（role・organization などは受けない＝サーバーが決める）"""
-    # 組織の種類のうち、/signup で選べるもの（personal は本人だけの組織・共有の組織の印なので選ばせない）
-    ORGANIZATION_TYPE_CHOICES = [t for t, _ in Organization.TYPE_CHOICES if t != Organization.TYPE_PERSONAL]
 
     kind = serializers.ChoiceField(choices=SIGNUP_KINDS)
     # 形の検証は User.user_id と同じもの（3 文字以上・半角英数字と _）を使う
     user_id = serializers.CharField(max_length=30, validators=User._meta.get_field('user_id').validators)
     email = serializers.EmailField(max_length=254)
-    organization_name = serializers.CharField(max_length=100, required=False, allow_blank=True,
-                                              trim_whitespace=True)
+    organization_name = serializers.CharField(max_length=ORGANIZATION_NAME_MAX_LENGTH, required=False,
+                                              allow_blank=True, trim_whitespace=True)
     organization_type = serializers.ChoiceField(choices=ORGANIZATION_TYPE_CHOICES, required=False)
     category_id = serializers.IntegerField(required=False)
 
@@ -445,11 +460,7 @@ class SignupOptionsSerializer(serializers.Serializer):
         return value
 
     def validate_category_id(self, value):
-        selectable = (OrganizationCategory.objects.filter(pk=value, is_active=True)
-                      .exclude(slug=OrganizationCategory.PERSONAL_SLUG))
-        if not selectable.exists():
-            raise serializers.ValidationError(SIGNUP_UNSELECTABLE_CATEGORY)
-        return value
+        return validate_selectable_category_id(value)
 
     def validate(self, attrs):
         if attrs['kind'] == SIGNUP_KIND_INDIVIDUAL:
@@ -457,7 +468,7 @@ class SignupOptionsSerializer(serializers.Serializer):
             return {**attrs, 'organization_name': None, 'organization_type': None, 'category_id': None}
         errors = {}
         if not attrs.get('organization_name'):
-            errors['organization_name'] = ['組織名を入力してください']
+            errors['organization_name'] = [ORGANIZATION_NAME_REQUIRED]
         if not attrs.get('organization_type'):
             errors['organization_type'] = ['組織の種類を選んでください']
         if attrs.get('category_id') is None:
@@ -465,6 +476,37 @@ class SignupOptionsSerializer(serializers.Serializer):
         if errors:
             raise serializers.ValidationError(errors)
         return attrs
+
+
+# ------------------------------------------------------------ 組織の情報（I678） ----
+class OrganizationSettingsSerializer(serializers.Serializer):
+    """組織の情報（出力）
+
+    今の値が選べる値に無いとき（種類 personal・選べないカテゴリー）は null（画面で選び直させる）
+    """
+    name = serializers.CharField(read_only=True)
+    type = serializers.SerializerMethodField()
+    category_id = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.ChoiceField(choices=ORGANIZATION_TYPE_CHOICES, allow_null=True))
+    def get_type(self, obj) -> str | None:
+        return obj.type if obj.type in ORGANIZATION_TYPE_CHOICES else None
+
+    def get_category_id(self, obj) -> int | None:
+        if obj.category_id is None:
+            return None
+        return obj.category_id if selectable_categories().filter(pk=obj.category_id).exists() else None
+
+
+class OrganizationSettingsUpdateSerializer(serializers.Serializer):
+    """組織の情報（入力）。この 3 つの欄だけを受ける（slug・印の欄・組織の指定は持たない＝送られても使わない）"""
+    name = serializers.CharField(max_length=ORGANIZATION_NAME_MAX_LENGTH, trim_whitespace=True,
+                                 error_messages={'blank': ORGANIZATION_NAME_REQUIRED})
+    type = serializers.ChoiceField(choices=ORGANIZATION_TYPE_CHOICES)
+    category_id = serializers.IntegerField()
+
+    def validate_category_id(self, value):
+        return validate_selectable_category_id(value)
 
 
 class EmailVerificationSerializer(serializers.Serializer):
