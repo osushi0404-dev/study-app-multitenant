@@ -228,7 +228,7 @@ Danger Ops（有り）:
 - 2026-12-09 implement（/simplify）: 計画書の記載: 共有の組織の判定は片付けの処理に書く → 採った方法: `OrganizationQuerySet.shared_personal()` を足し、`invitable()` の除外と片付けの T1 の両方から使う。`frontend/src/utils/apiResponseUtils.ts` の、`getSubjects` を消して使われなくなった 4 つの関数（`normalizeToArray` など）とそのテストも消した — 理由: 同じ決まりを 1 か所に書く・撤去で死んだコードを残さない。計画レビューのやり直し: 不要（内部の整理で、振る舞いは変えない）
 
 ## レビュー結果
-- [20261209_1124 判定: ✅ 完了](../../reviews/I668_plan_review_20261209_1124.md)
+- [20261209_1124 判定: ✅ 完了](../../reviews/closed/I668_plan_review_20261209_1124.md)
 
 ## セキュリティレビュー結果
 

@@ -43,6 +43,7 @@
 - [retro] 計画の後に回した項目: verify-email の扱い → #716、UserRegistrationSerializer → #677（AdminUserViewSet.create が context を渡さない件も同じコメントに）、勉強用のワークツリーの利用者の移し方 → #726
 - [retro] 起票: #725（開発の DB の操作で承認を求めない・DANGER_OK と docker のサンドボックスの食い違い）— ユーザーの指示で実害（流れが止まる）が出た・同梱先が無い。#726（I668 のレビューの残り・消えた利用者のトークン延長の 500 が最優先）— I668 の前からある不具合で同梱先が無い
 - [retro] 見送り: M-02 の期待値の書き方（経路の重なりで 401）— test-gate で捕まって手戻りが小さく、決定論のテスト（test_I446 の経路の一覧）は正しく撤去を確かめている。heredoc でつないだ git commit がサンドボックスの中で動いて ESLint のフックが落ちた件 — 見張りが案内を出してその場で直り、手順書（docs/runbooks/pre-commit.md）に書いてある
+- [close] develop への追従は不要（mergeStateStatus=BLOCKED・承認待ち）。gate-check は OK。PR #722 の説明を整え、Ready に切り替える
 
 ## 振り返り
 
@@ -80,3 +81,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
