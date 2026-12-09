@@ -34,3 +34,7 @@ STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 - [implement] TC-04 の下準備を直した（先に 1 科目を持たせ、キャッシュに入ったことも確かめる）— 0 件はキャッシュに入らず、最初の形は守りを外しても通ったため（計画変更記録に記載）
 - [implement] E2E の TC-10（TC-25 の直し）は手元で流さず CI で確かめる — 手元の e2e コンテナはパスキーの設定の上書きが要り、CI が PR ごとに流すため
+- [implement] /simplify の 4 つの点検役の指摘のうち、キャッシュの消し方の重複（2 つの点検役が指摘）と計画に無い空の分岐だけ直した。2 関数の共通化・戻り値の削除・batch_size・組織の版数のキャッシュは見送った — 計画の形から外れるか、量の対策（後に回す項目）に当たるため
+- [implement] 後から加わるメンバーに科目を選ぶ場所が無いと分かり、ユーザーに聞いた。「生徒が登録の画面で選ぶ形を別イシューで」と決まり、#744 を起票した（I543 の範囲は変えない）
+
+STAGE_DONE: implement NEXT: review-gate
