@@ -102,7 +102,7 @@
   - 検証は yup（組織名: 前後の空白を除いて必須・100 文字以内／種類: 必須／カテゴリー: 必須。文は登録と同じ）・`mode: 'onTouched'`・送信中はボタンを止める（`isSubmitting`）
   - 初めの値は API の値（`type`・`category_id` が `null` なら空にして選ばせる）
   - 保存の成功: 「組織の情報を保存しました」の通知（`toast.success`。`PasskeysCard` と同じ）・`refreshUser()`。400 の欄ごとの理由（`details.name`・`details.type`・`details.category_id`）はその欄に、ほかの失敗はカードの上の `Alert` に出す
-  - 読み込み中は `CircularProgress`、取得の失敗は `Alert`＋「再読み込み」
+  - 読み込み中は `CircularProgress`、取得の失敗は `Alert`「組織の情報を読み込めませんでした」＋「再読み込み」
 - `frontend/src/pages/Settings.tsx`: 「アカウント情報」「学習設定」の次（パスキーの前）に、`user?.can_manage_members` のときだけ `<Grid item xs={12}><OrganizationInfoCard /></Grid>` を置く
 - `frontend/src/components/signup/SignupForm.tsx`: `ORGANIZATION_TYPES` を `constants/organization.ts` から読む（振る舞いは同じ）
 
@@ -216,4 +216,7 @@ P9: 15 節に書く（個人情報は扱わないが、テナントのデータ�
 | V4 | 2 | 読んで可 | 画面のテストが、押せない「問題を取り込む」に `href` が無く `aria-disabled="true"` であること・「準備中」の文字があることを、役割と名前で確かめている（TC-11） |
 
 ## 計画変更記録
--
+- 2026-12-09 plan-review: 計画書の記載: [TC-04・TC-09 の対象外の利用者] → 採った方法: 403 の根拠（`can_manage_members` が false になる理由）を TC に書き、テストで assert する。TC-13 に取得の失敗（f）を足し、失敗の文を「組織の情報を読み込めませんでした」に決めた — 理由: 計画レビューの Warning（P4・P6）への対応。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+
+## レビュー結果
+- [20261209_1646 判定: ✅ 完了](../../reviews/I678_plan_review_20261209_1646.md)
