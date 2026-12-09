@@ -5,6 +5,12 @@
 結果:
 - harness: 実装前のため未実行（2026-12-09・計画の時点。TC はすべて実装の後でないと動かない）
 
+## 実行記録
+- 2026-12-09 implement（手元・レビュー前）: `bash scripts/claude/tests/run-all.sh scripts/claude/tests/test_i727_harness_shard.sh` → exit 0（29 項目 PASS・FG を含む・約 38 秒）／`bash scripts/claude/tests/run-all.sh scripts/claude/tests/test_i204_tool_sync.sh` → exit 0
+- 2026-12-09 review-gate（決定論ゲート・code-review.sh）: `python3 -m py_compile scripts/claude/tests/shard.py` → exit 0／`bash -n scripts/claude/tests/run-all.sh` → exit 0／2 つのシェルテストはレビュー前の中身のため手元では流さず CI が流す（I599）
+- 2026-12-09 CI: run 48254215915（コミット 5d463ca1）・run 48255863279（コミット 58234a68）とも success。Harness Tests 1/4〜4/4 で 72 本全部 PASS（test_i727_harness_shard.sh・test_i204_tool_sync.sh を含む）
+- 2026-12-09 test-gate: 手元で流し直す重いテストは無い（決定論ゲートに test-gate への委譲なし）。gate-check.sh → GATE_CHECK: OK
+
 ## テストケース
 新規 `scripts/claude/tests/test_i727_harness_shard.sh` の中の項目。どれも合否は終了コード（合格=exit 0）で、失敗の注入（FG）は写し・ダミーで行い、本物のファイルを書き換えない。
 

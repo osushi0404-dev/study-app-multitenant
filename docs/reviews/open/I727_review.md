@@ -4,14 +4,19 @@
 - CI の Harness Tests（約 15 分）を、重みで分けた 4 つのジョブ（`Harness Tests 1/4`〜`4/4`）で同時に流し、結果を必須の check `Harness Tests` にまとめる
 
 ## 変更点
-- （実装後に書く）
+- `.github/workflows/ci.yml`: Harness Tests を `harness-tests-1`〜`4`（Harness Tests 1/4〜4/4・steps はアンカーで共有・組は env の HARNESS_SHARD）に分け、まとめのジョブ `harness-tests`（Harness Tests・needs 全部・if: always()・全部 success のときだけ成功）を足した
+- `scripts/claude/tests/run-all.sh`: `--shard K/N`（形と大小の検証・shard.py で組を選ぶ・空の組は exit 0）と、遅い 5 本の表示
+- `scripts/claude/tests/shard.py`（新規）: 重み付きの LPT で組を決める。`shard-weights.txt`（新規）: 30 秒ほど以上の 9 本の重み
+- `scripts/claude/tests/test_i727_harness_shard.sh`（新規）: TC-01〜TC-06 と FG
+- `scripts/claude/tests/test_i204_tool_sync.sh`: C の節を組のジョブ全部を見る形に
+- `scripts/claude/code-review.sh`（コメントだけ）・`docs/runbooks/branch-protection-setup.md`・`docs/runbooks/onboarding.md`
 
 ## 影響範囲
 - Backend/Frontend/DB/Config: Config（`.github/workflows/ci.yml`）・ハーネスのテスト（`scripts/claude/tests/`）だけ。アプリのコードは変えない
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: CI（run 48254215915・48255863279）success。新しい test_i727_harness_shard.sh（29 項目・FG つき）と直した test_i204_tool_sync.sh を含む 72 本が 4 つの組で全部 PASS。決定論ゲートの py_compile・bash -n は exit 0
+- 手動: 4 件とも Claude が実施して OK（組の 4 つが同時に動き合計 72 本・一番遅い組 4 分 51 秒 ≦ 6 分・CI 全体 約 15 分 → 約 7.6 分・Claude の CI 待ちは CI_WAIT: OK・runs-on は全部 ubuntu-latest）
 
 ## 計画との差分
 - なし
