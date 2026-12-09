@@ -12,7 +12,7 @@
 
 ## テスト結果
 - 自動: 手元で 裏側 1058 件・画面 290 件・E2E の登録（TC-24・TC-25）が OK（詳細は docs/tests/open/I678_auto_test.md）。最終は CI
-- 手動: test-gate で行う（implement では Playwright MCP で、管理者のカード・設定の保存・`<b>x</b>` が文字のまま出ること・メンバーに出ないことを先に見た。画像は .evidence/I678/）
+- 手動: 10 項目すべて OK（Claude・Playwright MCP・コミット 4a98fa97。docs/tests/open/I678_manual_test.md・画像は .evidence/I678/）
 
 ## 計画との差分
 - あり（計画書の計画変更記録の implement の行。スキーマの名前・応答の形の確かめ・読み直しの失敗の文・I446 の表・/simplify の整理。どれも方式・範囲・受け入れ条件は変えない）
@@ -43,3 +43,5 @@ STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] 2 回目: CI OK・コードレビュー OK（docs/reviews/I678_code_review_20261209_1728.md）・高リスクのため敵対的レビュー 1 周目 OK（docs/reviews/I678_adversarial_review_20261209_1741.md・未検証 0・Low 2 件は retro へ）
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] 手動テストは開発の DB に確かめ用の組織 2 つ（i678-verify-a・b）と管理者・メンバー（verify_i678a・verify_i678b・verify_i678a_member・パスワードで入れる）を作って行った。5 番の問題とメンバーは画面でなく DB に直接作った — 新しい組織が要り、問題の作成・メンバーの追加の画面（パスキーの本人確認つき）は I678 の範囲外で、見たいのはカードが消えることのため。確かめ用のデータは開発の DB にだけ残る（残しても他の確かめに影響しない）
+STAGE_DONE: test-gate NEXT: retro
