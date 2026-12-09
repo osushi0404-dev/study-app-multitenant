@@ -34,8 +34,10 @@
 - [implement] /simplify の指摘のうち、種のデータのメンバーを `create_member` で作る案は見送った — 画面の申し込み向けの部品（パスワード無し・重複は画面向けの 400）で、種はパスワードと運営の印を付けるので手順が増える。メールアドレスが無いことは test_I636・test_I513 で固定した
 - [implement] /simplify の指摘のうち、`UserRegistrationSerializer` の登録用の分岐の整理は見送った — 計画の「後に回す項目」で #677 に回したもの。`AdminUserViewSet.create` が context を渡さずに使っている点（I668 の前から）も #677 で扱う
 - [implement] /simplify の指摘のうち、`invitable()` の名前の変更・0029 の関連モデルの自動の列挙・verify_data のメールアドレスを空にする処理の移動は見送った — 名前の変更は呼ぶ側の広い書き換えになる（コメントだけ直した）。0029 は過去のモデルで、並べた 4 つで漏れが無い。verify_data は起動のたびに決まった形にそろえる作りで、片付けを流さない DB でも形がそろう
+- [review-gate] 基本のレビュー（Low 4 件）と敵対的レビュー（1 周・OK・Low 4 件）の軽い指摘は、OK の周の後に差分を足さないため直さずに retro に回す — 止める指摘が無く、直すと OK の周が無くなる
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
