@@ -21,7 +21,6 @@ import { toast } from 'react-hot-toast';
 import { Subject } from '../services/types';
 import apiClient from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
-import { extractApiErrorMessage } from '../utils/apiError';
 import SubjectFormDialog, {
   EMPTY_SUBJECT_FORM_VALUES,
   SubjectFormSubmitValues,
@@ -33,6 +32,9 @@ import { useUpdateSubject } from '../hooks/useSubjectAdmin';
 // 開いているフォーム（追加か、どの科目の編集か）。値は state に置き、描き直しで作り直さない
 type FormTarget = { mode: 'create' } | { mode: 'edit'; id: number; values: SubjectFormValues };
 
+// スマホの幅（sm 未満）では、操作の列が画面に収まるよう、説明と登録日の列を隠す（詳細の画面で見られる）
+const WIDE_ONLY = { display: { xs: 'none', sm: 'table-cell' } } as const;
+
 const SubjectManagement: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -41,7 +43,6 @@ const SubjectManagement: React.FC = () => {
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [loading, setLoading] = useState(true);
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null);
-  const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Subject | null>(null);
   const updateSubject = useUpdateSubject();
 
@@ -81,39 +82,18 @@ const SubjectManagement: React.FC = () => {
     setFormTarget(null);
   };
 
-  const createSubject = async (values: SubjectFormSubmitValues) => {
-    setSaving(true);
-    try {
-      await apiClient.post('/api/subjects/', values);
-      toast.success('科目を追加しました');
-      setFormTarget(null);
-      await fetchSubjects();
-    } catch (e: any) {
-      toast.error(extractApiErrorMessage(e?.response?.data, '科目追加に失敗しました'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const onSubmit = (values: SubjectFormSubmitValues) => {
+  // 失敗はダイアログが受けて、欄の誤りは欄の下に・それ以外はトーストに出す
+  const onSubmit = async (values: SubjectFormSubmitValues) => {
     if (!formTarget) return;
     if (formTarget.mode === 'create') {
-      createSubject(values);
-      return;
+      await apiClient.post('/api/subjects/', values);
+      toast.success('科目を追加しました');
+    } else {
+      await updateSubject.mutateAsync({ id: formTarget.id, body: values });
+      toast.success('科目を更新しました');
     }
-    updateSubject.mutate(
-      { id: formTarget.id, body: values },
-      {
-        onSuccess: () => {
-          toast.success('科目を更新しました');
-          setFormTarget(null);
-          fetchSubjects();
-        },
-        onError: (e: any) => {
-          toast.error(extractApiErrorMessage(e?.response?.data, '科目の更新に失敗しました'));
-        },
-      },
-    );
+    setFormTarget(null);
+    fetchSubjects();
   };
 
   const handleDeleted = () => {
@@ -172,9 +152,9 @@ const SubjectManagement: React.FC = () => {
             <TableHead>
               <TableRow>
                 <TableCell>科目名</TableCell>
-                <TableCell>説明</TableCell>
+                <TableCell sx={WIDE_ONLY}>説明</TableCell>
                 <TableCell align="center">問題数</TableCell>
-                <TableCell>登録日</TableCell>
+                <TableCell sx={WIDE_ONLY}>登録日</TableCell>
                 <TableCell align="center">操作</TableCell>
               </TableRow>
             </TableHead>
@@ -199,6 +179,7 @@ const SubjectManagement: React.FC = () => {
                   </TableCell>
                   <TableCell
                     sx={{
+                      ...WIDE_ONLY,
                       maxWidth: 240,
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -210,7 +191,7 @@ const SubjectManagement: React.FC = () => {
                     </Tooltip>
                   </TableCell>
                   <TableCell align="center">{subject.problem_count ?? '─'}</TableCell>
-                  <TableCell>{formatDate(subject.created_at)}</TableCell>
+                  <TableCell sx={WIDE_ONLY}>{formatDate(subject.created_at)}</TableCell>
                   <TableCell align="center">
                     <Box sx={{ display: 'flex', justifyContent: 'center', gap: 0.5 }}>
                       <Tooltip title="詳細">
@@ -257,7 +238,6 @@ const SubjectManagement: React.FC = () => {
         open={formTarget !== null}
         mode={formTarget?.mode ?? 'create'}
         initialValues={formTarget?.mode === 'edit' ? formTarget.values : EMPTY_SUBJECT_FORM_VALUES}
-        saving={saving || updateSubject.isPending}
         onClose={handleCloseModal}
         onSubmit={onSubmit}
       />

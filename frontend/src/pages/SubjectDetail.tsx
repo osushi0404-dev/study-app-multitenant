@@ -14,7 +14,6 @@ import { toast } from 'react-hot-toast';
 import { Subject } from '../services/types';
 import apiClient from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
-import { extractApiErrorMessage } from '../utils/apiError';
 import SubjectFormDialog, {
   EMPTY_SUBJECT_FORM_VALUES,
   SubjectFormSubmitValues,
@@ -101,20 +100,12 @@ const SubjectDetail: React.FC = () => {
     });
   };
 
-  const handleSaveEdit = (values: SubjectFormSubmitValues) => {
-    updateSubject.mutate(
-      { id: subject.id, body: values },
-      {
-        onSuccess: (updated) => {
-          toast.success('科目を更新しました');
-          setSubject((prev) => (prev ? { ...prev, ...updated } : prev));
-          setEditValues(null);
-        },
-        onError: (e: any) => {
-          toast.error(extractApiErrorMessage(e?.response?.data, '科目の更新に失敗しました'));
-        },
-      },
-    );
+  // 失敗はダイアログが受けて、欄の誤りは欄の下に・それ以外はトーストに出す
+  const handleSaveEdit = async (values: SubjectFormSubmitValues) => {
+    const updated = await updateSubject.mutateAsync({ id: subject.id, body: values });
+    toast.success('科目を更新しました');
+    setSubject((prev) => (prev ? { ...prev, ...updated } : prev));
+    setEditValues(null);
   };
 
   return (
@@ -195,7 +186,6 @@ const SubjectDetail: React.FC = () => {
         open={editValues !== null}
         mode="edit"
         initialValues={editValues ?? EMPTY_SUBJECT_FORM_VALUES}
-        saving={updateSubject.isPending}
         onClose={() => setEditValues(null)}
         onSubmit={handleSaveEdit}
       />

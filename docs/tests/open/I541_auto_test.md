@@ -50,6 +50,7 @@
 | TC-F05 | 同上 | 件数 `{0, 0, 0}` | 入力欄が無く「削除してよろしいですか？」が出て、「削除する」を押すと `deleteSubject(科目の id)` が 1 回呼ばれ、`onDeleted` が呼ばれる |
 | TC-F06 | 同上 | 件数の取得が失敗 | 「削除で消えるものを確かめられませんでした」が出て、「削除する」が無い |
 | TC-F10 | 同上（fix-loop F2） | 件数 `{0, 0, 0}`・`deleteSubject` が終わらない → 「削除する」を押す → Esc | 「キャンセル」が `disabled`、`onClose` が呼ばれない |
+| TC-F11 | `frontend/src/components/__tests__/SubjectFormDialog.test.tsx`（fix-loop U1） | `mode="edit"` で「保存」→ `onSubmit` が 400 `{error: {details: {name: ["同名の科目が既に存在します"]}}}` で失敗／欄に当たらない失敗（`Error('network')`・`mode="create"`） | 科目名の欄の説明が「同名の科目が既に存在します」・`aria-invalid="true"`、ダイアログは開いたまま、`toast.error` は呼ばれない／`toast.error('科目の追加に失敗しました')` |
 | TC-F07 | `frontend/src/components/__tests__/SubjectFormDialog.test.tsx` | `mode="edit"`・初期値 `{name: "科目1", description: "説明"}` で開く | 題が「科目を編集」、科目名の欄が「科目1」、説明の欄が「説明」。名前を変えて「保存」で `onSubmit` が `{name: "科目1改", description: "説明"}` で呼ばれる |
 | TC-F09 | `frontend/src/pages/__tests__/SubjectDetail.test.tsx` | 管理者で科目「科目1」の詳細を開く → 「編集」で名前を「科目1改」にして保存（`updateSubject` が名前「科目1改」の科目を返す）／「削除」→ 件数 `{0,0,0}` で「削除する」／一般の利用者で開く | 保存の後、見出しが「科目1改」になる。削除の後、`MemoryRouter` の `/subject-management` の目印の文が出る（一覧へ移った）。一般の利用者: 「このページには組織管理者のみアクセスできます。」が出て、編集・削除のボタンが無い |
 | TC-F08 | `frontend/src/pages/__tests__/SubjectManagement.test.tsx` | 管理者で 1 科目の一覧 → 「編集」のボタン／一般の利用者で開く | 管理者: `getByRole('button', {name: '編集'})`・`{name: '削除'}` が押せる（`disabled` でない）。一般の利用者: 「このページには組織管理者のみアクセスできます。」が出て、編集・削除のボタンが無い |
@@ -81,3 +82,10 @@
 - セキュリティ上の考慮点: どちらも表示が古い・残るだけで、認可・組織の境界への影響は無い
 - 次回どう防ぐか: 応答をキャッシュする API が返す項目の元（ここでは科目名）を変える処理を足すときは、その API のキャッシュも消す。破壊的な操作の確認のダイアログは、処理中に閉じられないようにする
 - 確かめた結果: 直す前に TC-B23・TC-F10 が落ちることを確かめた（失敗注入）。直した後 pytest（I541・I104・I446）135 passed、Vitest（削除のダイアログ・2 画面）13 passed、ESLint エラーなし
+
+### 2026-12-10 fix-loop: マージ依頼の後のユーザーの確認（U1 欄の下の誤り・U2 スマホの幅）
+- なぜ失敗したか: 保存の失敗を呼び出し側がトーストに出す作りで、フォームの部品がサーバーの欄の誤りを受け取る道が無かった。計画の手動テストに幅の狭い画面の項目が無く、一覧の操作の列が 390px で切れていた
+- 何を変えたか: `SubjectFormDialog` が保存を待ち、`fieldErrorsFrom` で欄の誤りを欄の下に出す（TC-F11）。2 画面は Promise を返すだけにした（`any` の onError も消えた）。sm 未満では一覧の説明・登録日の列を隠す（画面確認 list-mobile-a-11.png）
+- セキュリティ上の考慮点: なし（表示の場所だけ。文はサーバーの決まった文）
+- 次回どう防ぐか: 画面を変えるイシューの画面確認では、スマホの幅（390px）も撮る（retro で手順への反映を判断する）
+- 確かめた結果: 直す前に TC-F11 が落ちることを確かめた（失敗注入）。直した後 Vitest（科目まわり 4 ファイル）17 passed・型エラーなし・ESLint エラーなし。画面は Playwright MCP で確かめた

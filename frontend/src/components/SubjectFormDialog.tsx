@@ -3,6 +3,9 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextFie
 import { Controller, useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
+import { isAxiosError } from 'axios';
+import toast from 'react-hot-toast';
+import { extractApiErrorMessage, fieldErrorsFrom } from '../utils/apiError';
 
 // フォームは yup のまま（Zod への移行は #552）
 const schema = yup.object({
@@ -17,23 +20,33 @@ export type SubjectFormSubmitValues = { name: string; description: string };
 /** 追加のときの空の値（描き直しで作り直さない定数） */
 export const EMPTY_SUBJECT_FORM_VALUES: SubjectFormValues = { name: '', description: '' };
 
+// サーバーの欄の名前 → フォームの欄（欄の誤りは欄の下に出す・/signup・組織の情報と同じ形）
+const SERVER_FIELDS = new Map<string, keyof SubjectFormValues>([
+  ['name', 'name'],
+  ['description', 'description'],
+]);
+
+const CREATE_FAILED = '科目の追加に失敗しました';
+const UPDATE_FAILED = '科目の更新に失敗しました';
+
 interface SubjectFormDialogProps {
   open: boolean;
   mode: 'create' | 'edit';
   /** 開いた時に入れる値。描き直しのたびに作り直さない値（state・定数）を渡す（変わると入力を入れ直す） */
   initialValues: SubjectFormValues;
-  saving: boolean;
   onClose: () => void;
-  onSubmit: (values: SubjectFormSubmitValues) => void;
+  /** 保存。失敗したら投げる（欄の誤りは欄の下に、それ以外はトーストに出す） */
+  onSubmit: (values: SubjectFormSubmitValues) => Promise<void>;
 }
 
 /** 科目の追加・編集のダイアログ（I541 で追加の画面から切り出し、編集にも使う） */
-function SubjectFormDialog({ open, mode, initialValues, saving, onClose, onSubmit }: SubjectFormDialogProps) {
+function SubjectFormDialog({ open, mode, initialValues, onClose, onSubmit }: SubjectFormDialogProps) {
   const {
     control,
     handleSubmit,
     reset,
-    formState: { errors },
+    setError,
+    formState: { errors, isSubmitting },
   } = useForm<SubjectFormValues>({
     resolver: yupResolver(schema),
     defaultValues: initialValues,
@@ -44,8 +57,19 @@ function SubjectFormDialog({ open, mode, initialValues, saving, onClose, onSubmi
     if (open) reset(initialValues);
   }, [open, initialValues, reset]);
 
-  const submit = (values: SubjectFormValues) =>
-    onSubmit({ name: values.name, description: values.description ?? '' });
+  const submit = async (values: SubjectFormValues) => {
+    try {
+      await onSubmit({ name: values.name, description: values.description ?? '' });
+    } catch (caught: unknown) {
+      const byField = fieldErrorsFrom(caught, SERVER_FIELDS);
+      if (byField.length > 0) {
+        byField.forEach(([field, message], i) => setError(field, { message }, { shouldFocus: i === 0 }));
+        return;
+      }
+      const data = isAxiosError(caught) ? caught.response?.data : undefined;
+      toast.error(extractApiErrorMessage(data, mode === 'create' ? CREATE_FAILED : UPDATE_FAILED));
+    }
+  };
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
@@ -86,7 +110,7 @@ function SubjectFormDialog({ open, mode, initialValues, saving, onClose, onSubmi
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>キャンセル</Button>
-        <Button variant="contained" onClick={handleSubmit(submit)} disabled={saving}>
+        <Button variant="contained" onClick={handleSubmit(submit)} disabled={isSubmitting}>
           保存
         </Button>
       </DialogActions>
