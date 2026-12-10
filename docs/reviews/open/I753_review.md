@@ -28,3 +28,5 @@
 - [plan] クイズの途中の 404 は回を取り直して見分ける — 回は API で消せないので、回の 404 は科目などの削除のときだけ。応答の文言で見分けるより壊れにくい
 - [plan] 全科目の回で答えている問題だけが消えたときの知らせ・世代の番号での無効化・`core/views.py` のキャッシュの全消しの既存の不具合は後に回す — 幹を先に（I708）／範囲の外
 - [plan] ブランチの上流（upstream）の設定が `.git/config` のロック中で失敗し、見張りが `git branch --set-upstream-to` を許さない — push は `git push origin <ブランチ>` と明示して流すので支障なし
+
+STAGE_DONE: plan NEXT: plan-review
