@@ -197,11 +197,11 @@ class RegistrationLinkOptionsView(generics.GenericAPIView):
     def post(self, request):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        challenge, options, user, subjects = registration_links.link_registration_options(
+        challenge, options, user = registration_links.link_registration_options(
             token=serializer.validated_data['token'])
         return Response(RegistrationLinkOptionsSerializer(
             {'challenge_id': challenge.id, 'options': options, 'user_id': user.user_id,
-             'subjects': subjects}).data)
+             'subjects': registration_links.link_subjects(user)}).data)
 
 
 @extend_schema(tags=['registration-links'])

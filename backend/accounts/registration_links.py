@@ -149,11 +149,11 @@ def link_subjects(user: User) -> QuerySet[Subject] | None:
     return available_subjects(user).order_by('name')
 
 
-def link_registration_options(*, token: str) -> tuple[WebAuthnChallenge, dict, User, QuerySet[Subject] | None]:
+def link_registration_options(*, token: str) -> tuple[WebAuthnChallenge, dict, User]:
     link = _usable_link(token, lock=False)
     challenge, options = passkeys.build_registration_options(
         user=link.user, purpose=WebAuthnChallenge.Purpose.LINK_REGISTER)
-    return challenge, options, link.user, link_subjects(link.user)
+    return challenge, options, link.user
 
 
 def _checked_subject_ids(*, user: User, subject_ids: list[int]) -> list[int]:

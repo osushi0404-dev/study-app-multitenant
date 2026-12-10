@@ -115,17 +115,8 @@ class Command(BaseCommand):
 
         リンクから初めて登録するメンバーが、登録の画面でこの科目を選び、登録の直後にクイズを始める
         """
-        from problems.models import Subject, Problem, Choice
-        subject, _ = Subject.objects.get_or_create(
-            name='E2E Org B の科目', organization=org_b, defaults={'slug': 'e2e-org-b-subject'},
-        )
-        problem, _ = Problem.objects.get_or_create(
-            subject=subject,
-            question='E2E Org B の問題文です。',
-            defaults={'problem_type': 'single', 'difficulty': 1, 'organization': org_b, 'created_by': user_b},
-        )
-        Choice.objects.get_or_create(problem=problem, text='正解の選択肢', defaults={'is_correct': True, 'order': 0})
-        Choice.objects.get_or_create(problem=problem, text='不正解の選択肢', defaults={'is_correct': False, 'order': 1})
+        self._seed_subject_with_problem(
+            org_b, user_b, name='E2E Org B の科目', slug='e2e-org-b-subject', question='E2E Org B の問題文です。')
 
     def _seed_verification_accounts(self, cat):
         """確かめ用の運営とひとりの利用者（I636。I620 の test-gate で手で作ったもの）
@@ -211,16 +202,21 @@ class Command(BaseCommand):
 
         ひとりの利用者は公式の組織の一般のメンバーで、公式の科目・問題で学ぶ（I734）。問題を作った人はその組織の管理者
         """
-        from problems.models import Subject, Problem, Choice
         official, content_admin = self._official_org_and_admin()
-        subject, _ = Subject.objects.get_or_create(
-            name='E2E ひとり用の科目', organization=official, defaults={'slug': 'e2e-individual-subject'},
-        )
+        self._seed_subject_with_problem(
+            official, content_admin, name='E2E ひとり用の科目', slug='e2e-individual-subject',
+            question='E2E ひとり用の問題文です。')
+
+    @staticmethod
+    def _seed_subject_with_problem(organization, created_by, *, name, slug, question):
+        """組織に科目と、単一選択の問題 1 つ（正解と不正解の選択肢）を置く。何度流しても増えない"""
+        from problems.models import Subject, Problem, Choice
+        subject, _ = Subject.objects.get_or_create(name=name, organization=organization, defaults={'slug': slug})
         problem, _ = Problem.objects.get_or_create(
             subject=subject,
-            question='E2E ひとり用の問題文です。',
-            defaults={'problem_type': 'single', 'difficulty': 1, 'organization': official,
-                      'created_by': content_admin},
+            question=question,
+            defaults={'problem_type': 'single', 'difficulty': 1, 'organization': organization,
+                      'created_by': created_by},
         )
         Choice.objects.get_or_create(problem=problem, text='正解の選択肢', defaults={'is_correct': True, 'order': 0})
         Choice.objects.get_or_create(problem=problem, text='不正解の選択肢', defaults={'is_correct': False, 'order': 1})

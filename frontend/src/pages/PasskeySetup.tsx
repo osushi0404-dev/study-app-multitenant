@@ -74,9 +74,8 @@ function PasskeySetup() {
         throw caught;
       });
       const credential = await createPasskeyCredential(fresh);
-      await completeRegistrationLink({
-        token, challengeId: fresh.challenge_id, credential, subjectIds: choosesSubjects ? selectedIds : [],
-      });
+      // 選ばない画面（作り直し・科目の無い組織）では selectedIds は空のまま
+      await completeRegistrationLink({ token, challengeId: fresh.challenge_id, credential, subjectIds: selectedIds });
       toast.success('パスキーを登録しました');
       navigate('/dashboard', { replace: true });
     } catch (caught) {
