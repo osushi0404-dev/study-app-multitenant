@@ -93,13 +93,14 @@ class Command(BaseCommand):
             defaults={'name': 'E2E Org B', 'category': cat},
         )
         User.objects.filter(user_id='e2e_user_b').delete()
-        User.objects.create_user(
+        user_b = User.objects.create_user(
             email='e2e_user_b@example.com',
             user_id='e2e_user_b',
             password=self.e2e_password,
             organization=org_b,
             role='admin',  # org_b admin として /subject-management にアクセスし、org_a データが見えないことを検証
         )
+        self._seed_org_b_subject(org_b, user_b)
         self._seed_verification_accounts(cat)
         from problems.models import Subject
         org_a = Organization.objects.get(slug='e2e-org-a')
@@ -108,6 +109,23 @@ class Command(BaseCommand):
             organization=org_a,
             defaults={'slug': 'e2e-subject-a'},
         )
+
+    def _seed_org_b_subject(self, org_b, user_b):
+        """登録用リンクの E2E（I620 TC-30・I744 TC-16）: 組織 B に科目と問題を 1 つずつ置く
+
+        リンクから初めて登録するメンバーが、登録の画面でこの科目を選び、登録の直後にクイズを始める
+        """
+        from problems.models import Subject, Problem, Choice
+        subject, _ = Subject.objects.get_or_create(
+            name='E2E Org B の科目', organization=org_b, defaults={'slug': 'e2e-org-b-subject'},
+        )
+        problem, _ = Problem.objects.get_or_create(
+            subject=subject,
+            question='E2E Org B の問題文です。',
+            defaults={'problem_type': 'single', 'difficulty': 1, 'organization': org_b, 'created_by': user_b},
+        )
+        Choice.objects.get_or_create(problem=problem, text='正解の選択肢', defaults={'is_correct': True, 'order': 0})
+        Choice.objects.get_or_create(problem=problem, text='不正解の選択肢', defaults={'is_correct': False, 'order': 1})
 
     def _seed_verification_accounts(self, cat):
         """確かめ用の運営とひとりの利用者（I636。I620 の test-gate で手で作ったもの）
