@@ -53,3 +53,6 @@ STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 
 STAGE_DONE: review-gate NEXT: fix-loop
+- [review-gate] 1 回目のコードレビューは HIGH（止める指摘は F1〔Medium・受け入れ条件 5〕だけ）。CI は通った。F2〜F4（Low）は止めない指摘で台帳に残し retro に回す
+- [fix-loop] F1 は案 A（削除の通信に `skipErrorToast`）で直した — ダイアログが失敗の知らせを必ず出し、範囲が削除の通信だけで済む。案 B（共通の通知で 409 を出さない）は画面全体の 409 の扱いを変えるので採らない。診断レビューは PASS（`docs/reviews/I753_fix_diagnosis_review_20261210_1857.md`）
+- [fix-loop] 同じ形の重なり（科目の追加・更新の通信が 403・500 などで共通の通知とダイアログの知らせを重ねて出す・I541 からある）は止める指摘に入っていないので直さず、retro に回す

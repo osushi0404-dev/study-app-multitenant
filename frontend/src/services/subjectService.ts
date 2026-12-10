@@ -91,10 +91,11 @@ export class SubjectService {
 
   /**
    * 科目を、その問題・解答などの記録ごと消す（元に戻せない・組織の管理者だけ・I541）
-   * 失敗は包まずに投げ直す
+   * 失敗は包まずに投げ直す。失敗の知らせは削除のダイアログが必ず出すので、共通の通知は出さない
+   * （出すと 409 などで「予期しないエラーが発生しました」が重なる・I753）
    */
   static async deleteSubject(id: number): Promise<void> {
-    await apiClient.delete(`/api/subjects/${id}/`);
+    await apiClient.delete(`/api/subjects/${id}/`, { skipErrorToast: true });
   }
 
   /**

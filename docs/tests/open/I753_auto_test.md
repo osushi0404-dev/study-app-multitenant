@@ -53,6 +53,16 @@
 | TC-F09 | 同上 | `deleteSubject` が 409 で `{"error": {"main_message": "操作を完了できません", "sub_message": "ほかの科目の問題がこの科目の画像を使っているため、削除できません", "details": {}}}` | `toast.error` が「ほかの科目の問題がこの科目の画像を使っているため、削除できません」で呼ばれ、`onDeleted` は呼ばれず、ダイアログが残る |
 | TC-F10 | `src/pages/__tests__/QuizSession.test.tsx` | 科目を指定した回で問題を出した後、`POST /api/quiz/{id}/submit_answer/` が 404、続く `GET /api/quiz/{id}/` も 404 | `toast.error` が「この科目は削除されたため、クイズを続けられません」で呼ばれ、`navigate('/dashboard')`。「回答の送信に失敗しました」は呼ばれない。回の取り直しは `skipErrorToast: true` で呼ぶ（共通の通知を出さない）。同じく `next_problem` が 404・回の取り直しも 404 のときも同じ文と移動。FG: 直す前は「回答の送信に失敗しました」で落ちる |
 | TC-F11 | 同上 | `next_problem` が 404、回の取り直し（`GET /api/quiz/{id}/`）は 200（問題が 1 問も無い科目） | `toast.error` が「この科目には問題が登録されていません」・`navigate('/dashboard')`（今までどおり） |
+| TC-F12 | `src/services/__tests__/subjectService.test.ts` | `SubjectService.deleteSubject(7)` を呼ぶ（`apiClient` をモック） | `apiClient.delete` が `('/api/subjects/7/', { skipErrorToast: true })` で呼ばれる（共通の通知を止め、削除の失敗の知らせはダイアログの 1 つだけ）。FG: `skipErrorToast` を外すと落ちる（確かめた） |
 
 ## 決定論ゲート（自動実走）
 <!-- このイシューの守りは pytest・Vitest（CI が PR ごとに流す）に置く。手順書の文言の確かめは無いのでゲートは無い -->
+
+## 再発防止記録
+
+### fix-loop 1 回目（コードレビュー F1・2026-12-10）
+- なぜ失敗したか: 科目を消せないとき（409）に、削除のダイアログの決まった文のトーストと、通信の層の共通の通知「予期しないエラーが発生しました」が重なって出た。ダイアログは失敗の知らせを必ず自分で出すのに、削除の通信が `skipErrorToast` を付けていなかった。TC-F09 はサービスをモックしたので、共通の通知の経路を通らず捕まえられなかった
+- 何を変えたか: `SubjectService.deleteSubject` の DELETE に `{ skipErrorToast: true }` を付けた。TC-F12 を足した
+- セキュリティ上の考慮点: 通知だけを止める。認証の失敗（401 の延長・ログイン画面への移動）は別の処理で変わらない。例外は呼ぶ側に届き、ダイアログはサーバーの文か「科目の削除に失敗しました」を出すので、知らせが消えることは無い
+- 次回どう防ぐか: 画面が失敗の知らせを自分で出す通信は、サービス層で `skipErrorToast` を付け、サービス層のテストでその指定を確かめる（画面のテストはサービスをモックするので、共通の通知の重なりを捕まえられない）
+- 確かめた結果: `subjectService.test.ts`・`SubjectDeleteDialog.test.tsx`・`SubjectManagement.test.tsx`・`SubjectDetail.test.tsx`・`useSubjectAdmin.test.tsx` の 24 件が通った。TC-F12 は `skipErrorToast` を外すと落ちることを確かめ、元に戻した
