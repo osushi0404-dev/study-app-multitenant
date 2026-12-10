@@ -50,7 +50,6 @@ export interface Problem {
   source?: string;
   // 修正で追加されるフィールド
   total_problems_in_subject?: number;
-  is_review_mode?: boolean;
   /** 苦手を優先の回だが、解答が少なくいつもの順で出している（I466） */
   is_weak_fallback?: boolean;
 }
@@ -80,16 +79,6 @@ export interface SubmitAnswerData {
   selected_choice_ids?: string[];
   text_answer?: string;
   time_taken: number;
-}
-
-/**
- * クイズ進捗情報（カスタムフック用）
- */
-export interface QuizProgress {
-  currentRound: number;
-  problemInRound: number;
-  progressPercentage: number;
-  isMultiRound: boolean;
 }
 
 /**

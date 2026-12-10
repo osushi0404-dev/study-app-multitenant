@@ -28,6 +28,9 @@
 - [plan] #471・#536 を待たずに進める — どちらも未着手で、衝突は後に入るほうが合わせれば足りるため
 - [plan] ブランチの上流の設定（`git branch --set-upstream-to`）は見張りの許す形の一覧に無く止められた。push はブランチ名を明示して送る — 上流が無くても `git push origin <branch>` で送れるため
 - [plan-review] 計画レビューの Warning（R4 の #706 の行き先が後に回す項目の表に無い）に、R4 から #706 の文言を外して対応した — 今は起きていない仮定の話で、行き先を約束しないため
+- [implement] `/simplify` の指摘を反映: 終わりの応答（views.py）と回を終える処理（QuizSession.tsx）を 1 つにまとめた・画面の「問題 N / M」の M をフックから返して 1 か所で計算・テストの問題作りは `i466_data.make_problem` を使う・古いコメントを直した・`types/quiz.ts` と `useQuizDisplayStats.ts` の改行を元の CRLF に戻した — 重複と差分の膨らみを減らすため
+- [implement] `/simplify` の指摘のうち見送り: 「結果を見る」の後に次の問題を 1 回求める往復を省く案・ボタンの文言をサーバーの応答から決める案（どちらも計画で決めた「終わりの判定はサーバーの応答」の設計を変えるため）／`NextProblem` に終わりの印を足す案（view の判定 1 か所で足り、docstring に決まりを書いたため）／正答率をサーバーの `accuracy` に寄せる案（サーバーは小数 2 桁で、画面の整数の表示と変わるため）／苦手を優先の最後の 1 回の余分な 2 クエリ（回に 1 度だけで、先に空を確かめると毎回 1 クエリ増えるため）
+- [implement] 画面の確かめで、開発の画面のコンソールに `ImageModal.tsx:48` の「type is invalid」の警告を見つけた。今回変えていない部品で I540 の前から出るので、後に回す項目に入れた
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement

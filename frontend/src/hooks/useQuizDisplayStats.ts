@@ -7,6 +7,7 @@ import { QuizSession, QuizResult } from '../types/quiz';
  * 結果表示中（showResult === true）の場合は、バックエンドから返される値から-1して
  * 現在解いている問題の番号を表示する。これにより、「次の問題」ボタンを押すまでは
  * 画面表示が現在の問題のままになり、UXが向上する。
+ * 回の問題を全部答えたら既出の問題は出し直さない（I540）ので、周の数は数えない。
  *
  * @param session - クイズセッション情報（nullの場合はデフォルト値を返す）
  * @param showResult - 結果表示中かどうか
@@ -26,8 +27,8 @@ export const useQuizDisplayStats = (
       return {
         displayAnsweredProblems: 0,
         displayCorrectAnswers: 0,
-        currentRound: 1,
-        problemInRound: 1,
+        problemNumber: 1,
+        totalProblems: 0,
         progressPercentage: 0,
       };
     }
@@ -43,24 +44,21 @@ export const useQuizDisplayStats = (
       ? session.correct_answers - 1
       : session.correct_answers;
 
-    // 周回カウンターの計算（totalProblemsInSubject が 0 の場合は NaN を防ぐ）
-    const currentRound = totalProblemsInSubject > 0
-      ? Math.floor(displayAnsweredProblems / totalProblemsInSubject) + 1
-      : 1;
-    const problemInRound = totalProblemsInSubject > 0
-      ? (displayAnsweredProblems % totalProblemsInSubject) + 1
-      : displayAnsweredProblems + 1;
+    // 今解いている問題の番号
+    const problemNumber = displayAnsweredProblems + 1;
 
-    // プログレスバーの進捗率計算
-    const progressPercentage = totalProblemsInSubject > 0
-      ? (problemInRound / totalProblemsInSubject) * 100
-      : (displayAnsweredProblems / session.total_problems) * 100;
+    // 画面の「問題 N / M」の M（科目の今の問題数。無ければ回の問題数）
+    const totalProblems = totalProblemsInSubject || session.total_problems;
+    // プログレスバーの進捗率（0 なら 0%・100 を上限にする）
+    const progressPercentage = totalProblems > 0
+      ? Math.min((problemNumber / totalProblems) * 100, 100)
+      : 0;
 
     return {
       displayAnsweredProblems,
       displayCorrectAnswers,
-      currentRound,
-      problemInRound,
+      problemNumber,
+      totalProblems,
       progressPercentage,
     };
   }, [
