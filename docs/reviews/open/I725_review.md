@@ -114,3 +114,6 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] Python のコードを承認なしの対象から外した（方式の見直し 2・診断メモ 1115 の案 A）— 呼び出し・import を数える方式で同じ型の抜け道が 3 周続いたため。Python での削除は承認の画面で人が「はい」を押す形に戻る（grill-me の範囲を狭める。close で報告）。今回は診断レビューの合格の後に直しを当てた
 STAGE_DONE: fix-loop NEXT: review-gate
+- [review-gate] コードレビュー（docs/reviews/I725_code_review_20261210_1122.md）は OK だが、F22（Medium・SECURITY=yes・STOP=ac:3・再現あり）: `python -c <コード> manage.py flush` が管理コマンドと読まれ、コードごと承認なしで通る。敵対的レビューの最後の周の前に fix-loop で塞ぐ（review-gate → fix-loop の連続 4 回目・上限 5）
+STAGE_DONE: review-gate NEXT: fix-loop
+- [fix-loop] F22 は `_django_sub` の読み方の元で直した（診断メモ 1135 の案 B）— 最初の診断（印の付け方だけを直す案 A）は、診断レビューで「根本の位置が浅く、ほかの判定に同じ誤読が残る」と差し戻され、指摘どおりと判断した。メモのファイル名が前のメモと重なって書けず、古いメモでレビューが動いたので止めて名前を変えた

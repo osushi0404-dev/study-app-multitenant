@@ -258,6 +258,15 @@ def main_cases(guard=None):
         stops(PYX + "'from a.models import U; U.objects.all().delete()'", APPX, **g),
         stops(PYX + "'from a.models import U; U.objects.filter(x=1).update(y=2)'", APPX, **g),
     ])
+    # F22（fix-loop）: python が動かすのが manage.py でない形は管理コマンドと読まない（-c のコード・別のスクリプト）
+    BX = "docker compose exec -T backend python "
+    r["TC-40"] = all([
+        stops(BX + "-c 'import redis; redis.Redis(host=\"h\").flushall()' manage.py flush --noinput", APPX, **g),
+        not passes(BX + "x.py manage.py flush --noinput", APPX, **g),
+        stops(BX + "-c 'import shutil; shutil.rmtree(\"/app\")' manage.py check", APPX, **g),
+        passes(BX + "-W ignore manage.py flush --noinput", APPX, **g),
+        passes(BX + "manage.py flush --noinput", APPX, **g),
+    ])
     # F5・F8・F9（fix-loop・方式の見直し）: 生の SQL を受ける入口は、普段の形でも印なし（承認が要る）
     PSQL = "docker compose exec -T db psql"
     r["TC-35"] = all([
@@ -327,6 +336,8 @@ FGS = {
                           "        r += [f\"{why} requires DANGER_OK=1\" for why in f[1]]\n"
                           "        db += [f\"{why} requires DANGER_OK=1\" for why in f[1]]\n")]),
     "TC-FG14": ("TC-35", [("if head not in _DEV_DB_CLI and not dj:", "if False:")]),
+    "TC-FG22": ("TC-40", [("            if any(n in (\"-c\", \"-m\") for n, _v in opts) or not pos or os.path.basename(pos[0]) != \"manage.py\":\n"
+                           "                return None\n            return (pos[1], pos[2:]) if len(pos) > 1 else (\"\", [])\n", "")]),
     "TC-FG18": ("TC-39", [("        if c[\"write_to\"] or _write_targets(toks) or any(_OPT_PATH_RE.match(a) for a in toks[1:]):\n"
                            "            return True\n", "")]),
     "TC-FG5": ("TC-25", [("def _rewritable_danger_ok(pcmd: str) -> bool:\n",

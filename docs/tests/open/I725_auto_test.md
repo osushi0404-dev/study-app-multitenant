@@ -52,6 +52,8 @@
 | TC-39 | app-x・控えあり | `manage.py loaddata --output=/app/x f.json`・ORM の削除と `open("/app/accounts/models.py","w").write("")` を一緒に流す Python・`import redis; redis.Redis(host='host.docker.internal').flushall()` と、ORM の `.delete()` だけ・`.update()` だけの Python | 5 つとも止まる（書き込みを伴う形・Python のコードは承認が要る） |
 | TC-FG18 | — | 見張りの写しで、書き込みを伴う呼び出しを印なしにする行を外す | TC-39 が不合格になる |
 | TC-FG21 | — | 見張りの写しで、Python のコードの理由に開発の DB の印を付け直す | TC-04 が不合格になる |
+| TC-40 | app-x・控えあり | `python -c '<Redis に届くコード>' manage.py flush`・`python x.py manage.py flush`・`python -c '<shutil.rmtree のコード>' manage.py check` と、`python -W ignore manage.py flush`・`python manage.py flush`（どれも `docker compose exec -T backend` の中） | 前の 3 つは通らない（止まるか確認）・後の 2 つは通る |
+| TC-FG22 | — | 見張りの写しで、`_django_sub` の python の語で manage.py でなければ None を返す行を外す | TC-40 が不合格になる |
 | TC-FG17 | — | 見張りの写しで、`redis-cli`・`dropdb` の標準入力・ヒアドキュメントの確かめを外す | TC-34 が不合格になる |
 | TC-FG1 | — | 見張りの写しで、控えの時間の確かめ（`_DEV_DB_BACKUP_MAX_AGE` の比較）を常に真にする | TC-10 (a) が不合格になる（テストの中で写しに対して流し、不合格を確かめて合格とする） |
 | TC-FG2 | — | 見張りの写しで、`_PROTECTED_WORKTREES` を空にする | TC-11 が不合格になる |
@@ -131,3 +133,10 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - セキュリティ上の考慮点: ほかの DB・Redis に届く Python のコードの抜け道を、方式ごと閉じた
 - 次回どう防ぐか: 何でもできる入力（生の SQL・シェル・Python のコード）は、中身の確かめで承認を外さない（#748 の計画レビューの項目の案に含める）
 - 確かめた結果: `bash scripts/claude/tests/test_i725_dev_db_ops.sh` 47/47 PASS
+
+## 再発防止記録（fix-loop・2026-12-10・コードレビューの F22）
+- なぜ失敗したか: `_django_sub` が、python の語で `-m django` に当たらないとループを続け、後ろの `manage.py` を拾っていた。`python -c '<コード>' manage.py flush` が管理コマンドと読まれ、コードが読まれずに承認なしで通った（develop からある誤読を、承認なしの判定の入口にしたため広がった）
+- 何を変えたか: `_django_sub` の python の語で、`-c`・`-m`（django 以外）がある、または最初の位置引数が manage.py でなければ None を返す。TC-40・TC-FG22 を足した。診断メモ `docs/reviews/I725_fix_diagnosis_20261210_1135.md`（1 回差し戻し〔根本の位置が浅い〕の後、案 B で PASS）
+- セキュリティ上の考慮点: ほかの DB・Redis に届くコードと、コンテナの中の危ないコードの確認の抜けを、読み方の元で閉じた（`dj` を使う全部の判定が同時に直る）
+- 次回どう防ぐか: 承認を外す判定の入口に、既存の読み方（パーサ）を使うときは、その読み方が「管理コマンドでない形」を管理コマンドと読まないかを確かめる（#748 の計画レビューの項目の案に含める）
+- 確かめた結果: `bash scripts/claude/tests/test_i725_dev_db_ops.sh` 49/49 PASS

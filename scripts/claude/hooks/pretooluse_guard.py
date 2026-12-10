@@ -3287,6 +3287,11 @@ def _django_sub(toks: list):
             opts, pos = _getopt("python", toks[i + 1:])   # python の読み方は表で 1 つに（I463）
             if opts[-1:] == [("-m", "django")]:
                 return (pos[0], pos[1:]) if pos else ("", [])
+            # python が動かすのは -c のコード・-m のモジュール・最初の位置引数。manage.py でなければ管理コマンドでない
+            # （python -c '<コード>' manage.py … を管理コマンドと読み違えない・I725 の fix-loop の F22）
+            if any(n in ("-c", "-m") for n, _v in opts) or not pos or os.path.basename(pos[0]) != "manage.py":
+                return None
+            return (pos[1], pos[2:]) if len(pos) > 1 else ("", [])
     return None
 
 def _python_code_raw(c: dict):
