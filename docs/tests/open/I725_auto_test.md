@@ -83,3 +83,7 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - 次回どう防ぐか: 承認なしにする判定は、当たる形を並べる許す形で書く（除く形・オプションの列挙にしない）。読み解きで外れる情報（包みの語の中身）は、外れたこと自体を止める理由にする
 - 確かめた結果: `bash scripts/claude/tests/test_i725_dev_db_ops.sh` が 38/38 PASS（TC-32・TC-33・TC-FG6・TC-FG7 を足した）。既存の見張りのテストの結果は下の行
 - 既存の見張りのテスト 9 本（`test_pretooluse_guard_matrix`・`test_guard_must_stop_cases`・`test_guard_bash_oracle`・`test_guard_bash_oracle_2`・`test_i710_guard_allowlist`・`test_pretooluse_container_guard`・`test_i200_guard_narrowing`・`test_i444_guard_gaps`・`test_i182_guard_failsafe`）も直しの後に終了コード 0
+
+## 実行記録（test-gate・2026-12-10）
+- `bash scripts/claude/gate-check.sh I725` → 終了コード 0（GATE_CHECK: OK・コードレビュー docs/reviews/I725_code_review_20261210_0854.md・敵対的レビュー docs/reviews/I725_adversarial_review_20261210_0901.md）
+- test-gate に任された重いテスト: なし（決定論ゲートの 8 本は CI と review-gate で流した。CI は全部合格）
