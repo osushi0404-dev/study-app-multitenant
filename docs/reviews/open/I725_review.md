@@ -122,3 +122,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 - [plan] 方式を変えた: DB・Redis のデータの操作は場所によらず承認なし。見張りは届き先を読まない。控えはイシューの初めに取り、close で消す。計画書の 2〜8・必ず確かめる項目・テスト文書を書き直し、計画レビューを通り直す（実装をやり直すので、review-gate ⇄ fix-loop の数は数え直す）
 - [plan-review] 方式の変更の計画は 3 回目で HIGHRISK（1 回目・2 回目は BLOCKER を直した）。Warning は計画書に反映した（R7・既存のテストの直す向き・#748 への同梱）
 STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement
