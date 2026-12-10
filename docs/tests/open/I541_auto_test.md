@@ -1,6 +1,6 @@
 # I541 自動テスト: 科目の編集・削除を画面につなぐ
 
-実行コマンド（例）: `docker compose exec -T backend pytest problems/tests/test_I541_subject_edit_delete.py` / `docker compose exec -T frontend npx vitest run src/components/__tests__/SubjectDeleteDialog.test.tsx src/components/__tests__/SubjectFormDialog.test.tsx src/pages/__tests__/SubjectManagement.test.tsx` / E2E は CI
+実行コマンド（例）: `docker compose exec -T backend pytest problems/tests/test_I541_subject_edit_delete.py` / `docker compose exec -T frontend npx vitest run src/components/__tests__/SubjectDeleteDialog.test.tsx src/components/__tests__/SubjectFormDialog.test.tsx src/pages/__tests__/SubjectManagement.test.tsx src/pages/__tests__/SubjectDetail.test.tsx` / E2E は CI
 
 結果:
 - backend: 実装前のため未実行
@@ -33,6 +33,7 @@
 | TC-B16 | `admin_b` が `S1` を DELETE | 404。`S1` と問題・解答の件数は変わらない |
 | TC-B17 | `user_a` が `S1` を DELETE | 403。`S1` と問題・解答の件数は変わらない |
 | TC-B18 | 認証なしで `S1` を DELETE | 401。`S1` は残る |
+| TC-B20 | 削除の前に、`S1` の問題の一覧のキャッシュ（`cache_service.set_problems_cache(..., subject_id=S1)`）・`S2` の問題の一覧のキャッシュと、`S1` を学ぶ利用者の統計のキャッシュ（`cache_service.set_statistics_cache(user_id, ...)`）を入れておく。`django_capture_on_commit_callbacks(execute=True)` の中で `admin_a` が `S1` を DELETE | 204。その後 `S1` の問題の一覧のキャッシュと、その利用者の統計のキャッシュの取得が `None`（on_commit で消えた）。`S2` の問題の一覧のキャッシュは残る |
 | TC-B19 | `backend/openapi.yaml` に `/api/subjects/{id}/` と `/api/subjects/{id}/deletion-summary/` が入る（既存の `core/tests/test_I493_openapi_contract.py` が、作り直し忘れを止める） | 既存のテストが通る |
 
 ## Frontend（Vitest＋Testing Library・サービスの関数を `vi.mock` で差し替える）
@@ -40,12 +41,13 @@
 | TC | ファイル | 内容 | 期待値 |
 |---|---|---|---|
 | TC-F01 | `frontend/src/components/__tests__/SubjectDeleteDialog.test.tsx` | 件数 `{problem_count: 3, answer_count: 12, learner_count: 5}` で開く | 「問題: 3 問（削除済みの問題を含む）」「解答の記録: 12 件」「この科目を学んでいる人: 5 人」「元に戻せません」の文が出る |
-| TC-F02 | 同上 | 件数の取得中 | 「消えるものを確かめています」が出て、「削除する」ボタンが無いか押せない |
+| TC-F02 | 同上 | 件数の取得中 | 「消えるものを確かめています」が出て、`getByRole('button', {name: '削除する'})` が `disabled` |
 | TC-F03 | 同上 | 件数 `{3, 12, 5}`・科目名「科目1」。入力欄に「科目」と打つ | `getByRole('button', {name: '削除する'})` が `disabled`。「科目1」まで打つと押せるようになる |
 | TC-F04 | 同上 | 件数 `{0, 1, 0}`（解答だけある） | 入力欄（ラベル「確認のため、科目名を入力してください」）が出て、「削除する」は `disabled` |
 | TC-F05 | 同上 | 件数 `{0, 0, 0}` | 入力欄が無く「削除してよろしいですか？」が出て、「削除する」を押すと `deleteSubject(科目の id)` が 1 回呼ばれ、`onDeleted` が呼ばれる |
 | TC-F06 | 同上 | 件数の取得が失敗 | 「削除で消えるものを確かめられませんでした」が出て、「削除する」が無い |
 | TC-F07 | `frontend/src/components/__tests__/SubjectFormDialog.test.tsx` | `mode="edit"`・初期値 `{name: "科目1", description: "説明"}` で開く | 題が「科目を編集」、科目名の欄が「科目1」、説明の欄が「説明」。名前を変えて「保存」で `onSubmit` が `{name: "科目1改", description: "説明"}` で呼ばれる |
+| TC-F09 | `frontend/src/pages/__tests__/SubjectDetail.test.tsx` | 管理者で科目「科目1」の詳細を開く → 「編集」で名前を「科目1改」にして保存（`updateSubject` が名前「科目1改」の科目を返す）／「削除」→ 件数 `{0,0,0}` で「削除する」／一般の利用者で開く | 保存の後、見出しが「科目1改」になる。削除の後、`MemoryRouter` の `/subject-management` の目印の文が出る（一覧へ移った）。一般の利用者: 「このページには組織管理者のみアクセスできます。」が出て、編集・削除のボタンが無い |
 | TC-F08 | `frontend/src/pages/__tests__/SubjectManagement.test.tsx` | 管理者で 1 科目の一覧 → 「編集」のボタン／一般の利用者で開く | 管理者: `getByRole('button', {name: '編集'})`・`{name: '削除'}` が押せる（`disabled` でない）。一般の利用者: 「このページには組織管理者のみアクセスできます。」が出て、編集・削除のボタンが無い |
 
 ## E2E（Playwright・`e2e/tests/subject-management.spec.ts`）

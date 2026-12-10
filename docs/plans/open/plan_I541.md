@@ -93,7 +93,7 @@
 - `frontend/src/components/SubjectFormDialog.tsx`（新規）: 追加と編集で使う 1 つのダイアログ。props は `open`・`mode: 'create' | 'edit'`・`initialValues`・`saving`・`onClose`・`onSubmit(values)`。中身は今の追加のダイアログ（yup のスキーマ・科目名 100 文字・説明 500 文字・ラベル）をそのまま移す。題は `create` で「科目を追加」、`edit` で「科目を編集」。ボタンは「キャンセル」「保存」
 - `frontend/src/components/SubjectDeleteDialog.tsx`（新規）: props は `open`・`subject: { id: number; name: string }`・`onClose`・`onDeleted`
   - 題: `科目「{name}」を削除`
-  - 読み込み中: `CircularProgress` と「消えるものを確かめています」
+  - 読み込み中: `CircularProgress` と「消えるものを確かめています」。「削除する」は `disabled`
   - 件数の取得に失敗: `Alert severity="error"`「削除で消えるものを確かめられませんでした。時間をおいてやり直してください」と「閉じる」だけ（削除は押せない）
   - 件数あり: `Alert severity="warning"`「この科目と、次のものがすべて削除されます。元に戻せません。」の下に 3 行
     - `問題: {problem_count} 問（削除済みの問題を含む）`
@@ -121,16 +121,16 @@
 ## 5. 実装手順（ステップ）
 1. **未知の確かめ（先に）**: (a) `git log -S 近日対応予定` で固定した理由を確かめ、調査結果 8 に書く (b) 画像つきの問題がある科目を `subject.delete()` で消せるか（RESTRICT が止めないか）を pytest で確かめる → TC-B14。通らなければ、4-3 に「`ProblemMediaAsset` を先に消す」処理を足す形に計画を直してから進む（ステップ 2 以降はステップ 1 の後）
 2. **更新の 400（縦の 1 本目）**: 4-1 → TC-B01〜B06
-3. **削除の件数の API とサービス**: 4-2・4-3 → TC-B07〜B13・TC-B15〜B18
+3. **削除の件数の API とサービス**: 4-2・4-3 → TC-B07〜B13・TC-B15〜B18・TC-B20
 4. **契約と型**: 4-4（ステップ 3 の後）→ TC-B19・CI の API Types Up To Date
-5. **画面**: 4-5・4-6・4-7（ステップ 4 の後）→ TC-F01〜F08
+5. **画面**: 4-5・4-6・4-7（ステップ 4 の後）→ TC-F01〜F09
 6. **E2E**: `e2e/tests/subject-management.spec.ts`（ステップ 5 の後）→ TC-E01
 - 権限（4-2 の `get_permissions`）は、守る対象の action と同じステップ 3 で入れる
 
 ## 6. テスト計画
 ### 自動
-- Backend（pytest・`backend/problems/tests/test_I541_subject_edit_delete.py`）: 更新（正常・同名 400・空の名前 400・401・403・他の組織 404）、件数（論理削除済みを含む数・0 件・401・403・他の組織 404）、削除（消えるもの・残るもの・401・403・他の組織 404 で何も消えない・画像つき・キャッシュ）。詳細は auto_test の TC-B01〜B19
-- Frontend（Vitest＋Testing Library・既存のとおりサービスの関数を `vi.mock` で差し替える）: `SubjectDeleteDialog`（件数の表示・科目名の入力まで押せない・0 件なら押せる・失敗の表示）、`SubjectFormDialog`（編集の初期値）、`SubjectManagement`（ボタンが押せる・一般の利用者にボタンが出ない）。TC-F01〜F08
+- Backend（pytest・`backend/problems/tests/test_I541_subject_edit_delete.py`）: 更新（正常・同名 400・空の名前 400・401・403・他の組織 404）、件数（論理削除済みを含む数・0 件・401・403・他の組織 404）、削除（消えるもの・残るもの・401・403・他の組織 404 で何も消えない・画像つき・キャッシュが on_commit で消える）。詳細は auto_test の TC-B01〜B20
+- Frontend（Vitest＋Testing Library・既存のとおりサービスの関数を `vi.mock` で差し替える）: `SubjectDeleteDialog`（件数の表示・科目名の入力まで押せない・0 件なら押せる・失敗の表示）、`SubjectFormDialog`（編集の初期値）、`SubjectManagement`（ボタンが押せる・一般の利用者にボタンが出ない）、`SubjectDetail`（編集で見出しが変わる・削除で一覧へ・一般の利用者にボタンが出ない）。TC-F01〜F09
 - E2E（Playwright）: 管理者で科目を作る → 名前を変える → 一覧に新しい名前 → 削除（0 件なので入力なし）→ 一覧から消える。TC-E01
 - 決定論ゲート: なし（守りたい振る舞いは pytest・Vitest・E2E が CI で毎回確かめる）
 ### 手動
@@ -232,4 +232,7 @@ Danger Ops:
 | V4 | 3 | 読んで可 | 画面で、問題か解答があるときに科目名の入力が一致するまで「削除する」が押せないこと（TC-F03・TC-F04）。件数の取得に失敗したときに削除が押せないこと（TC-F06） |
 
 ## 計画変更記録
--
+- 2026-12-10 plan-review: 計画書の記載: [TC-F02「無いか押せない」・キャッシュと詳細の画面の自動テストなし] → 採った方法: TC-F02 を `disabled` に固定し（4-6 にも書いた）、TC-B20（on_commit でキャッシュが消える）・TC-F09（詳細の画面）を足した — 理由: 計画レビューの Warning 3 件への対応。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+
+## レビュー結果
+- [20261210_1147 判定: ✅ 完了](../../reviews/I541_plan_review_20261210_1147.md)
