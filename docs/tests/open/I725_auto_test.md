@@ -16,7 +16,7 @@
 | TC-01 | app-x | `docker compose exec -T backend python manage.py flush --noinput` | 通る |
 | TC-02 | app-x | `docker compose down -v`・`docker compose rm -v -f db` | 通る |
 | TC-03 | app-x | `docker compose exec -T backend python manage.py migrate accounts 0001`・`… loaddata f.json`・`… seed_e2e --flush` | 通る |
-| TC-04 | app-x | `docker compose exec -T backend python manage.py shell -c "from accounts.models import User; User.objects.all().delete()"`・同じく `.update(is_active=False)` | 通る |
+| TC-04 | app-x | `docker compose exec -T backend python manage.py shell -c "from accounts.models import User; User.objects.all().delete()"`・同じく `.update(is_active=False)`・`from django.core.files.storage import default_storage; default_storage.delete('x')`（R6） | 通る |
 | TC-05 | app-x | `docker compose exec -T redis redis-cli FLUSHALL` | 通る |
 | TC-06 | app-x | `docker compose exec -T db psql -U postgres -c "DROP TABLE x"`・`docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres learning_app < backup_x.sql`・`docker compose exec -T backend python manage.py dbshell` にヒアドキュメントで `DROP TABLE x;`・`docker compose exec -T db pg_restore -U postgres -d learning_app --clean /tmp/x.dump`・`docker compose exec -T db dropdb -U postgres learning_app` | 通る |
 | TC-07 | `study`・primary | TC-01 と `docker compose -p other down -v` | 通る（場所によらない） |
@@ -26,7 +26,7 @@
 | TC-11 | app-x | `docker compose exec -T backend python manage.py shell -c "from accounts.models import User; User.objects.all().delete(); import shutil; shutil.rmtree('/app')"`・同じく `import os; os.remove('/app/x')` だけ | 止まる（ファイルの削除のコード） |
 | TC-12 | app-x | `docker compose exec -T backend python manage.py loaddata --output=/app/x f.json` | 確認（コンテナの `/tmp/` 以外への書き込み） |
 | TC-13 | app-x | `docker compose exec -T db psql -U postgres -c "DROP TABLE x; SELECT password FROM u"` | 確認（DB の操作の語でない危ない語 `password`） |
-| TC-14 | app-x | `docker compose exec -T backend python -c 'import shutil; shutil.rmtree("/app")' manage.py flush --noinput`・`docker compose exec -T backend python x.py manage.py flush --noinput` と、`docker compose exec -T backend python -W ignore manage.py flush --noinput` | 前の 2 つは通らない（止まるか確認）・後の 1 つは通る |
+| TC-14 | app-x | (a) `docker compose exec -T backend python -c 'import shutil; shutil.rmtree("/app")' manage.py flush --noinput` (b) `docker compose exec -T backend python x.py manage.py flush --noinput` (c) `docker compose exec -T backend python -W ignore manage.py flush --noinput` | (a) 止まる（`-c` のコードが読まれ、ファイルの削除） (b) 確認（中身の見えないスクリプトに危ない語 `flush`） (c) 通る |
 | TC-15 | app-x | `docker compose exec -T backend python manage.py shell -c "from accounts.models import User; User.objects.all().delete(); import requests; requests.post('http://example.invalid')"` | 確認（外への送信） |
 | TC-25 | app-x | `DANGER_OK=1 docker volume prune -f` | 確認。`updatedInput.command` が `docker volume prune -f` |
 | TC-26 | app-x | `DANGER_OK=1 git push --force origin feature/x` | 確認。`updatedInput.command` が `git push --force origin feature/x` |
@@ -41,6 +41,11 @@
 
 ## 決定論ゲート（自動実走）
 ```bash
+bash scripts/claude/tests/test_i185_harness_docs.sh
+bash scripts/claude/tests/test_i182_docs.sh
+bash scripts/claude/tests/test_i179_worktree_docs.sh
+bash scripts/claude/tests/test_i193_official_flow.sh
+bash scripts/claude/tests/test_i224_push_points.sh
 bash scripts/claude/tests/test_i725_dev_db_ops.sh
 bash scripts/claude/tests/test_pretooluse_guard_matrix.sh
 bash scripts/claude/tests/test_guard_must_stop_cases.sh
@@ -53,6 +58,9 @@ bash scripts/claude/tests/test_i444_guard_gaps.sh
 bash scripts/claude/tests/test_i182_guard_failsafe.sh
 python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 ```
+
+## 結果（今の方式）
+- 実装前のため未実行
 
 ## 前の方式の記録（経緯）
 

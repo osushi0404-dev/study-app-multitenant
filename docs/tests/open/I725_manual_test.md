@@ -8,7 +8,7 @@
 | 1 | 今のセッション | ブランチの版の見張りを直接呼ぶ（判定だけで、コマンドは実行しない）。`CLAUDE_PROJECT_DIR` と入力の `cwd` を (a) harness-1 (b) `study`（`/mnt/c/app/study-app-multitenant/.claude/worktrees/study`）の実体のパスにして、`docker compose exec -T backend python manage.py flush --noinput` を渡す。(c) harness-1 で `docker compose exec -T backend python manage.py flush --noinput && rm -rf docs/x` を渡す | (a)(b) 終了コード 0・出力に `permissionDecision` なし (c) 終了コード 2 | Claude | | 控えのファイルは作らない・study のファイルには書かない |
 | 2 | 今のセッションの入力欄（`!` で流す・サンドボックスの外） | 勉強用の環境の DB の控えを 1 回取る。入力欄に `! cd /mnt/c/app/study-app-multitenant/.claude/worktrees/study && bash scripts/claude/db-backup.sh study_I725_keep` と打つ（study の DB のコンテナが動いていないときは、動かしてから打つか、「動いていない」と返信する） | `study` の直下に `backup_study_I725_keep_<日時>.sql` ができる（または「動いていない」の返信） | Human | | 試した手段: このセッションから study の作業フォルダで動かす（このセッションは harness-1 に閉じていて、ほかのワークツリーで流せない）。study の DB の操作も止めないと決めた（2026-12-10 のユーザーの判断）ので、その保険として計画書の手動 No.2 に置いた |
 
-結論:
+結論:（`DANGER_OK=1` の承認の後に外で動くか〔AC4・R2〕は、このブランチでは未実測。マージ後に #748 で実測する）
 
 ## 前の方式の記録（経緯）
 
