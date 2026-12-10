@@ -88,3 +88,6 @@ STAGE_DONE: human-test NEXT: retro
 - Why 3: なぜ計画で気づかなかったか → 計画レビューに、承認を外す側の判定の書き方（許す形か）を見る項目が無い
 - 根本原因: 計画レビューの見張りの変更のチェックに「緩める判定は許す形か」の項目が無かった（予防処置 P1）
 STAGE_DONE: retro NEXT: close
+- [close] develop（I543 のアプリの変更）を取り込んだ。I725 の変えたファイルとは重ならず、gate-check も OK — 取り込みは close の手順 0 の決まりどおり
+- [close] 診断メモ 2 件（`I725_fix_diagnosis_*.md`）は移すスクリプトの対象外だったので、ほかのイシューと同じく closed へ手で移した — 記録を 1 か所にまとめるため
+STAGE_DONE: close NEXT: merge
