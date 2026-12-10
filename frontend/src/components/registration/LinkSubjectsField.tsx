@@ -59,7 +59,12 @@ function LinkSubjectsField({ subjects, selectedIds, onToggle }: LinkSubjectsFiel
           </Box>
         ))}
       </FormGroup>
-      {isEmpty && <FormHelperText id={ERROR_ID}>{LINK_SUBJECTS_REQUIRED}</FormHelperText>}
+      {/* フォーカスが動かずに出る文なので、出たときに読み上げさせる（WCAG 2.1 4.1.3） */}
+      {isEmpty && (
+        <FormHelperText id={ERROR_ID} role="alert">
+          {LINK_SUBJECTS_REQUIRED}
+        </FormHelperText>
+      )}
     </FormControl>
   );
 }

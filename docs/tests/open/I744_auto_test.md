@@ -32,7 +32,7 @@
 | TC | 内容 | 期待値 |
 |---|---|---|
 | TC-12 | options が `subjects: [{id: 1, name: '数学', description: '数の科目'}, {id: 2, name: '英語', description: ''}]` | 名前「学ぶ科目」の `group` の中に、チェック済みのチェックボックス「数学」「英語」が出る。説明「学びたい科目を選んでください。あとから設定画面で変えられます」と「数の科目」が出る |
-| TC-13 | TC-12 から「数学」「英語」の両方を外す → 「英語」を付け直す | 両方を外すと「学ぶ科目を 1 つ以上選んでください」が出て、ボタン「パスキーを登録」が `disabled`。付け直すと文が消え、ボタンが押せる |
+| TC-13 | TC-12 から「数学」「英語」の両方を外す → 「英語」を付け直す | 両方を外すと「学ぶ科目を 1 つ以上選んでください」が `group` の中の `alert` として出て、ボタン「パスキーを登録」が `disabled`。付け直すと文が消え、ボタンが押せる |
 | TC-14 | TC-12 から「数学」を外して「パスキーを登録」 | `completeRegistrationLink` が `{ token, challengeId: 'c-1', credential, subjectIds: [2] }` で 1 回呼ばれる |
 | TC-15 | options が `subjects: null`、`subjects: []`（2 通り） | 「学ぶ科目」の `group` が無い。押すと `subjectIds: []` で呼ばれる |
 
@@ -43,3 +43,10 @@
 
 ## 決定論ゲート（自動実走）
 なし（pytest・Vitest・E2E は CI が PR ごとに流す。文書の文言のゲートは作らない・`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」）
+
+## 再発防止記録（fix-loop・2026-12-10・close の後の BP 確認から）
+- なぜ失敗したか: 0 件の文はフォーカスが動かずに出るのに、読み上げソフトに知らせる手段（`role="alert"`・ライブリージョン）を付けていなかった（WCAG 2.1 AA 4.1.3）。設定画面の同じ作りを写した
+- 何を変えたか: `frontend/src/components/registration/LinkSubjectsField.tsx` の 0 件の文の `FormHelperText` に `role="alert"` を付けた。TC-13 で、科目の欄の中の `alert` にこの文が入ることを確かめる
+- セキュリティ上の考慮点: なし（表示の属性だけ）
+- 次回どう防ぐか: 設定画面の同じ穴と、複数の端末の案内（MUI の `Alert` の既定の `role="alert"` で、開いたときに割り込んで読まれる）は #749 に足した
+- 確かめた結果: Vitest `src/pages/__tests__/PasskeySetup.test.tsx` 14 passed。失敗の注入（`role="alert"` を外す）で TC-13 が「Unable to find an accessible element with the role "alert"」で落ち、戻して 14 passed。ESLint エラーなし

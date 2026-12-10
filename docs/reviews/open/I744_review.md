@@ -76,6 +76,8 @@
 
 - [close] close の後にユーザーから「BP・UI/UX の観点で問題ないか」の確認があり、BP で進めるよう依頼された。評価の結果、0 件の文が読み上げソフトで自動で読まれない（WCAG 2.1 AA 4.1.3）点をこの PR で直すと決め、close のコミット（58c2c0a9）を取り消して記録を open に戻し、fix-loop に回した — 新しく作った画面のアクセシビリティの穴で、直しが小さいため。ボタンを押せなくする作りは ux-rules と設定画面に合わせて残す。文言を設定画面と揃えること・部品の共通化・設定画面の同じ穴は #749
 
+- [fix-loop] 案 A（0 件の文に `role="alert"`）で直した — 診断レビュー PASS。既存のエラーの表示（`<Alert role="alert">`）とそろい、1 属性で確実。テストは同じ画面の案内（MUI の Alert）も alert なので、科目の欄の中に絞って確かめる
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement

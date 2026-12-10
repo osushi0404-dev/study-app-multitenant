@@ -183,7 +183,8 @@ describe('PasskeySetup', () => {
       const group = await screen.findByRole('group', SUBJECTS_GROUP);
       await user.click(within(group).getByRole('checkbox', { name: '数学' }));
       await user.click(within(group).getByRole('checkbox', { name: '英語' }));
-      expect(screen.getByText(AT_LEAST_ONE)).toBeInTheDocument();
+      // フォーカスが動かずに出る文なので、読み上げソフトが自動で読む alert にする（WCAG 2.1 4.1.3）
+      expect(within(group).getByRole('alert')).toHaveTextContent(AT_LEAST_ONE);
       expect(screen.getByRole('button', { name: 'パスキーを登録' })).toBeDisabled();
       await user.click(within(group).getByRole('checkbox', { name: '英語' }));
       expect(screen.queryByText(AT_LEAST_ONE)).not.toBeInTheDocument();
