@@ -31,6 +31,7 @@
 - [implement] 画面の確かめで、開発の DB の控え `backup_I541_before_20261210_115944.sql` を取ってから、自分で作った科目「I541確認」だけを消した。既存の「E2E Quiz Subject」はダイアログを開いて閉じただけ
 - [implement] ファイルを書く道具が途中で使えなかったので、目印の 1 行のファイルを作ってから Edit で中身を入れた — 書き込みの許可の範囲（作業ツリーの中）は変えていない
 - [fix-loop] CI の Backend Tests の失敗（I446 の経路の表に deletion-summary が無い）は、表に IdCheck の行を足す案 A で直した — 番号を受け取る経路なので表の決まりどおり確かめる側に載せる。外す案 B は確かめが減るので採らない（診断レビュー OK・docs/reviews/I541_fix_diagnosis_20261210_1208.md）
+- [fix-loop] コードレビューの止める指摘 F1・F2 は診断メモの案 A で直した。F1 は更新の確定の後に既存の `invalidate_problem_dependent_caches` で問題一覧のキャッシュを消す（削除と同じ消し方）。F2 は削除の通信中にダイアログを閉じられなくした — どちらも数行で、新しい仕組みを足さないため。台帳の Low（F3〜F5）は直さず retro に回す（診断レビュー OK・docs/reviews/I541_fix_diagnosis_20261210_1222.md）
 
 STAGE_DONE: plan NEXT: plan-review
 
@@ -43,3 +44,5 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 
 STAGE_DONE: fix-loop NEXT: review-gate
+
+STAGE_DONE: review-gate NEXT: fix-loop

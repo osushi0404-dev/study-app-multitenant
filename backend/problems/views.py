@@ -30,7 +30,7 @@ from .selectors import media_asset_data, visible_media_assets
 from .services.tenant_scope import available_problems, available_subjects, scope_to_user_org
 from .services.user_subject_service import add_subject_to_org_members
 from .utils import ALLOWED_IMAGE_FORMATS
-from core.cache_service import cache_service
+from core.cache_service import cache_service, invalidate_problem_dependent_caches
 from core.exceptions import create_error_response
 from core.subject_service import subject_service
 from common.mixins import MultipartFormDataMixin
@@ -107,6 +107,9 @@ class SubjectViewSet(viewsets.ModelViewSet):
             raise DRFValidationError({'name': [DUPLICATE_SUBJECT_NAME]})
         # 科目更新時にキャッシュを無効化
         subject_service.invalidate_cache(self.request.user.organization_id)
+        # 問題一覧の応答は科目名（subject_name）を含むので、確定の後に消す（I541）
+        subject_id = serializer.instance.id
+        transaction.on_commit(lambda: invalidate_problem_dependent_caches(subject_id))
 
     def perform_destroy(self, instance):
         # 問題・解答などの記録ごと 1 つのトランザクションで消し、確定の後にキャッシュを消す（I541）

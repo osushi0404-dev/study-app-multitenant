@@ -104,6 +104,28 @@ describe('SubjectDeleteDialog', () => {
     await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
   });
 
+  it('TC-F10: 削除の通信中は「キャンセル」で閉じられない', async () => {
+    const user = userEvent.setup();
+    service.getSubjectDeletionSummary.mockResolvedValue(summary(0, 0, 0));
+    service.deleteSubject.mockReturnValue(new Promise<void>(() => {}));
+    const onClose = vi.fn();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SubjectDeleteDialog open subject={SUBJECT} onClose={onClose} onDeleted={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    await screen.findByText('削除してよろしいですか？');
+    await user.click(deleteButton());
+    await waitFor(() => expect(service.deleteSubject).toHaveBeenCalledTimes(1));
+
+    const cancel = screen.getByRole('button', { name: 'キャンセル' });
+    await waitFor(() => expect(cancel).toBeDisabled());
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('TC-F06: 件数の取得に失敗したら、削除のボタンを出さない', async () => {
     service.getSubjectDeletionSummary.mockRejectedValue(new Error('failed'));
     mountDialog();

@@ -36,6 +36,7 @@
 | TC-B20 | 削除の前に、`S1` の問題の一覧のキャッシュ（`cache_service.set_problems_cache([...], subject_id=S1)`）を入れておく。(a) `django_capture_on_commit_callbacks(execute=False)` の中で `admin_a` が `S1` を DELETE (b) 別の科目で、`execute=True` の中で DELETE | (a) 204 で、確定の前（callbacks を流す前）はキャッシュが残り、callbacks が 1 つ以上たまっている (b) 204 の後、そのキャッシュの取得が `None`（on_commit で消えた） |
 | TC-B21 | 組織の無い共有の科目 `G`（`organization=None`）に問題 1 問。`admin_a` が `G` を PATCH・`deletion-summary` を GET・DELETE（design-security-review） | どれも 404。`G` と問題 1 問が残り、名前も変わらない |
 | TC-B22 | `admin_a` が `S1` を PATCH し、本文に `{"name": "科目1", "organization": <組織 B の id>, "slug": "evil"}` を入れる（design-security-review・項目の書き換え） | 200。DB の `S1.organization_id` は組織 A のまま、`S1.slug == "subj-1"` のまま |
+| TC-B23 | （fix-loop F1）`S1` の問題一覧のキャッシュを作る → `admin_a` が `S1` の名前を PATCH（確定の後の処理を実行） | 200。`cache_service.get_problems_cache(subject_id=S1.id)` が `None` |
 | TC-B19 | `backend/openapi.yaml` に `/api/subjects/{id}/` と `/api/subjects/{id}/deletion-summary/` が入る（既存の `core/tests/test_I493_openapi_contract.py` が、作り直し忘れを止める） | 既存のテストが通る |
 
 ## Frontend（Vitest＋Testing Library・サービスの関数を `vi.mock` で差し替える）
@@ -48,6 +49,7 @@
 | TC-F04 | 同上 | 件数 `{0, 1, 0}`（解答だけある） | 入力欄（ラベル「確認のため、科目名を入力してください」）が出て、「削除する」は `disabled` |
 | TC-F05 | 同上 | 件数 `{0, 0, 0}` | 入力欄が無く「削除してよろしいですか？」が出て、「削除する」を押すと `deleteSubject(科目の id)` が 1 回呼ばれ、`onDeleted` が呼ばれる |
 | TC-F06 | 同上 | 件数の取得が失敗 | 「削除で消えるものを確かめられませんでした」が出て、「削除する」が無い |
+| TC-F10 | 同上（fix-loop F2） | 件数 `{0, 0, 0}`・`deleteSubject` が終わらない → 「削除する」を押す → Esc | 「キャンセル」が `disabled`、`onClose` が呼ばれない |
 | TC-F07 | `frontend/src/components/__tests__/SubjectFormDialog.test.tsx` | `mode="edit"`・初期値 `{name: "科目1", description: "説明"}` で開く | 題が「科目を編集」、科目名の欄が「科目1」、説明の欄が「説明」。名前を変えて「保存」で `onSubmit` が `{name: "科目1改", description: "説明"}` で呼ばれる |
 | TC-F09 | `frontend/src/pages/__tests__/SubjectDetail.test.tsx` | 管理者で科目「科目1」の詳細を開く → 「編集」で名前を「科目1改」にして保存（`updateSubject` が名前「科目1改」の科目を返す）／「削除」→ 件数 `{0,0,0}` で「削除する」／一般の利用者で開く | 保存の後、見出しが「科目1改」になる。削除の後、`MemoryRouter` の `/subject-management` の目印の文が出る（一覧へ移った）。一般の利用者: 「このページには組織管理者のみアクセスできます。」が出て、編集・削除のボタンが無い |
 | TC-F08 | `frontend/src/pages/__tests__/SubjectManagement.test.tsx` | 管理者で 1 科目の一覧 → 「編集」のボタン／一般の利用者で開く | 管理者: `getByRole('button', {name: '編集'})`・`{name: '削除'}` が押せる（`disabled` でない）。一般の利用者: 「このページには組織管理者のみアクセスできます。」が出て、編集・削除のボタンが無い |
@@ -69,3 +71,10 @@
 - セキュリティ上の考慮点: 経路は前から組織で絞った get_queryset と IsOrgAdmin で守られている（TC-B08・B09）。横断のテストでも同じ境界を確かめるようになった
 - 次回どう防ぐか: 経路を足したイシューでは、手元で `core/tests/test_I446_cross_api_tenant_isolation.py` も流す（retro で手順への反映を判断する）
 - 確かめた結果: `pytest core/tests/test_I446_cross_api_tenant_isolation.py problems/tests/test_I541_subject_edit_delete.py` 129 passed。`-k deletion` で足した 2 件の確かめが動いたことを確かめた（2 passed）
+
+### 2026-12-10 fix-loop: コードレビューの止める指摘 F1・F2
+- なぜ失敗したか: F1 は、更新で古くなるキャッシュを科目の一覧だけと見ていて、科目名を含む問題一覧のキャッシュを消していなかった。F2 は、確認のダイアログに「処理中は閉じない」を入れていなかった（閉じると親が部品を外し、onDeleted が呼ばれない）
+- 何を変えたか: F1 は `perform_update` で、確定の後に `invalidate_problem_dependent_caches(subject_id)` を呼ぶ（TC-B23）。F2 は削除の通信中に `close` を何もしないようにし、「キャンセル」を押せなくした（TC-F10）
+- セキュリティ上の考慮点: どちらも表示が古い・残るだけで、認可・組織の境界への影響は無い
+- 次回どう防ぐか: 応答をキャッシュする API が返す項目の元（ここでは科目名）を変える処理を足すときは、その API のキャッシュも消す。破壊的な操作の確認のダイアログは、処理中に閉じられないようにする
+- 確かめた結果: 直す前に TC-B23・TC-F10 が落ちることを確かめた（失敗注入）。直した後 pytest（I541・I104・I446）135 passed、Vitest（削除のダイアログ・2 画面）13 passed、ESLint エラーなし

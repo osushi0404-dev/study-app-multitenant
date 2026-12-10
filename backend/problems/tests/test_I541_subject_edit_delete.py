@@ -329,3 +329,16 @@ def test_b21_shared_subject_is_out_of_reach(setup):
     shared.refresh_from_db()
     assert shared.name == "共有I541"
     assert Problem.objects.filter(subject=shared).count() == 1
+
+
+@pytest.mark.django_db
+def test_b23_update_clears_problem_cache_on_commit(setup, django_capture_on_commit_callbacks):
+    """問題一覧の応答は科目名（subject_name）を含むので、科目の更新の確定の後に消す（fix-loop F1）"""
+    s1 = setup["s1"]
+    client = _client(setup["admin_a"])
+
+    cache_service.set_problems_cache(["cached"], subject_id=s1.id)
+    with django_capture_on_commit_callbacks(execute=True):
+        res = client.patch(f"/api/subjects/{s1.id}/", {"name": "科目1改"}, format="json")
+    assert res.status_code == 200, res.content
+    assert cache_service.get_problems_cache(subject_id=s1.id) is None

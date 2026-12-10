@@ -32,6 +32,8 @@ function SubjectDeleteDialog({ open, subject, onClose, onDeleted }: SubjectDelet
   const deletion = useDeleteSubject();
 
   const close = () => {
+    // 削除の通信中は閉じない（閉じると親が部品を外し、終わった後の onDeleted が呼ばれない）
+    if (deletion.isPending) return;
     setConfirmName('');
     onClose();
   };
@@ -95,7 +97,9 @@ function SubjectDeleteDialog({ open, subject, onClose, onDeleted }: SubjectDelet
           <Button onClick={close}>閉じる</Button>
         ) : (
           <>
-            <Button onClick={close}>キャンセル</Button>
+            <Button onClick={close} disabled={deletion.isPending}>
+              キャンセル
+            </Button>
             <Button variant="contained" color="error" onClick={handleDelete} disabled={!canDelete}>
               削除する
             </Button>
