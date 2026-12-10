@@ -12,8 +12,8 @@
 - Backend/Frontend/DB/Config: Backend（`problems/services/quiz_service.py`・`problems/views.py`）・Frontend（`pages/QuizSession.tsx`・`hooks/useQuizDisplayStats.ts`・`types/quiz.ts`）・E2E。DB・Config なし
 
 ## テスト結果
-- 自動: （test-gate で記入）
-- 手動: （test-gate で記入）
+- 自動: CI（pytest・Vitest・E2E）が 2e6f01c6 で成功（review-gate の `CI_WAIT: OK`）。決定論ゲートは無し。手元では実装中に関係するテストを流して合格
+- 手動: Claude が Playwright MCP で No.1〜4 を確かめて全部 OK（画面確認 5 行・`check-frontend-evidence.sh`・`check-manual-test-executor.sh` 合格）。人の手動テストは無し
 
 ## 計画との差分
 - なし

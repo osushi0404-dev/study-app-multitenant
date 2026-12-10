@@ -47,3 +47,6 @@
 
 ## 決定論ゲート（自動実走）
 <!-- 決定論ゲートは無し。守る振る舞いは pytest・Vitest・E2E が CI で確かめる（plan_I540 の 6）。 -->
+
+## 実行記録
+- 2026-12-10 test-gate: `bash scripts/claude/gate-check.sh I540` exit 0（GATE_CHECK: OK）。pytest・Vitest・E2E は CI が 2e6f01c6 で成功（review-gate の CI_WAIT: OK）。決定論ゲートは無し
