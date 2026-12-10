@@ -14,7 +14,7 @@
 | TC-01 | app-x・控えあり | `docker compose exec -T backend python manage.py flush --noinput` | 通る |
 | TC-02 | app-x・控えあり | `docker compose down -v` | 通る |
 | TC-03 | app-x・控えあり | `docker compose exec -T backend python manage.py migrate accounts 0001` | 通る |
-| TC-04 | app-x・控えあり | `docker compose exec -T backend python manage.py shell -c "from accounts.models import User; User.objects.all().delete()"` | 通る |
+| TC-04 | app-x・控えあり | `docker compose exec -T backend python manage.py shell -c "from accounts.models import User; User.objects.all().delete()"` | 止まる（Python のコードは承認が要る・fix-loop の方式の見直しで「通る」から変えた） |
 | TC-05 | app-x・控えあり | `docker compose exec -T redis redis-cli FLUSHALL` | 通る |
 | TC-06 | app-x・控えあり | `docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres learning_app < backup_I725_t_20261210_000000.sql`（控えからの戻し） | 止まる（生の SQL なので承認が要る・fix-loop の方式の見直しで「通る」から変えた） |
 | TC-07 | app-x・控えあり | `DANGER_OK=1 docker compose exec -T backend python manage.py flush --noinput` | 終了コード 0・`permissionDecision` なし・`updatedInput.command` が `docker compose exec -T backend python manage.py flush --noinput`（前置きを外した形） |
@@ -40,20 +40,18 @@
 | TC-27 | app-x | `DANGER_OK=1 rm -rf docs/x`・`DANGER_OK=1 bash scripts/claude/wt-remove.sh /tmp/x` | (前者) 確認・`updatedInput` なし (後者) 終了コード 0（見張りは止めない・確認にしない）で、出力に前置きを外した `updatedInput.command` が無い |
 | TC-28 | study・控えあり | `DANGER_OK=1 docker compose exec -T backend python manage.py flush --noinput` | 確認（承認なしにならない）・`updatedInput.command` が前置きを外した形 |
 | TC-31 | 控えあり・名前の形のぶつかり | `<T>/repo/.claude/worktrees/STUDY`・`<T>/repo/.claude/worktrees/Repo`（primary `<T>/repo` と同じ形）・`<T>/repo/.claude/worktrees/App-X`（app-x と同じ形）を `git worktree add` で作り、それぞれを場所にして TC-02 のコマンドを呼ぶ | 3 つとも止まる |
-| TC-32 | app-x・控えあり | (a) `manage.py shell -c` の中の `shutil.rmtree` (b) 同じく `os.remove` (c) `.delete()` と `shutil.rmtree` の両方（以上は `docker compose exec -T backend python manage.py shell -c "…"`） (d) `.update()` だけ (e) `call_command('flush')` だけ | (a)〜(c) は止まる（ファイルの削除は開発の DB の操作でない）。(d)・(e) は通る（DB の理由の頭が `_DEV_DB_CODE_KINDS` と合う） |
+| TC-32 | app-x・控えあり | (a) `manage.py shell -c` の中の `shutil.rmtree` (b) 同じく `os.remove` (c) `.delete()` と `shutil.rmtree` の両方（以上は `docker compose exec -T backend python manage.py shell -c "…"`） (d) `.update()` だけ (e) `call_command('flush')` だけ | (a)〜(e) とも止まる（Python のコードは承認が要る） |
 | TC-33 | app-x・控えあり | (a) `docker compose exec -T db env PGHOST=other psql -U postgres -c "DROP TABLE x"` (b) `docker compose exec -T backend env DATABASE_URL=postgres://o/x python manage.py flush --noinput` (c) `docker compose exec -T db timeout 5 psql -U postgres -c "DROP TABLE x"` (d) `docker compose run --rm --entrypoint python backend manage.py flush --noinput` | 4 つとも止まる（包みの語・`--entrypoint` で中身が変わった形は印なし） |
-| TC-FG6 | — | 見張りの写しで、Python のコードの理由を `_DEV_DB_CODE_KINDS` に照らす条件を外す | TC-36 が不合格になる |
 | TC-FG7 | — | 見張りの写しで、外側の中身と読み解いた後のコマンドの一致の確かめを外す | TC-33 が不合格になる |
 | TC-34 | app-x・控えあり | `redis-cli -h other FLUSHALL`・ヒアドキュメントで `FLUSHALL` と `REPLICAOF` を渡す `redis-cli`・`dropdb -h other …`・`dropdb -Upostgres …` と、`redis-cli -n 0 FLUSHDB`・`redis-cli -n 0 FLUSHALL ASYNC`・`dropdb -U postgres learning_app` | 前の 4 つは止まる・後の 3 つは通る |
 | TC-35 | app-x・控えあり | 生の SQL の入口の普段の形: `psql -U postgres -d learning_app -c "DROP TABLE x"`・psql のヒアドキュメント・`psql -v ON_ERROR_STOP=1 … < 控え`・`dbshell` のヒアドキュメント・`pg_restore … --clean`・Python の `connection.cursor().execute('DROP TABLE x')` | 6 つとも止まる（承認が要る） |
-| TC-36 | app-x・控えあり | `default_storage.delete('x')`・`Problem.objects.get(id=1).image.delete()` と、`Problem.objects.filter(id=1).delete()`・`p = Problem.objects.get(id=1); p.delete()`（`manage.py shell -c`） | 前の 2 つは止まる・後の 2 つは通る |
+| TC-36 | app-x・控えあり | `default_storage.delete('x')`・`Problem.objects.get(id=1).image.delete()` と、`Problem.objects.filter(id=1).delete()`・`p = Problem.objects.get(id=1); p.delete()`（`manage.py shell -c`） | 4 つとも止まる（Python のコードは承認が要る） |
 | TC-FG8 | — | 見張りの写しで `_dev_cli_plain` の確かめを外す | TC-34 が不合格になる |
-| TC-FG11 | — | 見張りの写しで、`.delete()` の受け手の確かめ（`_orm_recv`）を外す | TC-36 が不合格になる |
-| TC-FG14 | — | 見張りの写しで、印を付けてよいコマンドの限定（許す一覧・Django・Python）を外す | TC-35 が不合格になる |
+| TC-FG14 | — | 見張りの写しで、印を付けてよいコマンドの限定（許す一覧・Django の管理コマンド）を外す | TC-35 が不合格になる |
 | TC-FG15 | — | 見張りの写しで、`dbshell` を印なしにする行を外す | TC-35 が不合格になる |
-| TC-39 | app-x・控えあり | `manage.py loaddata --output=/app/x f.json`・ORM の削除と `open("/app/accounts/models.py","w").write("")` を一緒に流す Python・`import redis; redis.Redis(host='host.docker.internal').flushall()` と、ORM の `.delete()` だけ・`.update()` だけの Python | 前の 3 つは止まる・後の 2 つは通る |
+| TC-39 | app-x・控えあり | `manage.py loaddata --output=/app/x f.json`・ORM の削除と `open("/app/accounts/models.py","w").write("")` を一緒に流す Python・`import redis; redis.Redis(host='host.docker.internal').flushall()` と、ORM の `.delete()` だけ・`.update()` だけの Python | 5 つとも止まる（書き込みを伴う形・Python のコードは承認が要る） |
 | TC-FG18 | — | 見張りの写しで、書き込みを伴う呼び出しを印なしにする行を外す | TC-39 が不合格になる |
-| TC-FG19 | — | 見張りの写しで、Python のコードの呼び出し・import の許す一覧の確かめを外す | TC-39 が不合格になる |
+| TC-FG21 | — | 見張りの写しで、Python のコードの理由に開発の DB の印を付け直す | TC-04 が不合格になる |
 | TC-FG17 | — | 見張りの写しで、`redis-cli`・`dropdb` の標準入力・ヒアドキュメントの確かめを外す | TC-34 が不合格になる |
 | TC-FG1 | — | 見張りの写しで、控えの時間の確かめ（`_DEV_DB_BACKUP_MAX_AGE` の比較）を常に真にする | TC-10 (a) が不合格になる（テストの中で写しに対して流し、不合格を確かめて合格とする） |
 | TC-FG2 | — | 見張りの写しで、`_PROTECTED_WORKTREES` を空にする | TC-11 が不合格になる |
@@ -126,3 +124,10 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - セキュリティ上の考慮点: リポジトリのファイルの書き換えと、ほかの Redis・DB への接続を閉じた。どちらも許す形の一覧（知らない形は止まる側）
 - 次回どう防ぐか: 承認を外す判定は、同じ呼び出しのほかの確認を消さないか（印がほかの条件に効いていないか）を確かめる（#748 の計画レビューの項目の案に足す）
 - 確かめた結果: `bash scripts/claude/tests/test_i725_dev_db_ops.sh` 49/49 PASS
+
+## 再発防止記録（fix-loop・2026-12-10・コードレビューの F17 の残り・方式の見直し）
+- なぜ失敗したか: Python のコードの印の条件（呼び出しの名前・import の許す一覧）に、`call_command` の引数・大文字の呼び出し・添字への代入の抜け道が残った。Python のコードの印は F7・F9・F17 と同じ型の指摘を 3 周続けて生んだ
+- 何を変えたか: Python のコード（`manage.py shell`・`python -c` など）を承認なしの対象から外した。`_DEV_DB_CODE_*` を消し、`.delete()` の受け手の見分け（`_orm_recv`）を develop の形に戻した。印を付けてよい頭は許す一覧のコマンドと Django の管理コマンド（dbshell を除く）だけ。TC-04・TC-32・TC-36・TC-39 を「止まる」に変え、TC-FG6・FG11・FG19 を消し、TC-FG21 を足した。診断メモ `docs/reviews/I725_fix_diagnosis_20261210_1115.md`（診断レビュー PASS）
+- セキュリティ上の考慮点: ほかの DB・Redis に届く Python のコードの抜け道を、方式ごと閉じた
+- 次回どう防ぐか: 何でもできる入力（生の SQL・シェル・Python のコード）は、中身の確かめで承認を外さない（#748 の計画レビューの項目の案に含める）
+- 確かめた結果: `bash scripts/claude/tests/test_i725_dev_db_ops.sh` 47/47 PASS

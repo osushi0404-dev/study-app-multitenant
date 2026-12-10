@@ -2270,7 +2270,6 @@ class _CodeVisitor(ast.NodeVisitor):
         self.imports_app = False
         self.loop = 0
         self.dict_names, self.qs_names, self.cache_names = set(), set(), set()
-        self.orm_names = set()                                # QuerySet・モデルのインスタンスを入れた変数（_orm_recv）
         self.setdefault_environ = set()
         self.aliases = {}                        # from x import y as z の z → y（別名の呼び出しを元の名前で判定する）
         self.settings_names = {"settings"}       # django.conf の settings とその別名
@@ -2284,28 +2283,10 @@ class _CodeVisitor(ast.NodeVisitor):
     visit_For = visit_AsyncFor = visit_While = _loop
     visit_ListComp = visit_SetComp = visit_DictComp = visit_GeneratorExp = _loop
 
-    def _orm_recv(self, recv) -> bool:
-        """.delete() の受け手が QuerySet・モデルのインスタンスと読めるか。読めるのは、<モデル>.objects（・関連の _set）から
-        QuerySet の作り方か 1 件の取り出しの呼び出しだけでつないだ式と、その式を入れた変数だけ。属性をたどった先
-        （.image.delete() など）・それ以外は偽（I725 の fix-loop の F7）。"""
-        if isinstance(recv, ast.Name):
-            return recv.id in self.orm_names
-        if not (isinstance(recv, ast.Call) and isinstance(recv.func, ast.Attribute)
-                and recv.func.attr in _ORM_QS_METHODS + ("get", "first", "last", "latest", "earliest")):
-            return False
-        inner = recv.func.value
-        if isinstance(inner, ast.Attribute) and (inner.attr == "objects" or inner.attr.endswith("_set")):
-            return isinstance(inner.value, (ast.Name, ast.Attribute))
-        return self._orm_recv(inner)
-
     # --- 代入（辞書の変数・QuerySet の変数を覚える） ---
     def visit_Assign(self, node):
         v = node.value
         names = [t.id for t in node.targets if isinstance(t, ast.Name)]
-        if isinstance(v, ast.Call) and self._orm_recv(v):
-            self.orm_names.update(names)
-        else:
-            self.orm_names.difference_update(names)           # 別の値を入れ直した変数は外す
         if isinstance(v, (ast.Dict, ast.DictComp)) or (isinstance(v, ast.Call) and _ast_dotted(v.func) == "dict"):
             self.dict_names.update(names)
         elif "objects" in _ast_dotted(v).split(".") or (
@@ -2388,10 +2369,8 @@ class _CodeVisitor(ast.NodeVisitor):
         if name in ("delete", "_raw_delete"):
             if recv is not None and _is_cache_ref(recv, self.cache_names):
                 handled = True                                # cache.delete('k') / caches['x'].delete('k') は 1 件の削除
-            elif recv is not None and self._orm_recv(recv):
+            else:
                 self.danger.append("データ削除（.delete()）")
-            else:                                             # ストレージ・ファイルなど（開発の DB の印を付けない・I725 F7）
-                self.danger.append("削除（.delete()・受け手が QuerySet・モデルと読めない）")
         if name == "update" and recv is not None:
             parts = rd.split(".")
             is_qs = (isinstance(recv, ast.Call) and isinstance(recv.func, ast.Attribute)
@@ -3421,16 +3400,6 @@ _DEV_DB_CLI = {
 # DANGER_OK=1 を外して実行させてよい最初の語（.claude/settings.json の sandbox.excludedCommands の docker・git・gh。
 # DANGER_OK を読まない）。excludedCommands を変えるときは、ここも見直す
 _DANGER_OK_STRIP_HEADS = ("docker", "docker-compose", "git", "gh")
-# Python のコードの判定（_code_findings）の理由のうち、DB・Redis の操作のもの（文の頭）。ここに無い理由（ファイルの削除など・
-# 将来足される理由）には開発の DB の印を付けない（許す一覧・I725 の fix-loop 2026-12-10 の F1）
-_DEV_DB_CODE_KINDS = ("データ削除", "QuerySet の一括更新", "一括更新", "キャッシュ（Redis）の全消去", "ループでの一括操作",
-                      "管理コマンドによる")   # 文字列の SQL（execute）は中身を確かめないので印なし（F9）
-# Python のコードに印を付けてよい「一覧外の呼び出し」（_code_findings の 4 つ目）。これ以外（import redis・Redis()・connect()・
-# cursor()・subprocess など）が 1 つでもあれば、コードの中で接続先を作りうるので印なし（I725 の fix-loop の F17）
-_DEV_DB_CODE_CALLS = frozenset(("delete()", "update()", "bulk_update()", "_raw_delete()", "call_command()", "save()",
-                                "clear()"))
-# 印を付けてよい import（Django とアプリのモデル）。redis・psycopg2・os などを読み込むコードは印なし（F17）
-_DEV_DB_CODE_IMPORT_RE = re.compile(r"import (django(\.\w+)*|(\w+\.)+models)\Z")
 _DEV_DB_NO_BACKUP = ("開発の DB の操作です。先に `bash scripts/claude/db-backup.sh <イシュー番号>_before` で控えを取ってから"
                      "流し直してください（今いるワークツリーの直下に、直近 60 分以内の控えが要ります。"
                      "docs/runbooks/danger-ops.md「開発の DB の操作（承認なし・I725）」）")
@@ -3456,9 +3425,9 @@ def _dev_conn_override(c: dict) -> bool:
             return True
         head = os.path.basename(toks[0]) if toks else ""
         dj = _django_sub(toks)
-        # 印を付けてよいのは、許す一覧の DB・Redis のコマンド・Django の管理コマンド（dbshell を除く）・Python のコードだけ
-        # （psql・pg_restore・dbshell など生の SQL を受けるコマンドは印なし・F8・F9）
-        if head not in _DEV_DB_CLI and not dj and not _PYTHON_RE.match(head):
+        # 印を付けてよいのは、許す一覧の DB・Redis のコマンドと Django の管理コマンド（dbshell を除く）だけ
+        # （psql・pg_restore・dbshell など生の SQL を受けるコマンド・Python のコードは印なし・F8・F9・F17）
+        if head not in _DEV_DB_CLI and not dj:
             return True
         if dj and dj[0] == "dbshell":
             return True
@@ -3752,10 +3721,9 @@ def _cmd_danger(c: dict) -> list:
         r.append("find -delete requires DANGER_OK=1")
     f = _code_findings(c)
     if f:
+        # Python のコードの理由には開発の DB の印を付けない。コードは接続先・書き込み先を中で作れ、呼び出しや import を
+        # 数えても閉じないため（I725 の fix-loop の F7・F9・F17 が続いた・方式の見直し）
         r += [f"{why} requires DANGER_OK=1" for why in f[1]]
-        # 見えて構文として読め（正規表現の予備の判定は粗い・F7）、外部送信が無く、一覧外の呼び出しが DB・Redis の操作だけ（F17）
-        if f[0] and not f[2] and all(x in _DEV_DB_CODE_CALLS or _DEV_DB_CODE_IMPORT_RE.match(x) for x in f[3]):
-            db += [f"{why} requires DANGER_OK=1" for why in f[1] if why.startswith(_DEV_DB_CODE_KINDS)]
     # 接続先の指定の確かめ（_dev_conn_override）は、DB・Redis の理由があるときだけ行う
     if db and c["ctr"] and c["compose"] and not _dev_conn_override(c):
         dev += db
