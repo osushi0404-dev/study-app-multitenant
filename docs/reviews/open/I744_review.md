@@ -10,8 +10,8 @@
 - Backend/Frontend/DB/Config:
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: CI（pytest・Vitest・E2E を含む）が f4e35c66 で成功（review-gate の CI_WAIT: OK）。手元: test_I744 16 件・Vitest PasskeySetup 14 件・npm run build 成功。決定論ゲートは無し
+- 手動: 4 項目すべて Claude（Playwright MCP）で OK。人の手動テストは無し
 
 ## 計画との差分
 - なし / あり（理由）
@@ -31,6 +31,7 @@
 - [implement] E2E の TC-16 のクイズの開始は、登録の直後ではなく、TC-30 のログインし直した後のダッシュボードで確かめる — 登録の直後の通知とメニューの重なりの確かめ（I636）を崩さないため。学ぶ科目はログインし直しても変わらない
 - [implement] /simplify の 4 つの観点の指摘のうち、戻り値の形・上限の文の定数・準備データの重複・画面の要らない分岐を直した。科目の番号の確かめの関数の共通化と、チェックの一覧の部品の共通化は範囲外のファイルの作り直しになるので「後に回す項目」へ。登録の画面の文（「学ぶ科目を 1 つ以上選んでください」）は設計確認メモで決めた文なので変えない。効率の 2 件（押すたびの科目の再取得・確かめの照合の 2 回目）は量が小さく、守りを二重にする意図なので見送り
 - [implement] 手元でバックエンドのテストをまとめて流すと、毎回違う 1〜2 件（I104 の科目の参照・I744 の発行の 403）が落ちた。単独・小さな組み合わせでは通る。手元は並列の道具が無く、キャッシュの Redis を開発のアプリと共有して前の実行の値が残るため、と判断した — CI（`pytest -n 4`・毎回まっさらな Redis）が正。review-gate で CI の結果を見る
+- [test-gate] 画面確認はコミット 36a52e69 で行い、その後の /simplify（207ba03c）で画面は送る値の分岐を消しただけ（科目の無い画面でも送る値は同じ空）。見た目と流れは変わらないので画面を確かめ直さず、Vitest の TC-15 と CI の E2E を根拠にした — 振る舞いが同じ整理のため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -39,3 +40,5 @@ STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 
 STAGE_DONE: review-gate NEXT: test-gate
+
+STAGE_DONE: test-gate NEXT: retro
