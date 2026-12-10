@@ -729,6 +729,8 @@ export interface components {
             credential: {
                 [key: string]: unknown;
             };
+            /** @description 初めての登録で学ぶ科目にする科目の番号。作り直しのリンクでは使わない */
+            subject_ids?: number[];
         };
         RegistrationLinkIssued: {
             url: string;
@@ -742,6 +744,8 @@ export interface components {
                 [key: string]: unknown;
             };
             user_id: string;
+            /** @description 初めての登録で選べる、その人の組織の科目（名前の順）。作り直しのリンクでは null */
+            subjects: components["schemas"]["AvailableSubject"][] | null;
         };
         /** @description リンクの値。形の確かめはサービスが行い、使えないリンクと同じ文にそろえる（理由を見分けさせない） */
         RegistrationLinkToken: {

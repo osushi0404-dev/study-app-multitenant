@@ -3,7 +3,7 @@
 実行コマンド（例）: `docker compose exec -T backend pytest accounts/tests/test_I744_link_subjects.py accounts/tests/test_I620_registration_links.py` / `docker compose exec -T frontend npx vitest run src/pages/__tests__/PasskeySetup.test.tsx` / E2E は `e2e/tests/registration-link.spec.ts`（CI が流す）
 
 結果:
-- backend: 実装前のため未実行
+- backend: 2026-12-10 `test_I744_link_subjects.py` 16 passed・`test_I620_registration_links.py`・`test_I636_member_access.py`・`problems/tests` と合わせて 346 passed（TC-01 の期待値の並びを直した: DB の名前の順で「A-数学」が先）。Red: 実装前は科目を扱う 9 件が落ちた。TC-10 の失敗の注入: 置き換えをトランザクションの外（パスキーの作成の前）に動かすと TC-10 が `assert {61} == {62}` で落ち、戻すと 16 passed
 - frontend: 実装前のため未実行
 
 ## 下準備（pytest 共通）
@@ -14,7 +14,7 @@
 ## pytest（`backend/accounts/tests/test_I744_link_subjects.py`）
 | TC | 内容 | 期待値 |
 |---|---|---|
-| TC-01 | `alice` のリンクで `POST /api/auth/registration-links/options/` | 200。`subjects` が `[{"id": <A-英語>, "name": "A-英語", "description": ""}, {"id": <A-数学>, "name": "A-数学", "description": "A の説明"}]`（名前の順・この 3 つの項目だけ）。「B-国語」「共有」の id は含まれない |
+| TC-01 | `alice` のリンクで `POST /api/auth/registration-links/options/` | 200。`subjects` が `[{"id": <A-数学>, "name": "A-数学", "description": "A の説明"}, {"id": <A-英語>, "name": "A-英語", "description": ""}]`（名前の順・この 3 つの項目だけ）。「B-国語」「共有」の id は含まれない |
 | TC-02 | `dave`（`last_login` あり）のリンクで options | 200。`subjects` が `null` |
 | TC-03 | `carol`（組織 C・科目なし）のリンクで options | 200。`subjects` が `[]` |
 | TC-04 | 使用済み・失効・期限切れ・形の誤りのリンクで options（パラメータ化） | 400。`error.sub_message` が「このリンクは使えません。管理者に新しいリンクを発行してもらってください」。本文に `subjects` のキーが無い |

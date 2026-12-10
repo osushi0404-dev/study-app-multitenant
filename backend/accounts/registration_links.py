@@ -15,10 +15,16 @@ from typing import Literal
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import QuerySet
 from django.http import Http404
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+
+from problems.models import Subject
+from problems.serializers import AT_LEAST_ONE_SUBJECT, INVALID_SUBJECTS
+from problems.services.tenant_scope import available_subjects
+from problems.services.user_subject_service import replace_user_subjects
 
 from . import passkeys
 from .models import Organization, Passkey, RegistrationLink, User, WebAuthnChallenge
@@ -127,17 +133,51 @@ def _usable_link(token: str, *, lock: bool) -> RegistrationLink:
     return link
 
 
-def link_registration_options(*, token: str) -> tuple[WebAuthnChallenge, dict, User]:
+def is_first_registration(user: User) -> bool:
+    """初めての登録か（I744）。パスキーでのログイン（リンクでの登録を含む）で last_login が入るので、
+    作り直しのリンクの人は偽になる。options と complete で同じ判定を使う"""
+    return user.last_login is None
+
+
+def link_subjects(user: User) -> QuerySet[Subject] | None:
+    """初めての登録で選べる科目（その人の組織の科目・名前の順）。作り直しなら None（I744）
+
+    組織はリンクの対象の利用者から決める（リクエストの値を使わない）
+    """
+    if not is_first_registration(user):
+        return None
+    return available_subjects(user).order_by('name')
+
+
+def link_registration_options(*, token: str) -> tuple[WebAuthnChallenge, dict, User, QuerySet[Subject] | None]:
     link = _usable_link(token, lock=False)
     challenge, options = passkeys.build_registration_options(
         user=link.user, purpose=WebAuthnChallenge.Purpose.LINK_REGISTER)
-    return challenge, options, link.user
+    return challenge, options, link.user, link_subjects(link.user)
+
+
+def _checked_subject_ids(*, user: User, subject_ids: list[int]) -> list[int]:
+    """初めての登録で選んだ科目を確かめる（I744）。全部が自組織の科目で、組織に科目があれば 1 つ以上"""
+    ids = list(dict.fromkeys(subject_ids))  # 重複を除き、並びを保つ
+    subjects = available_subjects(user)
+    if subjects.filter(id__in=ids).count() != len(ids):
+        raise serializers.ValidationError({'subject_ids': [INVALID_SUBJECTS]})
+    if not ids and subjects.exists():
+        raise serializers.ValidationError({'subject_ids': [AT_LEAST_ONE_SUBJECT]})
+    return ids
 
 
 def complete_link_registration(*, token: str, challenge_id: uuid.UUID, credential: dict,
-                               user_agent: str) -> dict:
-    """リンクでパスキーを登録してログインさせる。使用の確定はリンクの行の鍵の中で行う（同時に使っても 1 回）"""
+                               user_agent: str, subject_ids: list[int]) -> dict:
+    """リンクでパスキーを登録してログインさせる。使用の確定はリンクの行の鍵の中で行う（同時に使っても 1 回）
+
+    初めての登録なら、選んだ科目をパスキーと同じトランザクションで学ぶ科目に置き換える。
+    作り直しのリンクでは subject_ids を使わない（I744）
+    """
     user = _usable_link(token, lock=False).user
+    first = is_first_registration(user)
+    # challenge を消費する前に確かめる（400 のときに何も変えない）
+    chosen = _checked_subject_ids(user=user, subject_ids=subject_ids) if first else []
     challenge = passkeys.consume_challenge(
         challenge_id=challenge_id, purpose=WebAuthnChallenge.Purpose.LINK_REGISTER, user=user)
     with transaction.atomic():
@@ -146,9 +186,12 @@ def complete_link_registration(*, token: str, challenge_id: uuid.UUID, credentia
             raise _unusable('user_changed', link)
         passkey = passkeys.verify_and_create_passkey(
             user=user, challenge=challenge, credential=credential, user_agent=user_agent)
+        if chosen:
+            replace_user_subjects(user=user, subject_ids=chosen)
         link.used_at = timezone.now()
         link.save(update_fields=['used_at'])
-    logger.info('registration link used user_id=%s link_id=%s passkey_id=%s', user.pk, link.pk, passkey.pk)
+    logger.info('registration link used user_id=%s link_id=%s passkey_id=%s subjects=%s',
+                user.pk, link.pk, passkey.pk, len(chosen) if first else '-')
     return passkeys.complete_login(user=user)
 
 
