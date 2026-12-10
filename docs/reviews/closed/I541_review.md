@@ -87,6 +87,7 @@
 - [test-gate] fix-loop の後（レビュー済み d76bb1b4）は、変えた画面の動き（同名の誤りを欄の下に・スマホの幅の一覧）だけを Playwright MCP で確かめ直した。ほかの手動の項目は今回変えたファイルの外の動きなので、前回（41fcb9a5）の結果を使う — fix-loop の差分は追加・編集のダイアログと一覧の列の表示だけのため。手動 3 の期待結果は計画変更記録に合わせて書き換えた
 - [retro] （2 回目）台帳の残り: F3〜F7 は #753 の本文にある。fix-loop で出た F9・F10・F11（すべて Low・再現なし・アプリ本体）は #753 にコメントで同梱。一覧に回す行は 0 件。計画の後に回した項目は check-plan-followups で全行に行き先あり
 - [retro] （2 回目）改善案「画面の確かめに狭い幅と欄の誤りの項目を足す」→ 既存の #607（画面か E2E で確かめる決まり）に同梱 — 実害（ユーザーが見つけた）があり、決まりを扱うイシューが既にあるため。新規起票はしない
+- [close] （2 回目）develop への追従は不要（BLOCKED＝承認待ちだけ）。gate-check OK。PR 説明に fix-loop の変更（欄の下の誤り・保存中は閉じない・スマホの幅）と新しいレビューの記録を足した
 - [close] develop への追従は不要（BLOCKED＝承認待ち）。gate-check OK の後に記録を closed へ移し、PR の説明を書き直した。開発の DB の控え（backup_I541_before_*.sql・gitignore 済み）は、マージの後に消す
 - [retro] 改善案「手動テストの期待結果が今の画面の作り（経路の守りの文言・クイズの科目選びの条件）と合っていなかった」→ 見送り。画面で確かめた時点で分かり、動きの誤りではなかった。期待結果の文言をコードから写す決まりを足すと、毎回のイシューの手間に見合わないため
 
@@ -127,3 +128,5 @@ STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 
 STAGE_DONE: retro NEXT: close
+
+STAGE_DONE: close NEXT: merge
