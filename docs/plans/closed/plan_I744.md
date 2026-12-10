@@ -196,7 +196,7 @@ Danger Ops:
 - 2026-12-10 implement（/simplify）: 計画書に無い整理: [上限の文「選べる科目の数を超えています」を `problems/serializers.py` の `TOO_MANY_SUBJECTS` にし、設定画面と登録用リンクの両方が読む]・[`seed_e2e.py` の「科目と問題 1 つ」を置く処理を `_seed_subject_with_problem` にまとめ、公式の科目と組織 B の科目の両方から呼ぶ]・[画面は選ばない場合も `selectedIds`（空）を送る形にして分岐を消した] — 理由: 同じ文・同じ処理を 2 か所に書かない。振る舞いは同じ。計画レビューのやり直し: 不要
 
 ## レビュー結果
-- [20261210_0919 判定: ✅ 完了](../../reviews/I744_plan_review_20261210_0919.md)
+- [20261210_0919 判定: ✅ 完了](../../reviews/closed/I744_plan_review_20261210_0919.md)
 
 ## セキュリティレビュー結果
 

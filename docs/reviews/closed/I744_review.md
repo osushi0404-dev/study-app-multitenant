@@ -74,6 +74,8 @@
 - [retro] 手元の pytest の不安定（並列なしの実行が開発と同じ Redis の DB を使う）は #706（テストの安定性）に同梱のコメント — 実害は小さく CI が捕まえたが、決定論の直し（テストの設定）で直せるため
 - [retro] 見送り: 作業中に Write ツールが拒まれた・複雑な bash が拒まれた・`.git/config.lock` で上流の設定が書けなかった — どれも回り道で済み、手戻りが無く、Claude Code 側・別のワークツリーの状態の話で、このリポジトリの決まりで直せるものが無いため
 
+- [close] develop への追従は不要（mergeStateStatus=BLOCKED）。gate-check OK の後に記録を closed へ移し、PR 説明を更新した — 手順どおり
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
@@ -85,3 +87,5 @@ STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 
 STAGE_DONE: retro NEXT: close
+
+STAGE_DONE: close NEXT: merge
