@@ -38,3 +38,5 @@ STAGE_DONE: plan-review NEXT: implement
 - [implement] TC-B03・B04 が直した後も落ちた原因を調べ、`_generate_key` が UUID の利用者の ID を捨て、取り置き（復習のカード・統計）をほかの人・ほかの組織の人と共有していた漏れを見つけた（TC-B08 で再現）。範囲に足して計画レビューをやり直す — 組織の境界は幹を先に（I708）でも省かない側。要件の価値判断でなく技術の直しなので止めない
 - [plan-review] 計画変更の後の計画レビュー（3 回目）は HIGHRISK。Warning 2 件（TC-B09 の None・TC-F02 の入力）はテスト文書に反映し、再レビューはしない — 方式・範囲を変えない追記
 - [plan-review] Info「`subject_learner_ids` を削除の直前に取る競合」は受け入れる — 取り置きの期限で収まり、データは壊れない
+
+STAGE_DONE: plan-review NEXT: design-security-review
