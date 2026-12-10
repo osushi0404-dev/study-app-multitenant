@@ -71,6 +71,8 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - 同日: 文書のテスト `test_i185_harness_docs`（写しを `--update` で更新）・`test_i182_docs`・`test_i179_worktree_docs`・`test_i193_official_flow`・`test_i525_skill_sandbox_form`・`test_i107_track_label_docs`・`test_i639_plan_followups`・`test_i205_stop_criteria` → すべて exit 0
 - `test_compose_ports.sh` は手元で 9 件 FAIL（このブランチで変えていないファイルだけを見る・サンドボックスの中で compose の設定を読めないため）。全体は CI が正
 
+- 2026-12-10 test-gate: CI（Harness Tests 1〜4/4 を含む全ジョブ）が `24bb7680` で合格（review-gate の `CI_WAIT: OK`）。手元で流し直す重いテストは無い（決定論ゲートの bash のテストは CI が流す）
+
 ## 再発防止記録（今の方式）
 ### fix-loop 1（2026-12-10・CI の Harness Tests 2/4）
 - なぜ失敗したか: `test_i463_guard_optspec.sh`・`test_i454_guard_env_writes.sh` が、オプションの読み方の正しさを「DB の操作で止まる」で観測していた。implement で見張りを使うテストの一覧を出したが、流したのはその一部だけで、2 本を流し漏れた

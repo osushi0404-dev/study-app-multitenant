@@ -17,7 +17,9 @@
 - Claude の Bash の判定だけ。アプリのコード・データは変わらない。見張りは develop にマージした後の新しいセッションから効く
 
 ## テスト結果
-（test-gate で記入）
+- CI: 全ジョブ合格（`24bb7680`）
+- 手元: `test_i725_dev_db_ops.sh` 31/31 PASS・見張りを使うテスト 28 本 exit 0
+- 手動 No.1（Claude）: OK。No.2（Human・study の控え）: 依頼中
 
 ## 計画との差分
 - なし（既存のテストの直した行は計画変更記録に一覧）
@@ -142,3 +144,5 @@ STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] コードレビュー（fix-loop 2 の後）OK・敵対的レビュー 2 周目（1407）OK。通算 2 周を使い切った
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] 手動 No.1 は Claude が manual_new.py で確かめて OK。No.2（study の控え）は Human で依頼する
+STAGE_DONE: test-gate NEXT: human-test
