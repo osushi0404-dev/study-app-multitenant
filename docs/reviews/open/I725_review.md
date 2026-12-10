@@ -132,3 +132,5 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+- [review-gate] CI の Harness Tests 2/4 が FAIL（test_i463_guard_optspec.sh の 10 件）。手元で test_i454_guard_env_writes.sh の 3 件も同じ型で落ちると確かめた — fix-loop へ（implement の後の 1 回目）
+STAGE_DONE: review-gate NEXT: fix-loop
