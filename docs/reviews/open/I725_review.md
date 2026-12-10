@@ -1,22 +1,26 @@
-# I725 レビュー: 開発の DB の操作を承認なしで進める（控えの確かめつき）・`DANGER_OK=1` と docker の食い違いを直す
+# I725 レビュー: DB・Redis のデータの操作を承認なしで進める（控えはイシューの初め）・`DANGER_OK=1` と docker の食い違いを直す
 
 - 計画書: docs/plans/open/plan_I725.md
 - Draft PR: #745
 
 ## 変更概要
-（実装後に記入）
+- 見張りが DB・Redis のデータの操作を危険な操作から外す（場所によらず承認なし）。DB 以外の危険な操作・コンテナの中の確認は今までどおり
+- `DANGER_OK=1` 付きの docker・git・gh を、前置きを外した形に付け替える（承認の後にサンドボックスの外で動く）
+- 控えは `/plan-issue` で取り、close で消す（スキル・手順書）
 
 ## 変更点
-（実装後に記入）
+- `scripts/claude/hooks/pretooluse_guard.py`: `_cmd_danger` の DB の理由を `dbops` に分ける・`_container_risky` の DB の語を除く・`_django_sub` を manage.py のときだけに・`_danger_gate` と付け替え
+- `CLAUDE.md`・`docs/runbooks/danger-ops.md`・`workflow.md`・`worktree.md`・`docs/plans/templates/plan_template.md`・`.claude/skills/{implement,plan-issue,close}/SKILL.md`
+- テスト: `test_i725_dev_db_ops.sh`・`i725_cases.py`（新しい TC）と、DB の操作を止まる・確認と期待していた既存のテストの行（計画書 4-5 の向きだけ。一覧は計画変更記録）
 
 ## 影響範囲
-（実装後に記入）
+- Claude の Bash の判定だけ。アプリのコード・データは変わらない。見張りは develop にマージした後の新しいセッションから効く
 
 ## テスト結果
 （test-gate で記入）
 
 ## 計画との差分
-（実装後に記入）
+- なし（既存のテストの直した行は計画変更記録に一覧）
 
 ## ロールバック
 - このブランチの PR を revert する（見張り・文書・テストだけ。データには触れない）
@@ -59,6 +63,10 @@ STAGE_DONE: human-test NEXT: retro
 - [retro] 改善案「見張りの承認を外す変更は許す形かを計画レビューで確かめる」→ #748 に同梱（コメント）— 実害あり（レビューで High 2 件・Medium 3 件）・同じ穴を塞ぐ後続が #748 なので同梱先がある
 - [retro] 見送り: 文章の写しの更新漏れ（CI がその場で捕まえ、fix-loop 1 回で直った）・レビュー役の記録に開発のパスワードが入った件（pre-commit の秘密の検査が決定論で止めた）・サンドボックスで `.env` が読めず手動テストが組み直しになった件（test-gate で捕まえ、人の行 1 つで済んだ。制約は #748 の引き継ぎに書いた）— どれも既存の決定論のチェック・段階でその場で捕まり、手戻りが小さい
 
+- [implement] /simplify の指摘のうち、DB の理由を一度 r に入れて位置で切り出す作りを、初めから dbops に入れる形に直した — 間に DB 以外の理由を足すと黙って承認なしの側に流れる脆さがあったため。テストは TC ごとの関数にして、FG では対応する TC だけを流す・TC-25/26 の重複呼び出しを 1 回に — CI の時間を増やさないため
+- [implement] /simplify の指摘のうち、理由の文の頭で DB の操作を見分ける作り（_DB_CODE_KINDS）と DB の語の二重の一覧（_DB_RISKY_WORDS）は見送り — 理由を作る側（_code_ast・_code_regex）に種類の印を足すと変更が広がるため。TC-11・TC-FG6・TC-13・TC-FG3 で振り分けの崩れは落ちる
+- [implement] 既存のテストで docker compose down -v などを書き方の確かめに使っていた行は、今も止まる docker volume rm に差し替えた（止まる→通るに下げるだけだと、書き方の読み取りの確かめが消えるため）。compose に固有の書き方（-vt 5・--volumes=false など）の行だけ通るに直した
+- [implement] 手元で全部のテスト（run-all.sh）を流すのはやめた — 時間がかかり、CI が同じものを流して review-gate が合格を待つため
 ## 振り返り
 
 ### かんたんなまとめ

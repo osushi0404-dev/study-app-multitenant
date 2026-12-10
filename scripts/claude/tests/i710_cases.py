@@ -302,7 +302,7 @@ def asks(root, command, **kw):
 
 def d_flow(guard):
     ok = all(asks(R, c, guard=guard) for c in ["DANGER_OK=1 git push --force origin feature/x",
-                                               "DANGER_OK=1 git reset --hard HEAD", "DANGER_OK=1 docker compose down -v",
+                                               "DANGER_OK=1 git reset --hard HEAD", "DANGER_OK=1 docker volume prune -f",  # I725: down -v は承認なしになったので替えた
                                                "git push origin --delete feature/x"])
     rc, _out, err = run(R, "git push --force origin feature/x", guard=guard)
     return ok and rc == 2 and "I710" not in err

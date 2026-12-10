@@ -224,6 +224,13 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 | V4 | 1 | 読んで可 | `DANGER_OK=1` の付け替えが、docker・docker-compose・git・gh の先頭のときだけ起き、`wt-remove.sh` などは付け替えない。外で動くかの実機の確かめは R2 で受け入れ、マージ後に実測 |
 
 ## 計画変更記録
+- 2026-12-10 implement: AC6 で直した既存のテストの行（向きは止まる・確認→通るだけ。DB 以外の危険な操作の見本に替えた行は、確かめの強さを保つため）
+  - `test_pretooluse_container_guard.sh`: DB の操作の行 96 件を `ckd`（止まる・確認）→ `ckp`（通る）。A54 は秘密の語で確認（ASK）。H19 は通る。F1〜F28 の削除のファイルの中身を ORM の削除→ファイルの削除のコード（ホストの python の 4 行は送信のコードで確認・変更前から見張りの範囲外）。G1・G2・G12 の見本を flush→ファイルの削除のコード
+  - `test_pretooluse_guard_matrix.sh`: 危険な操作の見本の flush・DROP DATABASE → ファイルの削除のコード・`docker volume prune -f`
+  - `guard_must_stop_cases.txt`: 破壊的 SQL・ORM の削除の 8 行を外した。`test_guard_must_stop_cases.sh` 09b の注入をコンテナの書き込みの確認に替えた
+  - `test_i200_guard_narrowing.sh` FG-01c・02e〜02g3・02m、`test_i444_guard_gaps.sh` 03a・03b: 通る
+  - `i710_cases.py` d_flow: `DANGER_OK=1 docker compose down -v` → `DANGER_OK=1 docker volume prune -f`
+  - `test_pretooluse_worktree_guard.sh`: DV1〜DV4・DV13・DV23 は通る（compose に固有の書き方）。DV10〜DV12・DV17〜DV19・DV-sh・DV-tok・NOREG・DO1 は、書き方の確かめを保つため `docker compose down -v` を `docker volume rm` に替えた（止まるのまま）
 - 2026-12-10 plan-review（方式の変更の 3 回目・HIGHRISK）: Warning に合わせて R7（外のホスト・外のサービス）を受け入れとして足し、既存のテストの直す向きと記録の仕方を 4-5 に、#748 への同梱を後に回す項目の表に足した。範囲・受け入れ条件は変えないので計画レビューはやり直さない。セキュリティレビュー結果の節は design-security-review でやり直す
 - 2026-12-10 plan-review（方式の変更の 2 回目・BLOCKER）: ホストで直接動く DB・Redis のコマンドも承認なしと 4-1 に書き、TC-16 を足した（Blocker）。TC-27 の期待値を終了コードで書き、付け替えを広げると落ちる TC-FG8 を足した。イシューの写しの解決方針・実装対象・含まないを新しい方式に合わせた。close で控えを消すコマンドを 4-4 に書いた（Warning）。計画レビューをやり直す
 - 2026-12-10 plan-review（方式の変更の 1 回目・BLOCKER）: イシューの写しに方式の変更の確認メモ（ユーザーの言葉）と受け入れ条件を足した（Blocker 1）。文書の写しのテストを 4-5・6 に足した（Blocker 2）。独自の管理コマンドと `!` 形を AC4・AC5 に足した（Blocker 3）。DB のコンテナの判定のコマンド・`_DB_CODE_KINDS` の中身・R6 を足した（Warning）。TC-14 の期待値を 1 つに決めた（Warning）。計画レビューをやり直す

@@ -62,7 +62,10 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 ```
 
 ## 結果（今の方式）
-- 実装前のため未実行
+- 2026-12-10 implement（手元）: `bash scripts/claude/tests/test_i725_dev_db_ops.sh` → 27/27 PASS（TC-01〜TC-16・TC-25〜TC-27・TC-FG1〜TC-FG8）・exit 0
+- 同日: 見張りのテスト `test_pretooluse_guard_matrix`・`test_guard_must_stop_cases`・`test_guard_bash_oracle`・`test_guard_bash_oracle_2`・`test_i710_guard_allowlist`・`test_pretooluse_container_guard`・`test_i200_guard_narrowing`・`test_i444_guard_gaps`・`test_i182_guard_failsafe`・`test_pretooluse_worktree_guard` → すべて exit 0
+- 同日: 文書のテスト `test_i185_harness_docs`（写しを `--update` で更新）・`test_i182_docs`・`test_i179_worktree_docs`・`test_i193_official_flow`・`test_i525_skill_sandbox_form`・`test_i107_track_label_docs`・`test_i639_plan_followups`・`test_i205_stop_criteria` → すべて exit 0
+- `test_compose_ports.sh` は手元で 9 件 FAIL（このブランチで変えていないファイルだけを見る・サンドボックスの中で compose の設定を読めないため）。全体は CI が正
 
 ## 前の方式の記録（経緯）
 

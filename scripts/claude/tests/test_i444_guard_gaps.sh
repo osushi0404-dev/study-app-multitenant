@@ -86,9 +86,9 @@ ck 02g 0   "$(b "$D cp -t /tmp/d /app/a")"
 fg FG-02a 0 'n in ("-t", "--target-directory") and v]' 'n in ("--target-directory",) and v]' "$D cp -t /app/x /tmp/y"
 fg FG-02b 0 '        return tdir + pos' '        return pos[-1:]' "$D mv /app/x /tmp/y"
 
-# ---- TC-03 psql の WHERE なしの UPDATE は停止（コンテナ内・ホスト） ----
-ck 03a 2 "$(b "docker compose exec -T db psql -U postgres -c 'UPDATE users SET is_active=false'")"
-ck 03b 2 "$(b "psql -U postgres -h localhost -c 'UPDATE users SET is_active=false'")"
+# ---- TC-03 psql の WHERE なしの UPDATE は停止（コンテナ内・ホスト）→ I725 で DB の操作は承認なし（通る） ----
+ck 03a 0 "$(b "docker compose exec -T db psql -U postgres -c 'UPDATE users SET is_active=false'")"
+ck 03b 0 "$(b "psql -U postgres -h localhost -c 'UPDATE users SET is_active=false'")"
 ck 03c 0 "$(b "docker compose exec -T db psql -U postgres -c 'UPDATE users SET is_active=false WHERE id=1'")"
 fg FG-03 0 'if re.search(r"\bupdate\b", s) and re.search(r"\bset\b", s) and not has_where:' 'if False:' \
   "docker compose exec -T db psql -U postgres -c 'UPDATE users SET is_active=false'"
