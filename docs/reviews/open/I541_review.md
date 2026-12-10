@@ -24,7 +24,10 @@
 - [plan] 確認のダイアログの文言・配置は Claude が決めた（4-6・4-7） — grill-me でユーザーが「BP の観点で」「UI/UX 的に最適なもので」と任せた
 - [plan] `.git/config.lock`（2026-12-09 22:40 の日付・空・読み取り専用）が残っていて、ブランチの追跡の設定が書けなかった。消さずに進めた — 守りの仕組みの印の可能性があり、自分が作ったものでないため。push はブランチ名を書けば通る
 - [plan-review] Warning 3 件（TC-F02 の二択・キャッシュの TC なし・詳細の画面の TC なし）を直し、再レビューはしなかった — 方式・範囲・受け入れ条件を変えない追記のため（計画変更記録）。Info 1 件（削除中の待ちの表示）は今の規模で問題ないので直さない
+- [design-security-review] Blocker 無し。Medium 3 件のうち、守りの TC が無かった 2 件（共有の科目・書き換えられない項目）を TC-B21・TC-B22 として足した — 今の設計で守れていることを CI で確かめるため。設計の変更は無いので計画レビューはやり直さない
 
 STAGE_DONE: plan NEXT: plan-review
 
 STAGE_DONE: plan-review NEXT: design-security-review
+
+STAGE_DONE: design-security-review NEXT: implement

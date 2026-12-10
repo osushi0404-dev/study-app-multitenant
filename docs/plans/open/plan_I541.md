@@ -120,8 +120,8 @@
 
 ## 5. 実装手順（ステップ）
 1. **未知の確かめ（先に）**: (a) `git log -S 近日対応予定` で固定した理由を確かめ、調査結果 8 に書く (b) 画像つきの問題がある科目を `subject.delete()` で消せるか（RESTRICT が止めないか）を pytest で確かめる → TC-B14。通らなければ、4-3 に「`ProblemMediaAsset` を先に消す」処理を足す形に計画を直してから進む（ステップ 2 以降はステップ 1 の後）
-2. **更新の 400（縦の 1 本目）**: 4-1 → TC-B01〜B06
-3. **削除の件数の API とサービス**: 4-2・4-3 → TC-B07〜B13・TC-B15〜B18・TC-B20
+2. **更新の 400（縦の 1 本目）**: 4-1 → TC-B01〜B06・TC-B22
+3. **削除の件数の API とサービス**: 4-2・4-3 → TC-B07〜B13・TC-B15〜B18・TC-B20・TC-B21
 4. **契約と型**: 4-4（ステップ 3 の後）→ TC-B19・CI の API Types Up To Date
 5. **画面**: 4-5・4-6・4-7（ステップ 4 の後）→ TC-F01〜F09
 6. **E2E**: `e2e/tests/subject-management.spec.ts`（ステップ 5 の後）→ TC-E01
@@ -233,6 +233,52 @@ Danger Ops:
 
 ## 計画変更記録
 - 2026-12-10 plan-review: 計画書の記載: [TC-F02「無いか押せない」・キャッシュと詳細の画面の自動テストなし] → 採った方法: TC-F02 を `disabled` に固定し（4-6 にも書いた）、TC-B20（on_commit でキャッシュが消える）・TC-F09（詳細の画面）を足した — 理由: 計画レビューの Warning 3 件への対応。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+- 2026-12-10 design-security-review: 計画書の記載: [共有の科目・書き換えられない項目のテストなし] → 採った方法: TC-B21（組織の無い共有の科目は更新・件数・削除のどれも 404）・TC-B22（本文の organization・slug は無視される）を足した — 理由: セキュリティ設計レビューの Medium 2 件の守りを、今の設計のまま CI で確かめるため。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 
 ## レビュー結果
 - [20261210_1147 判定: ✅ 完了](../../reviews/I541_plan_review_20261210_1147.md)
+
+## セキュリティレビュー結果
+
+**実施日**: 2026-12-10
+
+### セキュリティ設計レビュー
+
+| 重大度 | 分類 | 設計上のリスク | 対処（禁止事項 / 必須防御条件） |
+|--------|------|--------------|-------------------------------|
+| Medium | 認証・認可 | 新しい action `deletion_summary` を `get_permissions` の管理者の一覧に入れ忘れると、一般の利用者が他人の学習の人数を読める（`get_permissions` は `@action(permission_classes=...)` を上書きする・Django 規約 §6） | 必須: `get_permissions` の管理者の一覧に `'deletion_summary'` を入れる。`@action` 側の `permission_classes` に頼らない。TC-B11 |
+| Medium | マルチテナント | 組織の無い共有の科目（`organization=None`）を、どの組織の管理者でも消せると、全組織の学習の記録が消える | 必須: 対象は `get_queryset()`（`subject_service.get_user_subjects` → `organization=learning_org_id(user)`）からだけ取る。`Subject.objects.get(pk=...)` で取り直さない。TC-B21 |
+| Medium | 入力検証 | 更新の本文で `organization`・`slug` を書き換えて、科目を他の組織へ移す（項目の書き換え） | 禁止: `SubjectSerializer` の書ける項目に `organization`・`slug`・`group` を足さない（`fields` は今の `id, name, description, problem_count, created_at, updated_at` のまま）。TC-B22 |
+| Low | 入力検証 | 説明（`TextField`）に API では長さの上限が無い（画面だけ 500 文字） | 今の作成と同じ。今回は変えない（管理者だけの操作で、量で悪用する対策は幹を先に・I708） |
+| Low | 機密情報 | 件数の応答とログに、学習者の名前・メール・科目名が載る | 禁止: 応答は 3 つの数だけ。ログは ID と数だけ（`%s` の引数）。科目名を出さない |
+| Low | OWASP Top 10 | 科目名を確認のダイアログ・補助の文に出すときの XSS | React の文字として出す（`dangerouslySetInnerHTML` を使わない）。SQL は ORM だけ。CSRF は今の JWT のヘッダーのまま |
+| なし | ファイル操作 | 画像は DB に保存（`MediaAssetContent` は `MediaAsset` から CASCADE・`backend/problems/models.py:375`）。ディスクのファイルの削除・パスの組み立ては無い | なし |
+| なし | 外部通信 | 外部 API・Webhook は無い | なし |
+| なし | 依存ライブラリ | 新しい依存は無い | なし |
+
+### 攻撃シナリオレビュー
+
+| # | 入口 | 想定権限 | 想定操作 | 守るべき条件 | 自動テスト化対象 | 手動確認対象 | 残余リスク | 重大度 |
+|---|------|---------|---------|------------|----------------|------------|---------|--------|
+| 1 | `DELETE /api/subjects/{id}/` | 他の組織の管理者 | 他の組織の科目の ID を順に指して消す | 404 で、何も消えない | Yes: TC-B16 | No | なし | High |
+| 2 | `DELETE /api/subjects/{id}/` | 一般の利用者 | 自分の組織の科目を消す | 403 で、何も消えない | Yes: TC-B17 | No | なし | High |
+| 3 | `GET /api/subjects/{id}/deletion-summary/` | 一般の利用者・他の組織の管理者 | 学習者の人数・解答の数を読む | 403・404 | Yes: TC-B10・TC-B11 | No | なし | Medium |
+| 4 | `PATCH /api/subjects/{id}/` | 管理者 | 本文の `organization`・`slug` で科目を他の組織へ移す | 書ける項目は名前と説明だけ | Yes: TC-B22 | No | なし | Medium |
+| 5 | 更新・件数・削除 | どの組織の管理者 | 組織の無い共有の科目を指す | 404 | Yes: TC-B21 | No | なし | Medium |
+| 6 | `DELETE /api/subjects/{id}/` | 未認証 | 消す | 401 | Yes: TC-B18 | No | なし | Medium |
+| 7 | `DELETE /api/subjects/{id}/` | 管理者 | 画面を通さず API を直接呼び、科目名の入力なしで消す | 自分の組織の科目だけ（管理者の権限の範囲） | No | No | 計画 8 の R7（受け入れ・設計確認メモの範囲） | Low |
+| 8 | 削除の確認のダイアログ | 管理者 | 科目名に `<script>` などを入れた科目を作り、確認のダイアログを開く | 文字として出る | No（フレームワークが既定で守る・`plan-writing-rules.md`「決定論テストの対象の選び方」） | Yes: レビューで `dangerouslySetInnerHTML` が無いことを見る | なし | Low |
+
+### レビュー結果サマリー
+
+| 重大度 | 設計レビュー | シナリオ |
+|--------|------------|---------|
+| Blocker | 0件 | 0件 |
+| High    | 0件 | 2件 |
+| Medium  | 3件 | 4件 |
+| Low     | 3件 | 2件 |
+
+（シナリオの High 2 件は、守る条件が今の設計〔`IsOrgAdmin`・組織で絞った `get_queryset`〕で保証され、TC-B16・TC-B17 で確かめる。設計上の未対処は無い）
+
+### 残余リスク処遇
+（retro 段階で決定する）
