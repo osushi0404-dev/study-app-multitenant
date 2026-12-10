@@ -183,3 +183,5 @@ STAGE_DONE: human-test NEXT: retro
 STAGE_DONE: retro NEXT: close
 - [close] develop を取り込んだ（ほかのイシューのアプリの変更だけ・このブランチのファイルに触れない）。gate-check OK。PR の題名・説明を新しい方式に合わせた
 STAGE_DONE: close NEXT: merge
+- [close] マージ依頼の後、ユーザーが BP の観点の評価を求め、Claude が「台帳の F31（I725 で生じた後退）・F32 はマージ前に直すのが BP」と答えた。ユーザーの言葉（2026-12-10）:「BPの観点でベストなやり方で進めて。」— これを F31・F32 の修正と、敵対的レビューの延長（`--round-limit 3`・1 周）の承認として扱う。記録を open に戻した
+STAGE_DONE: close NEXT: fix-loop
