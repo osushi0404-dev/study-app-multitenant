@@ -140,3 +140,5 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] 診断メモ 1415 の案 A で F24・F27 を直した（診断レビュー PASS・記録 1347）— 変更前の読み方を壊した分岐だけを戻し、psql のシェルの実行は粗い文字の規則で確認の側に倒す（コンテナの中は GitHub から戻せる範囲）。予防の案は #748 にコメント
 STAGE_DONE: fix-loop NEXT: review-gate
+- [review-gate] コードレビュー（fix-loop 2 の後）OK・敵対的レビュー 2 周目（1407）OK。通算 2 周を使い切った
+STAGE_DONE: review-gate NEXT: test-gate
