@@ -104,3 +104,4 @@ STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 - [fix-loop] 生の SQL を承認なしの対象から外した（方式の見直し）— SQL の中身の確かめで同じ型の抜け道が 2 周続き、語を数える方式では閉じないため。控えからの戻しは承認の画面で人が「はい」を押す形に戻る（grill-me の範囲を狭める。close で報告）
 - [fix-loop] 今回も、直しを試しながら方針を決めたため、診断レビューの前に手元で直しを当てた（コミットは PASS の後）
+STAGE_DONE: fix-loop NEXT: review-gate
