@@ -33,3 +33,5 @@
 - [plan-review] Info「`_delete_by_pattern` の失敗が `print`」は直さない — 実装の前からの書き方で、このイシューの範囲（消去のパターンの直し）の外。規約 §11 の移行は #563
 
 STAGE_DONE: plan NEXT: plan-review
+
+STAGE_DONE: plan-review NEXT: implement
