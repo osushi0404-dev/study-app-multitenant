@@ -136,3 +136,5 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] 診断メモ 1400 の案 A で直した（診断レビュー PASS・記録 1338）— python の読み方の確かめは強さを保ち、psql は観測できる結果が無いことを記録したうえで通るに直すため
 STAGE_DONE: fix-loop NEXT: review-gate
+- [review-gate] コードレビュー 1339 は HIGH（止める指摘 F24・F27。CI は OK）— fix-loop へ（implement の後の 2 回目）
+STAGE_DONE: review-gate NEXT: fix-loop
