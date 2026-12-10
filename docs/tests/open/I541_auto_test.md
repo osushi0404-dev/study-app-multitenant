@@ -60,3 +60,12 @@
 
 ## 決定論ゲート（自動実走）
 <!-- 決定論ゲートは置かない（計画書 9: 守りたい振る舞いは CI の pytest・Vitest・E2E が毎回確かめる） -->
+
+## 再発防止記録
+
+### 2026-12-10 fix-loop: CI の Backend Tests（I446 の経路の表）
+- なぜ失敗したか: `GET /api/subjects/{id}/deletion-summary/`（と `/api/organizations/subjects/` の同じ経路）を足したのに、`backend/core/tests/test_I446_cross_api_tenant_isolation.py` の `ROUTE_TABLE` に載せなかった。手元で流したテストに I446 を入れていなかった
+- 何を変えたか: `ROUTE_TABLE` の科目の節に `GET {prefix}<pk>/deletion-summary/`: `[_detail("subject", "org_admin")]` を足した（他組織・共有の科目は存在しない番号と同じ 404、自組織は 200）
+- セキュリティ上の考慮点: 経路は前から組織で絞った get_queryset と IsOrgAdmin で守られている（TC-B08・B09）。横断のテストでも同じ境界を確かめるようになった
+- 次回どう防ぐか: 経路を足したイシューでは、手元で `core/tests/test_I446_cross_api_tenant_isolation.py` も流す（retro で手順への反映を判断する）
+- 確かめた結果: `pytest core/tests/test_I446_cross_api_tenant_isolation.py problems/tests/test_I541_subject_edit_delete.py` 129 passed。`-k deletion` で足した 2 件の確かめが動いたことを確かめた（2 passed）

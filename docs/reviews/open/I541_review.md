@@ -30,6 +30,7 @@
 - [implement] 型の短い名前は `PatchedSubjectRequest` でなく `SubjectUpdateRequest`（`PatchedSubject` の名前と説明だけ）にした — 作られた `PatchedSubject` は読むだけの項目も持つため、送る形を名前と説明に絞った（計画 4-4 の「作った名前に合わせる」の範囲）
 - [implement] 画面の確かめで、開発の DB の控え `backup_I541_before_20261210_115944.sql` を取ってから、自分で作った科目「I541確認」だけを消した。既存の「E2E Quiz Subject」はダイアログを開いて閉じただけ
 - [implement] ファイルを書く道具が途中で使えなかったので、目印の 1 行のファイルを作ってから Edit で中身を入れた — 書き込みの許可の範囲（作業ツリーの中）は変えていない
+- [fix-loop] CI の Backend Tests の失敗（I446 の経路の表に deletion-summary が無い）は、表に IdCheck の行を足す案 A で直した — 番号を受け取る経路なので表の決まりどおり確かめる側に載せる。外す案 B は確かめが減るので採らない（診断レビュー OK・docs/reviews/I541_fix_diagnosis_20261210_1208.md）
 
 STAGE_DONE: plan NEXT: plan-review
 
