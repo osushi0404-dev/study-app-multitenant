@@ -7,6 +7,7 @@ Redis キャッシュサービス
 
 import json
 import hashlib
+import uuid
 from typing import Any, Optional, List, Dict, Iterable
 
 from django.core.cache import caches
@@ -46,12 +47,15 @@ class CacheService:
         """キャッシュキーを生成"""
         key_parts = [prefix]
 
-        # 引数を追加
+        # 引数を追加。利用者の ID は UUID（I753）。キーに入らない型は黙って捨てない
+        # （捨てるとほかの人と同じキーになり、ほかの人・ほかの組織の人の値を返す・I753）
         for arg in args:
-            if isinstance(arg, (int, str)):
+            if isinstance(arg, (int, str, uuid.UUID)):
                 key_parts.append(str(arg))
             elif hasattr(arg, 'id'):
                 key_parts.append(f"{arg.__class__.__name__}_{arg.id}")
+            else:
+                raise TypeError(f"キャッシュのキーに入れられない値の型です: {type(arg).__name__}")
 
         # キーワード引数を追加
         for k, v in sorted(kwargs.items()):
