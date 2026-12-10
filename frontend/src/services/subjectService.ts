@@ -55,6 +55,32 @@ export class SubjectService {
   }
 
   /**
+   * 組織の科目の一覧（科目管理の画面・組織の管理者だけ・I753）
+   * 応答が配列でもページの形（results）でも配列にそろえる（今の画面と同じ読み方）
+   */
+  static async getOrgSubjects(): Promise<Subject[]> {
+    const response = await apiClient.get<Subject[] | { results?: Subject[] }>('/api/organizations/subjects/');
+    const data = response.data;
+    return Array.isArray(data) ? data : data.results ?? [];
+  }
+
+  /**
+   * 科目 1 件（科目の詳細の画面・I753）。404 は包まずに投げ直す（画面が「見つかりません」を出す）
+   */
+  static async getSubject(id: number): Promise<Subject> {
+    const response = await apiClient.get<Subject>(`/api/subjects/${id}/`);
+    return response.data;
+  }
+
+  /**
+   * 科目を作る（組織の管理者だけ・I753）。失敗は包まずに投げ直す（画面が 400 の理由を読むため）
+   */
+  static async createSubject(body: SubjectUpdateRequest): Promise<Subject> {
+    const response = await apiClient.post<Subject>('/api/subjects/', body);
+    return response.data;
+  }
+
+  /**
    * 科目の名前・説明を変える（組織の管理者だけ・I541）
    * 失敗は包まずに投げ直す（画面が 400 の理由〔同名の科目など〕を読むため）
    */

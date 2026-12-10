@@ -37,6 +37,8 @@ import QuizChoices from '../components/QuizChoices';
 import ExplanationText from '../components/ExplanationText';
 import { pickImageUrls } from '../utils/problemImages';
 import { difficultyLabel } from '../utils/difficulty';
+import { isQuizSessionGone, QUIZ_SUBJECT_DELETED_MESSAGE } from '../utils/quizSession';
+import { isNotFoundError } from '../utils/apiError';
 
 const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
 
@@ -121,10 +123,11 @@ const QuizSessionPage: React.FC = () => {
         console.error('Invalid problem data:', response.data);
         toast.error('問題の読み込みに失敗しました');
       }
-    } catch (error: any) {
-      if (error.response?.status === 404) {
-        // 問題が1問もない科目
-        toast.error('この科目には問題が登録されていません');
+    } catch (error: unknown) {
+      if (isNotFoundError(error)) {
+        // 回そのものが消えていれば科目が消された（I753）。回が残っていれば問題が1問もない科目
+        const gone = await isQuizSessionGone(sessionId);
+        toast.error(gone ? QUIZ_SUBJECT_DELETED_MESSAGE : 'この科目には問題が登録されていません');
         navigate('/dashboard');
       } else {
         console.error('Error loading problem:', error);
@@ -236,13 +239,21 @@ const QuizSessionPage: React.FC = () => {
       if (response.data.session) {
         setSession(response.data.session);
       }
-    } catch (error) {
+    } catch (error: unknown) {
+      // 回そのものが消えていれば、科目が消された（I753）
+      if (isNotFoundError(error) && await isQuizSessionGone(session.id)) {
+        // 選んだ選択肢を外し、単一選択の即時回答で送り直さない
+        setSelectedChoices([]);
+        toast.error(QUIZ_SUBJECT_DELETED_MESSAGE);
+        navigate('/dashboard');
+        return;
+      }
       console.error('Error submitting answer:', error);
       toast.error('回答の送信に失敗しました');
     } finally {
       setSubmitting(false);
     }
-  }, [session, currentProblem, selectedChoices, textAnswer, startTime]);
+  }, [session, currentProblem, selectedChoices, textAnswer, startTime, navigate]);
 
   useEffect(() => {
     if (id) {

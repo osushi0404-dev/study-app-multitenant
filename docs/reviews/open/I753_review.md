@@ -12,11 +12,12 @@
 - Backend/Frontend/DB/Config: 計画書の 3 のとおり（DB・Config の変更なし）
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動（手元・implement）: backend は I753 の TC-B01〜B09 と core/tests・I541・I104・I073・studylogs のテストが通った（/simplify の後に I753 と core/tests を流し直して 172 passed）。frontend は I753 の TC-F01〜F11 と変えた画面・ダイアログのテストが通った（72 passed）。`npm run build`（型チェック＋ビルド）は通った
+- 直す前に落ちることの確認（FG）: TC-B01・B02・B03・B04・B07・B08（B08 は 1==3 で落ちた）は直す前に落ちた。TC-B09 は直す前は UUID がキーに入らず落ちる形。frontend は TC-F01（3 件とも）・F02・F06・F10（2 件）が直す前に落ちた。F07・F08（背景のクリックで閉じない）は直す前から通るので、ダイアログの守り（`if (isSubmitting) return;`・`if (deletion.isPending) return;`）を外して落ちることを確かめ、元に戻した。F11 は今までの動きを守るテスト（直す前から通る）
+- 手動: `docs/tests/open/I753_manual_test.md` の 1〜4 を Claude が Playwright MCP で行い、すべて OK
 
 ## 計画との差分
-- なし
+- `isQuizSessionGone` の取得に `skipErrorToast: true` を足した（画面の確かめで見分けの取得が共通の 404 の通知を余分に出した。計画変更記録に書いた・範囲と受け入れ条件は変えない）
 
 ## ロールバック
 - PR を revert する（DB の変更なし。キャッシュは期限で自然に消える）
@@ -43,3 +44,8 @@ STAGE_DONE: plan-review NEXT: design-security-review
 - [design-security-review] Blocker 0・High 1（既存の取り置きの共有・4-0 で直す）・Medium 1（消去の相手を選ぶ組織で絞らないクエリ・TC-B05）。設計の変更は要らない — どれも計画の 4-0・4-2 とテストで防いでいる
 
 STAGE_DONE: design-security-review NEXT: implement
+- [implement] 画面の確かめで、科目を消した後のクイズの回答で、共通の通知「要求されたリソースが見つかりません」が 2 つ重なって出た。見分けの取得の分は `skipErrorToast` で止め、元の通信（答えの送信）の分は直す前からある重なり（クイズの画面のどの失敗でも出る）なので計画 9 の後に回す表へ — 共通の通知の出し方の見直しはクイズの画面の失敗の全部に関わり、このイシューの範囲の外
+- [implement] クイズの画面のコンソールの `ImageModal.tsx:48`「type is invalid」は直さない — このブランチで変えていないファイルで、開発のサーバーの依存の事前の束ねの食い違い（読み込みの版の番号が揃っていない）による。`npm run build` とテストは通る
+- [implement] /simplify の 4 観点の指摘のうち、直したもの: 消去のパターンを `_generate_key` で作る（区切りの規則を 1 か所に）・404 の判定 `isNotFoundError` を `utils/apiError.ts` に置いて画面・hook から使う・400 の `details` の取り出しを内部の関数にまとめる・詳細の画面の失敗と 404 の表示を 1 つにまとめる・何もしない `handleDeleted` をその場に書く
+- [implement] /simplify の指摘のうち、直さないもの: 学ぶ人ごとの SCAN（3N 回）・同期での消去・説明だけの更新でも消す — 計画 9 の後に回す表（世代の番号・本番の規模での見直し）にある。詳細の取り置きの無効化（4-5 の計画どおり・開いている詳細 1 つの取り直しだけ）。問題の無い 404 にサーバーで決まったコードを付ける案 — 計画で「サーバーを変えない見分け」を選んだ（9 の理由）。409 以外の例外の文の扱いの一般化 — ほかの状態の応答を変える。ダッシュボードのキーの頭の定数を出どころの 3 ファイルで共有・`predicate` の添字・テストの用意の共通化 — 軽微で、差分の外のファイルを変える
+- [implement] 科目管理の一覧の取得が 1 ページ目（20 件）だけを読む（`/api/organizations/subjects/` にページ分けが効く）のは直さず、計画 9 の後に回す表へ — 移す前の画面と同じ読み方で、直す前からある

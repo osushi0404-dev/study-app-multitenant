@@ -7,6 +7,7 @@ import { render, screen, waitFor, fireEvent, within, getDefaultNormalizer } from
 import { BrowserRouter } from 'react-router-dom';
 import QuizSessionPage from '../QuizSession';
 import apiClient from '../../services/api';
+import { toast } from 'react-hot-toast';
 
 // APIクライアントのモック
 vi.mock('../../services/api');
@@ -139,6 +140,74 @@ describe('QuizSession Component', () => {
           selected_choice_ids: ['choice-1'],
         })
       );
+    });
+  });
+
+  describe('I753: クイズの途中で科目が消されたとき', () => {
+    const notFound = () => Object.assign(new Error('Request failed with status code 404'), {
+      isAxiosError: true,
+      response: { status: 404, data: { error: { main_message: 'リソースが見つかりません' } } },
+    });
+
+    it('TC-F10: 回答の送信が 404 で、回の取り直しも 404 なら、削除の知らせを出してダッシュボードへ戻る', async () => {
+      (apiClient.get as Mock)
+        .mockResolvedValueOnce({ data: mockSession })
+        .mockResolvedValueOnce({ data: mockProblem })
+        .mockRejectedValueOnce(notFound());
+      (apiClient.post as Mock).mockRejectedValueOnce(notFound());
+
+      render(
+        <BrowserRouter>
+          <QuizSessionPage />
+        </BrowserRouter>
+      );
+      expect(await screen.findByText('テスト問題文')).toBeInTheDocument();
+      fireEvent.click(screen.getByLabelText('ア 選択肢1'));
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('この科目は削除されたため、クイズを続けられません'),
+      );
+      expect(toast.error).not.toHaveBeenCalledWith('回答の送信に失敗しました');
+      expect(apiClient.get).toHaveBeenLastCalledWith('/api/quiz/test-session-id/', { skipErrorToast: true });
+      expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
+    });
+
+    it('TC-F10: 次の問題の取得が 404 で、回の取り直しも 404 なら、削除の知らせを出してダッシュボードへ戻る', async () => {
+      (apiClient.get as Mock)
+        .mockResolvedValueOnce({ data: mockSession })
+        .mockRejectedValueOnce(notFound())
+        .mockRejectedValueOnce(notFound());
+
+      render(
+        <BrowserRouter>
+          <QuizSessionPage />
+        </BrowserRouter>
+      );
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('この科目は削除されたため、クイズを続けられません'),
+      );
+      expect(toast.error).not.toHaveBeenCalledWith('この科目には問題が登録されていません');
+      expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
+    });
+
+    it('TC-F11: 次の問題の取得が 404 でも、回が残っていれば「問題が登録されていません」のまま', async () => {
+      (apiClient.get as Mock)
+        .mockResolvedValueOnce({ data: mockSession })
+        .mockRejectedValueOnce(notFound())
+        .mockResolvedValueOnce({ data: mockSession });
+
+      render(
+        <BrowserRouter>
+          <QuizSessionPage />
+        </BrowserRouter>
+      );
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('この科目には問題が登録されていません'),
+      );
+      expect(toast.error).not.toHaveBeenCalledWith('この科目は削除されたため、クイズを続けられません');
+      expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
     });
   });
 

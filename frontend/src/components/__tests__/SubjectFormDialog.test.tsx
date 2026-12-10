@@ -128,4 +128,55 @@ describe('SubjectFormDialog', () => {
     expect(screen.getByText('科目を追加')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /科目名/ })).toHaveValue('');
   });
+
+  it('I753 TC-F06: 欄の誤りと欄に当たらない誤りが両方返ったら、欄の下とトーストの両方に出す', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn().mockRejectedValue(
+      badRequest({
+        error: { details: { name: ['同名の科目が既に存在します'], non_field_errors: ['ほかの誤り'] } },
+      }),
+    );
+    render(
+      <SubjectFormDialog
+        open
+        mode="edit"
+        initialValues={{ name: '科目1', description: '' }}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: '保存' }));
+
+    expect(await screen.findByText('同名の科目が既に存在します')).toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledWith('ほかの誤り');
+  });
+
+  it('I753 TC-F07: 保存の通信中は背景をクリックしても閉じない', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn().mockReturnValue(new Promise<void>(() => {}));
+    const onClose = vi.fn();
+    render(
+      <SubjectFormDialog
+        open
+        mode="create"
+        initialValues={{ name: '科目', description: '' }}
+        onClose={onClose}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'キャンセル' })).toBeDisabled());
+
+    // ダイアログの外側（背景のクリックを受ける MUI の入れ物・role="presentation" のいちばん内側）を押す
+    const outside = screen.getAllByRole('presentation').at(-1);
+    expect(outside).toBeDefined();
+    await user.click(outside as HTMLElement);
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
 });

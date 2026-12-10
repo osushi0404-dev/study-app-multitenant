@@ -69,7 +69,7 @@ class CacheService:
 
         return key_string
 
-    def _user_key_pattern(self, prefix: str, user_id: int, *parts: str) -> str:
+    def _user_key_pattern(self, prefix: str, user_id: "uuid.UUID | int | str", *parts: str) -> str:
         """利用者ごとのキーを消すパターン（_generate_key と同じ区切り・I753）
 
         django-redis の delete_pattern が KEY_PREFIX とバージョンを付けるので、ここではキー本体だけを作る
@@ -78,7 +78,7 @@ class CacheService:
         前提: 利用者ごとのキー（spaced_repetition_<id>_due_cards_… など）は 200 文字に届かず、
         _generate_key のハッシュへの置き換え（パターンに当たらない形）にならない。
         """
-        return "_".join([prefix, str(user_id), *parts]) + "_*"
+        return self._generate_key(prefix, user_id, *parts) + "_*"
 
     def _serialize_data(self, data: Any) -> str:
         """データをシリアライズ"""

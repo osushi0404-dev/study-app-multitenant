@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -18,8 +18,7 @@ import {
 } from '@mui/material';
 import { Add, InfoOutlined, Edit, Delete } from '@mui/icons-material';
 import { toast } from 'react-hot-toast';
-import { Subject } from '../services/types';
-import apiClient from '../services/api';
+import { Subject } from '../types/api';
 import { useAuth } from '../contexts/AuthContext';
 import SubjectFormDialog, {
   EMPTY_SUBJECT_FORM_VALUES,
@@ -27,7 +26,7 @@ import SubjectFormDialog, {
   SubjectFormValues,
 } from '../components/SubjectFormDialog';
 import SubjectDeleteDialog from '../components/SubjectDeleteDialog';
-import { useUpdateSubject } from '../hooks/useSubjectAdmin';
+import { useCreateSubject, useOrgSubjects, useUpdateSubject } from '../hooks/useSubjectAdmin';
 
 // 開いているフォーム（追加か、どの科目の編集か）。値は state に置き、描き直しで作り直さない
 type FormTarget = { mode: 'create' } | { mode: 'edit'; id: number; values: SubjectFormValues };
@@ -40,31 +39,11 @@ const SubjectManagement: React.FC = () => {
   const navigate = useNavigate();
   const isOrgAdmin = user?.role === 'admin';
 
-  const [subjects, setSubjects] = useState<Subject[]>([]);
-  const [loading, setLoading] = useState(true);
+  const subjects = useOrgSubjects(user?.id ?? '', isOrgAdmin);
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Subject | null>(null);
+  const createSubject = useCreateSubject();
   const updateSubject = useUpdateSubject();
-
-  useEffect(() => {
-    if (isOrgAdmin) fetchSubjects();
-    else setLoading(false);
-  }, [isOrgAdmin]);
-
-  const fetchSubjects = async () => {
-    setLoading(true);
-    try {
-      const response = await apiClient.get('/api/organizations/subjects/');
-      const data = Array.isArray(response.data)
-        ? response.data
-        : response.data.results ?? [];
-      setSubjects(data);
-    } catch {
-      toast.error('科目一覧の取得に失敗しました');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleOpenModal = () => {
     setFormTarget({ mode: 'create' });
@@ -86,20 +65,16 @@ const SubjectManagement: React.FC = () => {
   const onSubmit = async (values: SubjectFormSubmitValues) => {
     if (!formTarget) return;
     if (formTarget.mode === 'create') {
-      await apiClient.post('/api/subjects/', values);
+      await createSubject.mutateAsync(values);
       toast.success('科目を追加しました');
     } else {
       await updateSubject.mutateAsync({ id: formTarget.id, body: values });
       toast.success('科目を更新しました');
     }
+    // 一覧は保存の後に取り置きを捨てて取り直す（手で取り直さない・I753）
     setFormTarget(null);
-    fetchSubjects();
   };
 
-  const handleDeleted = () => {
-    setDeleteTarget(null);
-    fetchSubjects();
-  };
 
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return '─';
@@ -133,11 +108,13 @@ const SubjectManagement: React.FC = () => {
         </Button>
       </Box>
 
-      {loading ? (
+      {subjects.status === 'loading' ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
           <CircularProgress />
         </Box>
-      ) : subjects.length === 0 ? (
+      ) : subjects.status === 'error' ? (
+        <Alert severity="error">科目一覧の取得に失敗しました</Alert>
+      ) : subjects.data.length === 0 ? (
         <Paper sx={{ p: 4, textAlign: 'center' }}>
           <Typography color="text.secondary" sx={{ mb: 2 }}>
             科目が登録されていません
@@ -159,7 +136,7 @@ const SubjectManagement: React.FC = () => {
               </TableRow>
             </TableHead>
             <TableBody>
-              {subjects.map(subject => (
+              {subjects.data.map(subject => (
                 <TableRow
                   key={subject.id}
                   sx={{ '&:hover': { backgroundColor: 'action.hover' } }}
@@ -248,7 +225,7 @@ const SubjectManagement: React.FC = () => {
           open
           subject={deleteTarget}
           onClose={() => setDeleteTarget(null)}
-          onDeleted={handleDeleted}
+          onDeleted={() => setDeleteTarget(null)}
         />
       )}
     </Box>

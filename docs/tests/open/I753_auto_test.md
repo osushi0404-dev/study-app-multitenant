@@ -51,7 +51,7 @@
 | TC-F07 | 同上 | 保存の通信中（`onSubmit` が終わらない Promise）に、背景（`.MuiBackdrop-root`）をクリック | `onClose` が呼ばれず、ダイアログ（`role="dialog"`）が残る。FG: `close` の `isSubmitting` の判定を外すと落ちる（キャンセルの `disabled` では守られない経路） |
 | TC-F08 | `src/components/__tests__/SubjectDeleteDialog.test.tsx` | 削除の通信中（`deleteSubject` が終わらない Promise）に、背景をクリック | `onClose` が呼ばれず、ダイアログが残る。FG: `close` の `deletion.isPending` の判定を外すと落ちる |
 | TC-F09 | 同上 | `deleteSubject` が 409 で `{"error": {"main_message": "操作を完了できません", "sub_message": "ほかの科目の問題がこの科目の画像を使っているため、削除できません", "details": {}}}` | `toast.error` が「ほかの科目の問題がこの科目の画像を使っているため、削除できません」で呼ばれ、`onDeleted` は呼ばれず、ダイアログが残る |
-| TC-F10 | `src/pages/__tests__/QuizSession.test.tsx` | 科目を指定した回で問題を出した後、`POST /api/quiz/{id}/submit_answer/` が 404、続く `GET /api/quiz/{id}/` も 404 | `toast.error` が「この科目は削除されたため、クイズを続けられません」で呼ばれ、`navigate('/dashboard')`。「回答の送信に失敗しました」は呼ばれない。同じく `next_problem` が 404・回の取り直しも 404 のときも同じ文と移動。FG: 直す前は「回答の送信に失敗しました」で落ちる |
+| TC-F10 | `src/pages/__tests__/QuizSession.test.tsx` | 科目を指定した回で問題を出した後、`POST /api/quiz/{id}/submit_answer/` が 404、続く `GET /api/quiz/{id}/` も 404 | `toast.error` が「この科目は削除されたため、クイズを続けられません」で呼ばれ、`navigate('/dashboard')`。「回答の送信に失敗しました」は呼ばれない。回の取り直しは `skipErrorToast: true` で呼ぶ（共通の通知を出さない）。同じく `next_problem` が 404・回の取り直しも 404 のときも同じ文と移動。FG: 直す前は「回答の送信に失敗しました」で落ちる |
 | TC-F11 | 同上 | `next_problem` が 404、回の取り直し（`GET /api/quiz/{id}/`）は 200（問題が 1 問も無い科目） | `toast.error` が「この科目には問題が登録されていません」・`navigate('/dashboard')`（今までどおり） |
 
 ## 決定論ゲート（自動実走）

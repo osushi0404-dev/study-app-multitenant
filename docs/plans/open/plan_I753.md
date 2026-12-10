@@ -142,7 +142,7 @@
 - 達成すること: 回そのものが消えた（科目の削除）ときだけ、決まった文を出してダッシュボードへ戻る
 - 新規 `frontend/src/utils/quizSession.ts`:
   - `export const QUIZ_SUBJECT_DELETED_MESSAGE = 'この科目は削除されたため、クイズを続けられません';`
-  - `export async function isQuizSessionGone(sessionId: string): Promise<boolean>`: `apiClient.get(`/api/quiz/${sessionId}/`)` が 404 なら true、成功なら false、それ以外の失敗も false（分からないときは今までの扱い）
+  - `export async function isQuizSessionGone(sessionId: string): Promise<boolean>`: `apiClient.get(`/api/quiz/${sessionId}/`, { skipErrorToast: true })`（見分けのための取得で、共通の 404 の通知を出さない）が 404 なら true、成功なら false、それ以外の失敗も false（分からないときは今までの扱い）
 - `frontend/src/pages/QuizSession.tsx`:
   - `loadNextProblem` の `catch (error: any)` を `catch (error: unknown)` にし、404 のときに `await isQuizSessionGone(sessionId)` が true なら `toast.error(QUIZ_SUBJECT_DELETED_MESSAGE)`・`navigate('/dashboard')`、false なら今の「この科目には問題が登録されていません」
   - `handleSubmitAnswer` の `catch` で、404 かつ `await isQuizSessionGone(session.id)` が true なら同じ文と移動、ほかは今の「回答の送信に失敗しました」
@@ -235,6 +235,8 @@ Danger Ops（有無）:
 | 全科目のクイズの回で、答えている問題だけが消えた（回は残る）ときの知らせ（今は「回答の送信に失敗しました」） |  | 幹を先に（I708）。知らせの細部で、データは壊れない |
 | 利用者ごとの取り置きの無効化を、世代の番号（キーに版を入れる）に移して SCAN をやめる |  | 幹を先に（I708）。性能の作り込みで、今の規模では効く。キャッシュの全体の作りの見直しはイシューの範囲の外 |
 | 消去（`delete_pattern`・Redis の SCAN）の回数と遅さを、本番の規模で見直す（R1・R2） |  | 幹を先に（I708）。本番の環境が無い |
+| クイズの画面の通信の失敗で、共通の通知（`api.ts` の「要求されたリソースが見つかりません」など）と画面の知らせ（「回答の送信に失敗しました」・I753 の「この科目は削除されたため…」）が 2 つ重なって出る（直す前からある・答えの送信・次の問題の取得のどれでも） |  | 共通の通知の出し方（`skipErrorToast` の使い分け）の見直しで、クイズの画面の失敗の全部に関わる。このイシューは見分けの取得の分だけ止めた |
+| 科目管理の一覧（`GET /api/organizations/subjects/`）がページ分け（既定の 20 件）の 1 ページ目だけを読み、21 件目からの科目が画面に出ない（直す前からある・/simplify の再利用の観点で見つけた） |  | 移す前の画面と同じ読み方。全件を読むか、画面にページを付けるかは科目管理の画面の作りの判断で、このイシューの範囲の外 |
 | 通知（トースト）を `react-hot-toast` の直接の呼び出しから `NotificationContext` 経由に移す（科目管理の 2 画面・ダイアログ・クイズの画面を含む画面全体 24 ファイル） |  | 画面全体の移し替えで、このイシューの範囲の外 |
 | 画面のテストの API の差し替えを MSW に移す（このイシューの新しいテストも `vi.mock`） | #511 | 既存の移行のイシュー（React 規約 §16） |
 | 科目のフォームを yup から Zod に移す | #552 | 既存の移行のイシュー（React 規約 §16） |
@@ -260,6 +262,7 @@ Danger Ops（有無）:
 - 2026-12-10 plan-review: 計画書の記載: [TC-B09・TC-F02 の入力] → 採った方法: TC-B09 に位置引数の `None` を足し、TC-F02 の終わらない取り直しの作り方を具体化 — 理由: 計画レビュー 3 回目の Warning。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 - 2026-12-10 implement: 計画書の記載: [4-1 の消去の直しだけ] → 採った方法: 4-0（`_generate_key` が UUID の利用者の ID を捨てていた不具合を直し、当たらない型は `TypeError`）を足した — 理由: TC-B03・B04 が直した後も落ち、原因が「取り置きのキーに利用者が入っていない」ことだった。消去を直すだけでは消せず、ほかの人・ほかの組織の人の値を返す漏れ（組織の境界）もあり、省かない側に当たる。比べた案: 呼び出し側で `str(user.id)` を渡す（呼び出しのたびに忘れうる・型の罠が残る）より、キーを作る 1 か所で型を扱い、当たらない型は止めるほうが再発しない。計画レビューのやり直し: 要（範囲と受け入れ条件を変える）
 - 2026-12-10 plan-review: 計画書の記載: [ステップ 1 の「落ちることを確かめてから直す」] → 採った方法: 落ちた結果をレビュー文書に書く指定を足した — 理由: 計画レビュー 2 回目の Warning（FG の記録が残らない）。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+- 2026-12-10 implement: 計画書の記載: [`isQuizSessionGone` の取得] → 採った方法: `skipErrorToast: true` を付けた — 理由: 画面の確かめで、見分けの取得の 404 が共通の通知「要求されたリソースが見つかりません」を余分に出した（見分けは中の都合で、知らせは呼ぶ側が 1 つ出す）。元の通信の共通の通知は直す前からの重なりなので後に回す（9 の表）。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件は変えない）
 
 ## レビュー結果
 - [20261210_1802 判定: ✅ 完了](../../reviews/I753_plan_review_20261210_1802.md)
