@@ -40,3 +40,6 @@ STAGE_DONE: plan-review NEXT: implement
 - [plan-review] Info「`subject_learner_ids` を削除の直前に取る競合」は受け入れる — 取り置きの期限で収まり、データは壊れない
 
 STAGE_DONE: plan-review NEXT: design-security-review
+- [design-security-review] Blocker 0・High 1（既存の取り置きの共有・4-0 で直す）・Medium 1（消去の相手を選ぶ組織で絞らないクエリ・TC-B05）。設計の変更は要らない — どれも計画の 4-0・4-2 とテストで防いでいる
+
+STAGE_DONE: design-security-review NEXT: implement
