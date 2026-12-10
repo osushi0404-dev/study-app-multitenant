@@ -113,3 +113,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] コードレビュー（docs/reviews/I725_code_review_20261210_1107.md）は OK だが、F17（Medium・SECURITY=yes・STOP=ac:3）の抜け道が 3 つ残った。Python のコードの中身を数える方式の限界（生の SQL と同じ型が 2 周続いた）なので、敵対的レビューの最後の周の前に fix-loop で方式を見直す
 STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] Python のコードを承認なしの対象から外した（方式の見直し 2・診断メモ 1115 の案 A）— 呼び出し・import を数える方式で同じ型の抜け道が 3 周続いたため。Python での削除は承認の画面で人が「はい」を押す形に戻る（grill-me の範囲を狭める。close で報告）。今回は診断レビューの合格の後に直しを当てた
+STAGE_DONE: fix-loop NEXT: review-gate
