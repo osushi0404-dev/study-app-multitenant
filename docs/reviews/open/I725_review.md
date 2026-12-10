@@ -19,7 +19,7 @@
 ## テスト結果
 - CI: 全ジョブ合格（`24bb7680`）
 - 手元: `test_i725_dev_db_ops.sh` 31/31 PASS・見張りを使うテスト 28 本 exit 0
-- 手動 No.1（Claude）: OK。No.2（Human・study の控え）: 依頼中
+- 手動 No.1（Claude）: OK。No.2（Human・study の控え）: OK（`backup_study_I725_keep_20261210_173937.sql`）
 
 ## 計画との差分
 - なし（既存のテストの直した行は計画変更記録に一覧）
@@ -146,3 +146,5 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 - [test-gate] 手動 No.1 は Claude が manual_new.py で確かめて OK。No.2（study の控え）は Human で依頼する
 STAGE_DONE: test-gate NEXT: human-test
+- [human-test] study の DB が止まっていたので、起こしてから控えを取るよう頼み直した — 止まっていても volume のデータは残り、down -v で消えうるため
+STAGE_DONE: human-test NEXT: retro
