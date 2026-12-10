@@ -131,3 +131,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 - [plan-review] 方式の変更の計画は 3 回目で HIGHRISK（1 回目・2 回目は BLOCKER を直した）。Warning は計画書に反映した（R7・既存のテストの直す向き・#748 への同梱）
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
+STAGE_DONE: implement NEXT: review-gate
