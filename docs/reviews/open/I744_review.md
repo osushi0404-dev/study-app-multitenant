@@ -56,6 +56,11 @@
 #### 設計ルール昇格
 - 見送り: 今回のセキュリティのレビューで新しい種類の穴は見つかっていない（番号の存在を漏らさない決まりは既存の観点）
 
+### 2 周目（close の後の BP 確認から）
+- 何が起きたか: ユーザーの「BP・UI/UX で問題ないか」の確認で、0 件の文が読み上げソフトに自動で知らされない（WCAG 2.1 AA 4.1.3）ことに気づき、close を取り消して直した
+- なぜ起きたか（なぜを繰り返す）: 0 件の見た目は決めたが支援技術への知らせ方を決めていなかった → 設定画面の作りを写した → 計画・レビューの観点に「フォーカスが動かずに出る文の知らせ方」が無かった
+- 振り分け: 新しい手順は足さない（見送り）。理由: 起きたのは 1 回で、レビュー役（2 周目のコードレビュー）が同じ種類の穴（F6）を見つけられており、既存の流れで捕まる。設定画面の同じ穴・案内の Alert の role・F6 は #749 に同梱
+
 ## 自律判断の記録
 <!-- 各段階が、止めずに自分で決めたことを `- [段階] 決めたこと — 理由` で足す。段階の結線の行（STAGE_DONE:）はこのファイルの末尾に足す -->
 - [plan] 「初めての登録」を `User.last_login is None` で決め、科目の一覧は options の応答に足す — 新しい列・新しい API を足さずに済み、使えないリンクで一覧を返さない条件も 1 か所になる（計画書 9）
@@ -81,6 +86,8 @@
 
 - [test-gate] 2 周目: 確かめ用に開発の DB の組織 B にメンバー `i744_check_2` を追加した（リンクは取り消し・パスキーは 0 個）— 直した画面を実際のブラウザで確かめるため
 
+- [retro] 2 周目: 台帳の新しい指摘 F6（Low・再現なし・alert と aria-describedby の二重の読み上げ）は #749 にコメントで同梱（反証のレビューの上限 2 周を使い切ったため、この PR では直さない）。F1〜F5 は #749 のまま。一覧に回す行 0 件。計画の後に回した項目は #749 のまま
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
@@ -100,3 +107,5 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 
 STAGE_DONE: test-gate NEXT: retro
+
+STAGE_DONE: retro NEXT: close
