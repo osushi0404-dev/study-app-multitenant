@@ -53,3 +53,4 @@ STAGE_DONE: review-gate NEXT: test-gate
 - [test-gate] 手動テスト No.1 の一時の控えに完了の行（`-- PostgreSQL database dump complete`）を足した — 設計のセキュリティレビュー D2 で、控えに完了の行を求めるようにしたため
 - [test-gate] サンドボックスの中では `.env` が `/dev/null` で塞がれ、見張りは読めない＝止める側に倒れた。No.1・No.2 は `.env` の読み取りだけを差し替えた見張りで確かめて OK。本物の `.env` を読む確かめは No.3（人が `!` で流す）に足した — 本物の見張りはサンドボックスの外で動くので、そこでの判定は人の `!` でしか観測できない
 STAGE_DONE: test-gate NEXT: human-test
+STAGE_DONE: human-test NEXT: retro
