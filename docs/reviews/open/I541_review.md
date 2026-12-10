@@ -26,3 +26,5 @@
 - [plan-review] Warning 3 件（TC-F02 の二択・キャッシュの TC なし・詳細の画面の TC なし）を直し、再レビューはしなかった — 方式・範囲・受け入れ条件を変えない追記のため（計画変更記録）。Info 1 件（削除中の待ちの表示）は今の規模で問題ないので直さない
 
 STAGE_DONE: plan NEXT: plan-review
+
+STAGE_DONE: plan-review NEXT: design-security-review
