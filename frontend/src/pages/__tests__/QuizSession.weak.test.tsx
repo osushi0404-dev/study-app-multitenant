@@ -53,7 +53,6 @@ const problem = (overrides = {}) => ({
   difficulty: 'hard',
   problem_type: 'multiple_choice',
   total_problems_in_subject: 3,
-  is_review_mode: false,
   is_weak_fallback: false,
   choices: [
     { id: 'a', text: '選択肢A' },

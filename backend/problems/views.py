@@ -732,10 +732,12 @@ class QuizSessionViewSet(viewsets.ModelViewSet):
         # サービス層を使用してビジネスロジックを実行
         picked = QuizService.get_next_problem(session)
 
-        if not picked.problem and session.mode == QuizSession.MODE_REVIEW:
-            # 今日の復習は対象が無くなったら終わり（回を終えるのは画面が end を呼ぶ）
+        is_review = session.mode == QuizSession.MODE_REVIEW
+        if not picked.problem and (is_review or picked.total_problems_in_subject > 0):
+            # 回の問題を答え終えた（回を終えるのは画面が end を呼ぶ）。今日の復習は対象が無くなったら終わり、
+            # いつものクイズ・苦手を優先は全部答えたら終わり（既出の問題は出し直さない・I540）
             return Response({
-                'review_complete': True,
+                'review_complete' if is_review else 'quiz_complete': True,
                 'total_problems': session.total_problems,
                 'completed_problems': session.completed_problems,
                 'correct_answers': session.correct_answers,
@@ -751,7 +753,6 @@ class QuizSessionViewSet(viewsets.ModelViewSet):
         serializer = ProblemDisplaySerializer(picked.problem)
         response_data = serializer.data
         response_data['total_problems_in_subject'] = picked.total_problems_in_subject
-        response_data['is_review_mode'] = picked.is_review_mode
         # 苦手を優先の回で、解答が少なくいつもの順で出しているか（I466。ほかのモードは常に False）
         response_data['is_weak_fallback'] = picked.is_weak_fallback
 

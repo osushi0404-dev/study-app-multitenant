@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Box,
@@ -63,9 +63,6 @@ const QuizSessionPage: React.FC = () => {
   const [startTime, setStartTime] = useState<number>(Date.now());
   const [totalProblemsInSubject, setTotalProblemsInSubject] = useState<number>(0);  // 追加
   const [imageModalOpen, setImageModalOpen] = useState<string>('');  // 画像拡大表示用
-  const [isReviewMode, setIsReviewMode] = useState<boolean>(false);  // 追加
-  const isReviewModeRef = useRef(isReviewMode);
-  useLayoutEffect(() => { isReviewModeRef.current = isReviewMode; }, [isReviewMode]);
   // 今日の復習（I452）を答え終えたときの結果（答えた数・正解数）
   const [reviewResult, setReviewResult] = useState<{ completed: number; correct: number } | null>(null);
   // 開始リクエストを科目と種類ごとに 1 回へ限定する（StrictMode の effect 再実行でも送らない）
@@ -95,15 +92,20 @@ const QuizSessionPage: React.FC = () => {
 
       const response = await apiClient.get(`/api/quiz/${sessionId}/next_problem/`);
 
-      if (response.data?.review_complete) {
-        // 今日の復習を答え終えた: 回を終えて結果を出す（終える要求が失敗しても結果は出す）
-        setReviewResult({
-          completed: response.data.completed_problems,
-          correct: response.data.correct_answers,
-        });
+      if (response.data?.review_complete || response.data?.quiz_complete) {
+        // 回の問題を答え終えた: 回を終えて結果を出す（終える要求が失敗しても結果は出す）。
+        // 今日の復習は終わりの表示、いつものクイズ・苦手を優先は「クイズ完了！」（I540）
         apiClient.post(`/api/quiz/${sessionId}/end/`).catch((error: unknown) => {
-          console.error('Error ending review session:', error);
+          console.error('Error ending quiz session:', error);
         });
+        if (response.data.review_complete) {
+          setReviewResult({
+            completed: response.data.completed_problems,
+            correct: response.data.correct_answers,
+          });
+        } else {
+          setSessionComplete(true);
+        }
         return;
       }
 
@@ -111,16 +113,9 @@ const QuizSessionPage: React.FC = () => {
         setCurrentProblem(response.data);
         setStartTime(Date.now());
 
-        // 科目の総問題数と復習モードフラグを設定
+        // 科目の総問題数を設定
         if (response.data.total_problems_in_subject) {
           setTotalProblemsInSubject(response.data.total_problems_in_subject);
-        }
-        if (response.data.is_review_mode !== undefined) {
-          // 復習モード開始時にトースト通知
-          if (response.data.is_review_mode && !isReviewModeRef.current) {
-            toast.success('全問題を解き終えました。既出問題から再度出題しています。');
-          }
-          setIsReviewMode(response.data.is_review_mode);
         }
       } else {
         console.error('Invalid problem data:', response.data);
@@ -341,8 +336,10 @@ const QuizSessionPage: React.FC = () => {
   }
 
   if (sessionComplete && session) {
-    const accuracy = session.total_problems > 0
-      ? Math.round((session.correct_answers / session.total_problems) * 100)
+    // 正答率と不正解の数は答えた数で出す（途中で終えた回を低く見せない・I540）
+    const answered = session.answered_problems;
+    const accuracy = answered > 0
+      ? Math.round((session.correct_answers / answered) * 100)
       : 0;
 
     return (
@@ -374,7 +371,7 @@ const QuizSessionPage: React.FC = () => {
                 </Box>
                 <Box>
                   <Typography variant="h4">
-                    {session.total_problems - session.correct_answers}
+                    {answered - session.correct_answers}
                   </Typography>
                   <Typography color="textSecondary">
                     不正解
@@ -446,13 +443,6 @@ const QuizSessionPage: React.FC = () => {
             </Alert>
           )}
 
-          {/* 復習モード通知 */}
-          {isReviewMode && (
-            <Alert severity="info" sx={{ mb: 1 }} icon={<Refresh />}>
-              全{totalProblemsInSubject}問を解き終えました。既出問題から再度出題しています。
-            </Alert>
-          )}
-
           <Box display="flex" justifyContent="space-between" alignItems="center" mb={1}>
             <Box display="flex" alignItems="center" gap={1}>
               {isReviewSession && (
@@ -462,16 +452,8 @@ const QuizSessionPage: React.FC = () => {
                 <Chip label="苦手を優先" size="small" color="primary" />
               )}
               <Typography variant="body2" color="textSecondary">
-                問題 {stats.problemInRound} / {totalProblemsInSubject || session.total_problems}
+                問題 {stats.problemNumber} / {stats.totalProblems}
               </Typography>
-              {stats.currentRound > 1 && (
-                <Chip
-                  label={`${stats.currentRound}周目`}
-                  size="small"
-                  color="primary"
-                  sx={{ height: 20, fontSize: '0.75rem' }}
-                />
-              )}
             </Box>
             <Typography variant="body2" color="textSecondary">
               正解: {stats.displayCorrectAnswers} / 総回答: {stats.displayAnsweredProblems}
@@ -608,18 +590,17 @@ const QuizSessionPage: React.FC = () => {
                   >
                     終了
                   </Button>
-                  {/* 今日の復習は最後の問題の後も進めて、終わりの表示を出す */}
-                  {(isReviewSession || session.answered_problems < session.total_problems) && (
-                    <Button
-                      variant="contained"
-                      endIcon={<NavigateNext />}
-                      onClick={handleNextQuestion}
-                    >
-                      {isReviewSession && session.answered_problems >= session.total_problems
-                        ? '結果を見る'
-                        : '次の問題'}
-                    </Button>
-                  )}
+                  {/* 最後の問題の後も進めて、終わりの表示（今日の復習）・「クイズ完了！」（I540）を出す。
+                      終わりの判定はサーバーの応答で決める（loadNextProblem） */}
+                  <Button
+                    variant="contained"
+                    endIcon={<NavigateNext />}
+                    onClick={handleNextQuestion}
+                  >
+                    {session.answered_problems >= session.total_problems
+                      ? '結果を見る'
+                      : '次の問題'}
+                  </Button>
                 </>
               )}
             </Box>
