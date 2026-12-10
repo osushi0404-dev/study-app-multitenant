@@ -119,8 +119,8 @@
 ### 4-6. 科目管理の取得を TanStack Query に移す・F4（AC 10・11）
 - `frontend/src/services/subjectService.ts`: `getOrgSubjects(): Promise<Subject[]>`（`GET /api/organizations/subjects/`・今の画面と同じく配列か `results` を返す）・`getSubject(id: number): Promise<Subject>`（`GET /api/subjects/{id}/`）・`createSubject(body: SubjectUpdateRequest): Promise<Subject>`（`POST /api/subjects/`）を足す。型は `types/api` の `Subject`
 - `frontend/src/hooks/useSubjectAdmin.ts`: `ORG_SUBJECTS_KEY_ROOT = ['org-subjects'] as const`・`orgSubjectsKey = (userId: string) => [...ORG_SUBJECTS_KEY_ROOT, userId] as const`・`SUBJECT_DETAIL_KEY_ROOT = ['subject-detail'] as const`・`subjectKey = (userId: string, id: number) => [...SUBJECT_DETAIL_KEY_ROOT, userId, id] as const`・`useOrgSubjects(userId: string, enabled: boolean)`・`useSubject(userId: string, id: number, enabled: boolean)` を足す。どちらも `toLoadState`（`hooks/queryLoadState.ts`）で 4 つの状態にする。キーに利用者を入れる — ログアウトで画面のキャッシュを捨てる仕組みは無く（`queryClient.clear` の呼び出し無し・grep で確認）、ほかのフック（`useGettingStarted`・`useStatistics`）も利用者をキーに入れている（規約 §5「利用者や組織が変わったら前の値を見せない」）。`SUBJECT_DEPENDENT_KEY_ROOTS` に `ORG_SUBJECTS_KEY_ROOT`・`SUBJECT_DETAIL_KEY_ROOT` を足す。利用者の ID は `useAuth().user`（`AuthContext`）から取る
-- `frontend/src/pages/SubjectManagement.tsx`: `useState` の `subjects`・`loading` と `useEffect`・`fetchSubjects` を消し、`useOrgSubjects(isOrgAdmin)` を使う。追加は `useCreateSubject().mutateAsync`。追加・更新・削除の後の `fetchSubjects()` を消す。失敗のときは、今のトーストと同じ文「科目一覧の取得に失敗しました」を表の場所に `Alert severity="error"` で出す（4 つの状態・React 規約 §7）
-- `frontend/src/pages/SubjectDetail.tsx`: `useState` の `subject`・`loading`・`notFound` と `useEffect` を消し、`useSubject(Number(id), isOrgAdmin)` を使う。404 は今の「科目が見つかりません。」と「科目一覧に戻る」、それ以外の失敗は今のトーストと同じ文「科目情報の取得に失敗しました」を `Alert` で出す。404 の見分けは `isAxiosError(error) && error.response?.status === 404`（`unknown` で受ける）。保存の後の `setSubject` を消す（4-5 の `setQueryData` が持つ）
+- `frontend/src/pages/SubjectManagement.tsx`: `useState` の `subjects`・`loading` と `useEffect`・`fetchSubjects` を消し、`useOrgSubjects(user?.id ?? '', isOrgAdmin)` を使う（`user` は今の `useAuth()` の値）。追加は `useCreateSubject().mutateAsync`。追加・更新・削除の後の `fetchSubjects()` を消す。失敗のときは、今のトーストと同じ文「科目一覧の取得に失敗しました」を表の場所に `Alert severity="error"` で出す（4 つの状態・React 規約 §7）
+- `frontend/src/pages/SubjectDetail.tsx`: `useState` の `subject`・`loading`・`notFound` と `useEffect` を消し、`useSubject(user?.id ?? '', Number(id), isOrgAdmin)` を使う。404 は今の「科目が見つかりません。」と「科目一覧に戻る」、それ以外の失敗は今のトーストと同じ文「科目情報の取得に失敗しました」を `Alert` で出す。404 の見分けは `isAxiosError(error) && error.response?.status === 404`（`unknown` で受ける）。保存の後の `setSubject` を消す（4-5 の `setQueryData` が持つ）
 - 削除の後の動き（一覧はダイアログを閉じる・詳細は一覧へ移る）は今のまま
 - → TC-F03・TC-F04・TC-F05
 
@@ -167,7 +167,7 @@
 ## 8. Risk & 回避策
 | リスク | 回避策 | 処遇 |
 |---|---|---|
-| R1: 消去が効くようになり、答えるたびに `delete_pattern`（Redis の SCAN）が 3 回流れる。Redis が大きいと回答の後の処理が遅くなる | 呼ぶのは確定の後（on_commit）で、回答のトランザクションの外（今のまま）。Redis の待ちの上限（I703・0.5 秒）があり、失敗は `_delete_by_pattern` が握ってアプリを止めない。今の Redis は開発の規模。本番の規模での見直しは本番の環境を作るイシューで | 受け入れ |
+| R1: 消去が効くようになり、答えるたびに `delete_pattern`（Redis の SCAN）が 3 回流れる。Redis が大きいと回答の後の処理が遅くなる | 呼ぶのは確定の後（on_commit）で、回答のトランザクションの外（今のまま）。Redis の待ちの上限（I703・0.5 秒）があり、失敗は `_delete_by_pattern` が握ってアプリを止めない。今の Redis は開発の規模。本番の規模での見直しは後に回す項目の表 | 受け入れ |
 | R2: 科目の変更で、学ぶ人の数だけ SCAN が流れる（N 人で 3N 回）。on_commit は同じリクエストの中で流れるので、科目の変更の応答がその分遅くなる | 科目の名前の変更・削除は組織の管理者のまれな操作で、組織の学ぶ人は数十〜数百人の想定。消去の失敗はアプリを止めない。遅いと分かったら世代の番号でまとめて無効にする作りに移す（後に回す項目） | 受け入れ |
 | R3: パターンが広すぎて別の利用者のキーを消す | `user_id` の後ろに `_` を必ず入れる。TC-B01 で番号の頭が同じ利用者（1 と 12 など）が残ることを確かめる | 回避 |
 | R4: 409 の枝の追加で、ほかの API の 409 の応答の形が変わる | 今の 409 は `problems/views.py:727-731`（クイズの開始の競合）の 1 つだけで、`create_error_response` で作り `custom_exception_handler` を通らない（`grep -rn HTTP_409 backend` で確認）。TC-B07 で形を確かめる | 回避 |
@@ -221,6 +221,10 @@ Danger Ops（有無）:
 |---|---|---|
 | 全科目のクイズの回で、答えている問題だけが消えた（回は残る）ときの知らせ（今は「回答の送信に失敗しました」） |  | 幹を先に（I708）。知らせの細部で、データは壊れない |
 | 利用者ごとの取り置きの無効化を、世代の番号（キーに版を入れる）に移して SCAN をやめる |  | 幹を先に（I708）。性能の作り込みで、今の規模では効く。キャッシュの全体の作りの見直しはイシューの範囲の外 |
+| 消去（`delete_pattern`・Redis の SCAN）の回数と遅さを、本番の規模で見直す（R1・R2） |  | 幹を先に（I708）。本番の環境が無い |
+| 通知（トースト）を `react-hot-toast` の直接の呼び出しから `NotificationContext` 経由に移す（科目管理の 2 画面・ダイアログ・クイズの画面を含む画面全体 24 ファイル） |  | 画面全体の移し替えで、このイシューの範囲の外 |
+| 画面のテストの API の差し替えを MSW に移す（このイシューの新しいテストも `vi.mock`） | #511 | 既存の移行のイシュー（React 規約 §16） |
+| 科目のフォームを yup から Zod に移す | #552 | 既存の移行のイシュー（React 規約 §16） |
 | `core/views.py:223` の管理の API（キャッシュの全消し）の `clear_user_cache()` が引数なしで呼ばれていて、`users` を指定すると失敗する（`clear_statistics_cache` も無い） |  | 調査で見つけた既存の不具合。このイシューの科目の取り置きと別の管理の操作 |
 
 ## 13. 性能・UX設計
@@ -240,3 +244,6 @@ Danger Ops（有無）:
 
 ## 計画変更記録
 -
+
+## レビュー結果
+- [20261210_1755 判定: 差し戻し（Blocker 1件）](../../reviews/I753_plan_review_20261210_1755.md)
