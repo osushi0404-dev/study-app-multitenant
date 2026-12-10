@@ -97,3 +97,4 @@ STAGE_DONE: close NEXT: fix-loop
 - [fix-loop] 診断メモは、直し方を試しながら書いた（直しの差分は診断レビューを通る前に手元で作っていた。コミットは診断レビューの合格の後）— 手順 3.5 の順を厳密には守れていないので記録する
 - [fix-loop] `.delete()` の理由の文を、受け手が読めないものは「削除（.delete()・受け手が QuerySet・モデルと読めない）」に分けた。止めることは変わらない
 STAGE_DONE: fix-loop NEXT: review-gate
+STAGE_DONE: review-gate NEXT: fix-loop
