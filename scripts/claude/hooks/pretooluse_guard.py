@@ -3410,7 +3410,6 @@ _COMPOSE_FILE_NAMES = ("docker-compose.yml", *_COMPOSE_ALT_FILES)
 # 接続文字列・-f・出力先など）、まとめ書き（-Upostgres）、`--` があれば印を付けない（今までどおり承認制）。
 # 値: (値を取るオプション → 値の形, 値を取らないオプション, 位置引数の形〔None は問わない〕)
 _DEV_DB_NAME_RE = re.compile(r"[A-Za-z0-9_]+\Z")           # DB の名前・利用者の名前（接続文字列にならない形）
-_DEV_DB_FILE_RE = re.compile(r"[A-Za-z0-9_./-]+\Z")        # pg_restore の読むファイル（= や : を含まない）
 _DEV_DB_INT_RE = re.compile(r"[0-9]{1,3}\Z")
 _DEV_DB_ANY = re.compile(r"[^\\]*\Z", re.S)              # psql -c の SQL（\ の命令〔\connect・\! など〕を含まない）
 _DEV_DB_CLI = {
@@ -3420,24 +3419,24 @@ _DEV_DB_CLI = {
              ("-t", "-A", "-q", "-X", "-1", "-e", "-a", "--tuples-only", "--no-align", "--quiet", "--no-psqlrc",
               "--single-transaction", "--echo-all", "--echo-queries"),
              _DEV_DB_NAME_RE),
-    "pg_restore": ({"-U": _DEV_DB_NAME_RE, "--username": _DEV_DB_NAME_RE, "-d": _DEV_DB_NAME_RE,
-                    "--dbname": _DEV_DB_NAME_RE, "-j": _DEV_DB_INT_RE, "--jobs": _DEV_DB_INT_RE},
-                   ("-c", "--clean", "--if-exists", "-O", "--no-owner", "-x", "--no-privileges", "-1",
-                    "--single-transaction", "-v", "--verbose"),
-                   _DEV_DB_FILE_RE),
     "dropdb": ({"-U": _DEV_DB_NAME_RE, "--username": _DEV_DB_NAME_RE},
                ("--if-exists", "-f", "--force", "-e", "--echo"), _DEV_DB_NAME_RE),
-    "redis-cli": ({"-n": _DEV_DB_INT_RE}, (), None),
+    "redis-cli": ({"-n": _DEV_DB_INT_RE}, (), re.compile(r"(?i)(flushall|flushdb|async|sync)\Z")),
 }
+# pg_restore は読むファイルの中身（独自の形式）を見られないので、ここに入れない（承認制のまま・F9 の再診断）
 # psql が標準入力から読む控え（db-backup.sh の pg_dump の出力）で、\ で始まってよい行（COPY のデータの外）
 _DEV_DB_DUMP_META_RE = re.compile(r"\\(restrict|unrestrict) [A-Za-z0-9]+\Z")
+# 生の SQL で、ほかの宛先に届く機能（外のプログラム・dblink・FDW・論理レプリケーション）と動的な実行の入口（I725 の F9）。
+# 書き方をならしてから（_dev_sql_ok）照らす。当たれば開発の DB の印を付けない
+_DEV_DB_SQL_OUT_RE = re.compile(
+    r"\b(program|dblink\w*|server|subscription|foreign data|foreign table|import foreign|user mapping|do|execute)\b")
 # DANGER_OK=1 を外して実行させてよい最初の語（.claude/settings.json の sandbox.excludedCommands の docker・git・gh。
 # DANGER_OK を読まない）。excludedCommands を変えるときは、ここも見直す
 _DANGER_OK_STRIP_HEADS = ("docker", "docker-compose", "git", "gh")
 # Python のコードの判定（_code_findings）の理由のうち、DB・Redis の操作のもの（文の頭）。ここに無い理由（ファイルの削除など・
 # 将来足される理由）には開発の DB の印を付けない（許す一覧・I725 の fix-loop 2026-12-10 の F1）
 _DEV_DB_CODE_KINDS = ("データ削除", "QuerySet の一括更新", "一括更新", "キャッシュ（Redis）の全消去", "ループでの一括操作",
-                      "管理コマンドによる", "文字列中の破壊的 SQL")
+                      "管理コマンドによる")   # 文字列の SQL（execute）は中身を確かめないので印なし（F9）
 _DEV_DB_NO_BACKUP = ("開発の DB の操作です。先に `bash scripts/claude/db-backup.sh <イシュー番号>_before` で控えを取ってから"
                      "流し直してください（今いるワークツリーの直下に、直近 60 分以内の控えが要ります。"
                      "docs/runbooks/danger-ops.md「開発の DB の操作（承認なし・I725）」）")
@@ -3458,11 +3457,20 @@ def _dev_conn_override(c: dict) -> bool:
         if dp.get("env") or dp.get("entrypoint") or list(dp.get("inner") or []) != list(toks):
             return True
         head = os.path.basename(toks[0]) if toks else ""
+        dj = _django_sub(toks)
+        # 印を付けてよいのは、許す一覧の DB・Redis のコマンド・Django の管理コマンド・Python のコードだけ（pg_restore など
+        # 中身を確かめられないコマンドは印なし・F9 の再診断）
+        if head not in _DEV_DB_CLI and not dj and not _PYTHON_RE.match(head):
+            return True
         if head in _DEV_DB_CLI and not _dev_cli_plain(c, head):
             return True
-        dj = _django_sub(toks)
         if dj and _opt_values(dj[1], ("--database", "--settings")):
             return True
+        if dj and dj[0] == "dbshell":
+            texts = [t for t in (c.get("heredoc"), c.get("herestr")) if t is not None]
+            if dj[1] or c.get("piped") or c.get("stdin") is not None or c.get("stdin_ctr") or not texts \
+                    or not all(_dev_sql_ok(t) for t in texts):
+                return True
     except Exception:  # noqa: BLE001 — 読めないときは指定ありとみなす（止める側）
         return True
     return False
@@ -3473,7 +3481,7 @@ def _dev_cli_plain(c: dict, head: str) -> bool:
     psql の SQL の出どころは -c・ヒアドキュメント・ヒア文字列・このワークツリーの直下の控え（< backup_*.sql）だけ。
     パイプ・コンテナの中のファイル・-f は中身が見えないので偽（I725 の fix-loop の F3・F5）。"""
     vals, flags, pos_re = _DEV_DB_CLI[head]
-    args, k, has_c = c["toks"][1:], 0, False
+    args, k, has_c, stop_on_err = c["toks"][1:], 0, False, False
     while k < len(args):
         a = args[k]
         if a == "--":
@@ -3488,7 +3496,10 @@ def _dev_cli_plain(c: dict, head: str) -> bool:
                     v = args[k]
                 if not vals[name].match(v):
                     return False
+                if name in ("-c", "--command") and not _dev_sql_ok(v):
+                    return False
                 has_c = has_c or name in ("-c", "--command")
+                stop_on_err = stop_on_err or name in ("-v", "--set")
             elif eq or a not in flags:
                 return False
         elif pos_re is not None and not pos_re.match(a):
@@ -3499,11 +3510,21 @@ def _dev_cli_plain(c: dict, head: str) -> bool:
     if c.get("piped") or c.get("stdin_ctr"):
         return False
     texts = [t for t in (c.get("heredoc"), c.get("herestr")) if t is not None]
-    if any("\\" in t for t in texts):
+    if not all(_dev_sql_ok(t) for t in texts):
         return False
     if c.get("stdin") is not None:
-        return _dev_dump_plain(c["stdin"])
+        # 控えを流すときは ON_ERROR_STOP が要る（COPY が失敗しても、続くデータの行を命令として動かさない・F8）
+        return stop_on_err and _dev_dump_plain(c["stdin"])
     return has_c or bool(texts)
+
+
+def _dev_sql_ok(text: str) -> bool:
+    """生の SQL が、\\ の命令を含まず、書き方をならした後に _DEV_DB_SQL_OUT_RE の語を含まないか（I725 の F8・F9）。
+    コメントの記号は消さずに空白にする（文字列の中の -- で後ろを隠されない）。文字列の中の語に当たって止まるのは、止める側。"""
+    if "\\" in text:
+        return False
+    norm = " ".join(text.replace("/*", " ").replace("*/", " ").replace("--", " ").replace('"', "").lower().split())
+    return not _DEV_DB_SQL_OUT_RE.search(norm)
 
 
 def _dev_dump_plain(name: str) -> bool:
@@ -3517,17 +3538,19 @@ def _dev_dump_plain(name: str) -> bool:
             return False
         if not (base.startswith("backup_") and base.endswith(".sql")) or base.startswith("backup_partial_"):
             return False
-        in_copy = False
+        in_copy, sql = False, []
         with open(f, encoding="utf-8", errors="replace") as fh:
             for line in fh:
                 line = line.rstrip("\n")
                 if in_copy:
                     in_copy = line != "\\."
-                elif line.startswith("COPY ") and line.endswith(" FROM stdin;"):
-                    in_copy = True
-                elif line.startswith("\\") and not _DEV_DB_DUMP_META_RE.match(line):
-                    return False
-        return not in_copy
+                elif _DEV_DB_DUMP_META_RE.match(line):
+                    continue
+                else:
+                    # COPY のデータの外は、\\ が行のどこにあっても不可（psql は行の途中の \\ の命令も動かす・F8）
+                    sql.append(line)
+                    in_copy = line.startswith("COPY ") and line.endswith(" FROM stdin;")
+        return not in_copy and _dev_sql_ok("\n".join(sql))
     except Exception:  # noqa: BLE001 — 読めないときは印を付けない（止める側）
         return False
 

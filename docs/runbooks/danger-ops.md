@@ -4,14 +4,14 @@
 
 今いるワークツリーの開発の DB・Redis の操作は、**控えを取ってから、承認なしで流す**（ユーザーの方針 2026-12-09・12-10「GitHub を壊さないことが大前提。そのうえで承認待ちで止まるのを減らす」）。開発の DB は作り直せるデータなので、人の承認で流れを止めない。
 
-- **対象の操作**: `docker compose exec|run` の中の `manage.py flush`・`sqlflush`・`reset_db`・`seed_e2e --flush`・`migrate <app> <移動先>`（巻き戻し）・`loaddata`・`dbshell`／`psql` の破壊的な SQL と流し込み（控えからの戻しを含む）・`pg_restore --clean`・`dropdb`・Python の `.delete()`／一括 `update()`／`bulk_update()`・`redis-cli FLUSHALL`／`FLUSHDB`、と `docker compose down -v`・`docker compose rm -v`
+- **対象の操作**: `docker compose exec|run` の中の `manage.py flush`・`sqlflush`・`reset_db`・`seed_e2e --flush`・`migrate <app> <移動先>`（巻き戻し）・`loaddata`・`dbshell`（引数なし・ヒアドキュメントの SQL）／`psql` の破壊的な SQL と流し込み（控えからの戻しは `psql -v ON_ERROR_STOP=1 -U postgres <DB 名> < backup_*.sql`）・`dropdb`・Python の `.delete()`／一括 `update()`／`bulk_update()`・`redis-cli FLUSHALL`／`FLUSHDB`、と `docker compose down -v`・`docker compose rm -v`
 - **場所の条件**（すべてそろったときだけ。見張りが確かめる）:
   - 作業フォルダが `<primary>/.claude/worktrees/<名前>/` の最上位で、その名前の Compose の形（小文字にし `[a-z0-9_-]` 以外を消したもの）が `study`・primary・ほかのワークツリーの形と同じでない
   - docker・compose の起動のオプション（`-p`・`-f`・`--project-directory`・`--env-file`・`--context`・`-H` など）・`cd` が無い
   - 環境変数に `COMPOSE_PROJECT_NAME`・`COMPOSE_FILE`・`DOCKER_HOST`・`DOCKER_CONTEXT` が無い。コマンドの中に `COMPOSE_`・`DOCKER_` の語が無い。最上位の `.env` に `COMPOSE_` で始まる行が無い。compose のファイルの最上位に `name:` が無い
   - コンテナの中で接続先を変えうる書き方をしていない（許す形だけ。見張りの `_DEV_DB_CLI` が正）:
-    - `psql`・`pg_restore`・`dropdb`・`redis-cli` は、決まったオプション（`-U`・`-d`・`-c`・`-n` など）を分けて書いた形だけ。DB の名前・利用者の名前は英数字と `_` だけ。接続先のオプション（`-h`・`-p` など）・接続文字列・まとめ書き（`-Upostgres`）・`--`・`-f` などは承認が要る
-    - `psql` に流す SQL は、見えるもの（`-c`・ヒアドキュメント・このワークツリーの直下の控え `< backup_*.sql`）だけで、`\` の命令（`\connect` など）を含まない。控えのファイルは、pg_dump が書く `\restrict`・`\unrestrict` と COPY のデータだけ許す。パイプで流す SQL は承認が要る
+    - `psql`・`dropdb`・`redis-cli` は、決まったオプション（`-U`・`-d`・`-c`・`-v ON_ERROR_STOP=1`・`-n` など）を分けて書いた形だけ。DB の名前・利用者の名前は英数字と `_` だけ。`redis-cli` の命令は `FLUSHALL`・`FLUSHDB` だけ。接続先のオプション（`-h`・`-p` など）・接続文字列・まとめ書き（`-Upostgres`）・`--`・`-f` などは承認が要る。`pg_restore`（読むファイルの中身を確かめられない）とほかのコマンドも承認が要る
+    - `psql`・`dbshell` に流す SQL は、見えるもの（`-c`・ヒアドキュメント・このワークツリーの直下の控え `< backup_*.sql`）だけ。`\` を含まない（控えのファイルは、pg_dump が書く `\restrict`・`\unrestrict` の行と COPY のデータだけ許す）。ほかの宛先に届く機能と動的な実行（`PROGRAM`・`dblink`・`SERVER`・`SUBSCRIPTION`・`FOREIGN DATA`／`FOREIGN TABLE`・`IMPORT FOREIGN`・`USER MAPPING`・`DO`・`EXECUTE`）を含まない。控えを `<` で流すときは `-v ON_ERROR_STOP=1` が要る。パイプで流す SQL・Python の文字列の SQL（`cursor().execute`）は承認が要る
     - 包みの語（`env X=…`・`timeout` など）・`docker compose exec|run` の `-e`／`--env`／`--env-file`／`--entrypoint`、`manage.py` の `--database`／`--settings` が無い
   - Python のコードの `.delete()` は、`<モデル>.objects` から QuerySet の作り方・1 件の取り出しだけでつないだ式（とそれを入れた変数）だけが対象。ストレージ・ファイルの欄の `.delete()` などは、ファイルの削除として承認が要る
   - 同じ呼び出しに、ほかの危険な操作（`rm -rf`・git・`docker volume rm`・ホストの `psql` など）が無い

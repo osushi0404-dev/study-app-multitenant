@@ -51,6 +51,11 @@
 | TC-FG9 | — | 見張りの写しで、ヒアドキュメント・ヒア文字列の `\` の確かめを外す | TC-35 が不合格になる |
 | TC-FG10 | — | 見張りの写しで、控えのファイルの `\` で始まる行の確かめを外す | TC-35 が不合格になる |
 | TC-FG11 | — | 見張りの写しで、`.delete()` の受け手の確かめ（`_orm_recv`）を外す | TC-36 が不合格になる |
+| TC-37 | app-x・控えあり | 外へ出る機能・動的な実行（`TO/**/PROGRAM`・改行を挟んだ `TO PROGRAM`・`"dblink_exec"`・`DO $$ … EXECUTE … $$`・`CREATE SUBSCRIPTION`・`CREATE SERVER` を含む控え・`dbshell` のヒアドキュメントの `TO PROGRAM`）。いずれも `DROP TABLE x` と一緒 | 7 つとも止まる |
+| TC-38 | app-x・控えあり | `pg_restore -U postgres -d learning_app --clean /tmp/x.dump`・Python の `connection.cursor().execute('DROP TABLE x')`・`dbshell < 控え` と、`redis-cli -n 0 FLUSHALL ASYNC` | 前の 3 つは止まる・最後は通る |
+| TC-FG12 | — | 見張りの写しで、控えを流すときの ON_ERROR_STOP の確かめを外す | TC-35 が不合格になる |
+| TC-FG13 | — | 見張りの写しで、SQL の確かめの小文字化を外す | TC-37 が不合格になる |
+| TC-FG14 | — | 見張りの写しで、印を付けてよいコマンドの限定（許す一覧・Django・Python）を外す | TC-38 が不合格になる |
 | TC-FG1 | — | 見張りの写しで、控えの時間の確かめ（`_DEV_DB_BACKUP_MAX_AGE` の比較）を常に真にする | TC-10 (a) が不合格になる（テストの中で写しに対して流し、不合格を確かめて合格とする） |
 | TC-FG2 | — | 見張りの写しで、`_PROTECTED_WORKTREES` を空にする | TC-11 が不合格になる |
 | TC-FG3 | — | 見張りの写しで、compose の大域のオプションの確かめ（C5）を外す | TC-13 が不合格になる |
@@ -101,3 +106,10 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - セキュリティ上の考慮点: ほかのワークツリー・study の DB とメディアのファイルを承認なしで消せる抜け道を塞いだ。知らない形は止まる側
 - 次回どう防ぐか: 承認を外す判定は、オプション・出どころ・受け手のどれも許す一覧で書く（#748 に、計画レビューで確かめる項目を足す案を同梱済み）
 - 確かめた結果: `bash scripts/claude/tests/test_i725_dev_db_ops.sh` 45/45 PASS（TC-34〜TC-36・TC-FG8〜FG11 を足した）。既存の見張りのテスト 9 本と、手順書を読むテスト 3 本（`test_i182_docs`・`test_i179_worktree_docs`・`test_i185_harness_docs`）も終了コード 0
+
+## 再発防止記録（fix-loop・2026-12-10・コードレビューの F8・同じ型の F9）
+- なぜ失敗したか: 控えのファイルの確かめが行頭の `\` だけを見て、COPY は必ず成功するとみなしていた（F8）。生の SQL の中で外へ出るサーバーの機能（外のプログラム・dblink・FDW・論理レプリケーション）と動的な実行を見ていなかった（F9）。中身を確かめられない入口（`pg_restore`・Python の文字列の SQL・`dbshell` に流すファイル）にも印が付いていた
+- 何を変えたか: SQL の確かめ `_dev_sql_ok`（`\` を含まない・ならした後に外へ出る機能と `DO`・`EXECUTE` の語を含まない）を `-c`・ヒアドキュメント・控え・`dbshell` に当てる。控えは COPY のデータの外の全部の行を確かめ、`-v ON_ERROR_STOP=1` を求める（TC-06 の戻しの書き方も変えた）。印を付けてよいコマンドを許す一覧の DB・Redis のコマンド・Django の管理コマンド・Python のコードに限り、`pg_restore` を一覧から外した。`redis-cli` は `FLUSHALL`・`FLUSHDB` だけ。Python の文字列の SQL は印なし。診断メモ `docs/reviews/I725_fix_diagnosis_20261210_1100.md`（1 回目の差し戻しの後に再診断して PASS）
+- セキュリティ上の考慮点: ほかのワークツリー・study の DB に届く抜け道を塞いだ。読めない形は止まる側
+- 次回どう防ぐか: 生の SQL のように何でもできる入力は、中身を読み切ろうとせず、確かめられる入口だけに絞る（#748 の計画レビューの項目の案に含める）
+- 確かめた結果: `bash scripts/claude/tests/test_i725_dev_db_ops.sh` 50/50 PASS（TC-37・TC-38・TC-FG12〜FG14 を足し、TC-35・TC-06 を直した）。既存の見張りのテスト 9 本と手順書を読むテスト 3 本も終了コード 0
