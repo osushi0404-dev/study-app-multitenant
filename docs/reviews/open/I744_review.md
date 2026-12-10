@@ -25,6 +25,8 @@
 - [plan] 画面の配置・文言は grill-me でユーザーに任され、設計確認メモに記録した内容で計画した — 設定画面の「学ぶ科目」と同じ並び・見え方にそろえる
 - [plan] git の設定の鍵ファイル（`.git/config.lock`・12-09 22:40・読み取り専用・空）があり、push の上流の記録を書けなかった。push は宛先を明示して行う — 他のセッションかサンドボックスの物の可能性があり、消さない
 - [plan-review] 判定 HIGHRISK（認証の前の API・テナント境界）。Info 1 件（MSW の文）を直し、残り 2 件は対応不要・実装時に TC-10 の失敗の注入を記録する — 方式・範囲を変えないので再レビューしない
+- [design-security-review] Blocker・High 0 件。Medium 3・Low 2（設計）、Medium 5・Low 3（シナリオ）はどれも計画の設計と TC-01〜TC-10 で防いでおり、計画を変えない — 組織はリンクの対象の利用者から決め、番号は消費の前に自組織で確かめ、作り直しでは使わない
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement
