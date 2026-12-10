@@ -72,6 +72,7 @@
 - [retro] 台帳の残り: F1・F2 → #751（どちらもアプリ本体の Low・再現なしで、スクリプトが後続イシュー行きと判定）。一覧（backlog）行きは 0 件
 - [retro] 計画の後に回した項目 4 行（R1・途中の終了・スマホの幅のボタン・ImageModal の警告）→ すべて #751
 - [retro] 改善案: 予防処置は無し。使い手の洗い出しの漏れ・改行の形の変化・サンドボックスの手間はどれも流れの中で捕まり手戻りが無かったので見送り（理由は「## 振り返り」の見送り）
+- [close] develop への追従は不要（mergeStateStatus=BLOCKED・承認待ち）。gate-check OK。PR の説明は本文をファイルに書いて `--body-file` で更新した（`--body` の中のバッククォートでコマンドがサンドボックスの中に入り失敗したため）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
@@ -79,3 +80,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
