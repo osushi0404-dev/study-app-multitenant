@@ -9,7 +9,11 @@
   - 作業フォルダが `<primary>/.claude/worktrees/<名前>/` の最上位で、その名前の Compose の形（小文字にし `[a-z0-9_-]` 以外を消したもの）が `study`・primary・ほかのワークツリーの形と同じでない
   - docker・compose の起動のオプション（`-p`・`-f`・`--project-directory`・`--env-file`・`--context`・`-H` など）・`cd` が無い
   - 環境変数に `COMPOSE_PROJECT_NAME`・`COMPOSE_FILE`・`DOCKER_HOST`・`DOCKER_CONTEXT` が無い。コマンドの中に `COMPOSE_`・`DOCKER_` の語が無い。最上位の `.env` に `COMPOSE_` で始まる行が無い。compose のファイルの最上位に `name:` が無い
-  - コンテナの中で接続先を指定していない（`psql`・`pg_restore`・`dropdb`・`redis-cli` の `-h`・`-p` など、接続文字列、`docker compose exec|run` の `-e`／`--env`／`--env-file`、`manage.py` の `--database`／`--settings`）
+  - コンテナの中で接続先を変えうる書き方をしていない（許す形だけ。見張りの `_DEV_DB_CLI` が正）:
+    - `psql`・`pg_restore`・`dropdb`・`redis-cli` は、決まったオプション（`-U`・`-d`・`-c`・`-n` など）を分けて書いた形だけ。DB の名前・利用者の名前は英数字と `_` だけ。接続先のオプション（`-h`・`-p` など）・接続文字列・まとめ書き（`-Upostgres`）・`--`・`-f` などは承認が要る
+    - `psql` に流す SQL は、見えるもの（`-c`・ヒアドキュメント・このワークツリーの直下の控え `< backup_*.sql`）だけで、`\` の命令（`\connect` など）を含まない。控えのファイルは、pg_dump が書く `\restrict`・`\unrestrict` と COPY のデータだけ許す。パイプで流す SQL は承認が要る
+    - 包みの語（`env X=…`・`timeout` など）・`docker compose exec|run` の `-e`／`--env`／`--env-file`／`--entrypoint`、`manage.py` の `--database`／`--settings` が無い
+  - Python のコードの `.delete()` は、`<モデル>.objects` から QuerySet の作り方・1 件の取り出しだけでつないだ式（とそれを入れた変数）だけが対象。ストレージ・ファイルの欄の `.delete()` などは、ファイルの削除として承認が要る
   - 同じ呼び出しに、ほかの危険な操作（`rm -rf`・git・`docker volume rm`・ホストの `psql` など）が無い
 - **控えの条件**: ワークツリーの直下に、直近 60 分以内の `bash scripts/claude/db-backup.sh <イシュー番号>_before` の控え（`backup_*.sql`。`backup_partial_*.sql`・リンク・空のファイル・完了の行 `-- PostgreSQL database dump complete` の無いものは数えない）がある。無ければ見張りが止めて、控えの取り方を出す。Claude が控えを取って流し直す（人を待たない）
 - **独自の管理コマンド**（`cleanup_legacy_register_data --execute` のようにデータを消すもの）: 今いるワークツリーの開発の DB では承認なしの側。見張りは見分けないので、**控えは決まりとして先に取る**（仕組みでは確かめない・plan_I725.md R3）

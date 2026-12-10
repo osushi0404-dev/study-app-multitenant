@@ -234,6 +234,39 @@ def main_cases(guard=None):
         "docker compose exec -T backend env DATABASE_URL=postgres://o/x python manage.py flush --noinput",
         'docker compose exec -T db timeout 5 psql -U postgres -c "DROP TABLE x"',
         "docker compose run --rm --entrypoint python backend manage.py flush --noinput"))
+    # F3（fix-loop 2 回目）: 接続文字列・一覧に無いオプションは印なし。名前だけの普段の形は通る
+    PSQL = "docker compose exec -T db psql"
+    r["TC-34"] = all([
+        stops(f'{PSQL} "hostaddr=10.0.0.1 dbname=x" -c "DROP TABLE x"', APPX, **g),
+        stops(f'{PSQL} -U postgres -d "service=other" -c "DROP TABLE x"', APPX, **g),
+        stops(f'{PSQL} -U postgres -c "DROP TABLE x" postgresql://o/x', APPX, **g),
+        stops(f'{PSQL} -Upostgres -c "DROP TABLE x"', APPX, **g),
+        stops("docker compose exec -T redis redis-cli -h other FLUSHALL", APPX, **g),
+        passes(f'{PSQL} -U postgres -d learning_app -c "DROP TABLE x"', APPX, **g),
+        passes("docker compose exec -T redis redis-cli -n 0 FLUSHDB", APPX, **g),
+    ])
+    # F5（fix-loop 2 回目）: 見えない SQL・\ の命令（\connect）は印なし。pg_dump の \restrict と COPY のデータは通る
+    backup(APPX, name="backup_I725_conn_20261210_000001.sql", body="\\connect other\nDROP TABLE x;\n" + DONE)
+    backup(APPX, name="backup_I725_dump_20261210_000002.sql",
+           body="\\restrict abc123\nCOPY public.t (a, b) FROM stdin;\n\\N\tx\n\\.\nDROP TABLE x;\n"
+                "\\unrestrict abc123\n" + DONE)
+    r["TC-35"] = all([
+        stops(f"{PSQL} -U postgres -d learning_app <<'EOF'\n\\connect other\nDROP TABLE x;\nEOF", APPX, **g),
+        stops(f'{PSQL} -U postgres -c "\\connect other" -c "DROP TABLE x"', APPX, **g),
+        stops(f"{PSQL} -U postgres learning_app < backup_I725_conn_20261210_000001.sql", APPX, **g),
+        passes(f"{PSQL} -U postgres -d learning_app <<'EOF'\nDROP TABLE x;\nEOF", APPX, **g),
+        passes(f"{PSQL} -U postgres learning_app < backup_I725_dump_20261210_000002.sql", APPX, **g),
+    ])
+    os.remove(os.path.join(APPX, "backup_I725_conn_20261210_000001.sql"))
+    os.remove(os.path.join(APPX, "backup_I725_dump_20261210_000002.sql"))
+    # F7（fix-loop 2 回目）: 受け手が QuerySet・モデルと読めない .delete()（ストレージ・ファイル）は印なし
+    SH = "docker compose exec -T backend python manage.py shell -c "
+    r["TC-36"] = all([
+        stops(SH + '"from django.core.files.storage import default_storage; default_storage.delete(\'x\')"', APPX, **g),
+        stops(SH + '"from problems.models import Problem; Problem.objects.get(id=1).image.delete()"', APPX, **g),
+        passes(SH + '"from problems.models import Problem; Problem.objects.filter(id=1).delete()"', APPX, **g),
+        passes(SH + '"from problems.models import Problem; p = Problem.objects.get(id=1); p.delete()"', APPX, **g),
+    ])
     r["TC-24"] = all([stops("git reset --hard", APPX, **g),
                       stops(FLUSH + " && git push --force origin feature/x", APPX, **g)])
     r["TC-25"] = (asks("DANGER_OK=1 docker compose -p other down -v", APPX, **g)
@@ -277,6 +310,10 @@ FGS = {
     "TC-FG4": ("TC-08", [('res["danger_other"] += [x for x in d if x not in dev]', "pass")]),
     "TC-FG6": ("TC-32", [(" if why.startswith(_DEV_DB_CODE_KINDS)]", "]")]),
     "TC-FG7": ("TC-33", [(' or list(dp.get("inner") or []) != list(toks):', ":")]),
+    "TC-FG8": ("TC-34", [("if head in _DEV_DB_CLI and not _dev_cli_plain(c, head):", "if False:")]),
+    "TC-FG9": ("TC-35", [('if any("\\\\" in t for t in texts):', "if False:")]),
+    "TC-FG10": ("TC-35", [('elif line.startswith("\\\\") and not _DEV_DB_DUMP_META_RE.match(line):', "elif False:")]),
+    "TC-FG11": ("TC-36", [("elif recv is not None and self._orm_recv(recv):", "elif True:")]),
     "TC-FG5": ("TC-25", [("def _rewritable_danger_ok(pcmd: str) -> bool:\n",
                           "def _rewritable_danger_ok(pcmd: str) -> bool:\n    return False\n")]),
 }

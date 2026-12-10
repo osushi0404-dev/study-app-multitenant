@@ -44,6 +44,13 @@
 | TC-33 | app-x・控えあり | (a) `docker compose exec -T db env PGHOST=other psql -U postgres -c "DROP TABLE x"` (b) `docker compose exec -T backend env DATABASE_URL=postgres://o/x python manage.py flush --noinput` (c) `docker compose exec -T db timeout 5 psql -U postgres -c "DROP TABLE x"` (d) `docker compose run --rm --entrypoint python backend manage.py flush --noinput` | 4 つとも止まる（包みの語・`--entrypoint` で中身が変わった形は印なし） |
 | TC-FG6 | — | 見張りの写しで、Python のコードの理由を `_DEV_DB_CODE_KINDS` に照らす条件を外す | TC-32 が不合格になる |
 | TC-FG7 | — | 見張りの写しで、外側の中身と読み解いた後のコマンドの一致の確かめを外す | TC-33 が不合格になる |
+| TC-34 | app-x・控えあり | psql の接続文字列（`hostaddr=`・`-d "service=…"`・`postgresql://`）・まとめ書き `-Upostgres`・`redis-cli -h other` と、普段の `psql -U postgres -d learning_app -c "DROP TABLE x"`・`redis-cli -n 0 FLUSHDB` | 前の 5 つは止まる・後の 2 つは通る |
+| TC-35 | app-x・控えあり | ヒアドキュメント・`-c` の中の `\connect`・`\connect` を含む控えを `<` で流す形と、`\` の無いヒアドキュメント・`\restrict` と COPY のデータ（`\N`・`\.`）を含む控えを `<` で流す形 | 前の 3 つは止まる・後の 2 つは通る |
+| TC-36 | app-x・控えあり | `default_storage.delete('x')`・`Problem.objects.get(id=1).image.delete()` と、`Problem.objects.filter(id=1).delete()`・`p = Problem.objects.get(id=1); p.delete()`（`manage.py shell -c`） | 前の 2 つは止まる・後の 2 つは通る |
+| TC-FG8 | — | 見張りの写しで `_dev_cli_plain` の確かめを外す | TC-34 が不合格になる |
+| TC-FG9 | — | 見張りの写しで、ヒアドキュメント・ヒア文字列の `\` の確かめを外す | TC-35 が不合格になる |
+| TC-FG10 | — | 見張りの写しで、控えのファイルの `\` で始まる行の確かめを外す | TC-35 が不合格になる |
+| TC-FG11 | — | 見張りの写しで、`.delete()` の受け手の確かめ（`_orm_recv`）を外す | TC-36 が不合格になる |
 | TC-FG1 | — | 見張りの写しで、控えの時間の確かめ（`_DEV_DB_BACKUP_MAX_AGE` の比較）を常に真にする | TC-10 (a) が不合格になる（テストの中で写しに対して流し、不合格を確かめて合格とする） |
 | TC-FG2 | — | 見張りの写しで、`_PROTECTED_WORKTREES` を空にする | TC-11 が不合格になる |
 | TC-FG3 | — | 見張りの写しで、compose の大域のオプションの確かめ（C5）を外す | TC-13 が不合格になる |
@@ -87,3 +94,10 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 ## 実行記録（test-gate・2026-12-10）
 - `bash scripts/claude/gate-check.sh I725` → 終了コード 0（GATE_CHECK: OK・コードレビュー docs/reviews/I725_code_review_20261210_0854.md・敵対的レビュー docs/reviews/I725_adversarial_review_20261210_0901.md）
 - test-gate に任された重いテスト: なし（決定論ゲートの 8 本は CI と review-gate で流した。CI は全部合格）
+
+## 再発防止記録（fix-loop・2026-12-10・マージ前に台帳の残り F3・F5・F7）
+- なぜ失敗したか: 承認を外す側の判定のうち、接続先の上書き（F3）と流す SQL（F5）を止める形の列挙で、`.delete()`（F7）を名前だけで判定していた。見えない SQL を「指定なし」とみなしていた
+- 何を変えたか: psql・pg_restore・dropdb・redis-cli は許すオプションの一覧 `_DEV_DB_CLI` だけでできた形に印。psql は SQL の出どころが見えて `\` の命令を含まないこと（控えのファイルは pg_dump の `\restrict`・`\unrestrict` と COPY のデータだけ許す）。`.delete()` は `<モデル>.objects` からつないだ式とそれを入れた変数だけ。構文として読めないコードには印を付けない。`docs/runbooks/danger-ops.md` の条件を合わせた。診断メモ `docs/reviews/I725_fix_diagnosis_20261210_1030.md`（診断レビュー PASS）
+- セキュリティ上の考慮点: ほかのワークツリー・study の DB とメディアのファイルを承認なしで消せる抜け道を塞いだ。知らない形は止まる側
+- 次回どう防ぐか: 承認を外す判定は、オプション・出どころ・受け手のどれも許す一覧で書く（#748 に、計画レビューで確かめる項目を足す案を同梱済み）
+- 確かめた結果: `bash scripts/claude/tests/test_i725_dev_db_ops.sh` 45/45 PASS（TC-34〜TC-36・TC-FG8〜FG11 を足した）。既存の見張りのテスト 9 本と、手順書を読むテスト 3 本（`test_i182_docs`・`test_i179_worktree_docs`・`test_i185_harness_docs`）も終了コード 0

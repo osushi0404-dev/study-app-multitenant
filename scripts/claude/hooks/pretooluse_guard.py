@@ -2270,6 +2270,7 @@ class _CodeVisitor(ast.NodeVisitor):
         self.imports_app = False
         self.loop = 0
         self.dict_names, self.qs_names, self.cache_names = set(), set(), set()
+        self.orm_names = set()                                # QuerySet・モデルのインスタンスを入れた変数（_orm_recv）
         self.setdefault_environ = set()
         self.aliases = {}                        # from x import y as z の z → y（別名の呼び出しを元の名前で判定する）
         self.settings_names = {"settings"}       # django.conf の settings とその別名
@@ -2283,10 +2284,28 @@ class _CodeVisitor(ast.NodeVisitor):
     visit_For = visit_AsyncFor = visit_While = _loop
     visit_ListComp = visit_SetComp = visit_DictComp = visit_GeneratorExp = _loop
 
+    def _orm_recv(self, recv) -> bool:
+        """.delete() の受け手が QuerySet・モデルのインスタンスと読めるか。読めるのは、<モデル>.objects（・関連の _set）から
+        QuerySet の作り方か 1 件の取り出しの呼び出しだけでつないだ式と、その式を入れた変数だけ。属性をたどった先
+        （.image.delete() など）・それ以外は偽（I725 の fix-loop の F7）。"""
+        if isinstance(recv, ast.Name):
+            return recv.id in self.orm_names
+        if not (isinstance(recv, ast.Call) and isinstance(recv.func, ast.Attribute)
+                and recv.func.attr in _ORM_QS_METHODS + ("get", "first", "last", "latest", "earliest")):
+            return False
+        inner = recv.func.value
+        if isinstance(inner, ast.Attribute) and (inner.attr == "objects" or inner.attr.endswith("_set")):
+            return isinstance(inner.value, (ast.Name, ast.Attribute))
+        return self._orm_recv(inner)
+
     # --- 代入（辞書の変数・QuerySet の変数を覚える） ---
     def visit_Assign(self, node):
         v = node.value
         names = [t.id for t in node.targets if isinstance(t, ast.Name)]
+        if isinstance(v, ast.Call) and self._orm_recv(v):
+            self.orm_names.update(names)
+        else:
+            self.orm_names.difference_update(names)           # 別の値を入れ直した変数は外す
         if isinstance(v, (ast.Dict, ast.DictComp)) or (isinstance(v, ast.Call) and _ast_dotted(v.func) == "dict"):
             self.dict_names.update(names)
         elif "objects" in _ast_dotted(v).split(".") or (
@@ -2369,8 +2388,10 @@ class _CodeVisitor(ast.NodeVisitor):
         if name in ("delete", "_raw_delete"):
             if recv is not None and _is_cache_ref(recv, self.cache_names):
                 handled = True                                # cache.delete('k') / caches['x'].delete('k') は 1 件の削除
-            else:
+            elif recv is not None and self._orm_recv(recv):
                 self.danger.append("データ削除（.delete()）")
+            else:                                             # ストレージ・ファイルなど（開発の DB の印を付けない・I725 F7）
+                self.danger.append("削除（.delete()・受け手が QuerySet・モデルと読めない）")
         if name == "update" and recv is not None:
             parts = rd.split(".")
             is_qs = (isinstance(recv, ast.Call) and isinstance(recv.func, ast.Attribute)
@@ -3385,13 +3406,31 @@ _DEV_DB_BACKUP_DONE = b"-- PostgreSQL database dump complete"   # db-backup.sh �
 _PROTECTED_WORKTREES = ("study",)                # 承認なしにしないワークツリーの名前（勉強用の環境）
 _DEV_DB_BLOCK_ENV = ("COMPOSE_PROJECT_NAME", "COMPOSE_FILE", "DOCKER_HOST", "DOCKER_CONTEXT")
 _COMPOSE_FILE_NAMES = ("docker-compose.yml", *_COMPOSE_ALT_FILES)
-# 接続先を指定するオプション（コマンドごと）。読み方は _opt_values（psql は getopt と同じ・まとめ書きも読む）
-_DEV_DB_CONN_OPTS = {
-    "psql": ("-h", "--host", "-p", "--port"),
-    "pg_restore": ("-h", "--host", "-p", "--port"),
-    "dropdb": ("-h", "--host", "-p", "--port", "--maintenance-db"),
-    "redis-cli": ("-h", "-p", "-u", "-s"),
+# DB・Redis のコマンドで、開発の DB の印を付けてよい形（許す一覧・I725 の fix-loop の F3・F5）。ここに無いオプション（接続先・
+# 接続文字列・-f・出力先など）、まとめ書き（-Upostgres）、`--` があれば印を付けない（今までどおり承認制）。
+# 値: (値を取るオプション → 値の形, 値を取らないオプション, 位置引数の形〔None は問わない〕)
+_DEV_DB_NAME_RE = re.compile(r"[A-Za-z0-9_]+\Z")           # DB の名前・利用者の名前（接続文字列にならない形）
+_DEV_DB_FILE_RE = re.compile(r"[A-Za-z0-9_./-]+\Z")        # pg_restore の読むファイル（= や : を含まない）
+_DEV_DB_INT_RE = re.compile(r"[0-9]{1,3}\Z")
+_DEV_DB_ANY = re.compile(r"[^\\]*\Z", re.S)              # psql -c の SQL（\ の命令〔\connect・\! など〕を含まない）
+_DEV_DB_CLI = {
+    "psql": ({"-U": _DEV_DB_NAME_RE, "--username": _DEV_DB_NAME_RE, "-d": _DEV_DB_NAME_RE, "--dbname": _DEV_DB_NAME_RE,
+              "-c": _DEV_DB_ANY, "--command": _DEV_DB_ANY,
+              "-v": re.compile(r"ON_ERROR_STOP=(1|on)\Z"), "--set": re.compile(r"ON_ERROR_STOP=(1|on)\Z")},
+             ("-t", "-A", "-q", "-X", "-1", "-e", "-a", "--tuples-only", "--no-align", "--quiet", "--no-psqlrc",
+              "--single-transaction", "--echo-all", "--echo-queries"),
+             _DEV_DB_NAME_RE),
+    "pg_restore": ({"-U": _DEV_DB_NAME_RE, "--username": _DEV_DB_NAME_RE, "-d": _DEV_DB_NAME_RE,
+                    "--dbname": _DEV_DB_NAME_RE, "-j": _DEV_DB_INT_RE, "--jobs": _DEV_DB_INT_RE},
+                   ("-c", "--clean", "--if-exists", "-O", "--no-owner", "-x", "--no-privileges", "-1",
+                    "--single-transaction", "-v", "--verbose"),
+                   _DEV_DB_FILE_RE),
+    "dropdb": ({"-U": _DEV_DB_NAME_RE, "--username": _DEV_DB_NAME_RE},
+               ("--if-exists", "-f", "--force", "-e", "--echo"), _DEV_DB_NAME_RE),
+    "redis-cli": ({"-n": _DEV_DB_INT_RE}, (), None),
 }
+# psql が標準入力から読む控え（db-backup.sh の pg_dump の出力）で、\ で始まってよい行（COPY のデータの外）
+_DEV_DB_DUMP_META_RE = re.compile(r"\\(restrict|unrestrict) [A-Za-z0-9]+\Z")
 # DANGER_OK=1 を外して実行させてよい最初の語（.claude/settings.json の sandbox.excludedCommands の docker・git・gh。
 # DANGER_OK を読まない）。excludedCommands を変えるときは、ここも見直す
 _DANGER_OK_STRIP_HEADS = ("docker", "docker-compose", "git", "gh")
@@ -3419,10 +3458,7 @@ def _dev_conn_override(c: dict) -> bool:
         if dp.get("env") or dp.get("entrypoint") or list(dp.get("inner") or []) != list(toks):
             return True
         head = os.path.basename(toks[0]) if toks else ""
-        if head in _DEV_DB_CONN_OPTS and _opt_values(toks[1:], _DEV_DB_CONN_OPTS[head], cmd=head):
-            return True
-        if head in ("psql", "pg_restore", "dropdb", "pg_dump") and any(
-                "://" in t or "host=" in t or "port=" in t for t in toks[1:]):
+        if head in _DEV_DB_CLI and not _dev_cli_plain(c, head):
             return True
         dj = _django_sub(toks)
         if dj and _opt_values(dj[1], ("--database", "--settings")):
@@ -3430,6 +3466,70 @@ def _dev_conn_override(c: dict) -> bool:
     except Exception:  # noqa: BLE001 — 読めないときは指定ありとみなす（止める側）
         return True
     return False
+
+
+def _dev_cli_plain(c: dict, head: str) -> bool:
+    """DB・Redis のコマンドが _DEV_DB_CLI の許す形だけでできていて、psql は流す SQL がすべて見え、\\ の命令を含まないか。
+    psql の SQL の出どころは -c・ヒアドキュメント・ヒア文字列・このワークツリーの直下の控え（< backup_*.sql）だけ。
+    パイプ・コンテナの中のファイル・-f は中身が見えないので偽（I725 の fix-loop の F3・F5）。"""
+    vals, flags, pos_re = _DEV_DB_CLI[head]
+    args, k, has_c = c["toks"][1:], 0, False
+    while k < len(args):
+        a = args[k]
+        if a == "--":
+            return False
+        if a.startswith("-") and len(a) > 1:
+            name, eq, v = a.partition("=") if a.startswith("--") else (a, "", "")
+            if name in vals:
+                if not eq:
+                    k += 1
+                    if k >= len(args):
+                        return False
+                    v = args[k]
+                if not vals[name].match(v):
+                    return False
+                has_c = has_c or name in ("-c", "--command")
+            elif eq or a not in flags:
+                return False
+        elif pos_re is not None and not pos_re.match(a):
+            return False
+        k += 1
+    if head != "psql":
+        return True
+    if c.get("piped") or c.get("stdin_ctr"):
+        return False
+    texts = [t for t in (c.get("heredoc"), c.get("herestr")) if t is not None]
+    if any("\\" in t for t in texts):
+        return False
+    if c.get("stdin") is not None:
+        return _dev_dump_plain(c["stdin"])
+    return has_c or bool(texts)
+
+
+def _dev_dump_plain(name: str) -> bool:
+    """psql に流す控えのファイルが、今いるワークツリーの直下の backup_*.sql（リンクでない普通のファイル）で、COPY のデータの
+    外の \\ で始まる行が pg_dump の \\restrict・\\unrestrict だけか（\\connect などで接続先を変えない）。読めないときは偽。"""
+    try:
+        cwd = os.path.realpath(_INPUT.get("cwd") or "")
+        f = os.path.join(cwd, name)
+        base = os.path.basename(f)
+        if os.path.dirname(os.path.realpath(f)) != cwd or os.path.islink(f) or not stat.S_ISREG(os.lstat(f).st_mode):
+            return False
+        if not (base.startswith("backup_") and base.endswith(".sql")) or base.startswith("backup_partial_"):
+            return False
+        in_copy = False
+        with open(f, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                line = line.rstrip("\n")
+                if in_copy:
+                    in_copy = line != "\\."
+                elif line.startswith("COPY ") and line.endswith(" FROM stdin;"):
+                    in_copy = True
+                elif line.startswith("\\") and not _DEV_DB_DUMP_META_RE.match(line):
+                    return False
+        return not in_copy
+    except Exception:  # noqa: BLE001 — 読めないときは印を付けない（止める側）
+        return False
 
 
 def _compose_globals_used(outer: list) -> bool:
@@ -3684,7 +3784,8 @@ def _cmd_danger(c: dict) -> list:
     f = _code_findings(c)
     if f:
         r += [f"{why} requires DANGER_OK=1" for why in f[1]]
-        db += [f"{why} requires DANGER_OK=1" for why in f[1] if why.startswith(_DEV_DB_CODE_KINDS)]
+        if f[0] and "構文として読めないコード" not in f[3]:   # 正規表現の予備の判定は粗いので印を付けない（F7）
+            db += [f"{why} requires DANGER_OK=1" for why in f[1] if why.startswith(_DEV_DB_CODE_KINDS)]
     # 接続先の指定の確かめ（_dev_conn_override）は、DB・Redis の理由があるときだけ行う
     if db and c["ctr"] and c["compose"] and not _dev_conn_override(c):
         dev += db
