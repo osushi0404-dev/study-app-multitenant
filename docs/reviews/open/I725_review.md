@@ -101,3 +101,4 @@ STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] F8 と同じ型の F9（止めない指摘だが、この PR で開く抜け道）を一緒に直した — ユーザーの「BPの観点でベストなやり方で進めて。」に合わせ、マージの前に新しい抜け道を残さないため
 - [fix-loop] 診断レビューの 1 回目は差し戻し（F9 の語の禁止の一覧は書き方ですり抜ける・SUBSCRIPTION の見落とし）。再診断で「中身を確かめられない入口は対象から外す・書き方をならしてから照らす・動的な実行も不可」に改め、2 回目は claude -p の起動の失敗（サンドボックスの置き物）で未実施、3 回目で PASS
 - [fix-loop] `pg_restore` と Python の文字列の SQL（`cursor().execute`）は承認なしの対象から外した（承認制のまま）。grill-me で「開発の DB の操作は全部承認なし」とした範囲を少し狭める — 中身を確かめられず、ほかの DB に届きうるため。控えからの戻しは `psql -v ON_ERROR_STOP=1 … < backup_*.sql` で承認なしのまま
+STAGE_DONE: fix-loop NEXT: review-gate
