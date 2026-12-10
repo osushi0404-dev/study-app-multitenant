@@ -230,6 +230,7 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
   - `guard_must_stop_cases.txt`: 破壊的 SQL・ORM の削除の 8 行を外した。`test_guard_must_stop_cases.sh` 09b の注入をコンテナの書き込みの確認に替えた
   - `test_i200_guard_narrowing.sh` FG-01c・02e〜02g3・02m、`test_i444_guard_gaps.sh` 03a・03b: 通る
   - `i710_cases.py` d_flow: `DANGER_OK=1 docker compose down -v` → `DANGER_OK=1 docker volume prune -f`
+  - fix-loop（CI の失敗）: `test_i463_guard_optspec.sh` 01a〜01d は観測を ORM の削除→送信のコード（ASK）に替えた・01f・02c・02d・03a・03b は通る・FG-02 は消した（psql の読み方の結果が止める・確認を変えなくなり、差を観測できないため）。`test_i454_guard_env_writes.sh` 07a・07b・07f は通る
   - `test_pretooluse_worktree_guard.sh`: DV1〜DV4・DV13・DV23 は通る（compose に固有の書き方）。DV10〜DV12・DV17〜DV19・DV-sh・DV-tok・NOREG・DO1 は、書き方の確かめを保つため `docker compose down -v` を `docker volume rm` に替えた（止まるのまま）
 - 2026-12-10 plan-review（方式の変更の 3 回目・HIGHRISK）: Warning に合わせて R7（外のホスト・外のサービス）を受け入れとして足し、既存のテストの直す向きと記録の仕方を 4-5 に、#748 への同梱を後に回す項目の表に足した。範囲・受け入れ条件は変えないので計画レビューはやり直さない。セキュリティレビュー結果の節は design-security-review でやり直す
 - 2026-12-10 plan-review（方式の変更の 2 回目・BLOCKER）: ホストで直接動く DB・Redis のコマンドも承認なしと 4-1 に書き、TC-16 を足した（Blocker）。TC-27 の期待値を終了コードで書き、付け替えを広げると落ちる TC-FG8 を足した。イシューの写しの解決方針・実装対象・含まないを新しい方式に合わせた。close で控えを消すコマンドを 4-4 に書いた（Warning）。計画レビューをやり直す

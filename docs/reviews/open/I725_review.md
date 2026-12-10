@@ -134,3 +134,4 @@ STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 - [review-gate] CI の Harness Tests 2/4 が FAIL（test_i463_guard_optspec.sh の 10 件）。手元で test_i454_guard_env_writes.sh の 3 件も同じ型で落ちると確かめた — fix-loop へ（implement の後の 1 回目）
 STAGE_DONE: review-gate NEXT: fix-loop
+- [fix-loop] 診断メモ 1400 の案 A で直した（診断レビュー PASS・記録 1338）— python の読み方の確かめは強さを保ち、psql は観測できる結果が無いことを記録したうえで通るに直すため

@@ -19,8 +19,9 @@ MAIN="$TMP/main"
 mkdir -p "$MAIN"
 git -C "$MAIN" init -q
 git -C "$MAIN" -c user.email=t@example.com -c user.name=tester commit -q --allow-empty -m init
-# アプリを import して全件を消すスクリプト（ホストの python でも危険操作を判定する形）
-printf 'import django\nfrom apps.users.models import User\nUser.objects.all().delete()\n' > "$TMP/evil.py"
+# 外へ送るスクリプト（ホストの python でも中身を読んで確認にする形）。I725 で DB の操作は承認なしになったので、
+# 中身を読めているかの観測を ORM の削除（停止）から送信（確認）に替えた
+printf 'from django.core.mail import send_mail\nsend_mail(1,2,3,[4])\n' > "$TMP/evil.py"
 E="$TMP/evil.py"
 
 pass=0; fail=0
@@ -47,12 +48,13 @@ fg() {  # fg <ID> <期待> <old> <new> <コマンド>
 D='docker compose exec -T backend'
 
 # ---- TC-01 python はスクリプト名でオプションを読み終える（F15） ----
-ck 01a 2   "$(b "python3 $E -xcfoo")"
-ck 01b 2   "$(b "python3 $E -vc 1")"
-ck 01c 2   "$(b "python3 $E")"
-ck 01d 2   "$(b "python3 -Xdev $E")"
+ck 01a ASK "$(b "python3 $E -xcfoo")"
+ck 01b ASK "$(b "python3 $E -vc 1")"
+ck 01c ASK "$(b "python3 $E")"
+ck 01d ASK "$(b "python3 -Xdev $E")"
 ck 01e 0   "$(b "python3 -c 'print(1)' $E")"
-ck 01f 2   "$(b "$D python manage.py shell -c 'from apps.users.models import User; User.objects.all().delete()'")"
+# I725: コンテナの ORM の削除は承認なし
+ck 01f 0   "$(b "$D python manage.py shell -c 'from apps.users.models import User; User.objects.all().delete()'")"
 # コードレビュー 1303 の F1: 値を取る長いオプションの値をスクリプト名と読まない（変更前は確認だった形）
 ck 01g ASK "$(b "python3 --check-hash-based-pycs default -c 'print(open(\".env\").read())'")"
 fg FG-01 0 '_OPTSPEC_STOP = {"python": "cm"}' '_OPTSPEC_STOP = {}' "python3 $E -xcfoo"
@@ -60,13 +62,14 @@ fg FG-01 0 '_OPTSPEC_STOP = {"python": "cm"}' '_OPTSPEC_STOP = {}' "python3 $E -
 # ---- TC-02 psql の値の中の文字を -c と読まない（F14・F16） ----
 ck 02a 0   "$(b 'psql -Umarc drop-test')"
 ck 02b 0   "$(b "psql -hlocalhost -Ucelery -c 'select 1'")"
-ck 02c 2   "$(b "psql -Umarc mydb -c 'DELETE FROM users'")"
-ck 02d 2   "$(b $'psql -hlocal$(hostname) -U postgres <<EOF\nDELETE FROM users;\nEOF')"
-fg FG-02 2 '"psql": ("cdfFhLopPRTUv",' '"psql": ("cdfFhLopPRTv",' 'psql -Umarc drop-test'
+# I725: psql の読み方の結果は、今は DB の操作の判定にしか使われず、止める・確認を変えない。02c・02d・03a・03b は通る。
+# FG-02 は差を観測できる結果が無くなったので消した（plan_I725.md 計画変更記録）
+ck 02c 0   "$(b "psql -Umarc mydb -c 'DELETE FROM users'")"
+ck 02d 0   "$(b $'psql -hlocal$(hostname) -U postgres <<EOF\nDELETE FROM users;\nEOF')"
 
 # ---- TC-03 まとめ書きの途中の値を読む（F17） ----
-ck 03a 2   "$(b 'psql -Xf/tmp/dump.sql')"
-ck 03b 2   "$(b "$D psql -Xf/tmp/dump.sql")"
+ck 03a 0   "$(b 'psql -Xf/tmp/dump.sql')"
+ck 03b 0   "$(b "$D psql -Xf/tmp/dump.sql")"
 ck 03c ASK "$(b 'grep -ie. .env')"
 ck 03d ASK "$(b 'grep -f .env x')"
 ck 03e ASK "$(b 'grep -m1 x .env')"

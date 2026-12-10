@@ -90,12 +90,13 @@ ck 04o 0 "$(b "sed -n p $W/x")"
 
 # ---- TC-07 値の中の文字を別のオプションと取り違えない（fix-loop 1・F1・F3） ----
 HD=$'psql -hlocalhost -U postgres <<EOF\nDELETE FROM users;\nEOF'
-ck 07a 2   "$(b "$HD")"
-ck 07b 2   "$(b $'psql -Ucelery -dcourse_db <<EOF\nDELETE FROM users;\nEOF')"
+# I725: psql の DB の操作は承認なし（07a・07b・07f は通る。psql の読み方の結果は止める・確認を変えない）
+ck 07a 0   "$(b "$HD")"
+ck 07b 0   "$(b $'psql -Ucelery -dcourse_db <<EOF\nDELETE FROM users;\nEOF')"
 ck 07d ASK "$(b "$D install -t/app/dd /tmp/a")"
 ck 07e 0   "$(b "$D install -vd /app/newdir")"
 # fix-loop 2（F10〜F13）: まとめ書きの途中にくっつけた値（英字で始まる）も止める側に読む・psql -f は変更前のまま
-ck 07f 2   "$(b "psql -tAc'DELETE FROM users'")"
+ck 07f 0   "$(b "psql -tAc'DELETE FROM users'")"
 ck 07g 2   "$(b "su -lc'git push --force origin develop'")"
 ck 07h2 ASK "$(b "$D sed -i -nes/a/b/ /app/x")"
 ck 07i ASK "$(b "$D cp -vtapp /tmp/y")"

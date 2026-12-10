@@ -67,6 +67,14 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - 同日: 文書のテスト `test_i185_harness_docs`（写しを `--update` で更新）・`test_i182_docs`・`test_i179_worktree_docs`・`test_i193_official_flow`・`test_i525_skill_sandbox_form`・`test_i107_track_label_docs`・`test_i639_plan_followups`・`test_i205_stop_criteria` → すべて exit 0
 - `test_compose_ports.sh` は手元で 9 件 FAIL（このブランチで変えていないファイルだけを見る・サンドボックスの中で compose の設定を読めないため）。全体は CI が正
 
+## 再発防止記録（今の方式）
+### fix-loop 1（2026-12-10・CI の Harness Tests 2/4）
+- なぜ失敗したか: `test_i463_guard_optspec.sh`・`test_i454_guard_env_writes.sh` が、オプションの読み方の正しさを「DB の操作で止まる」で観測していた。implement で見張りを使うテストの一覧を出したが、流したのはその一部だけで、2 本を流し漏れた
+- 何を変えたか: i463 TC-01 の観測を送信のコード（確認）に替えた（FG-01 で差が出ることも確かめた）。psql の読み方の行は通るに直し、差を観測できなくなった FG-02 を消した
+- セキュリティ: 見張りの判定は変えていない（テストの期待だけ）
+- 次回どう防ぐか: 見張りの判定を変えたら、`grep -l pretooluse_guard scripts/claude/tests/test_*.sh` の全部を手元で流す（一部を選ばない）
+- 確かめた結果: `test_i463_guard_optspec.sh`・`test_i454_guard_env_writes.sh` は exit 0。見張りを使うテスト 24 本と `test_i599_unreviewed_scripts`・`test_i600_git_docker_configs`・`test_i712_guard_gh` も exit 0
+
 ## 前の方式の記録（経緯）
 
 前の方式（今いるワークツリーで控えがあるときだけ承認なし）の TC の表と再発防止記録。今の TC ではない。
