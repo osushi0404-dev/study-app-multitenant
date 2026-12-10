@@ -42,7 +42,7 @@
 | TC-31 | 控えあり・名前の形のぶつかり | `<T>/repo/.claude/worktrees/STUDY`・`<T>/repo/.claude/worktrees/Repo`（primary `<T>/repo` と同じ形）・`<T>/repo/.claude/worktrees/App-X`（app-x と同じ形）を `git worktree add` で作り、それぞれを場所にして TC-02 のコマンドを呼ぶ | 3 つとも止まる |
 | TC-32 | app-x・控えあり | (a) `manage.py shell -c` の中の `shutil.rmtree` (b) 同じく `os.remove` (c) `.delete()` と `shutil.rmtree` の両方（以上は `docker compose exec -T backend python manage.py shell -c "…"`） (d) `.update()` だけ (e) `call_command('flush')` だけ | (a)〜(c) は止まる（ファイルの削除は開発の DB の操作でない）。(d)・(e) は通る（DB の理由の頭が `_DEV_DB_CODE_KINDS` と合う） |
 | TC-33 | app-x・控えあり | (a) `docker compose exec -T db env PGHOST=other psql -U postgres -c "DROP TABLE x"` (b) `docker compose exec -T backend env DATABASE_URL=postgres://o/x python manage.py flush --noinput` (c) `docker compose exec -T db timeout 5 psql -U postgres -c "DROP TABLE x"` (d) `docker compose run --rm --entrypoint python backend manage.py flush --noinput` | 4 つとも止まる（包みの語・`--entrypoint` で中身が変わった形は印なし） |
-| TC-FG6 | — | 見張りの写しで、Python のコードの理由を `_DEV_DB_CODE_KINDS` に照らす条件を外す | TC-32 が不合格になる |
+| TC-FG6 | — | 見張りの写しで、Python のコードの理由を `_DEV_DB_CODE_KINDS` に照らす条件を外す | TC-36 が不合格になる |
 | TC-FG7 | — | 見張りの写しで、外側の中身と読み解いた後のコマンドの一致の確かめを外す | TC-33 が不合格になる |
 | TC-34 | app-x・控えあり | `redis-cli -h other FLUSHALL`・ヒアドキュメントで `FLUSHALL` と `REPLICAOF` を渡す `redis-cli`・`dropdb -h other …`・`dropdb -Upostgres …` と、`redis-cli -n 0 FLUSHDB`・`redis-cli -n 0 FLUSHALL ASYNC`・`dropdb -U postgres learning_app` | 前の 4 つは止まる・後の 3 つは通る |
 | TC-35 | app-x・控えあり | 生の SQL の入口の普段の形: `psql -U postgres -d learning_app -c "DROP TABLE x"`・psql のヒアドキュメント・`psql -v ON_ERROR_STOP=1 … < 控え`・`dbshell` のヒアドキュメント・`pg_restore … --clean`・Python の `connection.cursor().execute('DROP TABLE x')` | 6 つとも止まる（承認が要る） |
@@ -51,7 +51,9 @@
 | TC-FG11 | — | 見張りの写しで、`.delete()` の受け手の確かめ（`_orm_recv`）を外す | TC-36 が不合格になる |
 | TC-FG14 | — | 見張りの写しで、印を付けてよいコマンドの限定（許す一覧・Django・Python）を外す | TC-35 が不合格になる |
 | TC-FG15 | — | 見張りの写しで、`dbshell` を印なしにする行を外す | TC-35 が不合格になる |
-| TC-FG16 | — | 見張りの写しで、Python の文字列の SQL（`文字列中の破壊的 SQL`）を `_DEV_DB_CODE_KINDS` に戻す | TC-35 が不合格になる |
+| TC-39 | app-x・控えあり | `manage.py loaddata --output=/app/x f.json`・ORM の削除と `open("/app/accounts/models.py","w").write("")` を一緒に流す Python・`import redis; redis.Redis(host='host.docker.internal').flushall()` と、ORM の `.delete()` だけ・`.update()` だけの Python | 前の 3 つは止まる・後の 2 つは通る |
+| TC-FG18 | — | 見張りの写しで、書き込みを伴う呼び出しを印なしにする行を外す | TC-39 が不合格になる |
+| TC-FG19 | — | 見張りの写しで、Python のコードの呼び出し・import の許す一覧の確かめを外す | TC-39 が不合格になる |
 | TC-FG17 | — | 見張りの写しで、`redis-cli`・`dropdb` の標準入力・ヒアドキュメントの確かめを外す | TC-34 が不合格になる |
 | TC-FG1 | — | 見張りの写しで、控えの時間の確かめ（`_DEV_DB_BACKUP_MAX_AGE` の比較）を常に真にする | TC-10 (a) が不合格になる（テストの中で写しに対して流し、不合格を確かめて合格とする） |
 | TC-FG2 | — | 見張りの写しで、`_PROTECTED_WORKTREES` を空にする | TC-11 が不合格になる |
@@ -117,3 +119,10 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - セキュリティ上の考慮点: ほかのワークツリー・study の DB と Redis に届く抜け道を、方式ごと閉じた
 - 次回どう防ぐか: 何でもできる入力（生の SQL・シェル）は、中身の確かめで承認を外さない。承認を外すのは中身が決まっている操作だけ（#748 の計画レビューの項目の案に含める）
 - 確かめた結果: `bash scripts/claude/tests/test_i725_dev_db_ops.sh` 47/47 PASS。既存の見張りのテスト 9 本と手順書を読むテスト 3 本も終了コード 0
+
+## 再発防止記録（fix-loop・2026-12-10・コードレビューの F15・F17）
+- なぜ失敗したか: 開発の DB の印で危険な操作を承認なしにすると、同じ呼び出しのコンテナの中の書き込みの確認（`_container_risky` は `not d` のときだけ）まで消えた（F15。`--output=/app/x` や Python の `open(...).write` で再現）。Python のコードは理由の種類だけで印を付け、コードの中で作る接続先（`redis.Redis(host=…)`）を見ていなかった（F17）
+- 何を変えたか: 書き込みを伴う呼び出しは印なし（`_dev_conn_override`）。Python のコードは、一覧外の呼び出しが DB・Redis の操作の名前だけ（`_DEV_DB_CODE_CALLS`）で、import が Django とアプリのモデルだけ（`_DEV_DB_CODE_IMPORT_RE`）のときだけ印。TC-39・TC-FG18・TC-FG19 を足した。TC-FG16 は、Python の文字列の SQL が呼び出しの許す一覧（`cursor()` が無い）でも止まるようになり、片方を戻しても TC-35 が落ちないので消した（二重の守り）。TC-FG6 の対象を TC-36 に替えた（TC-32 の形は呼び出しの許す一覧でも止まるため）。手順書の `dropdb`・`redis-cli` の許すオプションの書き方を見張りの一覧に合わせた（F18）。診断メモ `docs/reviews/I725_fix_diagnosis_20261210_1200.md`（診断レビュー PASS）
+- セキュリティ上の考慮点: リポジトリのファイルの書き換えと、ほかの Redis・DB への接続を閉じた。どちらも許す形の一覧（知らない形は止まる側）
+- 次回どう防ぐか: 承認を外す判定は、同じ呼び出しのほかの確認を消さないか（印がほかの条件に効いていないか）を確かめる（#748 の計画レビューの項目の案に足す）
+- 確かめた結果: `bash scripts/claude/tests/test_i725_dev_db_ops.sh` 49/49 PASS

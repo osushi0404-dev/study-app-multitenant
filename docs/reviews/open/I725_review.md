@@ -107,3 +107,5 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] コードレビュー（docs/reviews/I725_code_review_20261210_1040.md）は OK だが、F15・F17（Medium・SECURITY=yes・この PR で開く抜け道）を、敵対的レビューの最後の周の前に fix-loop で塞ぐ — ユーザーの「BPの観点でベストなやり方で進めて。」に合わせ、残る周を新しい抜け道の確かめに使うため
 STAGE_DONE: review-gate NEXT: fix-loop
+- [fix-loop] F15 は書き込みを伴う呼び出しを印なしに、F17 は Python のコードの呼び出しと import を許す一覧にした（診断メモ 1200 の案 A）— どちらも知らない形は承認が要る側に倒れる。F15 のレビューの再現（ホストへのリダイレクト）は I710 の一覧で既に止まっていたが、`--output=/app/x` と Python の `open().write` で同じ穴を再現した
+- [fix-loop] F18（手順書の許すオプションの書き方）を同じ直しで合わせた — 手順書と見張りの食い違いを残さないため

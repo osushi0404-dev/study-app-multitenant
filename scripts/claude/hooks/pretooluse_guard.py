@@ -3425,6 +3425,12 @@ _DANGER_OK_STRIP_HEADS = ("docker", "docker-compose", "git", "gh")
 # 将来足される理由）には開発の DB の印を付けない（許す一覧・I725 の fix-loop 2026-12-10 の F1）
 _DEV_DB_CODE_KINDS = ("データ削除", "QuerySet の一括更新", "一括更新", "キャッシュ（Redis）の全消去", "ループでの一括操作",
                       "管理コマンドによる")   # 文字列の SQL（execute）は中身を確かめないので印なし（F9）
+# Python のコードに印を付けてよい「一覧外の呼び出し」（_code_findings の 4 つ目）。これ以外（import redis・Redis()・connect()・
+# cursor()・subprocess など）が 1 つでもあれば、コードの中で接続先を作りうるので印なし（I725 の fix-loop の F17）
+_DEV_DB_CODE_CALLS = frozenset(("delete()", "update()", "bulk_update()", "_raw_delete()", "call_command()", "save()",
+                                "clear()"))
+# 印を付けてよい import（Django とアプリのモデル）。redis・psycopg2・os などを読み込むコードは印なし（F17）
+_DEV_DB_CODE_IMPORT_RE = re.compile(r"import (django(\.\w+)*|(\w+\.)+models)\Z")
 _DEV_DB_NO_BACKUP = ("開発の DB の操作です。先に `bash scripts/claude/db-backup.sh <イシュー番号>_before` で控えを取ってから"
                      "流し直してください（今いるワークツリーの直下に、直近 60 分以内の控えが要ります。"
                      "docs/runbooks/danger-ops.md「開発の DB の操作（承認なし・I725）」）")
@@ -3443,6 +3449,10 @@ def _dev_conn_override(c: dict) -> bool:
         # 包みの語（env X=…・前置きの代入・timeout・nice など）や --entrypoint が外れて中身が変わった形は、外した中身
         # （接続先の環境変数など）が見えないので、指定ありとみなす（包みの語を列挙しない・fix-loop の F2）
         if dp.get("env") or dp.get("entrypoint") or list(dp.get("inner") or []) != list(toks):
+            return True
+        # 書き込み（リダイレクト・書き込み先・--opt=/パス）を伴う呼び出しは印なし。印で危険な操作を通すと、同じ呼び出しの
+        # 書き込みの確認（_container_risky）も消えるため（I725 の fix-loop の F15）
+        if c["write_to"] or _write_targets(toks) or any(_OPT_PATH_RE.match(a) for a in toks[1:]):
             return True
         head = os.path.basename(toks[0]) if toks else ""
         dj = _django_sub(toks)
@@ -3743,7 +3753,8 @@ def _cmd_danger(c: dict) -> list:
     f = _code_findings(c)
     if f:
         r += [f"{why} requires DANGER_OK=1" for why in f[1]]
-        if f[0] and "構文として読めないコード" not in f[3]:   # 正規表現の予備の判定は粗いので印を付けない（F7）
+        # 見えて構文として読め（正規表現の予備の判定は粗い・F7）、外部送信が無く、一覧外の呼び出しが DB・Redis の操作だけ（F17）
+        if f[0] and not f[2] and all(x in _DEV_DB_CODE_CALLS or _DEV_DB_CODE_IMPORT_RE.match(x) for x in f[3]):
             db += [f"{why} requires DANGER_OK=1" for why in f[1] if why.startswith(_DEV_DB_CODE_KINDS)]
     # 接続先の指定の確かめ（_dev_conn_override）は、DB・Redis の理由があるときだけ行う
     if db and c["ctr"] and c["compose"] and not _dev_conn_override(c):

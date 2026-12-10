@@ -11,8 +11,10 @@
   - docker・compose の起動のオプション（`-p`・`-f`・`--project-directory`・`--env-file`・`--context`・`-H` など）・`cd` が無い
   - 環境変数に `COMPOSE_PROJECT_NAME`・`COMPOSE_FILE`・`DOCKER_HOST`・`DOCKER_CONTEXT` が無い。コマンドの中に `COMPOSE_`・`DOCKER_` の語が無い。最上位の `.env` に `COMPOSE_` で始まる行が無い。compose のファイルの最上位に `name:` が無い
   - コンテナの中で接続先を変えうる書き方をしていない（許す形だけ。見張りの `_DEV_DB_CLI` が正）:
-    - `dropdb`・`redis-cli` は、決まったオプション（`-U`・`-n`）を分けて書いた形だけ。DB の名前・利用者の名前は英数字と `_` だけ。`redis-cli` の命令は位置引数の `FLUSHALL`・`FLUSHDB`（と `ASYNC`・`SYNC`）だけ。接続先のオプション（`-h`・`-p` など）・接続文字列・まとめ書き（`-Upostgres`）・`--`、標準入力・パイプ・ヒアドキュメントで渡す命令は承認が要る
+    - `dropdb`・`redis-cli` は、見張りの `_DEV_DB_CLI` にあるオプション（`dropdb` の `-U`／`--username`・`--if-exists`・`-f`／`--force`・`-e`／`--echo`、`redis-cli` の `-n`）を分けて書いた形だけ。DB の名前・利用者の名前は英数字と `_` だけ。`redis-cli` の命令は位置引数の `FLUSHALL`・`FLUSHDB`（と `ASYNC`・`SYNC`）だけ。接続先のオプション（`-h`・`-p` など）・接続文字列・まとめ書き（`-Upostgres`）・`--`、標準入力・パイプ・ヒアドキュメントで渡す命令は承認が要る
     - 包みの語（`env X=…`・`timeout` など）・`docker compose exec|run` の `-e`／`--env`／`--env-file`／`--entrypoint`、`manage.py` の `--database`／`--settings` が無い
+  - 書き込み（リダイレクト・書き込み先・`--<オプション>=/パス`）を伴う呼び出しは対象にしない（承認が要る）。危険な操作を承認なしにすると、同じ呼び出しの書き込みの確認まで消えるため
+  - Python のコードは、呼び出しが DB・Redis の操作（`delete()`・`update()`・`bulk_update()`・`call_command()`・`save()`・`clear()`）だけで、import が Django とアプリのモデル（`<アプリ>.models`）だけのときだけ対象。`redis`・`psycopg2`・`os` などを読み込む・`cursor()`・`open()` などを呼ぶコードは、中で接続先や書き込み先を作れるので承認が要る
   - Python のコードの `.delete()` は、`<モデル>.objects` から QuerySet の作り方・1 件の取り出しだけでつないだ式（とそれを入れた変数）だけが対象。ストレージ・ファイルの欄の `.delete()` などは、ファイルの削除として承認が要る
   - 同じ呼び出しに、ほかの危険な操作（`rm -rf`・git・`docker volume rm`・ホストの `psql`・生の SQL など）が無い
 - **控えの条件**: ワークツリーの直下に、直近 60 分以内の `bash scripts/claude/db-backup.sh <イシュー番号>_before` の控え（`backup_*.sql`。`backup_partial_*.sql`・リンク・空のファイル・完了の行 `-- PostgreSQL database dump complete` の無いものは数えない）がある。無ければ見張りが止めて、控えの取り方を出す。Claude が控えを取って流し直す（人を待たない）

@@ -247,6 +247,16 @@ def main_cases(guard=None):
         passes("docker compose exec -T redis redis-cli -n 0 FLUSHALL ASYNC", APPX, **g),
         passes("docker compose exec -T db dropdb -U postgres learning_app", APPX, **g),
     ])
+    # F15・F17（fix-loop）: 書き込みを伴う形・接続先を作りうる Python のコードは印なし。普段の ORM の形は通る
+    PYX = "docker compose exec -T backend python -c "
+    r["TC-39"] = all([
+        stops("docker compose exec -T backend python manage.py loaddata --output=/app/x f.json", APPX, **g),
+        stops(PYX + "'from a.models import U; U.objects.all().delete(); open(\"/app/accounts/models.py\",\"w\").write(\"\")'",
+              APPX, **g),
+        stops(PYX + "\"import redis; redis.Redis(host='host.docker.internal', port=6379).flushall()\"", APPX, **g),
+        passes(PYX + "'from a.models import U; U.objects.all().delete()'", APPX, **g),
+        passes(PYX + "'from a.models import U; U.objects.filter(x=1).update(y=2)'", APPX, **g),
+    ])
     # F5・F8・F9（fix-loop・方式の見直し）: 生の SQL を受ける入口は、普段の形でも印なし（承認が要る）
     PSQL = "docker compose exec -T db psql"
     r["TC-35"] = all([
@@ -307,14 +317,16 @@ FGS = {
                          ("if os.path.basename(toks[0]) in _DOCKER_CLIS and _compose_globals_used(toks):",
                           "if False:")]),
     "TC-FG4": ("TC-08", [('res["danger_other"] += [x for x in d if x not in dev]', "pass")]),
-    "TC-FG6": ("TC-32", [(" if why.startswith(_DEV_DB_CODE_KINDS)]", "]")]),
+    "TC-FG6": ("TC-36", [(" if why.startswith(_DEV_DB_CODE_KINDS)]", "]")]),
     "TC-FG7": ("TC-33", [(' or list(dp.get("inner") or []) != list(toks):', ":")]),
     "TC-FG8": ("TC-34", [("if head in _DEV_DB_CLI and not _dev_cli_plain(c, head):", "if False:")]),
     "TC-FG14": ("TC-35", [("if head not in _DEV_DB_CLI and not dj and not _PYTHON_RE.match(head):", "if False:")]),
     "TC-FG15": ("TC-35", [('        if dj and dj[0] == "dbshell":\n            return True\n', "")]),
-    "TC-FG16": ("TC-35", [('"管理コマンドによる")', '"管理コマンドによる", "文字列中の破壊的 SQL")')]),
     "TC-FG17": ("TC-34", [("        return False\n    vals, flags, pos_re = _DEV_DB_CLI[head]",
                           "        pass\n    vals, flags, pos_re = _DEV_DB_CLI[head]")]),
+    "TC-FG18": ("TC-39", [("        if c[\"write_to\"] or _write_targets(toks) or any(_OPT_PATH_RE.match(a) for a in toks[1:]):\n"
+                           "            return True\n", "")]),
+    "TC-FG19": ("TC-39", [("all(x in _DEV_DB_CODE_CALLS or _DEV_DB_CODE_IMPORT_RE.match(x) for x in f[3])", "True")]),
     "TC-FG11": ("TC-36", [("elif recv is not None and self._orm_recv(recv):", "elif True:")]),
     "TC-FG5": ("TC-25", [("def _rewritable_danger_ok(pcmd: str) -> bool:\n",
                           "def _rewritable_danger_ok(pcmd: str) -> bool:\n    return False\n")]),
