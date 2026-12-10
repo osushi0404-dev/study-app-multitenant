@@ -121,3 +121,6 @@ STAGE_DONE: test-gate NEXT: retro
 - `gh` をパイプに入れて失敗: 手順書に既にある
 
 STAGE_DONE: retro NEXT: close
+- [close] develop への追従は不要（BLOCKED・承認待ち）。gate-check は OK。修正の診断メモ（I753_fix_diagnosis_20261210_1856.md）は記録を移すスクリプトの対象外で docs/reviews/ に残った（過去の診断メモも両方の場所にあり、スクリプトの扱いに従った）
+
+STAGE_DONE: close NEXT: merge
