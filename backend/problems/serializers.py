@@ -14,6 +14,9 @@ logger = logging.getLogger(__name__)
 # 学ぶ科目として一度に送れる番号の上限（大きすぎる本文を断るだけ。組織の科目の数より十分大きい・I494）
 MAX_SELECTABLE_SUBJECTS = 200
 AT_LEAST_ONE_SUBJECT = '科目を最低1つ選択してください'
+# 他組織・全体共有・存在しない番号は同じ文（番号の存在を漏らさない。設定画面と登録用リンク・I744）
+INVALID_SUBJECTS = '選択された科目の一部が無効です'
+TOO_MANY_SUBJECTS = '選べる科目の数を超えています'
 
 
 class UserSubjectSerializer(serializers.ModelSerializer):
@@ -46,7 +49,7 @@ class UserSubjectSelectionSerializer(serializers.Serializer):
         error_messages={
             'required': AT_LEAST_ONE_SUBJECT,
             'min_length': AT_LEAST_ONE_SUBJECT,
-            'max_length': '選べる科目の数を超えています',
+            'max_length': TOO_MANY_SUBJECTS,
         },
     )
 
@@ -55,7 +58,7 @@ class UserSubjectSelectionSerializer(serializers.Serializer):
         user = self.context['request'].user
         # 他組織・全体共有・存在しない番号は同じ文言（番号の存在を漏らさない。会員登録と同じ）
         if available_subjects(user).filter(id__in=ids).count() != len(ids):
-            raise serializers.ValidationError('選択された科目の一部が無効です')
+            raise serializers.ValidationError(INVALID_SUBJECTS)
         return ids
 
 

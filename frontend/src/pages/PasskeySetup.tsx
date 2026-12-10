@@ -4,6 +4,7 @@
  * - リンクの値は URL の # の後ろ（サーバーのログ・Referer に載らない）。読んだらすぐアドレスバーから消す
  * - 値は画面のメモリにだけ置く（保存領域・console に置かない）
  * - 開いたときに options でリンクが使えるかを確かめ、［パスキーを登録］のたびに challenge を取り直す
+ * - 初めての登録では、開いたときの options の科目を「学ぶ科目」として選んでから登録する（初めは全部チェック・I744）
  */
 import { useEffect, useState } from 'react';
 import axios from 'axios';
@@ -15,6 +16,7 @@ import { Alert, Box, Button, Card, CardContent, CircularProgress, Stack, Typogra
 import { Key } from '@mui/icons-material';
 
 import { useAuth } from '../contexts/AuthContext';
+import LinkSubjectsField from '../components/registration/LinkSubjectsField';
 import { createPasskeyCredential } from '../services/passkey.service';
 import { registrationLinkService } from '../services/member.service';
 import { MULTI_DEVICE_GUIDE, PASSKEY_UNSUPPORTED, registrationErrorText } from '../utils/passkeyErrors';
@@ -33,6 +35,8 @@ function PasskeySetup() {
   const [registering, setRegistering] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [linkGone, setLinkGone] = useState(false);
+  // null はまだ触っていない（全部チェック）
+  const [checked, setChecked] = useState<number[] | null>(null);
   const supported = browserSupportsWebAuthn();
 
   useEffect(() => {
@@ -51,6 +55,13 @@ function PasskeySetup() {
     refetchOnWindowFocus: false,
   });
 
+  // 作り直しのリンク（null）と科目の無い組織（0 件）では選ばない
+  const subjects = options.data?.subjects ?? [];
+  const choosesSubjects = subjects.length > 0;
+  const selectedIds = checked ?? subjects.map((subject) => subject.id);
+  const toggle = (id: number) =>
+    setChecked(selectedIds.includes(id) ? selectedIds.filter((x) => x !== id) : [...selectedIds, id]);
+
   const handleRegister = async () => {
     if (!token) return;
     setRegistering(true);
@@ -63,7 +74,8 @@ function PasskeySetup() {
         throw caught;
       });
       const credential = await createPasskeyCredential(fresh);
-      await completeRegistrationLink({ token, challengeId: fresh.challenge_id, credential });
+      // 選ばない画面（作り直し・科目の無い組織）では selectedIds は空のまま
+      await completeRegistrationLink({ token, challengeId: fresh.challenge_id, credential, subjectIds: selectedIds });
       toast.success('パスキーを登録しました');
       navigate('/dashboard', { replace: true });
     } catch (caught) {
@@ -88,13 +100,16 @@ function PasskeySetup() {
     return (
       <Stack spacing={2}>
         <Typography>ユーザーID『{options.data.user_id}』のパスキーを登録します</Typography>
+        {choosesSubjects && (
+          <LinkSubjectsField subjects={subjects} selectedIds={selectedIds} onToggle={toggle} />
+        )}
         <Alert severity="info">{MULTI_DEVICE_GUIDE}</Alert>
         {error && <Alert severity="error" role="alert">{error}</Alert>}
         <Button
           variant="contained"
           startIcon={registering ? undefined : <Key />}
           onClick={handleRegister}
-          disabled={!supported || registering}
+          disabled={!supported || registering || (choosesSubjects && selectedIds.length === 0)}
           sx={{ minHeight: 44 }}
         >
           {registering ? <CircularProgress size={20} aria-label="登録しています" /> : 'パスキーを登録'}

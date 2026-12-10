@@ -1318,6 +1318,13 @@ components:
         credential:
           type: object
           additionalProperties: {}
+        subject_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: 初めての登録で学ぶ科目にする科目の番号。作り直しのリンクでは使わない
+          maxItems: 200
       required:
       - challenge_id
       - credential
@@ -1344,9 +1351,16 @@ components:
           additionalProperties: {}
         user_id:
           type: string
+        subjects:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailableSubject'
+          nullable: true
+          description: 初めての登録で選べる、その人の組織の科目（名前の順）。作り直しのリンクでは null
       required:
       - challenge_id
       - options
+      - subjects
       - user_id
     RegistrationLinkToken:
       type: object
