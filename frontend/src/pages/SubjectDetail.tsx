@@ -7,14 +7,20 @@ import {
   Button,
   CircularProgress,
   Alert,
-  Tooltip,
   Divider,
 } from '@mui/material';
-import { ArrowBack, Edit } from '@mui/icons-material';
+import { ArrowBack, Delete, Edit } from '@mui/icons-material';
 import { toast } from 'react-hot-toast';
 import { Subject } from '../services/types';
 import apiClient from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
+import SubjectFormDialog, {
+  EMPTY_SUBJECT_FORM_VALUES,
+  SubjectFormSubmitValues,
+  SubjectFormValues,
+} from '../components/SubjectFormDialog';
+import SubjectDeleteDialog from '../components/SubjectDeleteDialog';
+import { useUpdateSubject } from '../hooks/useSubjectAdmin';
 
 const SubjectDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -25,6 +31,10 @@ const SubjectDetail: React.FC = () => {
   const [subject, setSubject] = useState<Subject | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  // 編集で開いた時の値（state に置き、描き直しで作り直さない）
+  const [editValues, setEditValues] = useState<SubjectFormValues | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const updateSubject = useUpdateSubject();
 
   useEffect(() => {
     if (!isOrgAdmin) {
@@ -90,6 +100,14 @@ const SubjectDetail: React.FC = () => {
     });
   };
 
+  // 失敗はダイアログが受けて、欄の誤りは欄の下に・それ以外はトーストに出す
+  const handleSaveEdit = async (values: SubjectFormSubmitValues) => {
+    const updated = await updateSubject.mutateAsync({ id: subject.id, body: values });
+    toast.success('科目を更新しました');
+    setSubject((prev) => (prev ? { ...prev, ...updated } : prev));
+    setEditValues(null);
+  };
+
   return (
     <Box sx={{ p: 3 }}>
       <Button
@@ -145,21 +163,41 @@ const SubjectDetail: React.FC = () => {
           </Box>
         </Box>
 
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 3 }}>
-          <Tooltip title="この機能は近日対応予定です">
-            <span>
-              <Button
-                variant="outlined"
-                startIcon={<Edit />}
-                disabled
-                aria-label="編集"
-              >
-                編集
-              </Button>
-            </span>
-          </Tooltip>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 3 }}>
+          <Button
+            variant="outlined"
+            startIcon={<Edit />}
+            onClick={() => setEditValues({ name: subject.name, description: subject.description ?? '' })}
+          >
+            編集
+          </Button>
+          <Button
+            variant="outlined"
+            color="error"
+            startIcon={<Delete />}
+            onClick={() => setDeleteOpen(true)}
+          >
+            削除
+          </Button>
         </Box>
       </Paper>
+
+      <SubjectFormDialog
+        open={editValues !== null}
+        mode="edit"
+        initialValues={editValues ?? EMPTY_SUBJECT_FORM_VALUES}
+        onClose={() => setEditValues(null)}
+        onSubmit={handleSaveEdit}
+      />
+
+      {deleteOpen && (
+        <SubjectDeleteDialog
+          open
+          subject={{ id: subject.id, name: subject.name }}
+          onClose={() => setDeleteOpen(false)}
+          onDeleted={() => navigate('/subject-management')}
+        />
+      )}
     </Box>
   );
 };

@@ -70,6 +70,13 @@ class SubjectSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'description', 'problem_count', 'created_at', 'updated_at']
 
 
+class SubjectDeletionSummarySerializer(serializers.Serializer):
+    """科目を消すと一緒に消えるものの件数（読むだけ・I541）"""
+    problem_count = serializers.IntegerField(read_only=True, help_text='問題の数（論理削除済みを含む）')
+    answer_count = serializers.IntegerField(read_only=True, help_text='解答の記録の数')
+    learner_count = serializers.IntegerField(read_only=True, help_text='この科目を学ぶ科目にしている人の数')
+
+
 class ChoiceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Choice
