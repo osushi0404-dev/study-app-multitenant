@@ -57,3 +57,6 @@ STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] F1 は案 A（削除の通信に `skipErrorToast`）で直した — ダイアログが失敗の知らせを必ず出し、範囲が削除の通信だけで済む。案 B（共通の通知で 409 を出さない）は画面全体の 409 の扱いを変えるので採らない。診断レビューは PASS（`docs/reviews/I753_fix_diagnosis_review_20261210_1857.md`）
 - [fix-loop] 同じ形の重なり（科目の追加・更新の通信が 403・500 などで共通の通知とダイアログの知らせを重ねて出す・I541 からある）は止める指摘に入っていないので直さず、retro に回す
 STAGE_DONE: fix-loop NEXT: review-gate
+- [review-gate] 2 回目のコードレビュー（F1 の修正の差分）は OK。敵対的レビュー 1 周目は OK（未検証 0・新しい High 0・`docs/reviews/I753_adversarial_review_20261210_1905.md`）
+
+STAGE_DONE: review-gate NEXT: test-gate
