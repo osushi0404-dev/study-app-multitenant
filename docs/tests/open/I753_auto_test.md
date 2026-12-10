@@ -18,6 +18,7 @@
 | TC | 内容 | 期待値 |
 |---|---|---|
 | TC-B01 | 利用者の ID 1 と 12（番号の頭が同じ・キャッシュの関数に数をそのまま渡す。利用者の行は要らない）について、`cache_service.set_spaced_repetition_cache(uid, 'due_cards_20_org1', [...])`・`set_statistics_cache(uid, 'spaced_repetition', {...})`・`set_analytics_cache(uid, 'progress', {...})` を入れる。`invalidate_user_dependent_caches(1)` を呼ぶ | 1 の 3 つの `get_*_cache` が `None`。12 の 3 つは入れた値のまま。直す前のコード（パターンに KEY_PREFIX つき）では 1 の値が残って落ちる（再発防止・FG） |
+| TC-B09 | `cache_service._generate_key('statistics', uuid.UUID(...), 'spaced_repetition')` と、キーに入らない型（`object()`）を渡す | UUID のときキーが `statistics_<uuid の文字列>_spaced_repetition`。`object()` のとき `TypeError`。FG: 直す前は UUID が落ちて `statistics_spaced_repetition` になり落ちる |
 | TC-B02 | `invalidate_analytics_cache(uid, 'progress')`（種類つき）を呼ぶ。同じ利用者の `analytics` の `progress` と `summary` を入れておく | `progress` が `None`、`summary` は残る |
 
 ## Backend（`backend/problems/tests/test_I753_subject_caches.py`）
@@ -28,6 +29,7 @@
 | TC-B04 | `learner_a` が `due_cards` と `GET /api/study/spaced-repetition/user_statistics/` を 1 回ずつ呼ぶ（`total_cards == 3`: S1 の 2 枚・S2 の 1 枚）→ `admin_a` が `DELETE /api/subjects/{S1}/`（`execute=True`）→ もう一度両方を呼ぶ | DELETE は 204。2 回目の `due_cards` の `count == 1`（S2 のカードだけ）・`user_statistics` の `total_cards == 1`（FG: 直す前は 3 のまま） |
 | TC-B05 | TC-B03 の前に、`other_a`（S1 のカード無し）と `learner_b`（組織 B）の `due_cards` の取り置きを作っておく（`cache_service.get_spaced_repetition_cache` で入っていることを確かめる）→ S1 を PATCH | `other_a`・`learner_b` の取り置き（`get_spaced_repetition_cache`）が残る（消す相手は S1 のカードを持つ人だけ・ほかの組織に当たらない） |
 | TC-B06 | `learner_a` が科目を指定しない回（`QuizSession(subject=None, total_problems=3)`）で S1 の問題 1 問・S2 の問題 1 問に答える（`submit_answer`。1 問正解）→ `admin_a` が S1 を DELETE | 回が残り、`total_problems == 3`・`completed_problems == 2`・`correct_answers == 1` のまま（数え直さない）。回の解答は S2 の 1 件だけになる |
+| TC-B08 | `other_a`（S2 の 1 枚）が先に `due_cards` を呼び、組織 B の `learner_b`（1 枚）が先に `user_statistics` を呼ぶ → `learner_a`（3 枚）が両方を呼ぶ | `learner_a` の `due_cards` の `count == 3`・`user_statistics` の `total_cards == 3`（ほかの人の取り置きを返さない）。FG: 直す前は `count == 1`（other_a の取り置き）で落ちることを確かめた |
 | TC-B07 | `S2` の問題が、S1 の画像（`MediaAsset(subject=S1)`）を `ProblemMediaAsset` で参照している。`admin_a` が `DELETE /api/subjects/{S1}/` | 409。`error.main_message == "操作を完了できません"`・`error.sub_message == "ほかの科目の問題がこの科目の画像を使っているため、削除できません"`。`Subject`（S1）・S1 の問題 2 問・S1 の解答・`MediaAsset`（subject=S1）・S2 の問題の件数が削除の前と同じ（何も消えない）。直す前のコードでは 500 で落ちる（FG） |
 
 既存のテストで守るもの（変えない）: 権限・組織の境界（`problems/tests/test_I541_subject_edit_delete.py` の TC-B04〜B06・B15〜B18・B21・`test_I104_subject_authz.py`）、削除の取り置きの消去が確定の後であること（I541 の TC-B20）。

@@ -35,3 +35,4 @@
 STAGE_DONE: plan NEXT: plan-review
 
 STAGE_DONE: plan-review NEXT: implement
+- [implement] TC-B03・B04 が直した後も落ちた原因を調べ、`_generate_key` が UUID の利用者の ID を捨て、取り置き（復習のカード・統計）をほかの人・ほかの組織の人と共有していた漏れを見つけた（TC-B08 で再現）。範囲に足して計画レビューをやり直す — 組織の境界は幹を先に（I708）でも省かない側。要件の価値判断でなく技術の直しなので止めない
