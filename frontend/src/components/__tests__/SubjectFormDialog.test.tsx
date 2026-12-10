@@ -74,6 +74,28 @@ describe('SubjectFormDialog', () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
+  it('TC-F12: 保存の通信中は「キャンセル」・Esc で閉じられない', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn().mockReturnValue(new Promise<void>(() => {}));
+    const onClose = vi.fn();
+    render(
+      <SubjectFormDialog
+        open
+        mode="create"
+        initialValues={{ name: '科目', description: '' }}
+        onClose={onClose}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'キャンセル' })).toBeDisabled());
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it('欄に当たらない失敗は、トーストに出す', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn().mockRejectedValue(new Error('network'));

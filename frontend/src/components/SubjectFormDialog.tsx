@@ -57,6 +57,12 @@ function SubjectFormDialog({ open, mode, initialValues, onClose, onSubmit }: Sub
     if (open) reset(initialValues);
   }, [open, initialValues, reset]);
 
+  // 保存の通信中は閉じない（閉じると、後から届いた結果が次に開いたフォームに出てしまう）
+  const close = () => {
+    if (isSubmitting) return;
+    onClose();
+  };
+
   const submit = async (values: SubjectFormValues) => {
     try {
       await onSubmit({ name: values.name, description: values.description ?? '' });
@@ -72,7 +78,7 @@ function SubjectFormDialog({ open, mode, initialValues, onClose, onSubmit }: Sub
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={close} maxWidth="sm" fullWidth>
       <DialogTitle>{mode === 'create' ? '科目を追加' : '科目を編集'}</DialogTitle>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
@@ -109,7 +115,9 @@ function SubjectFormDialog({ open, mode, initialValues, onClose, onSubmit }: Sub
         </Box>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>キャンセル</Button>
+        <Button onClick={close} disabled={isSubmitting}>
+          キャンセル
+        </Button>
         <Button variant="contained" onClick={handleSubmit(submit)} disabled={isSubmitting}>
           保存
         </Button>

@@ -51,6 +51,7 @@
 | TC-F06 | 同上 | 件数の取得が失敗 | 「削除で消えるものを確かめられませんでした」が出て、「削除する」が無い |
 | TC-F10 | 同上（fix-loop F2） | 件数 `{0, 0, 0}`・`deleteSubject` が終わらない → 「削除する」を押す → Esc | 「キャンセル」が `disabled`、`onClose` が呼ばれない |
 | TC-F11 | `frontend/src/components/__tests__/SubjectFormDialog.test.tsx`（fix-loop U1） | `mode="edit"` で「保存」→ `onSubmit` が 400 `{error: {details: {name: ["同名の科目が既に存在します"]}}}` で失敗／欄に当たらない失敗（`Error('network')`・`mode="create"`） | 科目名の欄の説明が「同名の科目が既に存在します」・`aria-invalid="true"`、ダイアログは開いたまま、`toast.error` は呼ばれない／`toast.error('科目の追加に失敗しました')` |
+| TC-F12 | 同上（fix-loop F8） | `onSubmit` が終わらない → 「保存」→ Esc | 「キャンセル」が `disabled`、`onClose` が呼ばれない |
 | TC-F07 | `frontend/src/components/__tests__/SubjectFormDialog.test.tsx` | `mode="edit"`・初期値 `{name: "科目1", description: "説明"}` で開く | 題が「科目を編集」、科目名の欄が「科目1」、説明の欄が「説明」。名前を変えて「保存」で `onSubmit` が `{name: "科目1改", description: "説明"}` で呼ばれる |
 | TC-F09 | `frontend/src/pages/__tests__/SubjectDetail.test.tsx` | 管理者で科目「科目1」の詳細を開く → 「編集」で名前を「科目1改」にして保存（`updateSubject` が名前「科目1改」の科目を返す）／「削除」→ 件数 `{0,0,0}` で「削除する」／一般の利用者で開く | 保存の後、見出しが「科目1改」になる。削除の後、`MemoryRouter` の `/subject-management` の目印の文が出る（一覧へ移った）。一般の利用者: 「このページには組織管理者のみアクセスできます。」が出て、編集・削除のボタンが無い |
 | TC-F08 | `frontend/src/pages/__tests__/SubjectManagement.test.tsx` | 管理者で 1 科目の一覧 → 「編集」のボタン／一般の利用者で開く | 管理者: `getByRole('button', {name: '編集'})`・`{name: '削除'}` が押せる（`disabled` でない）。一般の利用者: 「このページには組織管理者のみアクセスできます。」が出て、編集・削除のボタンが無い |
@@ -89,3 +90,10 @@
 - セキュリティ上の考慮点: なし（表示の場所だけ。文はサーバーの決まった文）
 - 次回どう防ぐか: 画面を変えるイシューの画面確認では、スマホの幅（390px）も撮る（retro で手順への反映を判断する）
 - 確かめた結果: 直す前に TC-F11 が落ちることを確かめた（失敗注入）。直した後 Vitest（科目まわり 4 ファイル）17 passed・型エラーなし・ESLint エラーなし。画面は Playwright MCP で確かめた
+
+### 2026-12-10 fix-loop: コードレビューの止める指摘 F8
+- なぜ失敗したか: 保存をダイアログの中で待つ形にしたとき、削除のダイアログと同じ「処理中は閉じない」を入れなかった。閉じると、後から届いた結果が次に開いたフォームに出る
+- 何を変えたか: `SubjectFormDialog` は保存の通信中（isSubmitting）に閉じず、「キャンセル」を押せなくした（TC-F12）
+- セキュリティ上の考慮点: なし（表示の取り違えだけ）
+- 次回どう防ぐか: 処理を待つダイアログは「処理中は閉じない」をそろえる（削除・追加・編集で同じ形になった）
+- 確かめた結果: 直す前に TC-F12 が落ちることを確かめた。直した後 Vitest（科目まわり 4 ファイル）18 passed・型エラーなし・ESLint エラーなし
