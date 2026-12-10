@@ -88,6 +88,8 @@
 
 - [retro] 2 周目: 台帳の新しい指摘 F6（Low・再現なし・alert と aria-describedby の二重の読み上げ）は #749 にコメントで同梱（反証のレビューの上限 2 周を使い切ったため、この PR では直さない）。F1〜F5 は #749 のまま。一覧に回す行 0 件。計画の後に回した項目は #749 のまま
 
+- [close] 2 周目: develop への追従は不要。gate-check OK の後に記録を closed へ移した
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
@@ -109,3 +111,5 @@ STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 
 STAGE_DONE: retro NEXT: close
+
+STAGE_DONE: close NEXT: merge
