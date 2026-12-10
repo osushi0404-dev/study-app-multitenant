@@ -74,6 +74,7 @@
 - [retro] `/quiz` の ImageModal.tsx:48 の React の警告 → 既存の #751 に入っているので何もしない
 - [retro] 改善案「経路を足したら横断の組織の境界のテストも手元で流す」→ 見送り。CI がその場で捕まえ、fix-loop 1 回で直った（手戻りは小さい）。決定論のチェック（表に無い経路で落ちるテスト）がすでにあり、手順を足すほどの損失が無いため
 - [retro] 改善案「診断レビューのスクリプトを `| tail` でつないで流し、サンドボックスの中で動いて未実施になった」→ 見送り（既存の #613 が同じ穴を扱う）。スクリプトが SKIP を出してその場で気づき、単体で流し直した
+- [close] develop への追従は不要（BLOCKED＝承認待ち）。gate-check OK の後に記録を closed へ移し、PR の説明を書き直した。開発の DB の控え（backup_I541_before_*.sql・gitignore 済み）は、マージの後に消す
 - [retro] 改善案「手動テストの期待結果が今の画面の作り（経路の守りの文言・クイズの科目選びの条件）と合っていなかった」→ 見送り。画面で確かめた時点で分かり、動きの誤りではなかった。期待結果の文言をコードから写す決まりを足すと、毎回のイシューの手間に見合わないため
 
 STAGE_DONE: plan NEXT: plan-review
@@ -97,3 +98,5 @@ STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 
 STAGE_DONE: retro NEXT: close
+
+STAGE_DONE: close NEXT: merge
