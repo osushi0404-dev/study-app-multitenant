@@ -74,7 +74,7 @@
 - [retro] 手元の pytest の不安定（並列なしの実行が開発と同じ Redis の DB を使う）は #706（テストの安定性）に同梱のコメント — 実害は小さく CI が捕まえたが、決定論の直し（テストの設定）で直せるため
 - [retro] 見送り: 作業中に Write ツールが拒まれた・複雑な bash が拒まれた・`.git/config.lock` で上流の設定が書けなかった — どれも回り道で済み、手戻りが無く、Claude Code 側・別のワークツリーの状態の話で、このリポジトリの決まりで直せるものが無いため
 
-- [close] develop への追従は不要（mergeStateStatus=BLOCKED）。gate-check OK の後に記録を closed へ移し、PR 説明を更新した — 手順どおり
+- [close] close の後にユーザーから「BP・UI/UX の観点で問題ないか」の確認があり、BP で進めるよう依頼された。評価の結果、0 件の文が読み上げソフトで自動で読まれない（WCAG 2.1 AA 4.1.3）点をこの PR で直すと決め、close のコミット（58c2c0a9）を取り消して記録を open に戻し、fix-loop に回した — 新しく作った画面のアクセシビリティの穴で、直しが小さいため。ボタンを押せなくする作りは ux-rules と設定画面に合わせて残す。文言を設定画面と揃えること・部品の共通化・設定画面の同じ穴は #749
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -88,4 +88,4 @@ STAGE_DONE: test-gate NEXT: retro
 
 STAGE_DONE: retro NEXT: close
 
-STAGE_DONE: close NEXT: merge
+STAGE_DONE: close NEXT: fix-loop
