@@ -200,7 +200,8 @@ class RegistrationLinkOptionsView(generics.GenericAPIView):
         challenge, options, user = registration_links.link_registration_options(
             token=serializer.validated_data['token'])
         return Response(RegistrationLinkOptionsSerializer(
-            {'challenge_id': challenge.id, 'options': options, 'user_id': user.user_id}).data)
+            {'challenge_id': challenge.id, 'options': options, 'user_id': user.user_id,
+             'subjects': registration_links.link_subjects(user)}).data)
 
 
 @extend_schema(tags=['registration-links'])
@@ -219,7 +220,7 @@ class RegistrationLinkCompleteView(generics.GenericAPIView):
         data = serializer.validated_data
         return Response(registration_links.complete_link_registration(
             token=data['token'], challenge_id=data['challenge_id'], credential=data['credential'],
-            user_agent=request.headers.get('User-Agent', '')))
+            user_agent=request.headers.get('User-Agent', ''), subject_ids=data['subject_ids']))
 
 
 # ------------------------------------------------------------ /signup（I666） ----

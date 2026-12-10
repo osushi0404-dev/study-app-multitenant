@@ -405,6 +405,39 @@ export interface paths {
         patch: operations["settings_partial_update"];
         trace?: never;
     };
+    "/api/subjects/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["subjects_retrieve"];
+        put: operations["subjects_update"];
+        post?: never;
+        delete: operations["subjects_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["subjects_partial_update"];
+        trace?: never;
+    };
+    "/api/subjects/{id}/deletion-summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 科目を消すと一緒に消える問題・解答・学ぶ人の数（組織の管理者だけ・get_permissions・I541） */
+        get: operations["subjects_deletion_summary_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/user/subjects/": {
         parameters: {
             query?: never;
@@ -709,6 +742,16 @@ export interface components {
             /** Format: date-time */
             readonly last_used_at?: string | null;
         };
+        PatchedSubject: {
+            readonly id?: number;
+            name?: string;
+            description?: string;
+            readonly problem_count?: number;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
+        };
         PatchedUserSettings: {
             daily_study_goal_minutes?: number;
             study_reminders_enabled?: boolean;
@@ -729,6 +772,8 @@ export interface components {
             credential: {
                 [key: string]: unknown;
             };
+            /** @description 初めての登録で学ぶ科目にする科目の番号。作り直しのリンクでは使わない */
+            subject_ids?: number[];
         };
         RegistrationLinkIssued: {
             url: string;
@@ -742,6 +787,8 @@ export interface components {
                 [key: string]: unknown;
             };
             user_id: string;
+            /** @description 初めての登録で選べる、その人の組織の科目（名前の順）。作り直しのリンクでは null */
+            subjects: components["schemas"]["AvailableSubject"][] | null;
         };
         /** @description リンクの値。形の確かめはサービスが行い、使えないリンクと同じ文にそろえる（理由を見分けさせない） */
         RegistrationLinkToken: {
@@ -777,6 +824,25 @@ export interface components {
          * @enum {string}
          */
         SignupOptionsKindEnum: "organization" | "individual";
+        Subject: {
+            readonly id: number;
+            name: string;
+            description?: string;
+            readonly problem_count: number;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description 科目を消すと一緒に消えるものの件数（読むだけ・I541） */
+        SubjectDeletionSummary: {
+            /** @description 問題の数（論理削除済みを含む） */
+            readonly problem_count: number;
+            /** @description 解答の記録の数 */
+            readonly answer_count: number;
+            /** @description この科目を学ぶ科目にしている人の数 */
+            readonly learner_count: number;
+        };
         /**
          * @description * `light` - Light
          *     * `dark` - Dark
@@ -1470,6 +1536,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserSettings"];
+                };
+            };
+        };
+    };
+    subjects_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this subject. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subject"];
+                };
+            };
+        };
+    };
+    subjects_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this subject. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Subject"];
+                "multipart/form-data": components["schemas"]["Subject"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subject"];
+                };
+            };
+        };
+    };
+    subjects_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this subject. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    subjects_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this subject. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedSubject"];
+                "multipart/form-data": components["schemas"]["PatchedSubject"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subject"];
+                };
+            };
+        };
+    };
+    subjects_deletion_summary_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this subject. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubjectDeletionSummary"];
                 };
             };
         };

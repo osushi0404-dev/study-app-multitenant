@@ -14,7 +14,9 @@ interface AuthContextType {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   loginWithPasskey: () => Promise<void>;
-  completeRegistrationLink: (args: { token: string; challengeId: string; credential: CredentialJSON }) => Promise<void>;
+  completeRegistrationLink: (args: {
+    token: string; challengeId: string; credential: CredentialJSON; subjectIds: number[];
+  }) => Promise<void>;
   completeSignup: (args: { challengeId: string; credential: CredentialJSON }) => Promise<void>;
   logout: () => Promise<void>;
   verifyEmail: (token: string) => Promise<void>;
@@ -201,11 +203,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   };
 
   // 登録用リンクでパスキーを登録し、その利用者としてログインする（I620）。
-  // リンクの値は引数でだけ受け、保存領域・console に置かない。失敗の文は呼ぶ画面が出す
-  const completeRegistrationLink = async (
-    { token, challengeId, credential }: { token: string; challengeId: string; credential: CredentialJSON }
-  ) => {
-    const loginResponse = await registrationLinkService.complete(token, challengeId, credential);
+  // リンクの値は引数でだけ受け、保存領域・console に置かない。失敗の文は呼ぶ画面が出す。
+  // subjectIds は初めての登録で選んだ学ぶ科目（作り直しでは空・I744）
+  const completeRegistrationLink = async ({ token, challengeId, credential, subjectIds }: {
+    token: string; challengeId: string; credential: CredentialJSON; subjectIds: number[];
+  }) => {
+    const loginResponse = await registrationLinkService.complete(token, challengeId, credential, subjectIds);
     establishSession({ ...loginResponse, user: loginResponse.user as unknown as User });
   };
 

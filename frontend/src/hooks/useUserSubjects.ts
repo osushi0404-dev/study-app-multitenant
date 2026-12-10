@@ -14,7 +14,9 @@ export type UserSubjectsState =
   | { status: 'error' }
   | { status: 'success'; subjects: UserSubject[] };
 
-export const userSubjectsKey = (userId: string) => ['user-subjects', userId] as const;
+// 利用者の ID を問わず消すときの先頭（科目の更新・削除の後・I541）
+export const USER_SUBJECTS_KEY_ROOT = ['user-subjects'] as const;
+export const userSubjectsKey = (userId: string) => [...USER_SUBJECTS_KEY_ROOT, userId] as const;
 
 const fetchSubjects = async (): Promise<UserSubject[]> => {
   try {
