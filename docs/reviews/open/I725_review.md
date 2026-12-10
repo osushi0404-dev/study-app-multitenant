@@ -48,3 +48,5 @@ STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] コードレビューの止める指摘 F1・F2 は、診断レビュー（PASS）を通った推奨案で直した。F1 は案 A（DB・Redis の理由の頭の許す一覧 `_DEV_DB_CODE_KINDS`）、F2 は案 C（外側の docker が渡す中身と読み解いた後のコマンドの一致・`--entrypoint` なし）— どちらも列挙で除く形をやめ、当たる形だけ通す。止める側に倒すだけなので計画レビューは通り直さない
 - [fix-loop] コードレビューの記録の再現の例にあった接続文字列のパスワード（開発の値）を伏せ字にしてコミットした — 秘密の検査（detect-secrets）に当たったため。記録の意味は変わらない
 STAGE_DONE: fix-loop NEXT: review-gate
+- [review-gate] コードレビューは OK（F1・F2 は resolved・F3〜F7 は中・軽で止めない指摘として台帳に残す）。敵対的レビュー 1 周目は OK（docs/reviews/I725_adversarial_review_20261210_0901.md・テストの失敗の注入の範囲などの Medium は retro へ）
+STAGE_DONE: review-gate NEXT: test-gate
