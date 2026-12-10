@@ -14,7 +14,9 @@
 ## テスト結果
 - 自動（手元・implement）: backend は I753 の TC-B01〜B09 と core/tests・I541・I104・I073・studylogs のテストが通った（/simplify の後に I753 と core/tests を流し直して 172 passed）。frontend は I753 の TC-F01〜F11 と変えた画面・ダイアログのテストが通った（72 passed）。`npm run build`（型チェック＋ビルド）は通った
 - 直す前に落ちることの確認（FG）: TC-B01・B02・B03・B04・B07・B08（B08 は 1==3 で落ちた）は直す前に落ちた。TC-B09 は直す前は UUID がキーに入らず落ちる形。frontend は TC-F01（3 件とも）・F02・F06・F10（2 件）が直す前に落ちた。F07・F08（背景のクリックで閉じない）は直す前から通るので、ダイアログの守り（`if (isSubmitting) return;`・`if (deletion.isPending) return;`）を外して落ちることを確かめ、元に戻した。F11 は今までの動きを守るテスト（直す前から通る）
-- 手動: `docs/tests/open/I753_manual_test.md` の 1〜4 を Claude が Playwright MCP で行い、すべて OK
+- 手動: `docs/tests/open/I753_manual_test.md` の 1〜4 を Claude が Playwright MCP で行い、すべて OK。test-gate でレビュー済みの HEAD（9bb6ad5a）で削除の流れを確かめ直した（OK・コンソールのエラー 0 件）
+- CI: PR #754 で全部通った（review-gate が確かめた）。gate-check は OK
+- fix-loop: TC-F12（削除の通信の `skipErrorToast`）を足し、外すと落ちることを確かめた
 
 ## 計画との差分
 - `isQuizSessionGone` の取得に `skipErrorToast: true` を足した（画面の確かめで見分けの取得が共通の 404 の通知を余分に出した。計画変更記録に書いた・範囲と受け入れ条件は変えない）
@@ -60,3 +62,6 @@ STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] 2 回目のコードレビュー（F1 の修正の差分）は OK。敵対的レビュー 1 周目は OK（未検証 0・新しい High 0・`docs/reviews/I753_adversarial_review_20261210_1905.md`）
 
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] 画面確認の行の画像は、implement の時点の 3 行は残しておらず「理由: …」（スナップショットで確かめ、同じ動きを自動テストで固定）にし、test-gate の確かめ直しの行は画像を残した — 前の流れの画面を作り直す（問題を作ってクイズを解き直す）より、レビュー済みの HEAD で変わった削除の流れを確かめ直すほうが要る確かめに当たる
+
+STAGE_DONE: test-gate NEXT: retro

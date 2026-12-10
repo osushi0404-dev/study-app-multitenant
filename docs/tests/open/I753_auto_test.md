@@ -66,3 +66,9 @@
 - セキュリティ上の考慮点: 通知だけを止める。認証の失敗（401 の延長・ログイン画面への移動）は別の処理で変わらない。例外は呼ぶ側に届き、ダイアログはサーバーの文か「科目の削除に失敗しました」を出すので、知らせが消えることは無い
 - 次回どう防ぐか: 画面が失敗の知らせを自分で出す通信は、サービス層で `skipErrorToast` を付け、サービス層のテストでその指定を確かめる（画面のテストはサービスをモックするので、共通の通知の重なりを捕まえられない）
 - 確かめた結果: `subjectService.test.ts`・`SubjectDeleteDialog.test.tsx`・`SubjectManagement.test.tsx`・`SubjectDetail.test.tsx`・`useSubjectAdmin.test.tsx` の 24 件が通った。TC-F12 は `skipErrorToast` を外すと落ちることを確かめ、元に戻した
+
+## 実行記録
+| 日時 | コマンド | 終了コード | 備考 |
+|---|---|---|---|
+| 2026-12-10 19:05 | `bash scripts/claude/gate-check.sh I753` | 0 | GATE_CHECK: OK（コードレビュー・敵対的レビューとも OK） |
+| 2026-12-10 19:00 | CI（PR #754・`code-review.sh` が待った） | 0 | CI_WAIT: OK。pytest・Vitest・E2E は CI が正（決定論ゲートの宣言は無いので test-gate で流すものは無い） |
