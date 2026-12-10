@@ -91,3 +91,5 @@ STAGE_DONE: retro NEXT: close
 - [close] develop（I543 のアプリの変更）を取り込んだ。I725 の変えたファイルとは重ならず、gate-check も OK — 取り込みは close の手順 0 の決まりどおり
 - [close] 診断メモ 2 件（`I725_fix_diagnosis_*.md`）は移すスクリプトの対象外だったので、ほかのイシューと同じく closed へ手で移した — 記録を 1 か所にまとめるため
 STAGE_DONE: close NEXT: merge
+- [close] マージの依頼の後、ユーザーの BP の確認に対して「台帳の残り F3・F5・F7 は、この PR で新しく開く抜け道（安全装置の後退）なのでマージの前に塞ぐのが BP」と答え、ユーザーが「BPの観点でベストなやり方で進めて。」と返した。PR #745 を下書きに戻し、記録を open に戻して fix-loop で F3・F5・F7 を直す — 受け入れ条件 AC3（接続先の上書きは承認なしにしない）・AC4（ファイルの削除は承認制のまま）の未達なので、計画の範囲の中の直し。#748 からは直した分を外す
+STAGE_DONE: close NEXT: fix-loop
