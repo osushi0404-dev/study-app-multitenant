@@ -10,8 +10,8 @@
 - Backend/Frontend/DB/Config: Backend（科目 API・削除のサービス・OpenAPI の契約）／Frontend（科目管理・科目の詳細・ダイアログの部品・フック・型）／DB はスキーマの変更なし／Config なし
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: CI（PR #752・2abe0d37）の Backend Tests・Frontend Tests・E2E・型・リント・ビルド・API の型が全部成功。新しいテストは Backend TC-B01〜B23・Frontend TC-F01〜F10・E2E TC-E01
+- 手動: 7 項目とも OK（Claude が Playwright MCP で確かめた・docs/tests/open/I541_manual_test.md）
 
 ## 計画との差分
 - なし

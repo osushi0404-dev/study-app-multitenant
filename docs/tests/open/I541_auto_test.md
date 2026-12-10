@@ -63,6 +63,9 @@
 ## 決定論ゲート（自動実走）
 <!-- 決定論ゲートは置かない（計画書 9: 守りたい振る舞いは CI の pytest・Vitest・E2E が毎回確かめる） -->
 
+## 実行記録
+- 2026-12-10 12:24 test-gate: `bash scripts/claude/gate-check.sh I541` → exit 0（GATE_CHECK: OK）。決定論ゲートは無し。pytest・Vitest・E2E は CI（PR #752・コミット 2abe0d37）が全部成功（review-gate の CI_WAIT: OK）。手元では流し直していない
+
 ## 再発防止記録
 
 ### 2026-12-10 fix-loop: CI の Backend Tests（I446 の経路の表）
