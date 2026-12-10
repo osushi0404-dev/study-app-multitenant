@@ -11,7 +11,8 @@
 
 ## テスト結果
 - 自動: CI（pytest・Vitest・E2E を含む）が f4e35c66 で成功（review-gate の CI_WAIT: OK）。手元: test_I744 16 件・Vitest PasskeySetup 14 件・npm run build 成功。決定論ゲートは無し
-- 手動: 4 項目すべて Claude（Playwright MCP）で OK。人の手動テストは無し
+- 手動: 4 項目すべて Claude（Playwright MCP）で OK。fix-loop の後に 0 件の文の読み上げ（`alert`）も画面で確かめた。人の手動テストは無し
+- 自動（2 周目）: CI が f70100e0 で成功・Vitest PasskeySetup 14 件（TC-13 の失敗の注入つき）
 
 ## 計画との差分
 - なし / あり（理由）
@@ -78,6 +79,8 @@
 
 - [fix-loop] 案 A（0 件の文に `role="alert"`）で直した — 診断レビュー PASS。既存のエラーの表示（`<Alert role="alert">`）とそろい、1 属性で確実。テストは同じ画面の案内（MUI の Alert）も alert なので、科目の欄の中に絞って確かめる
 
+- [test-gate] 2 周目: 確かめ用に開発の DB の組織 B にメンバー `i744_check_2` を追加した（リンクは取り消し・パスキーは 0 個）— 直した画面を実際のブラウザで確かめるため
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
@@ -95,3 +98,5 @@ STAGE_DONE: close NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 
 STAGE_DONE: review-gate NEXT: test-gate
+
+STAGE_DONE: test-gate NEXT: retro
