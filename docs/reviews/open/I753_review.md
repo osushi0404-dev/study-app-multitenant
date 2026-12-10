@@ -51,3 +51,5 @@ STAGE_DONE: design-security-review NEXT: implement
 - [implement] 科目管理の一覧の取得が 1 ページ目（20 件）だけを読む（`/api/organizations/subjects/` にページ分けが効く）のは直さず、計画 9 の後に回す表へ — 移す前の画面と同じ読み方で、直す前からある
 
 STAGE_DONE: implement NEXT: review-gate
+
+STAGE_DONE: review-gate NEXT: fix-loop
