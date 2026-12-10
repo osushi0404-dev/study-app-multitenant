@@ -27,3 +27,5 @@
 - [plan] 不正解数を「答えた数 − 正解数」にし、ラベルは変えない — 正答率の分母（答えた数）と数を合わせるため
 - [plan] #471・#536 を待たずに進める — どちらも未着手で、衝突は後に入るほうが合わせれば足りるため
 - [plan] ブランチの上流の設定（`git branch --set-upstream-to`）は見張りの許す形の一覧に無く止められた。push はブランチ名を明示して送る — 上流が無くても `git push origin <branch>` で送れるため
+
+STAGE_DONE: plan NEXT: plan-review
