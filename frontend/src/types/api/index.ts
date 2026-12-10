@@ -37,3 +37,7 @@ export type OrganizationType = Schemas['OrganizationTypeEnum'];
 export type OrganizationSettings = Schemas['OrganizationSettings'];
 export type OrganizationSettingsUpdateRequest = Schemas['OrganizationSettingsUpdate'];
 export type GettingStarted = Schemas['GettingStarted'];
+// 科目の更新・削除（I541）。科目・PATCH で送る形（名前と説明）・削除で一緒に消えるものの件数
+export type Subject = Schemas['Subject'];
+export type SubjectUpdateRequest = Pick<Schemas['PatchedSubject'], 'name' | 'description'>;
+export type SubjectDeletionSummary = Schemas['SubjectDeletionSummary'];

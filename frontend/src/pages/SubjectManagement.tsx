@@ -15,36 +15,23 @@ import {
   TableRow,
   IconButton,
   Tooltip,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  TextField,
 } from '@mui/material';
 import { Add, InfoOutlined, Edit, Delete } from '@mui/icons-material';
-import { useForm, Controller } from 'react-hook-form';
-import { yupResolver } from '@hookform/resolvers/yup';
-import * as yup from 'yup';
 import { toast } from 'react-hot-toast';
 import { Subject } from '../services/types';
 import apiClient from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { extractApiErrorMessage } from '../utils/apiError';
+import SubjectFormDialog, {
+  EMPTY_SUBJECT_FORM_VALUES,
+  SubjectFormSubmitValues,
+  SubjectFormValues,
+} from '../components/SubjectFormDialog';
+import SubjectDeleteDialog from '../components/SubjectDeleteDialog';
+import { useUpdateSubject } from '../hooks/useSubjectAdmin';
 
-const schema = yup.object({
-  name: yup
-    .string()
-    .required('科目名は必須です')
-    .max(100, '100文字以内で入力してください'),
-  description: yup
-    .string()
-    .max(500, '500文字以内で入力してください')
-    .optional(),
-});
-
-type FormValues = yup.InferType<typeof schema>;
-
-const DISABLED_TOOLTIP = 'この機能は近日対応予定です';
+// 開いているフォーム（追加か、どの科目の編集か）。値は state に置き、描き直しで作り直さない
+type FormTarget = { mode: 'create' } | { mode: 'edit'; id: number; values: SubjectFormValues };
 
 const SubjectManagement: React.FC = () => {
   const { user } = useAuth();
@@ -53,18 +40,10 @@ const SubjectManagement: React.FC = () => {
 
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [loading, setLoading] = useState(true);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [formTarget, setFormTarget] = useState<FormTarget | null>(null);
   const [saving, setSaving] = useState(false);
-
-  const {
-    control,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<FormValues>({
-    resolver: yupResolver(schema),
-    defaultValues: { name: '', description: '' },
-  });
+  const [deleteTarget, setDeleteTarget] = useState<Subject | null>(null);
+  const updateSubject = useUpdateSubject();
 
   useEffect(() => {
     if (isOrgAdmin) fetchSubjects();
@@ -87,29 +66,59 @@ const SubjectManagement: React.FC = () => {
   };
 
   const handleOpenModal = () => {
-    reset({ name: '', description: '' });
-    setModalOpen(true);
+    setFormTarget({ mode: 'create' });
+  };
+
+  const handleOpenEdit = (subject: Subject) => {
+    setFormTarget({
+      mode: 'edit',
+      id: subject.id,
+      values: { name: subject.name, description: subject.description ?? '' },
+    });
   };
 
   const handleCloseModal = () => {
-    setModalOpen(false);
+    setFormTarget(null);
   };
 
-  const onSubmit = async (values: FormValues) => {
+  const createSubject = async (values: SubjectFormSubmitValues) => {
     setSaving(true);
     try {
-      await apiClient.post('/api/subjects/', {
-        name: values.name,
-        description: values.description ?? '',
-      });
+      await apiClient.post('/api/subjects/', values);
       toast.success('科目を追加しました');
-      setModalOpen(false);
+      setFormTarget(null);
       await fetchSubjects();
     } catch (e: any) {
       toast.error(extractApiErrorMessage(e?.response?.data, '科目追加に失敗しました'));
     } finally {
       setSaving(false);
     }
+  };
+
+  const onSubmit = (values: SubjectFormSubmitValues) => {
+    if (!formTarget) return;
+    if (formTarget.mode === 'create') {
+      createSubject(values);
+      return;
+    }
+    updateSubject.mutate(
+      { id: formTarget.id, body: values },
+      {
+        onSuccess: () => {
+          toast.success('科目を更新しました');
+          setFormTarget(null);
+          fetchSubjects();
+        },
+        onError: (e: any) => {
+          toast.error(extractApiErrorMessage(e?.response?.data, '科目の更新に失敗しました'));
+        },
+      },
+    );
+  };
+
+  const handleDeleted = () => {
+    setDeleteTarget(null);
+    fetchSubjects();
   };
 
   const formatDate = (dateStr?: string) => {
@@ -214,19 +223,25 @@ const SubjectManagement: React.FC = () => {
                           <InfoOutlined fontSize="small" />
                         </IconButton>
                       </Tooltip>
-                      <Tooltip title={DISABLED_TOOLTIP}>
-                        <span>
-                          <IconButton size="small" color="primary" aria-label="編集" disabled>
-                            <Edit fontSize="small" />
-                          </IconButton>
-                        </span>
+                      <Tooltip title="編集">
+                        <IconButton
+                          size="small"
+                          color="primary"
+                          aria-label="編集"
+                          onClick={() => handleOpenEdit(subject)}
+                        >
+                          <Edit fontSize="small" />
+                        </IconButton>
                       </Tooltip>
-                      <Tooltip title={DISABLED_TOOLTIP}>
-                        <span>
-                          <IconButton size="small" color="error" aria-label="削除" disabled>
-                            <Delete fontSize="small" />
-                          </IconButton>
-                        </span>
+                      <Tooltip title="削除">
+                        <IconButton
+                          size="small"
+                          color="error"
+                          aria-label="削除"
+                          onClick={() => setDeleteTarget(subject)}
+                        >
+                          <Delete fontSize="small" />
+                        </IconButton>
                       </Tooltip>
                     </Box>
                   </TableCell>
@@ -237,54 +252,25 @@ const SubjectManagement: React.FC = () => {
         </TableContainer>
       )}
 
-      {/* 追加モーダル */}
-      <Dialog open={modalOpen} onClose={handleCloseModal} maxWidth="sm" fullWidth>
-        <DialogTitle>科目を追加</DialogTitle>
-        <DialogContent>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
-            <Controller
-              name="name"
-              control={control}
-              render={({ field }) => (
-                <TextField
-                  {...field}
-                  label="科目名"
-                  required
-                  fullWidth
-                  error={!!errors.name}
-                  helperText={errors.name?.message}
-                  autoFocus
-                />
-              )}
-            />
-            <Controller
-              name="description"
-              control={control}
-              render={({ field }) => (
-                <TextField
-                  {...field}
-                  label="説明（任意）"
-                  fullWidth
-                  multiline
-                  rows={3}
-                  error={!!errors.description}
-                  helperText={errors.description?.message}
-                />
-              )}
-            />
-          </Box>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={handleCloseModal}>キャンセル</Button>
-          <Button
-            variant="contained"
-            onClick={handleSubmit(onSubmit)}
-            disabled={saving}
-          >
-            保存
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {/* 追加・編集のダイアログ */}
+      <SubjectFormDialog
+        open={formTarget !== null}
+        mode={formTarget?.mode ?? 'create'}
+        initialValues={formTarget?.mode === 'edit' ? formTarget.values : EMPTY_SUBJECT_FORM_VALUES}
+        saving={saving || updateSubject.isPending}
+        onClose={handleCloseModal}
+        onSubmit={onSubmit}
+      />
+
+      {/* 削除の確認のダイアログ */}
+      {deleteTarget && (
+        <SubjectDeleteDialog
+          open
+          subject={deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          onDeleted={handleDeleted}
+        />
+      )}
     </Box>
   );
 };

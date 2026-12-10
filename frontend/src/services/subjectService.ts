@@ -1,6 +1,13 @@
 import { apiClient } from './api';
 import ApiResponseUtils from '../utils/apiResponseUtils';
-import { AvailableSubject, UserSubject, UserSubjectSelection } from '../types/api';
+import {
+  AvailableSubject,
+  Subject,
+  SubjectDeletionSummary,
+  SubjectUpdateRequest,
+  UserSubject,
+  UserSubjectSelection,
+} from '../types/api';
 
 /**
  * 科目API関連のサービス層
@@ -44,6 +51,31 @@ export class SubjectService {
   static async updateUserSubjects(subjectIds: number[]): Promise<UserSubject[]> {
     const body: UserSubjectSelection = { subject_ids: subjectIds };
     const response = await apiClient.put<UserSubject[]>('/api/user/subjects/', body);
+    return response.data;
+  }
+
+  /**
+   * 科目の名前・説明を変える（組織の管理者だけ・I541）
+   * 失敗は包まずに投げ直す（画面が 400 の理由〔同名の科目など〕を読むため）
+   */
+  static async updateSubject(id: number, body: SubjectUpdateRequest): Promise<Subject> {
+    const response = await apiClient.patch<Subject>(`/api/subjects/${id}/`, body);
+    return response.data;
+  }
+
+  /**
+   * 科目を、その問題・解答などの記録ごと消す（元に戻せない・組織の管理者だけ・I541）
+   * 失敗は包まずに投げ直す
+   */
+  static async deleteSubject(id: number): Promise<void> {
+    await apiClient.delete(`/api/subjects/${id}/`);
+  }
+
+  /**
+   * 科目を消すと一緒に消える問題・解答・学ぶ人の数（組織の管理者だけ・I541）
+   */
+  static async getSubjectDeletionSummary(id: number): Promise<SubjectDeletionSummary> {
+    const response = await apiClient.get<SubjectDeletionSummary>(`/api/subjects/${id}/deletion-summary/`);
     return response.data;
   }
 }

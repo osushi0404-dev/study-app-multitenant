@@ -23,7 +23,8 @@
 5. 削除の後のキャッシュ: 科目の一覧（`subject_service.invalidate_cache(org_id)`）・問題の一覧（`cache_service.invalidate_problems_cache(subject_id)`）・利用者ごとの分析・統計・復習のキャッシュ（`invalidate_user_dependent_caches(user_id)`・`backend/core/cache_service.py:316`）。学ぶ科目のキャッシュは `UserSubjectAccess` の削除のシグナル（`backend/problems/signals.py:47`）が消す（CASCADE で消える行にもシグナルは送られる）
 6. 画面の書き方: 一覧と詳細は `useEffect` の中で `apiClient` を呼んでいる（既存）。フォームは yup（Zod は未導入。移行は #552）。トーストは `react-hot-toast` を直接呼んでいる（`NotificationContext` は実績・連続日数の通知だけで、成功・失敗のトーストの関数を持たない）
 7. 契約（OpenAPI）: 科目の API は `backend/core/openapi.py` の `CONTRACT_PATHS` に入っていない。画面の型（`frontend/src/types/api/`）を作るために入れる
-8. `git log -S 近日対応予定` の確かめはステップ 1 で行い、結果をこの節に足す（固定した理由が削除の扱い以外なら計画を見直す）
+8. `git log -S 近日対応予定` の確かめ（ステップ 1・implement）: 固定したのは 1ffe2e54（I017・2026-04-01）。I017 の計画で「編集・削除ボタンは UI 配置のみ行う（機能は別イシュー）」と決めていた。削除の扱いのほかに固定した理由は無いので、計画は見直さない
+10. キャッシュの消し方（implement で確かめた）: `cache_service.invalidate_problems_cache` は科目を問わず問題の一覧のキャッシュを全部消す（`backend/core/cache_service.py:122`）。利用者ごとの分析・統計・復習のキャッシュを消す `invalidate_*`（`:183`〜`:224`）は、django-redis の前置きを二重に付ける作りで、もとから効かない（`:233` のコメントに「系統的是正は別イシューで対応する」とある既存の不具合）。今回は既存の `invalidate_user_dependent_caches` を呼ぶだけにし、直しは後に回す（9 の表）
 9. 規約の照合: Django 規約 §5（組織の境界・他の組織は 404）・§6（`get_permissions` で action ごとの権限をそろえる・エラーの形）・§7（書き込みはサービス・`transaction.atomic`）・§11（ログは ID だけ）・§13（必ず書くテスト）。React 規約 §4（200 行を超える部品は分ける）・§5（API の値は TanStack Query・書き込みの後に `invalidateQueries`）・§7（4 つの状態）・§13（ダイアログは MUI の `Dialog`）・§16（yup・`React.FC`・`react-router-dom` は移行のイシューで直す）
 
 ## 2. 受け入れ条件
@@ -203,6 +204,7 @@ Danger Ops:
 |---|---|---|
 | 他の人がクイズを解いている最中にその科目が消されたときの、クイズの画面の知らせ（今は誤りの表示になる） |  | 幹を先に（I708）。データは壊れない（R6） |
 | 別の科目の問題がこの科目の画像を参照していて RESTRICT で消せないときの、丁寧な知らせ（ステップ 1 で起きると分かった場合だけ） |  | 幹を先に（I708）。1 つのトランザクションなので何も消えない（R4） |
+| 利用者ごとの分析・統計・復習のキャッシュを消す処理がもとから効かない（django-redis の前置きの二重付与・`backend/core/cache_service.py:233` のコメントで「別イシュー」とされたまま）。科目の削除の後も、その人の統計に古い数がキャッシュの期限まで残りうる |  | このイシューの範囲の外の既存の不具合（キャッシュの全体の作り）。データは消えていて、期限で直る |
 | 科目管理の一覧・詳細の取得を TanStack Query に移す（今は `useEffect` の中の取得） |  | 幹を先に（I708）。今回の範囲（編集・削除）の外で、今の取得で動いている |
 
 ## 10. データ整合性設計
@@ -233,6 +235,8 @@ Danger Ops:
 
 ## 計画変更記録
 - 2026-12-10 plan-review: 計画書の記載: [TC-F02「無いか押せない」・キャッシュと詳細の画面の自動テストなし] → 採った方法: TC-F02 を `disabled` に固定し（4-6 にも書いた）、TC-B20（on_commit でキャッシュが消える）・TC-F09（詳細の画面）を足した — 理由: 計画レビューの Warning 3 件への対応。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+- 2026-12-10 implement: 計画書の記載: [TC-B20「S2 のキャッシュは残る」「利用者の統計のキャッシュが None」] → 採った方法: TC-B20 を「問題の一覧のキャッシュが on_commit の後にだけ消える」の確かめに直し、利用者ごとのキャッシュの既存の不具合を後に回す項目に足した（調査結果 10） — 理由: 問題の一覧のキャッシュは科目を問わず全部消える作りで、利用者ごとのキャッシュの消し方は既存の不具合で効かないため、元の期待値は成り立たない。方式・範囲・受け入れ条件は変えない。計画レビューのやり直し: 不要（テストの期待値を実際の作りに合わせる直しだけ）
+- 2026-12-10 implement（/simplify）: 計画書の記載: [4-3 の 1・3「キャッシュを消す相手の利用者の ID を集め、利用者ごとに `invalidate_user_dependent_caches` を呼ぶ」・4-5「`['user-subjects']`・`['available-subjects']` の先頭で消す」] → 採った方法: 利用者ごとのキャッシュの消去は呼ばない（集める処理も消した）。問題の一覧のキャッシュは既存の `invalidate_problem_dependent_caches(subject_id)` で消す。キーの先頭は `USER_SUBJECTS_KEY_ROOT`（`frontend/src/hooks/useUserSubjects.ts`）・`AVAILABLE_SUBJECTS_KEY_ROOT`（`frontend/src/hooks/useAvailableSubjects.ts`）として書き出して使う。同名の文は `backend/problems/views.py` の定数 `DUPLICATE_SUBJECT_NAME` にした — 理由: 利用者ごとの消去はもとから効かない（調査結果 10）うえに、1 人ごとにキャッシュ全体を 3 回走査する同期の処理で、効かない走査の費用だけが人数に比例して増えるため（直しは後に回す項目の行のとおり）。キーの先頭を文字で写すと、元の名前を変えたときに黙って効かなくなるため。方式・範囲・受け入れ条件は変えない。計画レビューのやり直し: 不要（実装の整理）
 - 2026-12-10 design-security-review: 計画書の記載: [共有の科目・書き換えられない項目のテストなし] → 採った方法: TC-B21（組織の無い共有の科目は更新・件数・削除のどれも 404）・TC-B22（本文の organization・slug は無視される）を足した — 理由: セキュリティ設計レビューの Medium 2 件の守りを、今の設計のまま CI で確かめるため。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 
 ## レビュー結果

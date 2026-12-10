@@ -33,7 +33,7 @@
 | TC-B16 | `admin_b` が `S1` を DELETE | 404。`S1` と問題・解答の件数は変わらない |
 | TC-B17 | `user_a` が `S1` を DELETE | 403。`S1` と問題・解答の件数は変わらない |
 | TC-B18 | 認証なしで `S1` を DELETE | 401。`S1` は残る |
-| TC-B20 | 削除の前に、`S1` の問題の一覧のキャッシュ（`cache_service.set_problems_cache(..., subject_id=S1)`）・`S2` の問題の一覧のキャッシュと、`S1` を学ぶ利用者の統計のキャッシュ（`cache_service.set_statistics_cache(user_id, ...)`）を入れておく。`django_capture_on_commit_callbacks(execute=True)` の中で `admin_a` が `S1` を DELETE | 204。その後 `S1` の問題の一覧のキャッシュと、その利用者の統計のキャッシュの取得が `None`（on_commit で消えた）。`S2` の問題の一覧のキャッシュは残る |
+| TC-B20 | 削除の前に、`S1` の問題の一覧のキャッシュ（`cache_service.set_problems_cache([...], subject_id=S1)`）を入れておく。(a) `django_capture_on_commit_callbacks(execute=False)` の中で `admin_a` が `S1` を DELETE (b) 別の科目で、`execute=True` の中で DELETE | (a) 204 で、確定の前（callbacks を流す前）はキャッシュが残り、callbacks が 1 つ以上たまっている (b) 204 の後、そのキャッシュの取得が `None`（on_commit で消えた） |
 | TC-B21 | 組織の無い共有の科目 `G`（`organization=None`）に問題 1 問。`admin_a` が `G` を PATCH・`deletion-summary` を GET・DELETE（design-security-review） | どれも 404。`G` と問題 1 問が残り、名前も変わらない |
 | TC-B22 | `admin_a` が `S1` を PATCH し、本文に `{"name": "科目1", "organization": <組織 B の id>, "slug": "evil"}` を入れる（design-security-review・項目の書き換え） | 200。DB の `S1.organization_id` は組織 A のまま、`S1.slug == "subj-1"` のまま |
 | TC-B19 | `backend/openapi.yaml` に `/api/subjects/{id}/` と `/api/subjects/{id}/deletion-summary/` が入る（既存の `core/tests/test_I493_openapi_contract.py` が、作り直し忘れを止める） | 既存のテストが通る |

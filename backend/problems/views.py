@@ -1,13 +1,15 @@
 from rest_framework import generics, viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Prefetch
 from django.http import HttpResponse
 from django.utils.cache import get_conditional_response
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema
 import json
 import uuid
 from .difficulty import LEVEL_BY_LABEL
@@ -17,9 +19,10 @@ from .models import (
 from .serializers import (
     SubjectSerializer, ProblemSerializer, ProblemAdminSerializer, ProblemDisplaySerializer,
     AnswerExplanationSerializer, QuizSessionSerializer, QuizSessionDetailSerializer,
-    SubmitAnswerSerializer, MediaAssetSerializer, ImageUploadSerializer
+    SubmitAnswerSerializer, MediaAssetSerializer, ImageUploadSerializer, SubjectDeletionSummarySerializer
 )
 from .services import ProblemService, QuizService
+from .services.subject_deletion import delete_subject, get_subject_deletion_summary
 from .services.quiz_service import (
     ActiveSessionConflictError, IdempotencyKeyReusedError, spaced_repetition_service,
 )
@@ -31,6 +34,10 @@ from core.cache_service import cache_service
 from core.exceptions import create_error_response
 from core.subject_service import subject_service
 from common.mixins import MultipartFormDataMixin
+
+
+# 同じ組織に同じ名前の科目があるとき（作成・更新で同じ文・I541）
+DUPLICATE_SUBJECT_NAME = '同名の科目が既に存在します'
 
 
 class IsOrgAdmin(permissions.BasePermission):
@@ -61,7 +68,7 @@ class SubjectViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         """参照(list/retrieve)は認証ユーザー、更新系(create/update/partial_update/destroy)は
         組織管理者(role=='admin')限定（I104）。未認証の公開の科目一覧（public）は I668 で撤去した。"""
-        if self.action in ('create', 'update', 'partial_update', 'destroy'):
+        if self.action in ('create', 'update', 'partial_update', 'destroy', 'deletion_summary'):
             return [permissions.IsAuthenticated(), IsOrgAdmin()]
         return [permissions.IsAuthenticated()]
 
@@ -81,9 +88,6 @@ class SubjectViewSet(viewsets.ModelViewSet):
             slug = f"{base_slug}-{counter}"
             counter += 1
 
-        from django.db import IntegrityError
-        from rest_framework.exceptions import ValidationError as DRFValidationError
-
         try:
             with transaction.atomic():
                 serializer.save(organization_id=org_id, slug=slug)
@@ -92,17 +96,28 @@ class SubjectViewSet(viewsets.ModelViewSet):
                 subject_service.invalidate_cache(org_id)
                 # 画像は DB に保存するので、科目ごとのフォルダは作らない（I587）
         except IntegrityError:
-            raise DRFValidationError({'name': ['同名の科目が既に存在します']})
+            raise DRFValidationError({'name': [DUPLICATE_SUBJECT_NAME]})
 
     def perform_update(self, serializer):
-        serializer.save()
+        try:
+            with transaction.atomic():
+                serializer.save()
+        except IntegrityError:
+            # 同じ組織の別の科目と同じ名前（unique_together の name・organization）。作成と同じ文（I541）
+            raise DRFValidationError({'name': [DUPLICATE_SUBJECT_NAME]})
         # 科目更新時にキャッシュを無効化
         subject_service.invalidate_cache(self.request.user.organization_id)
 
     def perform_destroy(self, instance):
-        instance.delete()
-        # 科目削除時にキャッシュを無効化
-        subject_service.invalidate_cache(self.request.user.organization_id)
+        # 問題・解答などの記録ごと 1 つのトランザクションで消し、確定の後にキャッシュを消す（I541）
+        delete_subject(subject=instance, deleted_by=self.request.user)
+
+    @extend_schema(responses=SubjectDeletionSummarySerializer)
+    @action(detail=True, methods=['get'], url_path='deletion-summary')
+    def deletion_summary(self, request, pk=None):
+        """科目を消すと一緒に消える問題・解答・学ぶ人の数（組織の管理者だけ・get_permissions・I541）"""
+        summary = get_subject_deletion_summary(subject=self.get_object())
+        return Response(SubjectDeletionSummarySerializer(summary).data)
 
 
 class ProblemViewSet(MultipartFormDataMixin, viewsets.ModelViewSet):
