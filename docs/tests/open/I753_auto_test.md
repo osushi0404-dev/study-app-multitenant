@@ -18,7 +18,7 @@
 | TC | 内容 | 期待値 |
 |---|---|---|
 | TC-B01 | 利用者の ID 1 と 12（番号の頭が同じ・キャッシュの関数に数をそのまま渡す。利用者の行は要らない）について、`cache_service.set_spaced_repetition_cache(uid, 'due_cards_20_org1', [...])`・`set_statistics_cache(uid, 'spaced_repetition', {...})`・`set_analytics_cache(uid, 'progress', {...})` を入れる。`invalidate_user_dependent_caches(1)` を呼ぶ | 1 の 3 つの `get_*_cache` が `None`。12 の 3 つは入れた値のまま。直す前のコード（パターンに KEY_PREFIX つき）では 1 の値が残って落ちる（再発防止・FG） |
-| TC-B09 | `cache_service._generate_key('statistics', uuid.UUID(...), 'spaced_repetition')` と、キーに入らない型（`object()`）を渡す | UUID のときキーが `statistics_<uuid の文字列>_spaced_repetition`。`object()` のとき `TypeError`。FG: 直す前は UUID が落ちて `statistics_spaced_repetition` になり落ちる |
+| TC-B09 | `cache_service._generate_key('statistics', uuid.UUID(...), 'spaced_repetition')` と、キーに入らない型（`object()`・位置引数の `None`）を渡す | UUID のときキーが `statistics_<uuid の文字列>_spaced_repetition`。`object()`・`None` のとき `TypeError`（位置引数の `None` を黙って捨てない。キーワード引数の `subject_id=None` は今までどおり `subject_id_None`）。FG: 直す前は UUID が落ちて `statistics_spaced_repetition` になり落ちる |
 | TC-B02 | `invalidate_analytics_cache(uid, 'progress')`（種類つき）を呼ぶ。同じ利用者の `analytics` の `progress` と `summary` を入れておく | `progress` が `None`、`summary` は残る |
 
 ## Backend（`backend/problems/tests/test_I753_subject_caches.py`）
@@ -43,7 +43,7 @@
 | TC | ファイル | 内容 | 期待値 |
 |---|---|---|---|
 | TC-F01 | `src/hooks/__tests__/useSubjectAdmin.test.tsx`（新規） | `QueryClient` に `['dashboard', 'analytics', 'u1', 30, null]`・`['dashboard', 'getting-started', 'u1']`・`['dashboard', 'overview', 'u1', 'all']`・`['org-subjects', 'u1']`・`['user-subjects']` のデータを入れる。`useUpdateSubject` で更新（成功）→ 同じく `useDeleteSubject` で削除（成功） | どちらの後も、入れた 5 つのクエリの `isInvalidated` が true（`queryClient.getQueryState(key)?.isInvalidated`）。FG: 直す前（`['dashboard', 'overview']` だけ）では analytics と getting-started が false で落ちる |
-| TC-F02 | 同上 | `updateSubject` の応答を返し、`invalidateQueries` の取り直しの関数を終わらない Promise にする。`mutateAsync` を呼ぶ | `mutateAsync` が取り直しの終わりを待たずに解決する（F10）。`['subject-detail', 'u1', 1]` のデータが応答の値になる |
+| TC-F02 | 同上 | `['org-subjects', 'u1']` のクエリを、`queryFn` が解決しない Promise（`new Promise(() => {})`）の `useQuery` で読み込んでおく（取り直しが終わらない状態）。`updateSubject` は応答を返す。`await result.current.mutateAsync(...)` を呼ぶ | `mutateAsync` が取り直しの終わりを待たずに解決する（F10）。`['subject-detail', 'u1', 1]` のデータが応答の値になる |
 | TC-F03 | `src/pages/__tests__/SubjectManagement.test.tsx` | `getOrgSubjects` が [科目1] を返す → 「科目を追加」で追加を保存（`createSubject` 成功）／編集を保存（`updateSubject` 成功） | 保存の後に `getOrgSubjects` がもう一度呼ばれる（手で取り直さず、キャッシュを捨てたことで取り直す）。表に新しい名前が出る |
 | TC-F04 | 同上 | `getOrgSubjects` が失敗（500） | `role="alert"` に「科目一覧の取得に失敗しました」 |
 | TC-F05 | `src/pages/__tests__/SubjectDetail.test.tsx` | (a) `getSubject` が 404 (b) 500 (c) 成功（科目1） | (a) 「科目が見つかりません。」と「科目一覧に戻る」 (b) `role="alert"` に「科目情報の取得に失敗しました」 (c) 名前「科目1」が出る |

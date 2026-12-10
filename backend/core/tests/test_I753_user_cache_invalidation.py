@@ -69,3 +69,5 @@ def test_b09_key_includes_uuid_and_rejects_unknown_types():
     assert key == f'statistics_{user_id}_spaced_repetition'
     with pytest.raises(TypeError):
         cache_service._generate_key('statistics', object(), 'spaced_repetition')
+    with pytest.raises(TypeError):
+        cache_service._generate_key('statistics', None, 'spaced_repetition')
