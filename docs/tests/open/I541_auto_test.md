@@ -1,0 +1,58 @@
+# I541 自動テスト: 科目の編集・削除を画面につなぐ
+
+実行コマンド（例）: `docker compose exec -T backend pytest problems/tests/test_I541_subject_edit_delete.py` / `docker compose exec -T frontend npx vitest run src/components/__tests__/SubjectDeleteDialog.test.tsx src/components/__tests__/SubjectFormDialog.test.tsx src/pages/__tests__/SubjectManagement.test.tsx` / E2E は CI
+
+結果:
+- backend: 実装前のため未実行
+- frontend: 実装前のため未実行
+
+## 共通の前提（Backend）
+- 組織 A・組織 B。A の管理者 `admin_a`（role='admin'）・A の一般の利用者 `user_a`（role='user'）・B の管理者 `admin_b`
+- A の科目 `S1`（名前「科目1」・slug `subj-1`）・`S2`（名前「科目2」）、B の科目 `T1`
+- 要求は `/api/subjects/` を使う。エラーの本文は `{"error": {"main_message", "sub_message", "details"}}` の形
+
+## Backend（`backend/problems/tests/test_I541_subject_edit_delete.py`）
+
+| TC | 内容 | 期待値 |
+|---|---|---|
+| TC-B01 | `admin_a` が `PATCH /api/subjects/{S1}/` に `{"name": "科目1改", "description": "説明"}` | 200。本文の `name == "科目1改"`・`description == "説明"`。DB の `S1.slug == "subj-1"`（変わらない）。続く `GET /api/subjects/` の名前に「科目1改」がある（キャッシュが消えている） |
+| TC-B02 | `admin_a` が `S1` の名前を `S2` と同じ「科目2」に PATCH | 400。`error.details.name == ["同名の科目が既に存在します"]`。DB の `S1.name == "科目1"` のまま（直す前のコードでは 500 になる再発防止） |
+| TC-B03 | `admin_a` が `{"name": ""}` を PATCH | 400。`error.details` に `name` がある。DB は変わらない |
+| TC-B04 | `user_a` が `S1` を PATCH | 403。DB は変わらない |
+| TC-B05 | `admin_b` が `S1` を PATCH | 404。DB は変わらない |
+| TC-B06 | 認証なしで `S1` を PATCH | 401 |
+| TC-B07 | `S1` に問題 2 問（うち 1 問は `is_deleted=True`）・解答 3 件（2 人の回）・学ぶ科目の割り当て 2 人。`admin_a` が `GET /api/subjects/{S1}/deletion-summary/` | 200。本文が `{"problem_count": 2, "answer_count": 3, "learner_count": 2}` と一致 |
+| TC-B08 | 何も無い `S2` の件数 | 200。`{"problem_count": 0, "answer_count": 0, "learner_count": 0}` |
+| TC-B09 | 認証なしで件数 | 401 |
+| TC-B10 | `admin_b` が `S1` の件数 | 404 |
+| TC-B11 | `user_a` が `S1` の件数 | 403 |
+| TC-B12 | TC-B07 の `S1` に、復習のカード・苦手の分析（`LearningWeakness`）・分野（`Field`）を足す。`admin_a` が `DELETE /api/subjects/{S1}/` | 204。`Subject`（id=S1）・`Problem`（論理削除済みを含む・subject=S1）・`QuizAnswer`（problem__subject=S1）・`QuizSession`（subject=S1）・`SpacedRepetitionCard`（problem__subject=S1）・`UserSubjectAccess`（subject=S1）・`LearningWeakness`（subject=S1）・`Field`（subject=S1）の件数がすべて 0 |
+| TC-B13 | TC-B12 と同時に、`S2` に問題 1 問・解答 1 件、`T1` に問題 1 問を作っておく | 削除の後も `S2` の問題 1・解答 1・`T1` の問題 1 が残る（数で確かめる）。続く `GET /api/subjects/` に `S1` が無く `S2` はある |
+| TC-B14 | 画像つきの問題（`MediaAsset`〔subject=S1〕＋`ProblemMediaAsset`）がある `S1` を `admin_a` が DELETE（ステップ 1 の未知の確かめ） | 204。`MediaAsset`（subject=S1）・`ProblemMediaAsset`（problem__subject=S1）が 0（`RestrictedError` にならない） |
+| TC-B15 | 削除の後、同じ `S1` をもう一度 DELETE | 404 |
+| TC-B16 | `admin_b` が `S1` を DELETE | 404。`S1` と問題・解答の件数は変わらない |
+| TC-B17 | `user_a` が `S1` を DELETE | 403。`S1` と問題・解答の件数は変わらない |
+| TC-B18 | 認証なしで `S1` を DELETE | 401。`S1` は残る |
+| TC-B19 | `backend/openapi.yaml` に `/api/subjects/{id}/` と `/api/subjects/{id}/deletion-summary/` が入る（既存の `core/tests/test_I493_openapi_contract.py` が、作り直し忘れを止める） | 既存のテストが通る |
+
+## Frontend（Vitest＋Testing Library・サービスの関数を `vi.mock` で差し替える）
+
+| TC | ファイル | 内容 | 期待値 |
+|---|---|---|---|
+| TC-F01 | `frontend/src/components/__tests__/SubjectDeleteDialog.test.tsx` | 件数 `{problem_count: 3, answer_count: 12, learner_count: 5}` で開く | 「問題: 3 問（削除済みの問題を含む）」「解答の記録: 12 件」「この科目を学んでいる人: 5 人」「元に戻せません」の文が出る |
+| TC-F02 | 同上 | 件数の取得中 | 「消えるものを確かめています」が出て、「削除する」ボタンが無いか押せない |
+| TC-F03 | 同上 | 件数 `{3, 12, 5}`・科目名「科目1」。入力欄に「科目」と打つ | `getByRole('button', {name: '削除する'})` が `disabled`。「科目1」まで打つと押せるようになる |
+| TC-F04 | 同上 | 件数 `{0, 1, 0}`（解答だけある） | 入力欄（ラベル「確認のため、科目名を入力してください」）が出て、「削除する」は `disabled` |
+| TC-F05 | 同上 | 件数 `{0, 0, 0}` | 入力欄が無く「削除してよろしいですか？」が出て、「削除する」を押すと `deleteSubject(科目の id)` が 1 回呼ばれ、`onDeleted` が呼ばれる |
+| TC-F06 | 同上 | 件数の取得が失敗 | 「削除で消えるものを確かめられませんでした」が出て、「削除する」が無い |
+| TC-F07 | `frontend/src/components/__tests__/SubjectFormDialog.test.tsx` | `mode="edit"`・初期値 `{name: "科目1", description: "説明"}` で開く | 題が「科目を編集」、科目名の欄が「科目1」、説明の欄が「説明」。名前を変えて「保存」で `onSubmit` が `{name: "科目1改", description: "説明"}` で呼ばれる |
+| TC-F08 | `frontend/src/pages/__tests__/SubjectManagement.test.tsx` | 管理者で 1 科目の一覧 → 「編集」のボタン／一般の利用者で開く | 管理者: `getByRole('button', {name: '編集'})`・`{name: '削除'}` が押せる（`disabled` でない）。一般の利用者: 「このページには組織管理者のみアクセスできます。」が出て、編集・削除のボタンが無い |
+
+## E2E（Playwright・`e2e/tests/subject-management.spec.ts`）
+
+| TC | 内容 | 期待値 |
+|---|---|---|
+| TC-E01 | `e2e_user_a@example.com`（組織の管理者）でログイン → `/subject-management` → 「科目を追加」で `E2E科目-<時刻>` を作る → その行の「編集」で名前を `E2E科目改-<時刻>` に → 保存 → その行の「削除」→ 件数 0 のダイアログで「削除する」 | 保存の後、一覧に `E2E科目改-<時刻>` が出て元の名前は無い。削除の後、一覧にその名前が無い |
+
+## 決定論ゲート（自動実走）
+<!-- 決定論ゲートは置かない（計画書 9: 守りたい振る舞いは CI の pytest・Vitest・E2E が毎回確かめる） -->
