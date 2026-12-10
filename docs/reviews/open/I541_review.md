@@ -25,9 +25,16 @@
 - [plan] `.git/config.lock`（2026-12-09 22:40 の日付・空・読み取り専用）が残っていて、ブランチの追跡の設定が書けなかった。消さずに進めた — 守りの仕組みの印の可能性があり、自分が作ったものでないため。push はブランチ名を書けば通る
 - [plan-review] Warning 3 件（TC-F02 の二択・キャッシュの TC なし・詳細の画面の TC なし）を直し、再レビューはしなかった — 方式・範囲・受け入れ条件を変えない追記のため（計画変更記録）。Info 1 件（削除中の待ちの表示）は今の規模で問題ないので直さない
 - [design-security-review] Blocker 無し。Medium 3 件のうち、守りの TC が無かった 2 件（共有の科目・書き換えられない項目）を TC-B21・TC-B22 として足した — 今の設計で守れていることを CI で確かめるため。設計の変更は無いので計画レビューはやり直さない
+- [implement] TC-B20 の期待値を、キャッシュの実際の作り（問題の一覧は全部まとめて消える・利用者ごとの消去はもとから効かない）に合わせて直した — 元の期待値は成り立たないため。後に回す項目に既存の不具合を 1 行足した（計画変更記録）
+- [implement] /simplify の指摘のうち、利用者ごとのキャッシュの消去をやめる・既存の `invalidate_problem_dependent_caches` を使う・キーの先頭を書き出す・同名の文の定数化・フォームの型と空の値の共有を直した。作成の React Query 化・一覧の取り直しを減らす・名前の重なりの確認のシリアライザーへの移し替え・ダイアログの `open` の削除・件数を削除の戻り値から取ることは見送った — 計画の範囲の外か、計画で決めた部品の形を保つため
+- [implement] 型の短い名前は `PatchedSubjectRequest` でなく `SubjectUpdateRequest`（`PatchedSubject` の名前と説明だけ）にした — 作られた `PatchedSubject` は読むだけの項目も持つため、送る形を名前と説明に絞った（計画 4-4 の「作った名前に合わせる」の範囲）
+- [implement] 画面の確かめで、開発の DB の控え `backup_I541_before_20261210_115944.sql` を取ってから、自分で作った科目「I541確認」だけを消した。既存の「E2E Quiz Subject」はダイアログを開いて閉じただけ
+- [implement] ファイルを書く道具が途中で使えなかったので、目印の 1 行のファイルを作ってから Edit で中身を入れた — 書き込みの許可の範囲（作業ツリーの中）は変えていない
 
 STAGE_DONE: plan NEXT: plan-review
 
 STAGE_DONE: plan-review NEXT: design-security-review
 
 STAGE_DONE: design-security-review NEXT: implement
+
+STAGE_DONE: implement NEXT: review-gate
