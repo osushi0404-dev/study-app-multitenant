@@ -31,7 +31,9 @@
 - [implement] `/simplify` の指摘を反映: 終わりの応答（views.py）と回を終える処理（QuizSession.tsx）を 1 つにまとめた・画面の「問題 N / M」の M をフックから返して 1 か所で計算・テストの問題作りは `i466_data.make_problem` を使う・古いコメントを直した・`types/quiz.ts` と `useQuizDisplayStats.ts` の改行を元の CRLF に戻した — 重複と差分の膨らみを減らすため
 - [implement] `/simplify` の指摘のうち見送り: 「結果を見る」の後に次の問題を 1 回求める往復を省く案・ボタンの文言をサーバーの応答から決める案（どちらも計画で決めた「終わりの判定はサーバーの応答」の設計を変えるため）／`NextProblem` に終わりの印を足す案（view の判定 1 か所で足り、docstring に決まりを書いたため）／正答率をサーバーの `accuracy` に寄せる案（サーバーは小数 2 桁で、画面の整数の表示と変わるため）／苦手を優先の最後の 1 回の余分な 2 クエリ（回に 1 度だけで、先に空を確かめると毎回 1 クエリ増えるため）
 - [implement] 画面の確かめで、開発の画面のコンソールに `ImageModal.tsx:48` の「type is invalid」の警告を見つけた。今回変えていない部品で I540 の前から出るので、後に回す項目に入れた
+- [review-gate] コードレビューは OK（RISK: NO・敵対的レビューは不要）。台帳の Low 2 件（F1: 完了の画面がサーバーの数でなく画面の session の数を使う・F2: submit_answer の古いコメント）は止める指摘でないので直さず、retro に回す — review-gate の決まり（止めない指摘は台帳に残し retro が振り分ける）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
