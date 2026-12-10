@@ -119,3 +119,5 @@ STAGE_DONE: test-gate NEXT: retro
 - 取り置きのキーの型の予防の手順: 流れの中（TDD）で捕まり、キーの作りを fail-closed にしたので決定論で止まる
 - 画面確認の画像の残し忘れ: `check-frontend-evidence.sh` が決定論で捕まえた
 - `gh` をパイプに入れて失敗: 手順書に既にある
+
+STAGE_DONE: retro NEXT: close
