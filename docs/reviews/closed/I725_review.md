@@ -181,3 +181,5 @@ STAGE_DONE: human-test NEXT: retro
 - [retro] 計画の後に回した項目: check-plan-followups.sh exit 0（行き先はどれも #748）
 - [retro] 予防 P1 → #748 に同梱（コメント済み）。新しい起票なし
 STAGE_DONE: retro NEXT: close
+- [close] develop を取り込んだ（ほかのイシューのアプリの変更だけ・このブランチのファイルに触れない）。gate-check OK。PR の題名・説明を新しい方式に合わせた
+STAGE_DONE: close NEXT: merge
