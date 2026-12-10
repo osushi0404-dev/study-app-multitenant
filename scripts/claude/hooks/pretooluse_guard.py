@@ -3283,9 +3283,13 @@ def _django_sub(toks: list):
                 return (pos[0], pos[1:]) if pos else ("", [])
             # python が動かすのは -c のコード・-m のモジュール・最初の位置引数。manage.py でなければ管理コマンドでない
             # （python -c '<コード>' manage.py … を管理コマンドと読むと、-c のコードが読まれない・I725）
-            if any(n in ("-c", "-m") for n, _v in opts) or not pos or os.path.basename(pos[0]) != "manage.py":
+            if any(n in ("-c", "-m") for n, _v in opts) or not pos:
                 return None
-            return (pos[1], pos[2:]) if len(pos) > 1 else ("", [])
+            if os.path.basename(pos[0]) == "manage.py":
+                return (pos[1], pos[2:]) if len(pos) > 1 else ("", [])
+            if not _PYTHON_RE.match(os.path.basename(pos[0])):
+                return None
+            # python 風の語が続く形（uv run -p python3.12 python manage.py …）は、変更前と同じく後ろを探す（I725 F24）
     return None
 
 def _python_code_raw(c: dict):
@@ -3381,6 +3385,9 @@ def _risky_git_cfg(key: str, val: str) -> bool:
 _DB_CODE_KINDS = ("データ削除", "QuerySet の一括更新", "一括更新", "キャッシュ（Redis）の全消去", "ループでの一括操作",
                   "管理コマンドによる", "文字列中の破壊的 SQL")
 # I725: DB・Redis のデータの操作がある呼び出しで、コンテナの中の確認（_container_risky）の危ない語から除く語
+# psql・dbshell からシェルのコマンドを動かせる書き方（バックスラッシュのメタコマンド・COPY … PROGRAM）。あれば DB の操作の語を
+# 除かない（シェルの中の削除の語まで外れるため・I725 F27。粗い文字の規則で、無害なメタコマンドも確認の側に倒す）
+_PSQL_SHELL_RE = re.compile(r"\\[!A-Za-z]|\bprogram\b", re.I)
 _DB_RISKY_WORDS = ("truncate", "drop", "delete", "flush", ".update(", "bulk_update")
 
 
@@ -3945,7 +3952,7 @@ def _analyze(text: str) -> dict:
         res["external"] += e
         # I200: コンテナ内の操作は、/tmp/ 以外への書き込みと、危ない語が当たっても通す形（_container_safe）以外の危ない語で確認
         if c["compose"] and not d and not e:
-            why = _container_risky(c, text, _DB_RISKY_WORDS if c.get("dbops") else ())
+            why = _container_risky(c, text, _DB_RISKY_WORDS if c.get("dbops") and not _PSQL_SHELL_RE.search(text) else ())
             if why:
                 res["container"].append(_describe(c) + "（" + "／".join(why) + "）")
         dp = c.get("docker")

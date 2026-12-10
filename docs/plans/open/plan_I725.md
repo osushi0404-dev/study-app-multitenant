@@ -224,6 +224,7 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 | V4 | 1 | 読んで可 | `DANGER_OK=1` の付け替えが、docker・docker-compose・git・gh の先頭のときだけ起き、`wt-remove.sh` などは付け替えない。外で動くかの実機の確かめは R2 で受け入れ、マージ後に実測 |
 
 ## 計画変更記録
+- 2026-12-10 fix-loop 2（コードレビュー 1339 の F24・F27）: `_django_sub` は python 風の語が続く形で後ろを探す・DB の操作の語は psql のメタコマンド・`program` の語が無いときだけ除く（4-2 の範囲の中の直し。方式・範囲・受け入れ条件は変えないので計画レビューはやり直さない）。TC-17・TC-18・TC-FG9・TC-FG10 を足した
 - 2026-12-10 implement: AC6 で直した既存のテストの行（向きは止まる・確認→通るだけ。DB 以外の危険な操作の見本に替えた行は、確かめの強さを保つため）
   - `test_pretooluse_container_guard.sh`: DB の操作の行 96 件を `ckd`（止まる・確認）→ `ckp`（通る）。A54 は秘密の語で確認（ASK）。H19 は通る。F1〜F28 の削除のファイルの中身を ORM の削除→ファイルの削除のコード（ホストの python の 4 行は送信のコードで確認・変更前から見張りの範囲外）。G1・G2・G12 の見本を flush→ファイルの削除のコード
   - `test_pretooluse_guard_matrix.sh`: 危険な操作の見本の flush・DROP DATABASE → ファイルの削除のコード・`docker volume prune -f`

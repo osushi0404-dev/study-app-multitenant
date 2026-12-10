@@ -39,6 +39,10 @@
 | TC-FG5 | — | 見張りの写しで、`_rewritable_danger_ok` を常に偽にする | TC-25 が不合格になる |
 | TC-FG6 | — | 見張りの写しで、Python のコードの理由をすべて DB の操作の側に入れる | TC-11 が不合格になる |
 | TC-FG7 | — | 見張りの写しで、`_django_sub` の python の語で manage.py でなければ None を返す行を外す | TC-14 が不合格になる |
+| TC-17 | `uv run -p python3.12 python manage.py shell -c "<ファイルの削除のコード>"` は止まる・同じ形の `flush` は通る（F24） | exit 2 / exit 0 |
+| TC-18 | `docker compose exec -T db psql -c 'TRUNCATE x' -c '\! find /app -delete'` は確認・`\!` の無い形は通る（F27） | ask / exit 0 |
+| TC-FG9 | `_django_sub` の python 風の語で探し続ける分岐を外す → TC-17 が不合格 | 不合格 |
+| TC-FG10 | `_PSQL_SHELL_RE` の条件を外す → TC-18 が不合格 | 不合格 |
 | TC-FG8 | — | 見張りの写しで、付け替えてよい最初の語に `rm` を足す | TC-27 が不合格になる |
 
 ## 決定論ゲート（自動実走）
@@ -74,6 +78,13 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - セキュリティ: 見張りの判定は変えていない（テストの期待だけ）
 - 次回どう防ぐか: 見張りの判定を変えたら、`grep -l pretooluse_guard scripts/claude/tests/test_*.sh` の全部を手元で流す（一部を選ばない）
 - 確かめた結果: `test_i463_guard_optspec.sh`・`test_i454_guard_env_writes.sh` は exit 0。見張りを使うテスト 24 本と `test_i599_unreviewed_scripts`・`test_i600_git_docker_configs`・`test_i712_guard_gh` も exit 0
+
+### fix-loop 2（2026-12-10・コードレビュー 1339 の F24・F27）
+- なぜ失敗したか: F24 は implement の `_django_sub` の直しが、python 風の語が続く形（`uv run -p python3.12 python manage.py`）で後ろを探すのをやめた。F27 は DB の操作の語を除く範囲が呼び出しの文字列全体で、psql のシェルの実行（`\!`）の中の削除の語まで外れた
+- 何を変えたか: `_django_sub` は、python の最初の位置引数が python 風の語なら後ろを探す。DB の操作の語は、psql のメタコマンド（`\` ＋英字か `!`）・`program` の語が無いときだけ除く（`_PSQL_SHELL_RE`）。TC-17・TC-18 と TC-FG9・TC-FG10 を足し、TC-FG4・TC-FG7 の置き換え元を新しいコードに合わせた
+- セキュリティ: DB 以外の危険な操作（ファイルの削除）の停止・確認を変更前に戻す（AC2）
+- 次回どう防ぐか: 承認を外す範囲を「呼び出しの中の語」で決めるときは、その入口が別の言語・シェルを動かせないか（psql の `\!` など）を計画の段階で書く（#748 にコメントで同梱済み）
+- 確かめた結果: `test_i725_dev_db_ops.sh` 31/31 PASS。見張りを使うテスト（`grep -l pretooluse_guard` の全部と i599・i600・i712・i725）28 本すべて exit 0
 
 ## 前の方式の記録（経緯）
 

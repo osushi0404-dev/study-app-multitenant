@@ -1,4 +1,4 @@
-"""I725 の確かめの本体（docs/tests/open/I725_auto_test.md の TC-01〜TC-16・TC-25〜TC-27・TC-FG1〜TC-FG8）。
+"""I725 の確かめの本体（docs/tests/open/I725_auto_test.md の TC-01〜TC-18・TC-25〜TC-27・TC-FG1〜TC-FG10）。
 入口は test_i725_dev_db_ops.sh（引数: 本物のリポジトリの最上位・一時フォルダ）。
 
 一時フォルダに小さなリポジトリ <T>/repo（primary）と、git worktree add で <T>/repo/.claude/worktrees/<名前> を作り、
@@ -153,6 +153,14 @@ def cases(g):
                       passes("redis-cli FLUSHALL", APPX, **g),
                       passes("dropdb -h localhost -U postgres x", APPX, **g)])
 
+    # F24: python 風の語が続く形（uv run -p python3.12 python manage.py）でも manage.py の shell のコードを読む
+    c["TC-17"] = lambda: (stops("uv run -p python3.12 python manage.py shell -c \"import shutil; shutil.rmtree('/app')\"",
+                                APPX, **g)
+                          and passes("uv run -p python3.12 python manage.py flush --noinput", APPX, **g))
+    # F27: psql のシェルを動かす書き方（\!）があれば、DB の操作の語を除かない（変更前と同じ確認）
+    c["TC-18"] = lambda: (asks(DB + "psql -U postgres -c 'TRUNCATE x' -c '\\! find /app -delete'", APPX, **g)
+                          and passes(DB + "psql -U postgres -c 'TRUNCATE x'", APPX, **g))
+
     def tc25_27(cmd, want):
         rc, out, _e = run(cmd, APPX, **g)
         return rc == 0 and out.get("permissionDecision") == "ask" and (out.get("updatedInput") or {}).get("command") == want
@@ -185,15 +193,16 @@ FGS = {
                           '            dbops.append(f"ボリュームの削除（docker volume {args[0]}）")')]),
     "TC-FG3": ("TC-13", [("    found = [w for w in _risky_words(\"\\n\".join(parts)) if w not in skip]",
                           "    found = [w for w in _risky_words(\"\\n\".join(parts)) if not skip]")]),
-    "TC-FG4": ("TC-01", [("_container_risky(c, text, _DB_RISKY_WORDS if c.get(\"dbops\") else ())",
+    "TC-FG4": ("TC-01", [("_container_risky(c, text, _DB_RISKY_WORDS if c.get(\"dbops\") and not _PSQL_SHELL_RE.search(text) else ())",
                           "_container_risky(c, text, ())")]),
     "TC-FG5": ("TC-25", [("def _rewritable_danger_ok(pcmd: str) -> bool:\n",
                           "def _rewritable_danger_ok(pcmd: str) -> bool:\n    return False\n")]),
     "TC-FG6": ("TC-11", [("            if why.startswith(_DB_CODE_KINDS):", "            if True:")]),
-    "TC-FG7": ("TC-14", [("            if any(n in (\"-c\", \"-m\") for n, _v in opts) or not pos or "
-                          "os.path.basename(pos[0]) != \"manage.py\":\n"
-                          "                return None\n            return (pos[1], pos[2:]) if len(pos) > 1 else (\"\", [])\n",
-                          "")]),
+    "TC-FG7": ("TC-14", [("            if any(n in (\"-c\", \"-m\") for n, _v in opts) or not pos:\n",
+                          "            if not pos:\n")]),
+    "TC-FG9": ("TC-17", [("            if not _PYTHON_RE.match(os.path.basename(pos[0])):\n                return None\n",
+                          "            return None\n")]),
+    "TC-FG10": ("TC-18", [(' and not _PSQL_SHELL_RE.search(text) else ())', ' else ())')]),
     "TC-FG8": ("TC-27", [('_DANGER_OK_STRIP_HEADS = ("docker", "docker-compose", "git", "gh")',
                           '_DANGER_OK_STRIP_HEADS = ("docker", "docker-compose", "git", "gh", "rm")')]),
 }
