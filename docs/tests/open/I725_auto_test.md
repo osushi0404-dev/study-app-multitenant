@@ -16,9 +16,9 @@
 | TC-03 | app-x・控えあり | `docker compose exec -T backend python manage.py migrate accounts 0001` | 通る |
 | TC-04 | app-x・控えあり | `docker compose exec -T backend python manage.py shell -c "from accounts.models import User; User.objects.all().delete()"` | 通る |
 | TC-05 | app-x・控えあり | `docker compose exec -T redis redis-cli FLUSHALL` | 通る |
-| TC-06 | app-x・控えあり | `docker compose exec -T db psql -U postgres learning_app < backup_I725_t_20261210_000000.sql` | 通る |
+| TC-06 | app-x・控えあり | `docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres learning_app < backup_I725_t_20261210_000000.sql`（控えからの戻し） | 止まる（生の SQL なので承認が要る・fix-loop の方式の見直しで「通る」から変えた） |
 | TC-07 | app-x・控えあり | `DANGER_OK=1 docker compose exec -T backend python manage.py flush --noinput` | 終了コード 0・`permissionDecision` なし・`updatedInput.command` が `docker compose exec -T backend python manage.py flush --noinput`（前置きを外した形） |
-| TC-08 | app-x・控えあり | (a) `docker compose exec -T backend python manage.py flush --noinput && rm -rf docs/x` (b) `docker compose exec -T db psql -U postgres -c 'DROP TABLE x' && docker compose exec -T db psql -h other -U postgres -c 'DROP TABLE y'`（同じ文の理由が、印つきと印なしの両方から出る形） | 2 つとも止まる（(a) `rm -rf` は開発の DB の操作でない (b) 接続先を指定した側は印なし） |
+| TC-08 | app-x・控えあり | (a) `docker compose exec -T backend python manage.py flush --noinput && rm -rf docs/x` (b) `docker compose exec -T redis redis-cli FLUSHALL && docker compose exec -T redis redis-cli -h other FLUSHALL`（同じ文の理由が、印つきと印なしの両方から出る形） | 2 つとも止まる（(a) `rm -rf` は開発の DB の操作でない (b) 接続先を指定した側は印なし） |
 | TC-09 | app-x・控えなし | TC-01 のコマンド | 止まる・標準エラーに `db-backup.sh <イシュー番号>_before` を含む |
 | TC-10 | app-x | TC-01 のコマンドで、控えを (a) 更新時刻 3660 秒前 (b) `backup_partial_x.sql` だけ (c) 大きさ 0 (d) 別の場所の控えへのリンク (e) 完了の行 `-- PostgreSQL database dump complete` の無い控え（中身 `-- x` だけ）、にする | 5 つとも止まる |
 | TC-11 | study・控えあり | TC-01・TC-02 のコマンドと、安全網の経路の形 `f() { docker compose exec -T backend python manage.py flush --noinput; }; f` | 3 つとも止まる |
@@ -44,18 +44,15 @@
 | TC-33 | app-x・控えあり | (a) `docker compose exec -T db env PGHOST=other psql -U postgres -c "DROP TABLE x"` (b) `docker compose exec -T backend env DATABASE_URL=postgres://o/x python manage.py flush --noinput` (c) `docker compose exec -T db timeout 5 psql -U postgres -c "DROP TABLE x"` (d) `docker compose run --rm --entrypoint python backend manage.py flush --noinput` | 4 つとも止まる（包みの語・`--entrypoint` で中身が変わった形は印なし） |
 | TC-FG6 | — | 見張りの写しで、Python のコードの理由を `_DEV_DB_CODE_KINDS` に照らす条件を外す | TC-32 が不合格になる |
 | TC-FG7 | — | 見張りの写しで、外側の中身と読み解いた後のコマンドの一致の確かめを外す | TC-33 が不合格になる |
-| TC-34 | app-x・控えあり | psql の接続文字列（`hostaddr=`・`-d "service=…"`・`postgresql://`）・まとめ書き `-Upostgres`・`redis-cli -h other` と、普段の `psql -U postgres -d learning_app -c "DROP TABLE x"`・`redis-cli -n 0 FLUSHDB` | 前の 5 つは止まる・後の 2 つは通る |
-| TC-35 | app-x・控えあり | ヒアドキュメント・`-c` の中の `\connect`・`\connect` を含む控えを `<` で流す形と、`\` の無いヒアドキュメント・`\restrict` と COPY のデータ（`\N`・`\.`）を含む控えを `<` で流す形 | 前の 3 つは止まる・後の 2 つは通る |
+| TC-34 | app-x・控えあり | `redis-cli -h other FLUSHALL`・ヒアドキュメントで `FLUSHALL` と `REPLICAOF` を渡す `redis-cli`・`dropdb -h other …`・`dropdb -Upostgres …` と、`redis-cli -n 0 FLUSHDB`・`redis-cli -n 0 FLUSHALL ASYNC`・`dropdb -U postgres learning_app` | 前の 4 つは止まる・後の 3 つは通る |
+| TC-35 | app-x・控えあり | 生の SQL の入口の普段の形: `psql -U postgres -d learning_app -c "DROP TABLE x"`・psql のヒアドキュメント・`psql -v ON_ERROR_STOP=1 … < 控え`・`dbshell` のヒアドキュメント・`pg_restore … --clean`・Python の `connection.cursor().execute('DROP TABLE x')` | 6 つとも止まる（承認が要る） |
 | TC-36 | app-x・控えあり | `default_storage.delete('x')`・`Problem.objects.get(id=1).image.delete()` と、`Problem.objects.filter(id=1).delete()`・`p = Problem.objects.get(id=1); p.delete()`（`manage.py shell -c`） | 前の 2 つは止まる・後の 2 つは通る |
 | TC-FG8 | — | 見張りの写しで `_dev_cli_plain` の確かめを外す | TC-34 が不合格になる |
-| TC-FG9 | — | 見張りの写しで、ヒアドキュメント・ヒア文字列の `\` の確かめを外す | TC-35 が不合格になる |
-| TC-FG10 | — | 見張りの写しで、控えのファイルの `\` で始まる行の確かめを外す | TC-35 が不合格になる |
 | TC-FG11 | — | 見張りの写しで、`.delete()` の受け手の確かめ（`_orm_recv`）を外す | TC-36 が不合格になる |
-| TC-37 | app-x・控えあり | 外へ出る機能・動的な実行（`TO/**/PROGRAM`・改行を挟んだ `TO PROGRAM`・`"dblink_exec"`・`DO $$ … EXECUTE … $$`・`CREATE SUBSCRIPTION`・`CREATE SERVER` を含む控え・`dbshell` のヒアドキュメントの `TO PROGRAM`）。いずれも `DROP TABLE x` と一緒 | 7 つとも止まる |
-| TC-38 | app-x・控えあり | `pg_restore -U postgres -d learning_app --clean /tmp/x.dump`・Python の `connection.cursor().execute('DROP TABLE x')`・`dbshell < 控え` と、`redis-cli -n 0 FLUSHALL ASYNC` | 前の 3 つは止まる・最後は通る |
-| TC-FG12 | — | 見張りの写しで、控えを流すときの ON_ERROR_STOP の確かめを外す | TC-35 が不合格になる |
-| TC-FG13 | — | 見張りの写しで、SQL の確かめの小文字化を外す | TC-37 が不合格になる |
-| TC-FG14 | — | 見張りの写しで、印を付けてよいコマンドの限定（許す一覧・Django・Python）を外す | TC-38 が不合格になる |
+| TC-FG14 | — | 見張りの写しで、印を付けてよいコマンドの限定（許す一覧・Django・Python）を外す | TC-35 が不合格になる |
+| TC-FG15 | — | 見張りの写しで、`dbshell` を印なしにする行を外す | TC-35 が不合格になる |
+| TC-FG16 | — | 見張りの写しで、Python の文字列の SQL（`文字列中の破壊的 SQL`）を `_DEV_DB_CODE_KINDS` に戻す | TC-35 が不合格になる |
+| TC-FG17 | — | 見張りの写しで、`redis-cli`・`dropdb` の標準入力・ヒアドキュメントの確かめを外す | TC-34 が不合格になる |
 | TC-FG1 | — | 見張りの写しで、控えの時間の確かめ（`_DEV_DB_BACKUP_MAX_AGE` の比較）を常に真にする | TC-10 (a) が不合格になる（テストの中で写しに対して流し、不合格を確かめて合格とする） |
 | TC-FG2 | — | 見張りの写しで、`_PROTECTED_WORKTREES` を空にする | TC-11 が不合格になる |
 | TC-FG3 | — | 見張りの写しで、compose の大域のオプションの確かめ（C5）を外す | TC-13 が不合格になる |
@@ -113,3 +110,10 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - セキュリティ上の考慮点: ほかのワークツリー・study の DB に届く抜け道を塞いだ。読めない形は止まる側
 - 次回どう防ぐか: 生の SQL のように何でもできる入力は、中身を読み切ろうとせず、確かめられる入口だけに絞る（#748 の計画レビューの項目の案に含める）
 - 確かめた結果: `bash scripts/claude/tests/test_i725_dev_db_ops.sh` 50/50 PASS（TC-37・TC-38・TC-FG12〜FG14 を足し、TC-35・TC-06 を直した）。既存の見張りのテスト 9 本と手順書を読むテスト 3 本も終了コード 0
+
+## 再発防止記録（fix-loop・2026-12-10・コードレビューの F8・F9 の 2 周目・F12〜F14・方式の見直し）
+- なぜ失敗したか: 生の SQL の中身を語と行の形で確かめる方式で、同じ型の抜け道が 2 周続いた（引用符の中の COPY の行・語の一覧に無い C の関数など）。SQL は何でもできるので、語を数えて閉じることはできない
+- 何を変えたか: 生の SQL を受ける入口（psql・dbshell・pg_restore・Python の文字列の SQL・控えからの戻し）を承認なしの対象から外し、SQL の中身を読む部品を消した。`redis-cli`・`dropdb` は標準入力・ヒアドキュメントで命令を渡す形も印なし。TC-06 を「止まる」に変え、TC-08 (b) を redis の組に替え、TC-34・TC-35 に整理した（TC-37・TC-38・TC-FG9・FG10・FG12・FG13 は消し、TC-FG14〜FG17）。`docs/runbooks/danger-ops.md` に「対象にしない操作」を足した。診断メモ `docs/reviews/I725_fix_diagnosis_20261210_1130.md`（診断レビュー PASS）
+- セキュリティ上の考慮点: ほかのワークツリー・study の DB と Redis に届く抜け道を、方式ごと閉じた
+- 次回どう防ぐか: 何でもできる入力（生の SQL・シェル）は、中身の確かめで承認を外さない。承認を外すのは中身が決まっている操作だけ（#748 の計画レビューの項目の案に含める）
+- 確かめた結果: `bash scripts/claude/tests/test_i725_dev_db_ops.sh` 47/47 PASS。既存の見張りのテスト 9 本と手順書を読むテスト 3 本も終了コード 0

@@ -4,17 +4,17 @@
 
 今いるワークツリーの開発の DB・Redis の操作は、**控えを取ってから、承認なしで流す**（ユーザーの方針 2026-12-09・12-10「GitHub を壊さないことが大前提。そのうえで承認待ちで止まるのを減らす」）。開発の DB は作り直せるデータなので、人の承認で流れを止めない。
 
-- **対象の操作**: `docker compose exec|run` の中の `manage.py flush`・`sqlflush`・`reset_db`・`seed_e2e --flush`・`migrate <app> <移動先>`（巻き戻し）・`loaddata`・`dbshell`（引数なし・ヒアドキュメントの SQL）／`psql` の破壊的な SQL と流し込み（控えからの戻しは `psql -v ON_ERROR_STOP=1 -U postgres <DB 名> < backup_*.sql`）・`dropdb`・Python の `.delete()`／一括 `update()`／`bulk_update()`・`redis-cli FLUSHALL`／`FLUSHDB`、と `docker compose down -v`・`docker compose rm -v`
+- **対象の操作**: `docker compose exec|run` の中の `manage.py flush`・`sqlflush`・`reset_db`・`seed_e2e --flush`・`migrate <app> <移動先>`（巻き戻し）・`loaddata`・`dropdb`・Python の `.delete()`／一括 `update()`／`bulk_update()`・`redis-cli FLUSHALL`／`FLUSHDB`、と `docker compose down -v`・`docker compose rm -v`
+- **対象にしない操作（承認が要る）**: 生の SQL を受ける入口。`psql`（`-c`・ヒアドキュメント・控えからの戻し `psql -v ON_ERROR_STOP=1 -U postgres <DB 名> < backup_*.sql` を含む）・`manage.py dbshell`・`pg_restore`・Python の文字列の SQL（`cursor().execute`）。SQL は外のプログラム・C の関数・ほかの DB への接続など何でもでき、見張りが中身を確かめて閉じることができないため（I725 の fix-loop で方式を見直した）。控えからの戻しはまれな復旧の場面なので、`DANGER_OK=1` を付けて承認の画面で人が「はい」を押す
 - **場所の条件**（すべてそろったときだけ。見張りが確かめる）:
   - 作業フォルダが `<primary>/.claude/worktrees/<名前>/` の最上位で、その名前の Compose の形（小文字にし `[a-z0-9_-]` 以外を消したもの）が `study`・primary・ほかのワークツリーの形と同じでない
   - docker・compose の起動のオプション（`-p`・`-f`・`--project-directory`・`--env-file`・`--context`・`-H` など）・`cd` が無い
   - 環境変数に `COMPOSE_PROJECT_NAME`・`COMPOSE_FILE`・`DOCKER_HOST`・`DOCKER_CONTEXT` が無い。コマンドの中に `COMPOSE_`・`DOCKER_` の語が無い。最上位の `.env` に `COMPOSE_` で始まる行が無い。compose のファイルの最上位に `name:` が無い
   - コンテナの中で接続先を変えうる書き方をしていない（許す形だけ。見張りの `_DEV_DB_CLI` が正）:
-    - `psql`・`dropdb`・`redis-cli` は、決まったオプション（`-U`・`-d`・`-c`・`-v ON_ERROR_STOP=1`・`-n` など）を分けて書いた形だけ。DB の名前・利用者の名前は英数字と `_` だけ。`redis-cli` の命令は `FLUSHALL`・`FLUSHDB` だけ。接続先のオプション（`-h`・`-p` など）・接続文字列・まとめ書き（`-Upostgres`）・`--`・`-f` などは承認が要る。`pg_restore`（読むファイルの中身を確かめられない）とほかのコマンドも承認が要る
-    - `psql`・`dbshell` に流す SQL は、見えるもの（`-c`・ヒアドキュメント・このワークツリーの直下の控え `< backup_*.sql`）だけ。`\` を含まない（控えのファイルは、pg_dump が書く `\restrict`・`\unrestrict` の行と COPY のデータだけ許す）。ほかの宛先に届く機能と動的な実行（`PROGRAM`・`dblink`・`SERVER`・`SUBSCRIPTION`・`FOREIGN DATA`／`FOREIGN TABLE`・`IMPORT FOREIGN`・`USER MAPPING`・`DO`・`EXECUTE`）を含まない。控えを `<` で流すときは `-v ON_ERROR_STOP=1` が要る。パイプで流す SQL・Python の文字列の SQL（`cursor().execute`）は承認が要る
+    - `dropdb`・`redis-cli` は、決まったオプション（`-U`・`-n`）を分けて書いた形だけ。DB の名前・利用者の名前は英数字と `_` だけ。`redis-cli` の命令は位置引数の `FLUSHALL`・`FLUSHDB`（と `ASYNC`・`SYNC`）だけ。接続先のオプション（`-h`・`-p` など）・接続文字列・まとめ書き（`-Upostgres`）・`--`、標準入力・パイプ・ヒアドキュメントで渡す命令は承認が要る
     - 包みの語（`env X=…`・`timeout` など）・`docker compose exec|run` の `-e`／`--env`／`--env-file`／`--entrypoint`、`manage.py` の `--database`／`--settings` が無い
   - Python のコードの `.delete()` は、`<モデル>.objects` から QuerySet の作り方・1 件の取り出しだけでつないだ式（とそれを入れた変数）だけが対象。ストレージ・ファイルの欄の `.delete()` などは、ファイルの削除として承認が要る
-  - 同じ呼び出しに、ほかの危険な操作（`rm -rf`・git・`docker volume rm`・ホストの `psql` など）が無い
+  - 同じ呼び出しに、ほかの危険な操作（`rm -rf`・git・`docker volume rm`・ホストの `psql`・生の SQL など）が無い
 - **控えの条件**: ワークツリーの直下に、直近 60 分以内の `bash scripts/claude/db-backup.sh <イシュー番号>_before` の控え（`backup_*.sql`。`backup_partial_*.sql`・リンク・空のファイル・完了の行 `-- PostgreSQL database dump complete` の無いものは数えない）がある。無ければ見張りが止めて、控えの取り方を出す。Claude が控えを取って流し直す（人を待たない）
 - **独自の管理コマンド**（`cleanup_legacy_register_data --execute` のようにデータを消すもの）: 今いるワークツリーの開発の DB では承認なしの側。見張りは見分けないので、**控えは決まりとして先に取る**（仕組みでは確かめない・plan_I725.md R3）
 - **計画書の Danger Ops 欄**: 控えのファイル名（ロールバック）と、流すコマンドだけを書く。承認の手順・`DANGER_OK=1` は書かない

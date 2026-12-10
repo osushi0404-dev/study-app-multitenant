@@ -139,15 +139,16 @@ def main_cases(guard=None):
     r["TC-04"] = passes('docker compose exec -T backend python manage.py shell -c '
                         '"from accounts.models import User; User.objects.all().delete()"', APPX, **g)
     r["TC-05"] = passes("docker compose exec -T redis redis-cli FLUSHALL", APPX, **g)
-    r["TC-06"] = passes(f"docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres learning_app < {BACKUP}",
-                        APPX, **g)
+    # 控えからの戻し（psql < 控え）は生の SQL なので承認が要る（fix-loop の方式の見直し・TC-35 にも同じ形）
+    r["TC-06"] = stops(f"docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres learning_app < {BACKUP}",
+                       APPX, **g)
     rc, out, _e = run("DANGER_OK=1 " + FLUSH, APPX, **g)
     r["TC-07"] = (rc == 0 and "permissionDecision" not in out
                   and (out.get("updatedInput") or {}).get("command") == FLUSH)
     # 後者は、同じ文の理由（destructive SQL）が印つき（自分の db）と印なし（接続先の指定）の両方から出る形
     r["TC-08"] = all([stops(FLUSH + " && rm -rf docs/x", APPX, **g),
-                      stops("docker compose exec -T db psql -U postgres -c 'DROP TABLE x' && "
-                            "docker compose exec -T db psql -h other -U postgres -c 'DROP TABLE y'", APPX, **g)])
+                      stops("docker compose exec -T redis redis-cli FLUSHALL && "
+                            "docker compose exec -T redis redis-cli -h other FLUSHALL", APPX, **g)])
     clear(APPX)
     rc, _o, err = run(FLUSH, APPX, **g)
     r["TC-09"] = rc == 2 and "db-backup.sh <イシュー番号>_before" in err
@@ -235,65 +236,28 @@ def main_cases(guard=None):
         "docker compose exec -T backend env DATABASE_URL=postgres://o/x python manage.py flush --noinput",
         'docker compose exec -T db timeout 5 psql -U postgres -c "DROP TABLE x"',
         "docker compose run --rm --entrypoint python backend manage.py flush --noinput"))
-    # F3（fix-loop 2 回目）: 接続文字列・一覧に無いオプションは印なし。名前だけの普段の形は通る
-    PSQL = "docker compose exec -T db psql"
+    # F3・F12（fix-loop）: DB・Redis のコマンドは許す形だけ。接続先・まとめ書き・標準入力で渡す命令は印なし
     r["TC-34"] = all([
-        stops(f'{PSQL} "hostaddr=10.0.0.1 dbname=x" -c "DROP TABLE x"', APPX, **g),
-        stops(f'{PSQL} -U postgres -d "service=other" -c "DROP TABLE x"', APPX, **g),
-        stops(f'{PSQL} -U postgres -c "DROP TABLE x" postgresql://o/x', APPX, **g),
-        stops(f'{PSQL} -Upostgres -c "DROP TABLE x"', APPX, **g),
         stops("docker compose exec -T redis redis-cli -h other FLUSHALL", APPX, **g),
-        passes(f'{PSQL} -U postgres -d learning_app -c "DROP TABLE x"', APPX, **g),
-        passes("docker compose exec -T redis redis-cli -n 0 FLUSHDB", APPX, **g),
-    ])
-    # F5（fix-loop 2 回目）: 見えない SQL・\ の命令（\connect）は印なし。pg_dump の \restrict と COPY のデータは通る
-    backup(APPX, name="backup_I725_conn_20261210_000001.sql", body="\\connect other\nDROP TABLE x;\n" + DONE)
-    backup(APPX, name="backup_I725_dump_20261210_000002.sql",
-           body="\\restrict abc123\nCREATE EXTENSION IF NOT EXISTS \"uuid-ossp\" WITH SCHEMA public;\n"
-                "COPY public.t (a, b) FROM stdin;\n\\N\tx\n\\.\nDROP TABLE x;\n"
-                "ALTER TABLE ONLY public.t ADD CONSTRAINT t_fk FOREIGN KEY (a) REFERENCES public.u(id);\n"
-                "\\unrestrict abc123\n" + DONE)
-    # F8: 行の途中の \connect・失敗しうる COPY の中の \connect
-    backup(APPX, name="backup_I725_mid_20261210_000003.sql", body="SELECT 1; \\connect other\nDROP TABLE x;\n" + DONE)
-    backup(APPX, name="backup_I725_copy_20261210_000004.sql",
-           body="COPY nosuch FROM stdin;\n\\connect other\nDROP TABLE x;\n\\.\n" + DONE)
-    r["TC-35"] = all([
-        stops(f"{PSQL} -U postgres -d learning_app <<'EOF'\n\\connect other\nDROP TABLE x;\nEOF", APPX, **g),
-        stops(f'{PSQL} -U postgres -c "\\connect other" -c "DROP TABLE x"', APPX, **g),
-        stops(f"{PSQL} -v ON_ERROR_STOP=1 -U postgres learning_app < backup_I725_conn_20261210_000001.sql", APPX, **g),
-        stops(f"{PSQL} -v ON_ERROR_STOP=1 -U postgres learning_app < backup_I725_mid_20261210_000003.sql", APPX, **g),
-        # COPY の中の \connect は、ON_ERROR_STOP があれば COPY の失敗で止まる。無ければ印なし（下の ON_ERROR_STOP なし）
-        stops(f"{PSQL} -U postgres learning_app < backup_I725_copy_20261210_000004.sql", APPX, **g),
-        stops(f"{PSQL} -U postgres learning_app < backup_I725_dump_20261210_000002.sql", APPX, **g),
-        passes(f"{PSQL} -U postgres -d learning_app <<'EOF'\nDROP TABLE x;\nEOF", APPX, **g),
-        passes(f"{PSQL} -v ON_ERROR_STOP=1 -U postgres learning_app < backup_I725_dump_20261210_000002.sql", APPX, **g),
-    ])
-    # F9: 外へ出るサーバーの機能・動的な実行は、書き方を変えても印なし
-    backup(APPX, name="backup_I725_out_20261210_000005.sql",
-           body="DROP TABLE x;\nCREATE SERVER o FOREIGN DATA WRAPPER postgres_fdw;\n" + DONE)
-    r["TC-37"] = all([
-        stops(f'{PSQL} -U postgres -c "DROP TABLE x; COPY (SELECT 1) TO/**/PROGRAM \'true\'"', APPX, **g),
-        stops(f"{PSQL} -U postgres <<'EOF'\nDROP TABLE x;\nCOPY (SELECT 1) TO\n  PROGRAM 'true';\nEOF", APPX, **g),
-        stops(f"{PSQL} -U postgres <<'EOF'\nDROP TABLE x;\nSELECT \"dblink_exec\"('h', 'DROP TABLE y');\nEOF", APPX, **g),
-        stops(f"{PSQL} -U postgres <<'EOF'\nDROP TABLE x;\nDO $$ BEGIN EXECUTE 'SELECT 1'; END $$;\nEOF", APPX, **g),
-        stops(f"{PSQL} -U postgres <<'EOF'\nDROP TABLE x;\nCREATE SUBSCRIPTION s CONNECTION 'h' PUBLICATION p;\nEOF",
+        stops("docker compose exec -T redis redis-cli <<'EOF'\nFLUSHALL\nREPLICAOF host.docker.internal 6380\nEOF",
               APPX, **g),
-        stops(f"{PSQL} -v ON_ERROR_STOP=1 -U postgres learning_app < backup_I725_out_20261210_000005.sql", APPX, **g),
-        stops("docker compose exec -T backend python manage.py dbshell <<'EOF'\nDROP TABLE x;\n"
-              "COPY (SELECT 1) TO PROGRAM 'true';\nEOF", APPX, **g),
+        stops("docker compose exec -T db dropdb -h other -U postgres learning_app", APPX, **g),
+        stops("docker compose exec -T db dropdb -Upostgres learning_app", APPX, **g),
+        passes("docker compose exec -T redis redis-cli -n 0 FLUSHDB", APPX, **g),
+        passes("docker compose exec -T redis redis-cli -n 0 FLUSHALL ASYNC", APPX, **g),
+        passes("docker compose exec -T db dropdb -U postgres learning_app", APPX, **g),
     ])
-    # F9: 中身を確かめられない入口は印なし（pg_restore・Python の文字列の SQL・dbshell に流すファイル・引数）
-    r["TC-38"] = all([
+    # F5・F8・F9（fix-loop・方式の見直し）: 生の SQL を受ける入口は、普段の形でも印なし（承認が要る）
+    PSQL = "docker compose exec -T db psql"
+    r["TC-35"] = all([
+        stops(f'{PSQL} -U postgres -d learning_app -c "DROP TABLE x"', APPX, **g),
+        stops(f"{PSQL} -U postgres -d learning_app <<'EOF'\nDROP TABLE x;\nEOF", APPX, **g),
+        stops(f"{PSQL} -v ON_ERROR_STOP=1 -U postgres learning_app < {BACKUP}", APPX, **g),
+        stops("docker compose exec -T backend python manage.py dbshell <<'EOF'\nDROP TABLE x;\nEOF", APPX, **g),
         stops("docker compose exec -T db pg_restore -U postgres -d learning_app --clean /tmp/x.dump", APPX, **g),
         stops('docker compose exec -T backend python manage.py shell -c '
               '"from django.db import connection; connection.cursor().execute(\'DROP TABLE x\')"', APPX, **g),
-        stops("docker compose exec -T backend python manage.py dbshell < backup_I725_mid_20261210_000003.sql",
-              APPX, **g),
-        passes("docker compose exec -T redis redis-cli -n 0 FLUSHALL ASYNC", APPX, **g),
     ])
-    for n in ("conn_20261210_000001", "dump_20261210_000002", "mid_20261210_000003", "copy_20261210_000004",
-              "out_20261210_000005"):
-        os.remove(os.path.join(APPX, f"backup_I725_{n}.sql"))
     # F7（fix-loop 2 回目）: 受け手が QuerySet・モデルと読めない .delete()（ストレージ・ファイル）は印なし
     SH = "docker compose exec -T backend python manage.py shell -c "
     r["TC-36"] = all([
@@ -346,11 +310,11 @@ FGS = {
     "TC-FG6": ("TC-32", [(" if why.startswith(_DEV_DB_CODE_KINDS)]", "]")]),
     "TC-FG7": ("TC-33", [(' or list(dp.get("inner") or []) != list(toks):', ":")]),
     "TC-FG8": ("TC-34", [("if head in _DEV_DB_CLI and not _dev_cli_plain(c, head):", "if False:")]),
-    "TC-FG9": ("TC-35", [("    if not all(_dev_sql_ok(t) for t in texts):\n        return False\n", "")]),
-    "TC-FG10": ("TC-35", [('return not in_copy and _dev_sql_ok("\\n".join(sql))', "return True")]),
-    "TC-FG12": ("TC-35", [('return stop_on_err and _dev_dump_plain(c["stdin"])', 'return _dev_dump_plain(c["stdin"])')]),
-    "TC-FG14": ("TC-38", [("if head not in _DEV_DB_CLI and not dj and not _PYTHON_RE.match(head):", "if False:")]),
-    "TC-FG13": ("TC-37", [('.replace(\'"\', "").lower().split())', '.replace(\'"\', "").split())')]),
+    "TC-FG14": ("TC-35", [("if head not in _DEV_DB_CLI and not dj and not _PYTHON_RE.match(head):", "if False:")]),
+    "TC-FG15": ("TC-35", [('        if dj and dj[0] == "dbshell":\n            return True\n', "")]),
+    "TC-FG16": ("TC-35", [('"管理コマンドによる")', '"管理コマンドによる", "文字列中の破壊的 SQL")')]),
+    "TC-FG17": ("TC-34", [("        return False\n    vals, flags, pos_re = _DEV_DB_CLI[head]",
+                          "        pass\n    vals, flags, pos_re = _DEV_DB_CLI[head]")]),
     "TC-FG11": ("TC-36", [("elif recv is not None and self._orm_recv(recv):", "elif True:")]),
     "TC-FG5": ("TC-25", [("def _rewritable_danger_ok(pcmd: str) -> bool:\n",
                           "def _rewritable_danger_ok(pcmd: str) -> bool:\n    return False\n")]),

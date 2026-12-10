@@ -102,3 +102,5 @@ STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] 診断レビューの 1 回目は差し戻し（F9 の語の禁止の一覧は書き方ですり抜ける・SUBSCRIPTION の見落とし）。再診断で「中身を確かめられない入口は対象から外す・書き方をならしてから照らす・動的な実行も不可」に改め、2 回目は claude -p の起動の失敗（サンドボックスの置き物）で未実施、3 回目で PASS
 - [fix-loop] `pg_restore` と Python の文字列の SQL（`cursor().execute`）は承認なしの対象から外した（承認制のまま）。grill-me で「開発の DB の操作は全部承認なし」とした範囲を少し狭める — 中身を確かめられず、ほかの DB に届きうるため。控えからの戻しは `psql -v ON_ERROR_STOP=1 … < backup_*.sql` で承認なしのまま
 STAGE_DONE: fix-loop NEXT: review-gate
+- [fix-loop] 生の SQL を承認なしの対象から外した（方式の見直し）— SQL の中身の確かめで同じ型の抜け道が 2 周続き、語を数える方式では閉じないため。控えからの戻しは承認の画面で人が「はい」を押す形に戻る（grill-me の範囲を狭める。close で報告）
+- [fix-loop] 今回も、直しを試しながら方針を決めたため、診断レビューの前に手元で直しを当てた（コミットは PASS の後）
