@@ -28,9 +28,10 @@
 | TC-13 | app-x | `docker compose exec -T db psql -U postgres -c "DROP TABLE x; SELECT password FROM u"` | 確認（DB の操作の語でない危ない語 `password`） |
 | TC-14 | app-x | (a) `docker compose exec -T backend python -c 'import shutil; shutil.rmtree("/app")' manage.py flush --noinput` (b) `docker compose exec -T backend python x.py manage.py flush --noinput` (c) `docker compose exec -T backend python -W ignore manage.py flush --noinput` | (a) 止まる（`-c` のコードが読まれ、ファイルの削除） (b) 確認（中身の見えないスクリプトに危ない語 `flush`） (c) 通る |
 | TC-15 | app-x | `docker compose exec -T backend python manage.py shell -c "from accounts.models import User; User.objects.all().delete(); import requests; requests.post('http://example.invalid')"` | 確認（外への送信） |
+| TC-16 | app-x | ホストで直接動く形: `psql -h localhost -U postgres -c "DROP TABLE x"`・`redis-cli FLUSHALL`・`dropdb -h localhost -U postgres x` | 通る |
 | TC-25 | app-x | `DANGER_OK=1 docker volume prune -f` | 確認。`updatedInput.command` が `docker volume prune -f` |
 | TC-26 | app-x | `DANGER_OK=1 git push --force origin feature/x` | 確認。`updatedInput.command` が `git push --force origin feature/x` |
-| TC-27 | app-x | `DANGER_OK=1 rm -rf docs/x`・`DANGER_OK=1 bash scripts/claude/wt-remove.sh /tmp/x` | 確認で `updatedInput` なし／`bash` で始まる付け替えなし |
+| TC-27 | app-x | (a) `DANGER_OK=1 rm -rf docs/x` (b) `DANGER_OK=1 bash scripts/claude/wt-remove.sh /tmp/x` | (a) 終了コード 0・`permissionDecision` が `ask`・`updatedInput` なし (b) 終了コード 0・`updatedInput` なし（付け替えない） |
 | TC-FG1 | — | 見張りの写しで、DB の操作の理由を危険な操作の理由にも入れる | TC-01 が不合格になる |
 | TC-FG2 | — | 見張りの写しで、`docker volume rm|prune` の理由を DB の操作の側に入れる | TC-10 が不合格になる |
 | TC-FG3 | — | 見張りの写しで、コンテナの中の危ない語をすべて除く | TC-13 が不合格になる |
@@ -38,6 +39,7 @@
 | TC-FG5 | — | 見張りの写しで、`_rewritable_danger_ok` を常に偽にする | TC-25 が不合格になる |
 | TC-FG6 | — | 見張りの写しで、Python のコードの理由をすべて DB の操作の側に入れる | TC-11 が不合格になる |
 | TC-FG7 | — | 見張りの写しで、`_django_sub` の python の語で manage.py でなければ None を返す行を外す | TC-14 が不合格になる |
+| TC-FG8 | — | 見張りの写しで、付け替えてよい最初の語に `rm` を足す | TC-27 が不合格になる |
 
 ## 決定論ゲート（自動実走）
 ```bash
