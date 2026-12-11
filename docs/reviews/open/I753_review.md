@@ -127,3 +127,6 @@ STAGE_DONE: close NEXT: merge
 - [close の後] ユーザーの「BP（UI/UX を含む）の観点で問題ないか」の確認に、2 点を直すと答え、ユーザーは「BP の観点でベストなやり方で」と返した。記録を closed から open に戻し（close の手順 5.5 の CI の失敗のときと同じ戻し方）、計画を直して計画レビューからやり直す: (1) クイズの答えの送信・次の問題の取得に `skipErrorToast`（削除の知らせに共通の通知が重なる）(2) 科目管理の一覧・詳細の取得の失敗に「再読み込み」（ダッシュボード・学習統計とそろえる）。監査の記録（計画レビュー・コードレビューなど）は closed に置いたまま（計画書のリンクはそのまま通る）
 
 STAGE_DONE: close NEXT: plan-review
+- [plan-review] 12-11 の計画レビューは HIGHRISK・Info 3 件（自動テスト文書の冒頭の古い「未実行」・手動テスト 3 の古い備考・FG の一覧に TC-F12 が無い）。冒頭と備考は test-gate で確かめ直すときに直す。TC-F12 は auto_test に FG の確認済みとあるので計画はそのまま — 方式・範囲・受け入れ条件を変えない
+
+STAGE_DONE: plan-review NEXT: design-security-review
