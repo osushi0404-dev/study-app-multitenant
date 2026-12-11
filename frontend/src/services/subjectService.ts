@@ -57,18 +57,22 @@ export class SubjectService {
   /**
    * 組織の科目の一覧（科目管理の画面・組織の管理者だけ・I753）
    * 応答が配列でもページの形（results）でも配列にそろえる（今の画面と同じ読み方）
+   * 失敗は画面が中に出すので、共通の通知を止める
    */
   static async getOrgSubjects(): Promise<Subject[]> {
-    const response = await apiClient.get<Subject[] | { results?: Subject[] }>('/api/organizations/subjects/');
+    const response = await apiClient.get<Subject[] | { results?: Subject[] }>('/api/organizations/subjects/', {
+      skipErrorToast: true,
+    });
     const data = response.data;
     return Array.isArray(data) ? data : data.results ?? [];
   }
 
   /**
    * 科目 1 件（科目の詳細の画面・I753）。404 は包まずに投げ直す（画面が「見つかりません」を出す）
+   * 失敗・見つからないは画面が中に出すので、共通の通知を止める
    */
   static async getSubject(id: number): Promise<Subject> {
-    const response = await apiClient.get<Subject>(`/api/subjects/${id}/`);
+    const response = await apiClient.get<Subject>(`/api/subjects/${id}/`, { skipErrorToast: true });
     return response.data;
   }
 

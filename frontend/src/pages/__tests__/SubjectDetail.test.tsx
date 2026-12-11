@@ -117,6 +117,24 @@ describe('SubjectDetail', () => {
     expect(await screen.findByText('科目情報の取得に失敗しました')).toBeInTheDocument();
   });
 
+  it('I753 TC-F13: 取得の失敗から「再読み込み」で取り直せる', async () => {
+    service.getSubject.mockRejectedValueOnce(new Error('failed')).mockResolvedValueOnce(SUBJECT);
+    mountPage();
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: '再読み込み' }));
+
+    expect(await screen.findByRole('heading', { name: '科目1' })).toBeInTheDocument();
+    expect(service.getSubject).toHaveBeenCalledTimes(2);
+  });
+
+  it('I753 TC-F13: 見つからない（404）ときは「再読み込み」を出さない', async () => {
+    service.getSubject.mockRejectedValue(notFound());
+    mountPage();
+
+    expect(await screen.findByText('科目が見つかりません。')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '再読み込み' })).not.toBeInTheDocument();
+  });
+
   it('I753 TC-F05: 取得できたら名前を出す', async () => {
     mountPage();
 

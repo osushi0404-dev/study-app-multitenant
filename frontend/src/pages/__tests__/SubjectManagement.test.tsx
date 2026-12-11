@@ -106,6 +106,16 @@ describe('SubjectManagement', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('科目一覧の取得に失敗しました');
   });
 
+  it('I753 TC-F13: 一覧の取得の失敗から「再読み込み」で取り直せる', async () => {
+    service.getOrgSubjects.mockRejectedValueOnce(new Error('failed')).mockResolvedValueOnce([SUBJECT]);
+    mountPage();
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: '再読み込み' }));
+
+    expect(await screen.findByText('科目1')).toBeInTheDocument();
+    expect(service.getOrgSubjects).toHaveBeenCalledTimes(2);
+  });
+
   it('TC-F08: 一般の利用者には編集・削除のボタンが出ない', () => {
     mockUser = { id: 'u2', role: 'user', organization_name: '組織A' };
     mountPage();

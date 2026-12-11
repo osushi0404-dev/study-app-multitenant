@@ -16,7 +16,7 @@ import {
   IconButton,
   Tooltip,
 } from '@mui/material';
-import { Add, InfoOutlined, Edit, Delete } from '@mui/icons-material';
+import { Add, InfoOutlined, Edit, Delete, Replay } from '@mui/icons-material';
 import { toast } from 'react-hot-toast';
 import { Subject } from '../types/api';
 import { useAuth } from '../contexts/AuthContext';
@@ -113,7 +113,16 @@ const SubjectManagement: React.FC = () => {
           <CircularProgress />
         </Box>
       ) : subjects.status === 'error' ? (
-        <Alert severity="error">科目一覧の取得に失敗しました</Alert>
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" size="small" startIcon={<Replay />} onClick={subjects.retry}>
+              再読み込み
+            </Button>
+          }
+        >
+          科目一覧の取得に失敗しました
+        </Alert>
       ) : subjects.data.length === 0 ? (
         <Paper sx={{ p: 4, textAlign: 'center' }}>
           <Typography color="text.secondary" sx={{ mb: 2 }}>

@@ -9,7 +9,7 @@ import {
   Alert,
   Divider,
 } from '@mui/material';
-import { ArrowBack, Delete, Edit } from '@mui/icons-material';
+import { ArrowBack, Delete, Edit, Replay } from '@mui/icons-material';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import SubjectFormDialog, {
@@ -51,7 +51,18 @@ const SubjectDetail: React.FC = () => {
   if (subjectState.status !== 'success') {
     return (
       <Box sx={{ p: 3 }}>
-        <Alert severity="error" sx={{ mb: 2 }}>
+        <Alert
+          severity="error"
+          sx={{ mb: 2 }}
+          action={
+            // 見つからないときは取り直しても変わらないので出さない
+            subjectState.notFound ? undefined : (
+              <Button color="inherit" size="small" startIcon={<Replay />} onClick={subjectState.retry}>
+                再読み込み
+              </Button>
+            )
+          }
+        >
           {subjectState.notFound ? '科目が見つかりません。' : '科目情報の取得に失敗しました'}
         </Alert>
         <Button

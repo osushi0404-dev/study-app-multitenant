@@ -138,9 +138,38 @@ describe('QuizSession Component', () => {
         expect.objectContaining({
           problem_id: 'problem-1',
           selected_choice_ids: ['choice-1'],
-        })
+        }),
+        { skipErrorToast: true }
       );
     });
+  });
+
+  it('TC-F14: 次の問題の取得と答えの送信は共通の通知を止める（画面が失敗の知らせを必ず 1 つ出す・I753）', async () => {
+    (apiClient.get as Mock)
+      .mockResolvedValueOnce({ data: mockSession })
+      .mockResolvedValueOnce({ data: mockProblem });
+    (apiClient.post as Mock).mockResolvedValueOnce({
+      data: { is_correct: true, explanation: 'テスト解説' },
+    });
+
+    render(
+      <BrowserRouter>
+        <QuizSessionPage />
+      </BrowserRouter>
+    );
+    expect(await screen.findByText('テスト問題文')).toBeInTheDocument();
+    expect(apiClient.get).toHaveBeenCalledWith('/api/quiz/test-session-id/next_problem/', {
+      skipErrorToast: true,
+    });
+
+    fireEvent.click(screen.getByLabelText('ア 選択肢1'));
+    await waitFor(() =>
+      expect(apiClient.post).toHaveBeenCalledWith(
+        '/api/quiz/test-session-id/submit_answer/',
+        expect.objectContaining({ problem_id: 'problem-1' }),
+        { skipErrorToast: true },
+      ),
+    );
   });
 
   describe('I753: クイズの途中で科目が消されたとき', () => {

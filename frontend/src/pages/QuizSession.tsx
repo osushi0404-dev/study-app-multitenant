@@ -92,7 +92,8 @@ const QuizSessionPage: React.FC = () => {
       setSelectedChoices([]);
       setTextAnswer('');
 
-      const response = await apiClient.get(`/api/quiz/${sessionId}/next_problem/`);
+      // 失敗の知らせは下の catch が必ず 1 つ出すので、共通の通知を重ねない（I753）
+      const response = await apiClient.get(`/api/quiz/${sessionId}/next_problem/`, { skipErrorToast: true });
 
       if (response.data?.review_complete || response.data?.quiz_complete) {
         // 回の問題を答え終えた: 回を終えて結果を出す（終える要求が失敗しても結果は出す）。
@@ -229,7 +230,9 @@ const QuizSessionPage: React.FC = () => {
 
       const response = await apiClient.post(
         `/api/quiz/${session.id}/submit_answer/`,
-        answerData
+        answerData,
+        // 失敗の知らせは下の catch が必ず 1 つ出すので、共通の通知を重ねない（I753）
+        { skipErrorToast: true }
       );
 
       setResult(response.data);
