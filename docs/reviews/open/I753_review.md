@@ -124,3 +124,6 @@ STAGE_DONE: retro NEXT: close
 - [close] develop への追従は不要（BLOCKED・承認待ち）。gate-check は OK。修正の診断メモ（I753_fix_diagnosis_20261210_1856.md）は記録を移すスクリプトの対象外で docs/reviews/ に残った（過去の診断メモも両方の場所にあり、スクリプトの扱いに従った）
 
 STAGE_DONE: close NEXT: merge
+- [close の後] ユーザーの「BP（UI/UX を含む）の観点で問題ないか」の確認に、2 点を直すと答え、ユーザーは「BP の観点でベストなやり方で」と返した。記録を closed から open に戻し（close の手順 5.5 の CI の失敗のときと同じ戻し方）、計画を直して計画レビューからやり直す: (1) クイズの答えの送信・次の問題の取得に `skipErrorToast`（削除の知らせに共通の通知が重なる）(2) 科目管理の一覧・詳細の取得の失敗に「再読み込み」（ダッシュボード・学習統計とそろえる）。監査の記録（計画レビュー・コードレビューなど）は closed に置いたまま（計画書のリンクはそのまま通る）
+
+STAGE_DONE: close NEXT: plan-review

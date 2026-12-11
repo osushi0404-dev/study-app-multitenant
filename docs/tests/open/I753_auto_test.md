@@ -54,6 +54,8 @@
 | TC-F10 | `src/pages/__tests__/QuizSession.test.tsx` | 科目を指定した回で問題を出した後、`POST /api/quiz/{id}/submit_answer/` が 404、続く `GET /api/quiz/{id}/` も 404 | `toast.error` が「この科目は削除されたため、クイズを続けられません」で呼ばれ、`navigate('/dashboard')`。「回答の送信に失敗しました」は呼ばれない。回の取り直しは `skipErrorToast: true` で呼ぶ（共通の通知を出さない）。同じく `next_problem` が 404・回の取り直しも 404 のときも同じ文と移動。FG: 直す前は「回答の送信に失敗しました」で落ちる |
 | TC-F11 | 同上 | `next_problem` が 404、回の取り直し（`GET /api/quiz/{id}/`）は 200（問題が 1 問も無い科目） | `toast.error` が「この科目には問題が登録されていません」・`navigate('/dashboard')`（今までどおり） |
 | TC-F12 | `src/services/__tests__/subjectService.test.ts` | `SubjectService.deleteSubject(7)` を呼ぶ（`apiClient` をモック） | `apiClient.delete` が `('/api/subjects/7/', { skipErrorToast: true })` で呼ばれる（共通の通知を止め、削除の失敗の知らせはダイアログの 1 つだけ）。FG: `skipErrorToast` を外すと落ちる（確かめた） |
+| TC-F13 | `src/pages/__tests__/SubjectManagement.test.tsx`・`src/pages/__tests__/SubjectDetail.test.tsx` | 一覧の取得（`getOrgSubjects`）・詳細の取得（`getSubject`）が 1 回目は失敗（404 以外）、2 回目は成功 | 失敗の `Alert` に「再読み込み」ボタンがあり、押すと取得が 2 回目に呼ばれ、表（一覧は「科目1」の行・詳細は見出し「科目1」）が出る。詳細の 404 のときは「再読み込み」ボタンが無い。FG: 直す前はボタンが無く落ちる |
+| TC-F14 | `src/pages/__tests__/QuizSession.test.tsx` | 次の問題の取得・答えの送信 | `apiClient.get` が `('/api/quiz/test-session-id/next_problem/', { skipErrorToast: true })`、`apiClient.post` が `('/api/quiz/test-session-id/submit_answer/', <本文>, { skipErrorToast: true })` で呼ばれる（画面が知らせを必ず出す通信は共通の通知を止める）。FG: 直す前は指定が無く落ちる |
 
 ## 決定論ゲート（自動実走）
 <!-- このイシューの守りは pytest・Vitest（CI が PR ごとに流す）に置く。手順書の文言の確かめは無いのでゲートは無い -->
