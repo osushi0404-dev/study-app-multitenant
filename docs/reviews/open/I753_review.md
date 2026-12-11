@@ -145,3 +145,6 @@ STAGE_DONE: design-security-review NEXT: implement
 - [implement] /simplify（4 観点）: 直すもの無し。見送り: 再読み込みつきの Alert を共通の部品にする（同じ形が既に 9 か所・この差分で新しく持ち込んだ形でない）・TC-F14 の送信の確かめが既存のテストと重なる（計画の TC として残す）・詳細の 404 も自動で 1 回取り直す（直す前から・#755 へ）・クイズの回の作成・読み込みの通信の重なり（計画どおり #618。共通の通知は原因〔ネットワーク・回数の上限など〕を伝えるので、止めるのは画面の知らせがそれより具体的な通信だけにし、原因を画面の知らせに入れる直しは #618 の共通の読み方で行う）
 
 STAGE_DONE: implement NEXT: review-gate
+- [review-gate] 12-11 のコードレビュー OK（新しい F7 Low: 答えの送信の共通の通知を止めたので 429・403 の原因が出ない → retro で #618）。敵対的レビュー 2 周目 OK（I753_adversarial_review_20261211_2157.md・PR にコメント）
+
+STAGE_DONE: review-gate NEXT: test-gate
