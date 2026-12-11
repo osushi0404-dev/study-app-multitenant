@@ -196,3 +196,5 @@ STAGE_DONE: test-gate NEXT: retro
 
 #### 見送り
 - クイズの回の作成・読み込みの重なりをこの PR で止める: 原因の文が失われる。#618 の共通の読み方の後
+
+STAGE_DONE: retro NEXT: close
