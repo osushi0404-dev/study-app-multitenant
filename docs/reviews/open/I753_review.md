@@ -130,3 +130,6 @@ STAGE_DONE: close NEXT: plan-review
 - [plan-review] 12-11 の計画レビューは HIGHRISK・Info 3 件（自動テスト文書の冒頭の古い「未実行」・手動テスト 3 の古い備考・FG の一覧に TC-F12 が無い）。冒頭と備考は test-gate で確かめ直すときに直す。TC-F12 は auto_test に FG の確認済みとあるので計画はそのまま — 方式・範囲・受け入れ条件を変えない
 
 STAGE_DONE: plan-review NEXT: design-security-review
+- [design-security-review] 追加分（再読み込み・クイズの 2 つの通信の skipErrorToast）は設計のリスク 0 件・攻撃シナリオなし — 画面だけの変更で、401 の扱いは共通の通知と別の分岐（api.ts:127）
+
+STAGE_DONE: design-security-review NEXT: implement
