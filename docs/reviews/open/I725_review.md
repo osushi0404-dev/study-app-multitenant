@@ -187,3 +187,5 @@ STAGE_DONE: close NEXT: merge
 STAGE_DONE: close NEXT: fix-loop
 - [fix-loop] 診断メモ 1500 の案 A で F31・F32 を直した（診断レビュー PASS・記録 1752）— 探し続ける条件の列挙をやめ、結論を出す条件だけを書くため
 STAGE_DONE: fix-loop NEXT: review-gate
+- [review-gate] fix-loop 3 の後: コードレビュー OK・敵対的レビュー 3 周目（2106・ユーザー承認の延長）OK
+STAGE_DONE: review-gate NEXT: test-gate
