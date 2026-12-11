@@ -3,8 +3,8 @@
 実行コマンド（例）: `docker compose exec -T backend pytest core/tests/test_I753_user_cache_invalidation.py problems/tests/test_I753_subject_caches.py problems/tests/test_I541_subject_edit_delete.py` / `docker compose exec -T frontend npx vitest run src/hooks/__tests__/useSubjectAdmin.test.tsx src/pages/__tests__/SubjectManagement.test.tsx src/pages/__tests__/SubjectDetail.test.tsx src/components/__tests__/SubjectDeleteDialog.test.tsx src/components/__tests__/SubjectFormDialog.test.tsx src/pages/__tests__/QuizSession.test.tsx`（どれも CI が PR ごとに流す）
 
 結果:
-- backend: 実装前のため未実行
-- frontend: 実装前のため未実行
+- backend: CI で合格（PR #754・12-10）。12-11 の変更は frontend だけ
+- frontend: CI で合格（12-11・bf7d61a6）。手元で関係するテスト 61 件が合格（下の実行記録）
 
 ## 共通の前提（Backend）
 - テストは本物の Redis を使う（`core/settings_test.py`・並列のプロセスごとに DB を分ける）。各テストの前後に `caches['default']`・`caches['analytics']`・`caches['problems']` を `clear()` する
@@ -75,3 +75,6 @@
 |---|---|---|---|
 | 2026-12-10 19:05 | `bash scripts/claude/gate-check.sh I753` | 0 | GATE_CHECK: OK（コードレビュー・敵対的レビューとも OK） |
 | 2026-12-10 19:00 | CI（PR #754・`code-review.sh` が待った） | 0 | CI_WAIT: OK。pytest・Vitest・E2E は CI が正（決定論ゲートの宣言は無いので test-gate で流すものは無い） |
+| 2026-12-11 21:50 | `docker compose exec -T -e CI=true frontend npm test -- <subjectService・useSubjectAdmin・SubjectManagement・SubjectDetail・QuizSession の各テスト>` | 0 | 61 件合格。直す前は TC-F13・F14・F15 が落ちた。TC-F13 の「404 では出さない」は失敗注入で落ちた |
+| 2026-12-11 21:51 | CI（PR #754・`code-review.sh` が待った） | 0 | CI_WAIT: OK |
+| 2026-12-11 21:58 | `bash scripts/claude/gate-check.sh I753` | 0 | GATE_CHECK: OK（コードレビュー 21:51・敵対的レビュー 21:57 とも OK） |

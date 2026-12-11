@@ -148,3 +148,6 @@ STAGE_DONE: implement NEXT: review-gate
 - [review-gate] 12-11 のコードレビュー OK（新しい F7 Low: 答えの送信の共通の通知を止めたので 429・403 の原因が出ない → retro で #618）。敵対的レビュー 2 周目 OK（I753_adversarial_review_20261211_2157.md・PR にコメント）
 
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] 12-11: gate-check OK。手動 3（クイズの途中の削除で知らせが 1 つ）・5（取得の失敗の再読み込み・無い科目）を Playwright MCP で確かめて OK（画像 3 枚）。check-frontend-evidence・check-manual-test-executor 合格。試しに作った「I753確認3」は手動 3 で消えた。控え backup_I753_20261211_215854.sql は close で消す。コンソールのエラーは想定の 404 と、前からある ImageModal の「type is invalid」（開発のサーバーの事情）と、確かめのデータを作るときの自分の送り方の誤り（415）だけ
+
+STAGE_DONE: test-gate NEXT: retro
