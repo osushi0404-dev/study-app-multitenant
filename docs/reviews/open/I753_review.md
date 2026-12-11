@@ -134,3 +134,9 @@ STAGE_DONE: plan-review NEXT: design-security-review
 
 STAGE_DONE: design-security-review NEXT: implement
 - [implement] 画面の確かめで、科目管理の一覧・詳細の取得の失敗に共通の通知が 2 つ重なることを見つけた。計画を直し（4-6・AC 10・TC-F15・手動 5）、計画レビューを通り直してから直す — 同じ「失敗の知らせは 1 つ」の直しで、2 つの取得はこのイシューで移したもの
+- [plan-review] 12-11 2 回目の計画レビューは HIGHRISK・Info 3 件（イシュー本文の写しに 12-11 の変更が無い〔正は計画変更記録・写しは同期しない〕・4-4 に TC-F12 が無い〔auto_test にある〕・手動 3・5 は test-gate で行う）。直さずに進む
+
+STAGE_DONE: plan-review NEXT: design-security-review
+- [design-security-review] 追加分（科目管理の 2 つの取得の skipErrorToast）も設計のリスク 0 件 — 画面だけ・401 の扱いは別の分岐（api.ts:127）・失敗は画面の中の文で必ず出る（TC-F04・F05・F13）
+
+STAGE_DONE: design-security-review NEXT: implement
