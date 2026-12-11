@@ -186,3 +186,4 @@ STAGE_DONE: close NEXT: merge
 - [close] マージ依頼の後、ユーザーが BP の観点の評価を求め、Claude が「台帳の F31（I725 で生じた後退）・F32 はマージ前に直すのが BP」と答えた。ユーザーの言葉（2026-12-10）:「BPの観点でベストなやり方で進めて。」— これを F31・F32 の修正と、敵対的レビューの延長（`--round-limit 3`・1 周）の承認として扱う。記録を open に戻した
 STAGE_DONE: close NEXT: fix-loop
 - [fix-loop] 診断メモ 1500 の案 A で F31・F32 を直した（診断レビュー PASS・記録 1752）— 探し続ける条件の列挙をやめ、結論を出す条件だけを書くため
+STAGE_DONE: fix-loop NEXT: review-gate
