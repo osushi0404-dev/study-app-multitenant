@@ -198,3 +198,6 @@ STAGE_DONE: test-gate NEXT: retro
 - クイズの回の作成・読み込みの重なりをこの PR で止める: 原因の文が失われる。#618 の共通の読み方の後
 
 STAGE_DONE: retro NEXT: close
+- [close 12-11] develop への追従は不要（BLOCKED・承認待ち）。gate-check OK。PR の説明に 12-11 の追加分を足した。控え backup_I753_20261211_215854.sql と 12-10 の控えはマージの後に消す（記録はコミット済み）
+
+STAGE_DONE: close NEXT: merge
