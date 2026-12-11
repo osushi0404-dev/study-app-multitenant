@@ -189,3 +189,5 @@ STAGE_DONE: close NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] fix-loop 3 の後: コードレビュー OK・敵対的レビュー 3 周目（2106・ユーザー承認の延長）OK
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] fix-loop 3 の後: CI 合格（review-gate の CI_WAIT: OK）・手動 No.1 をやり直して OK。No.2（study の控え）は見張りの直しと関係ないので取り直さない（2026-12-10 に OK）
+STAGE_DONE: test-gate NEXT: retro
