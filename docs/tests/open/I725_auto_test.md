@@ -43,6 +43,10 @@
 | TC-18 | `docker compose exec -T db psql -c 'TRUNCATE x' -c '\! find /app -delete'` は確認・`\!` の無い形は通る（F27） | ask / exit 0 |
 | TC-FG9 | `_django_sub` の python 風の語で探し続ける分岐を外す → TC-17 が不合格 | 不合格 |
 | TC-FG10 | `_PSQL_SHELL_RE` の条件を外す → TC-18 が不合格 | 不合格 |
+| TC-19 | `uv run -p python3.12 env python manage.py shell -c "<ファイルの削除のコード>"` は止まる・`env python manage.py flush` は通る（F31） | exit 2 / exit 0 |
+| TC-20 | psql の `-o '|…'`・`--output='|…'` に DB の操作を混ぜると確認・`-o /tmp/x` は通る（F32） | ask / exit 0 |
+| TC-FG11 | `_django_sub` の `.py` の条件を外す → TC-14 が不合格 | 不合格 |
+| TC-FG12 | `_PSQL_SHELL_RE` の `-o` の規則を外す → TC-20 が不合格 | 不合格 |
 | TC-FG8 | — | 見張りの写しで、付け替えてよい最初の語に `rm` を足す | TC-27 が不合格になる |
 
 ## 決定論ゲート（自動実走）
@@ -87,6 +91,13 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - セキュリティ: DB 以外の危険な操作（ファイルの削除）の停止・確認を変更前に戻す（AC2）
 - 次回どう防ぐか: 承認を外す範囲を「呼び出しの中の語」で決めるときは、その入口が別の言語・シェルを動かせないか（psql の `\!` など）を計画の段階で書く（#748 にコメントで同梱済み）
 - 確かめた結果: `test_i725_dev_db_ops.sh` 31/31 PASS。見張りを使うテスト（`grep -l pretooluse_guard` の全部と i599・i600・i712・i725）28 本すべて exit 0
+
+### fix-loop 3（2026-12-11・台帳の F31・F32・ユーザーの判断でマージ前に直す）
+- なぜ失敗したか: F31 は fix-loop 2 が「探し続ける形」を python 風の語だけ列挙で足し、`env` などの包みの語で後ろを探さなかった。F32 は psql のシェルを動かす書き方のうち、`-o`／`--output` の値の `|` を見ていなかった
+- 何を変えたか: `_django_sub` は、python 自身が別のものを動かすと分かる形（`-c`・`-m`・manage.py でない `.py`）だけ結論を出し、それ以外は変更前と同じく後ろを探す（列挙をやめた）。`_PSQL_SHELL_RE` に `-o`・`--output` の値の `|` を足した。TC-19・TC-20・TC-FG11・TC-FG12 を足し、TC-FG7・TC-FG9 の置き換え元を新しいコードに合わせた
+- セキュリティ: DB 以外の危険な操作の停止・確認を変更前と同じに戻す（AC2）
+- 次回どう防ぐか: 読み方の直しは「止める条件の列挙」でなく「結論を出してよい条件」だけを書き、それ以外は変更前の読み方に任せる（#748 に同梱済みの案と同じ）
+- 確かめた結果: `test_i725_dev_db_ops.sh` 35/35 PASS（TC-FG1〜TC-FG12 を含む）。見張りを使うテスト 28 本すべて exit 0
 
 ## 前の方式の記録（経緯）
 

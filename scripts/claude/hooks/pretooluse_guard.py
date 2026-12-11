@@ -3283,13 +3283,13 @@ def _django_sub(toks: list):
                 return (pos[0], pos[1:]) if pos else ("", [])
             # python が動かすのは -c のコード・-m のモジュール・最初の位置引数。manage.py でなければ管理コマンドでない
             # （python -c '<コード>' manage.py … を管理コマンドと読むと、-c のコードが読まれない・I725）
-            if any(n in ("-c", "-m") for n, _v in opts) or not pos:
-                return None
-            if os.path.basename(pos[0]) == "manage.py":
+            if pos and os.path.basename(pos[0]) == "manage.py" and not any(n in ("-c", "-m") for n, _v in opts):
                 return (pos[1], pos[2:]) if len(pos) > 1 else ("", [])
-            if not _PYTHON_RE.match(os.path.basename(pos[0])):
+            # python 自身が別のものを動かすと分かる形（-c のコード・-m のモジュール・manage.py でない .py）だけ、
+            # 管理コマンドでないと結論する（-c のコードが読まれなくなるため・I725 F22）。それ以外（包みの語・python 風の語・
+            # 値など。uv run -p python3.12 env python manage.py …）は、変更前と同じく後ろを探し続ける（I725 F24・F31）
+            if any(n in ("-c", "-m") for n, _v in opts) or (pos and pos[0].endswith(".py")):
                 return None
-            # python 風の語が続く形（uv run -p python3.12 python manage.py …）は、変更前と同じく後ろを探す（I725 F24）
     return None
 
 def _python_code_raw(c: dict):
@@ -3385,9 +3385,10 @@ def _risky_git_cfg(key: str, val: str) -> bool:
 _DB_CODE_KINDS = ("データ削除", "QuerySet の一括更新", "一括更新", "キャッシュ（Redis）の全消去", "ループでの一括操作",
                   "管理コマンドによる", "文字列中の破壊的 SQL")
 # I725: DB・Redis のデータの操作がある呼び出しで、コンテナの中の確認（_container_risky）の危ない語から除く語
-# psql・dbshell からシェルのコマンドを動かせる書き方（バックスラッシュのメタコマンド・COPY … PROGRAM）。あれば DB の操作の語を
+# psql・dbshell からシェルのコマンドを動かせる書き方（バックスラッシュのメタコマンド・COPY … PROGRAM・-o/--output の
+# 値の | ＝出力をシェルに渡す・I725 F32）。あれば DB の操作の語を
 # 除かない（シェルの中の削除の語まで外れるため・I725 F27。粗い文字の規則で、無害なメタコマンドも確認の側に倒す）
-_PSQL_SHELL_RE = re.compile(r"\\[!A-Za-z]|\bprogram\b", re.I)
+_PSQL_SHELL_RE = re.compile(r"\\[!A-Za-z]|\bprogram\b|(?:^|\s)(?:-o|--output)(?:\s*=?\s*|\s+)['\"]?\|", re.I)
 _DB_RISKY_WORDS = ("truncate", "drop", "delete", "flush", ".update(", "bulk_update")
 
 
