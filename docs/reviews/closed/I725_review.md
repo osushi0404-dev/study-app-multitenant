@@ -193,3 +193,5 @@ STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 - [retro] fix-loop 3 の後の台帳の残り: F35・F36 → #748（次のハーネスの作業で最優先・列挙でない直し方の案つきでコメント）。F37 を docs/reviews/backlog/I725.md に足した（記録を 2058 に更新）。F31・F32 は解決済み
 STAGE_DONE: retro NEXT: close
+- [close] 2 回目の close: develop への追従は不要・gate-check OK。PR の説明を更新した（F31・F32 は直した・F35・F36 は #748）
+STAGE_DONE: close NEXT: merge
