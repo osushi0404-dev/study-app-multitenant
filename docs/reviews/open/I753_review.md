@@ -133,3 +133,4 @@ STAGE_DONE: plan-review NEXT: design-security-review
 - [design-security-review] 追加分（再読み込み・クイズの 2 つの通信の skipErrorToast）は設計のリスク 0 件・攻撃シナリオなし — 画面だけの変更で、401 の扱いは共通の通知と別の分岐（api.ts:127）
 
 STAGE_DONE: design-security-review NEXT: implement
+- [implement] 画面の確かめで、科目管理の一覧・詳細の取得の失敗に共通の通知が 2 つ重なることを見つけた。計画を直し（4-6・AC 10・TC-F15・手動 5）、計画レビューを通り直してから直す — 同じ「失敗の知らせは 1 つ」の直しで、2 つの取得はこのイシューで移したもの

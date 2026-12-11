@@ -56,6 +56,7 @@
 | TC-F12 | `src/services/__tests__/subjectService.test.ts` | `SubjectService.deleteSubject(7)` を呼ぶ（`apiClient` をモック） | `apiClient.delete` が `('/api/subjects/7/', { skipErrorToast: true })` で呼ばれる（共通の通知を止め、削除の失敗の知らせはダイアログの 1 つだけ）。FG: `skipErrorToast` を外すと落ちる（確かめた） |
 | TC-F13 | `src/pages/__tests__/SubjectManagement.test.tsx`・`src/pages/__tests__/SubjectDetail.test.tsx` | 一覧の取得（`getOrgSubjects`）・詳細の取得（`getSubject`）が 1 回目は失敗（404 以外）、2 回目は成功 | 失敗の `Alert` に「再読み込み」ボタンがあり、押すと取得が 2 回目に呼ばれ、表（一覧は「科目1」の行・詳細は見出し「科目1」）が出る。詳細の 404 のときは「再読み込み」ボタンが無い。FG: 直す前はボタンが無く落ちる |
 | TC-F14 | `src/pages/__tests__/QuizSession.test.tsx` | 次の問題の取得・答えの送信 | `apiClient.get` が `('/api/quiz/test-session-id/next_problem/', { skipErrorToast: true })`、`apiClient.post` が `('/api/quiz/test-session-id/submit_answer/', <本文>, { skipErrorToast: true })` で呼ばれる（画面が知らせを必ず出す通信は共通の通知を止める）。FG: 直す前は指定が無く落ちる |
+| TC-F15 | `src/services/__tests__/subjectService.test.ts` | `SubjectService.getOrgSubjects()`・`SubjectService.getSubject(7)` を呼ぶ（`apiClient` をモック） | `apiClient.get` が `('/api/organizations/subjects/', { skipErrorToast: true })`・`('/api/subjects/7/', { skipErrorToast: true })` で呼ばれる（科目管理の画面が失敗を画面の中に出すので、共通の通知を止める）。FG: 直す前は指定が無く落ちる |
 
 ## 決定論ゲート（自動実走）
 <!-- このイシューの守りは pytest・Vitest（CI が PR ごとに流す）に置く。手順書の文言の確かめは無いのでゲートは無い -->
