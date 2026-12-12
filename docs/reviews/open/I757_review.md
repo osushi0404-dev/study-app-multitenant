@@ -27,3 +27,6 @@
 - [plan] 成功・失敗の知らせの文は、確定した見出しの言い方と今の画面の知らせの形から決めた（計画書 9）
 
 STAGE_DONE: plan NEXT: plan-review
+- [plan-review] Warning 2 件・Info 2 件のうち、期待値の食い違い（V3）と幅の広い期待値（TC-02 c）を計画書とテスト文書で直した。TC-08 の失敗の注入は実装の記録に残す。監査ログは #670 の知らせと一緒に扱う（後に回す項目の表の範囲）— 方式・範囲・受け入れ条件を変えないので再レビューはしない
+
+STAGE_DONE: plan-review NEXT: design-security-review
