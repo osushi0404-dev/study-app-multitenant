@@ -144,4 +144,4 @@ Danger Ops（有無）:
 - 2026-12-12 plan-review（レビュー 1431 の Warning・Info）: TC-FG13 の対象を止める側だけの TC-09〜TC-11 に絞った。TC-12〜TC-15・TC-18・TC-20・TC-25・TC-26 の `why` を観測した文で確定した。手動テスト No.1 の期待結果を `check-permission-prompt.sh` の出力の形で確定した。レビュー役に足す 1 行の節名を「見張り（`pretooluse_guard.py`）に判定を足す計画（I430）」に合わせた。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 
 ## レビュー結果
-- [20261212_1431 判定: ✅ 完了](../../reviews/I748_plan_review_20261212_1431.md)
+- [20261212_1431 判定: ✅ 完了](../../reviews/closed/I748_plan_review_20261212_1431.md)

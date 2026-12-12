@@ -45,6 +45,7 @@
 - [fix-loop] close の最後の CI の D3 は案 A（説明の行を `- F` で始めない形に書き換える）で直した — 診断レビュー 1610 は OK。手元で test_i202_ledger_cleanup.sh が exit 0
 - [test-gate] 2 回目の test-gate は、手動テスト No.1〜No.4 の結果（人の分 No.3 を含め OK）を引き継いだ — 前回の test-gate（9800c459 で確かめた）の後の変更は一覧の 1 行（`docs/reviews/backlog/I748.md`）と記録だけで、実測の対象（テストのコード・見張り・設定）は変わっていない。同じ承認の操作をユーザーにもう一度頼まない。gate-check は OK（1853）・CI はすべて合格
 - [retro] 3 回目の直し（close の最後の CI で一覧の形の確かめが落ちた）: 見送り — 決定論のテスト（test_i202 の D3）が捕まえた。原因は retro の手順（一覧は `--route backlog` の出力の行をそのまま貼る）から外れて説明の行を足したこと。手順は正しく、新しい決まりは足さない
+- [close] 2 回目の close: develop の追従は不要（BLOCKED＝承認待ち）・gate-check は OK（1853）。PR の説明は 1 回目のまま（中身の変更は一覧の 1 行だけ）
 ## 振り返り
 
 ### かんたんなまとめ
@@ -94,3 +95,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
