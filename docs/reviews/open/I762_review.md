@@ -43,5 +43,7 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] CI の G10 の不合格は案 A（手順書から gh の鍵を出すコマンドの名前を消し、言葉で書く）で直した — 診断レビュー PASS。検査を緩める案 B は I226 の決まりを崩すので採らない
 STAGE_DONE: fix-loop NEXT: review-gate
+- [review-gate] コードレビュー 0318 は FINAL_VERDICT: BLOCKER（止める指摘 F1・High・SECURITY=yes）なので fix-loop へ回す（この行は fix-loop の後に足した。結線の行を書き忘れていた）
+STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] コードレビュー 0318 の止める指摘 F1（外に出る呼び出しの <( )・$( ) の中を中と読み違える）は案 A（呼び出しのどこかに外の型の語か起動役があれば全部を外とみなす）で直した — 診断レビュー PASS。excludedCommands の照らし方を写す精密な判定（案 B）は、ずれると外を取りこぼすので採らない。F2 は同じ直しのテストで埋まった。F3〜F5（Low）は直さず retro に回す
 STAGE_DONE: fix-loop NEXT: review-gate
