@@ -30,8 +30,10 @@
 
 - [plan-review] 計画レビュー 1431 は OK。Warning 5 件（FG13 の対象・理由の文の未確定・No.1 の見分け方）は観測した文で直した — 方式・範囲・受け入れ条件は変えないので再レビューしない- [implement] /simplify の指摘のうち、理由の確かめの共通化（`asked`）・使わない辞書の削除・ボリュームの理由の文の組み立ての統一・危ない語の並びの読み取り（`risky`）を入れた。効率の 2 件（組み直し・`all([...])` の起動）と使い回しの 1 件（偽の見張りの置き場所の組み立て）は直さない — どれも重なりが小さく、前からある書き方に合わせた
 - [implement] FG13・FG14 の対象は止める側・確認の側だけで決まる TC にした（TC-18・TC-20 は通る側を含むので入れない） — 別の理由で全部止める・確認にする見張りでは、理由の確かめによらず不合格になり見分けられない
+- [fix-loop] F1 は案 A（`tc27` を `asked()` に替える）で直し、TC-FG14 の対象に TC-27 を足した — 診断レビュー 1450 は OK。診断メモの「FG を足さない」の理由づけは誤りで（別の理由で確認にする見張りでも TC-27 の (a) は見分けられる）、失敗の注入を付けるほうを採った
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
+STAGE_DONE: fix-loop NEXT: review-gate

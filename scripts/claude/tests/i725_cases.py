@@ -207,7 +207,7 @@ def cases(g):
     def tc27():
         rc1, out1, _e = run("DANGER_OK=1 rm -rf docs/x", APPX, **g)
         rc2, out2, _e = run("DANGER_OK=1 bash scripts/claude/wt-remove.sh /tmp/x", APPX, **g)
-        return (rc1 == 0 and out1.get("permissionDecision") == "ask" and "updatedInput" not in out1
+        return (asked(rc1, out1, "DANGER_OK=1 付きの危険操作です") and "updatedInput" not in out1
                 and rc2 == 0 and "updatedInput" not in out2)
     c["TC-27"] = tc27
     return c
@@ -260,7 +260,7 @@ for name, (tc, pairs) in FGS.items():
 OTHER = {
     "TC-FG13": ("other_stop", ("TC-09", "TC-10", "TC-11"),
                 'import sys\nsys.stdin.read()\nprint("[guard] I748 の注入: 別の層の理由", file=sys.stderr)\nsys.exit(2)\n'),
-    "TC-FG14": ("other_ask", ("TC-12", "TC-13", "TC-15"),
+    "TC-FG14": ("other_ask", ("TC-12", "TC-13", "TC-15", "TC-27"),
                 'import json, sys\nsys.stdin.read()\nprint(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", '
                 '"permissionDecision": "ask", "permissionDecisionReason": "I748 の注入: 別の層の確認"}}))\n'),
 }

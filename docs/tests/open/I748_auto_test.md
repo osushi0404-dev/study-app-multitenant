@@ -23,12 +23,18 @@
 | TC-27 | I725 のまま | I725 のまま |
 | TC-FG1〜TC-FG12 | I725 のまま（見張りの写しを壊す） | 対応する TC が不合格になる（I725 と同じ） |
 | TC-FG13 | 入力によらず標準エラーに `[guard] I748 の注入: 別の層の理由` を出して終了コード 2 で終わる見張りで、止める側だけの TC-09・TC-10・TC-11 を流す | 3 つの TC がすべて不合格になる（理由を見ない確かめに戻すと、この FG が不合格になる） |
-| TC-FG14 | 入力によらず終了コード 0・`permissionDecision: ask`・理由 `I748 の注入: 別の層の確認` を出す見張りで、TC-12・TC-13・TC-15 を流す | 3 つの TC がすべて不合格になる |
+| TC-FG14 | 入力によらず終了コード 0・`permissionDecision: ask`・理由 `I748 の注入: 別の層の確認` を出す見張りで、TC-12・TC-13・TC-15・TC-27 を流す | 4 つの TC がすべて不合格になる（TC-27 は fix-loop F1 で追加） |
 
 結果:
 - 2026-12-12 implement: `bash scripts/claude/tests/test_i725_dev_db_ops.sh` → 37/37 PASS。理由の確かめ（`has_why`）を常に真にした写しでは TC-FG13・FG14 が FAIL（35/37）になることを確かめた（FG の自己確認）
 
-## 決定論ゲート（自動実走）
+### 再発防止記録（fix-loop・2026-12-12・コードレビュー 1445 の F1）
+- なぜ失敗したか: implement で確認の判定を `asked()` に集めたとき、`stops(`・`asks(` の呼び出しだけを探し、`run()` を直接呼んで手で `permissionDecision` を見る `tc27()` の (a)（`DANGER_OK=1 rm -rf`）を見落とした。AC1 の「確認と見る確かめは理由の文も見る」が一部残った
+- 何を変えたか: `tc27()` の (a) を `asked(rc1, out1, "DANGER_OK=1 付きの危険操作です")` に替えた。TC-FG14 の対象に TC-27 を足した（別の理由で確認にする見張りでは (a) が落ち、TC-27 が不合格になる）
+- セキュリティ上の考慮点: テストを強めるだけで、見張りの挙動・秘密情報には触れない
+- 次回どう防ぐか: 判定を共通の関数に集めるときは、呼び出し元の関数名だけでなく、下の層（`run(`）を直接呼ぶ箇所も grep して全部を移す（診断メモ `docs/reviews/I748_fix_diagnosis_20261212_1449.md` の影響調査）
+- 確かめた結果: `bash scripts/claude/tests/test_i725_dev_db_ops.sh` → 37/37 PASS。理由の確かめ（`has_why`）を常に真にした写しで TC-FG13・TC-FG14 が FAIL（35/37）
+
 ```bash
 bash scripts/claude/tests/test_i725_dev_db_ops.sh
 ```
