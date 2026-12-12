@@ -38,6 +38,9 @@
 - [retro] 改善案「見出しを消した書き換え」: 見送り — omission-lint（決定論のゲート）がその場で捕まえ、手戻りは 1 周だけ。同じ穴を別の工程で二重に塞がない
 - [retro] 改善案「`run(` を直接呼ぶ箇所の見落とし」: 見送り — コードレビューがその場で捕まえた。I748 に固有の書き方の見落とし
 - [retro] 改善案「サンドボックスの中の再帰検索で承認の画面が出る」: 会話の中で I762（#762）を起票済み（ユーザーの依頼）
+- [close] develop を取り込んだ（I737 の分・このイシューのファイルとは重ならない）。gate-check は OK — 取り込んだ変更は記録の場所の外だがブランチで変えたファイルに触れていないので、レビューは通り直さない
+- [close] 診断メモ（`docs/reviews/I748_fix_diagnosis_*.md`）は close-move-records.sh の対象外で、前のイシューと同じく `docs/reviews/` に残す
+- [close] DB の控えを消したことの確かめ（手動テスト No.4 の後半）はマージ依頼の報告に書く（close の手順 6: 手順 3 の後に分かったことは記録に足さない）
 ## 振り返り
 
 ### かんたんなまとめ
@@ -81,3 +84,4 @@ STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: human-test
 STAGE_DONE: human-test NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
