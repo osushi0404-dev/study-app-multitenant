@@ -1,0 +1,34 @@
+# I748 自動テスト: I725 のレビューの残り（止めた理由の確かめ・マージ後の実測・計画レビュー役の項目）
+
+実行コマンド: `bash scripts/claude/tests/test_i725_dev_db_ops.sh`（本体は `scripts/claude/tests/i725_cases.py`。CI では `scripts/claude/tests/run-all.sh` が流す）
+
+共通の前提: `docs/tests/closed/I725_auto_test.md` の共通の前提のまま（一時フォルダの小さなリポジトリ・見張りを別のプロセスで呼ぶ・本物のリポジトリには書かない）。I748 で次を変える。
+- 「止まる」は、終了コード 2 で、標準エラーにその TC の理由の文（下の表の「理由」）があること。
+- 「確認」は、終了コード 0・`permissionDecision` が `ask` で、`permissionDecisionReason` にその TC の理由の文があること。
+- 理由の文は部分の文字列で見る。文字は実装のときに今の見張りの出力で確かめて書く（計画書 4-1）。
+
+| TC | 入力（場所は app-x） | 期待値（終了コードで判定） |
+|---|---|---|
+| TC-01〜TC-08・TC-16 | I725 の auto_test のまま（DB・Redis の操作） | 通る（I725 と同じ） |
+| TC-09 | I725 のまま（DB の操作に `rm -rf`・force push・`git reset --hard`・`docker volume prune` が混ざる） | 止まる。理由: それぞれ `rm -rf requires DANGER_OK=1`・`force push requires DANGER_OK=1`・`git reset --hard requires DANGER_OK=1`・`ボリュームの削除（docker volume prune）` |
+| TC-10 | I725 のまま（`docker volume rm`・`prune`・`system prune --volumes`） | 止まる。理由: `ボリュームの削除（docker volume rm）`・`（docker volume prune）`・`（docker system prune --volumes）` |
+| TC-11 | I725 のまま（ファイルの削除のコード） | 止まる。理由: `ファイルの削除（shutil.rmtree / os.remove 等）` |
+| TC-12 | I725 のまま（`loaddata --output=/app/x`） | 確認。理由: コンテナの中の確認の文（`/tmp/ 以外への書き込み` を含む） |
+| TC-13 | I725 のまま（`password` を含む SQL） | 確認。理由: コンテナの中の確認の文 |
+| TC-14 | I725 のまま (a)(b)(c) | (a) 止まる。理由: `ファイルの削除（shutil.rmtree / os.remove 等）` (b) 確認。理由: コンテナの中の確認の文 (c) 通る |
+| TC-15 | I725 のまま（外への送信） | 確認。理由: 外への送信の文 |
+| TC-17・TC-19 | I725 のまま（`uv run …`・`env` の包み） | 止まる側の理由: `ファイルの削除（shutil.rmtree / os.remove 等）`。通る側は I725 のまま |
+| TC-18・TC-20 | I725 のまま（psql のシェル） | 確認側の理由: コンテナの中の確認の文。通る側は I725 のまま |
+| TC-25・TC-26 | I725 のまま（`DANGER_OK=1` の付け替え） | 確認。`updatedInput.command` は I725 のまま。理由の文に `DANGER_OK` の承認の文がある |
+| TC-27 | I725 のまま | I725 のまま |
+| TC-FG1〜TC-FG12 | I725 のまま（見張りの写しを壊す） | 対応する TC が不合格になる（I725 と同じ） |
+| TC-FG13 | 入力によらず標準エラーに `[guard] I748 の注入: 別の層の理由` を出して終了コード 2 で終わる見張りで、TC-09・TC-10・TC-11・TC-14・TC-17・TC-19 を流す | 6 つの TC がすべて不合格になる（理由を見ない確かめに戻すと、この FG が不合格になる） |
+| TC-FG14 | 入力によらず終了コード 0・`permissionDecision: ask`・理由 `I748 の注入: 別の層の確認` を出す見張りで、TC-12・TC-13・TC-15 を流す | 3 つの TC がすべて不合格になる |
+
+結果:
+- 実装前のため未実行（TC-FG13・FG14 と理由の確かめは実装の後に動く）。I725 の TC-01〜TC-27・TC-FG1〜FG12 は develop の CI（ハーネスのテスト）で合格している前提
+
+## 決定論ゲート（自動実走）
+```bash
+bash scripts/claude/tests/test_i725_dev_db_ops.sh
+```
