@@ -23,5 +23,7 @@
 <!-- 各段階が、止めずに自分で決めたことを `- [段階] 決めたこと — 理由` で足す。段階の結線の行（STAGE_DONE:）はこのファイルの末尾に足す -->
 - [plan] ダイアログと知らせの文は、設計確認でユーザーが「UI/UX 的にベストなものに」と委ねた範囲として Claude が決めた（計画書 9 の表）— 確定したボタンの文言と I757 の文の形に合わせた
 - [plan] push の後に上流の設定が `.git/config` のロック（`.git/config.lock` が残っている）で書けなかった。ロックのファイルは消さず、上流なしで進めた — 前から残っているロックで、扱いはユーザーの返事待ち（記憶）。push は `git push origin <ブランチ>` で行える
+- [plan-review] Warning 2 件（TC-02 を本物の JWT に・TC-08 の失敗の注入を常設の TC-08b に）と手動の戻し方の Info を直した。応答を target_now から返す Info は採らない — 集計の注釈を持つのは target の側で、ロック後に書き換わる経路は無い
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: design-security-review
