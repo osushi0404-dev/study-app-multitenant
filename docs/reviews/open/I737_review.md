@@ -23,3 +23,5 @@
 <!-- 各段階が、止めずに自分で決めたことを `- [段階] 決めたこと — 理由` で足す。段階の結線の行（STAGE_DONE:）はこのファイルの末尾に足す -->
 - [plan] git の上流の設定は書けなかった（共有の `.git/config.lock`〔2026-12-09 22:40 の 0 バイト・読み取りだけ〕が残っていて `git push -u` の上流の書き込みが失敗）。push は済み。ロックは別のワークツリーと共有の場所なので消さず、push は `git push origin feature/I737-official-org-followups` の形で行う — ほかのセッションが使っている可能性があり、消すのはユーザーの判断
 - [plan] DB の控えを取った（`backup_I737_before_20261212_144641.sql`・close で消す）
+
+STAGE_DONE: plan NEXT: plan-review
