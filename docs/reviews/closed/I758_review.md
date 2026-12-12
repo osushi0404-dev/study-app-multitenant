@@ -94,6 +94,7 @@
 - [test-gate] 計画変更の後: gate-check OK。手動テストの No.2・No.3・No.5 の手順を ⋮ を通る形に書き直し（コードレビュー F7・記録の場所だけ）、レビュー済みのコードで ⋮ の流れを確かめ直した。人の手動テストは無い
 - [retro（計画変更の後）] 台帳の残り: F1・F2・F4（前のコメント）と F5・F6 → #669 にコメントで同梱。F7 は test-gate で手動テストの手順を直した（一覧に載せない）。/simplify の再利用の点検の「確認のダイアログが 4 か所に分かれている」も #669 に同梱。計画の後に回した項目 7 件 → すべて #669（check-plan-followups OK）
 - [retro（計画変更の後）] 予防処置 P1（要素が最も多い状態をふつうの幅で見る）→ #607 にコメントで同梱
+- [close（計画変更の後）] develop への追従は不要（BLOCKED）・gate-check OK。記録を closed へ移し、PR の説明を ⋮ メニューの変更を含めて書き直した
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -110,3 +111,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
