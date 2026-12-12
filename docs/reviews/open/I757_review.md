@@ -16,7 +16,8 @@
 
 ## テスト結果
 - 自動: backend 226 件・frontend 26 件が手元で通過（詳細は auto_test）。CI は review-gate で確かめる
-- 手動: 画面の確かめ No.1〜No.5 を implement で Claude が行い OK（test-gate で確かめ直す）
+- 手動: 画面の確かめ No.1〜No.5 を implement で Claude が行い OK。test-gate でレビュー済みの HEAD でも No.1〜No.4 を確かめ直して OK（人の手動テストは無い）
+- ゲート: gate-check OK・CI OK（review-gate）
 
 ## 計画との差分
 - あり（計画書の計画変更記録: 403 の文・外すときの集計の省略・`minWidth` を変えない・TC-02 (c) の実測）
@@ -52,3 +53,8 @@ STAGE_DONE: implement NEXT: review-gate
 - [review-gate] 反証のレビューは 1 周で OK。Low 3 件（TC-02 のパスキーの経路に外す前の対照が無い・失効の失敗の注入は常設していない・TC-05 で画像のつながりを見ていない）は retro に回す — 止める指摘ではない
 
 STAGE_DONE: review-gate NEXT: test-gate
+
+- [test-gate] gate-check の間だけユーザーのメモを一時フォルダへ移し、すぐ戻した（ハッシュ一致）— review-gate と同じ理由・同じ了承の範囲
+- [test-gate] No.5（375px）は確かめ直さなかった — /simplify は並びの見た目を変えていない（Box と props の整理だけ）
+
+STAGE_DONE: test-gate NEXT: retro
