@@ -41,7 +41,7 @@
 
 ## 3. 影響範囲
 - Backend: `accounts`（`views.py` の `MemberViewSet`・`serializers.py`・新しい `member_management.py`・`account_deletion.py`〔確かめ直しを共通の関数に移す〕）・`core/openapi.py`（契約の一覧）・`backend/openapi.yaml`（作り直し）
-- Frontend: メンバー管理の画面（`pages/MemberManagement.tsx`・新しい `components/members/ChangeRoleAction.tsx`・新しい `components/members/ConfirmActionButton.tsx`〔implement の計画変更〕・`components/members/RemoveMemberAction.tsx`〔同〕・`hooks/useMembers.ts`・`services/member.service.ts`）・`types/api/schema.d.ts`（作り直し）
+- Frontend: メンバー管理の画面（`pages/MemberManagement.tsx`・`components/members/` の 3 つの部品（2026-12-13 計画変更で名前を変える: `ConfirmActionButton.tsx`→`ConfirmActionDialog.tsx`・`ChangeRoleAction.tsx`→`memberActions.tsx`・`RemoveMemberAction.tsx`〔I757〕→`MemberMoreActions.tsx`）・画面のテスト `pages/__tests__/MemberManagement.test.tsx`（I757 と I758 の画面のテストの押す所を書き換える）・`hooks/useMembers.ts`・`services/member.service.ts`）・`types/api/schema.d.ts`（作り直し）
 - DB: なし（`role` の欄は今のまま。マイグレーションなし）
 - Config/Infra: なし（依存の追加なし）
 
@@ -337,8 +337,10 @@ P9: 15 に書く
 - 2026-12-13 implement: /simplify で採らなかった指摘: (1) 役割の変更で一覧の集計（パスキーの数・リンク）を問い合わせる・画面が応答を使わず一覧を読み直す（効率）— 応答は 200 で変えた後の `Member` と計画で決めた形。操作はまれで、1 回の問い合わせの差 (2) テストの下準備が I757 と重なる（簡潔さ）— このプロジェクトはイシューごとのテストのファイルに下準備を持つ形。共通にするのは別の整理 (3) 応答を `target_now` から返す — 計画レビューの Info と同じ理由で採らない。計画レビューのやり直し: 不要
 - 2026-12-13（マージの前・ユーザーの「BP の観点でベストなやり方で」の依頼から）: 行の操作を［その他の操作］（⋮）のメニューにまとめる（F3・F4・AC1・AC2・AC4 の言い方・AC8 を足した）。理由: 横幅 1280 でリンクを発行中の行の［外す］が表の外に押し出されていた（今回のボタンで悪くなった）。あわせてレビューの F3（知らせを手元の一覧の役割で決める）を直し、知らせはサーバーの応答の役割で決める。部品のファイルは消さずに名前を変える（`git mv`）。方式・範囲・受け入れ条件を変えるので計画レビューを通し直す
 - 2026-12-13 plan-review（2 回目・0322）: Blocker「後に回す項目の表に、残余リスクで #669 に回した 3 件が無い」→ 表に 3 行を足した。Warning「書き換える既存のテストと理由が無い」→ F3 に「書き換えるテスト」を足した。Warning「計画変更の記録が散らばっている・AC の順」→ 変更の記録をこの節に集め、AC8 を AC7 の後へ動かした。方式・範囲・受け入れ条件は前回の計画変更から変えていない
+- 2026-12-13 plan-review（3 回目・0324・HIGHRISK）: Warning「影響範囲の Frontend の欄が名前を変える前のまま」→ 新しい名前と書き換える画面のテストを書いた（再レビューは要らない・範囲は変えない）
 
 ## レビュー結果
+- [20261213_0324 判定: ✅ 完了](../../reviews/I758_plan_review_20261213_0324.md)
 - [20261213_0322 判定: 差し戻し（Blocker 1件）](../../reviews/I758_plan_review_20261213_0322.md)
 - [20261213_0217 判定: ✅ 完了](../../reviews/I758_plan_review_20261213_0217.md)
 
