@@ -47,3 +47,8 @@ STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 
 STAGE_DONE: implement NEXT: review-gate
+
+- [review-gate] 反証のレビューの前に、ユーザーのメモ docs/proposals/simple_pattern_check_20261212.md を一時フォルダへ移し、終わった後に戻した（ハッシュの一致を確かめた）— 作業ツリーにコミットしていない変更があると DIRTY で始まらないため。ユーザーに聞き、「BP の観点でベストなやり方で」の返事で進めた
+- [review-gate] 反証のレビューは 1 周で OK。Low 3 件（TC-02 のパスキーの経路に外す前の対照が無い・失効の失敗の注入は常設していない・TC-05 で画像のつながりを見ていない）は retro に回す — 止める指摘ではない
+
+STAGE_DONE: review-gate NEXT: test-gate
