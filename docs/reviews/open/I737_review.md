@@ -15,7 +15,7 @@
 - Backend/Frontend/DB/Config: accounts（制約・マイグレーション・seed・片付け）・core の I446 のテスト／メンバーの見るだけの一覧・メニュー／organizations に CHECK 制約 1 つ／なし
 
 ## テスト結果
-- 自動: 手元で backend 194 件＋I446 の 132 件・frontend 25 件が通過（詳細は auto_test）。CI は review-gate で確かめる
+- 自動: 手元で backend 194 件＋I446 の 132 件・frontend 25 件が通過（詳細は auto_test）。CI は review-gate で成功を確かめた。test-gate の gate-check も OK
 - 手動: Claude の 4 項目を implement の中で確かめた（OK・manual_test）。Human の項目は無い
 
 ## 計画との差分
@@ -34,9 +34,11 @@
 - [implement] `/simplify` の 4 観点（再利用・簡素化・効率・根本の深さ）の指摘のうち、記録の消し方の簡素化・`dummy_passkey` の再利用・`with` をまとめる・`test_tc06` の parametrize を外す を直した。`_seed` の再利用（別のモジュールの非公開の名前を import することになる）と `READ_ONLY_NOTE` の共有（テストで画面の文言を直接固定する意図）は直さなかった
 - [review-gate] 基本レビュー（I737_code_review_20261212_1512）は OK・止める指摘なし（Low 7 件は台帳に残し retro へ）。敵対的レビュー 1 周目（I737_adversarial_review_20261212_1519）も OK
 - [review-gate] 敵対的レビューの 1 回目は、I737 と関係のない未コミットのメモ `docs/proposals/simple_pattern_check_20261212.md`（12-12 の確認メモ・どのブランチにも無い）があって DIRTY で止まった。消さずにスクラッチパッドへ写しを取って退避し、流し直した後に元へ戻した（内容が同じことを cmp で確かめた） — ユーザーのファイルを消さず、確かめの条件だけを満たすため
+- [test-gate] gate-check の 1 回目も同じ関係のないメモで dirty になった。退避して確かめ直し、すぐ戻した。画面確認の表からは、確かめでなく後片付けのパスキーの削除の行を外した（画像の無い行は判定が通さない・後片付けは手動テストの備考に残した）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro

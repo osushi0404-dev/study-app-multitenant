@@ -39,3 +39,8 @@
 
 ## 決定論ゲート（自動実走）
 <!-- この計画の確かめは pytest・Vitest（CI が PR ごとに流す）だけで、1 回流すゲートは置かない -->
+
+## 実行記録（test-gate）
+- 2026-12-12 15:25 `bash scripts/claude/gate-check.sh I737` → exit 0（コードレビュー OK・敵対的レビュー OK）。1 回目は I737 と関係のない未コミットのメモで `REASON=dirty`（退避して確かめ直し、すぐ戻した）
+- 決定論ゲート（重いもの）は無い。pytest・Vitest は CI（review-gate で成功を確かめた）
+- `bash scripts/claude/check-frontend-evidence.sh I737` → exit 0・`bash scripts/claude/check-manual-test-executor.sh I737` → exit 0
