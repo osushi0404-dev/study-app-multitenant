@@ -13,7 +13,8 @@
 
 ## テスト結果
 - 自動: 手元で pytest 239 件・Vitest 38 件・build が通過（詳細は `docs/tests/open/I758_auto_test.md`。正は CI）
-- 手動: 画面の確かめ No.1〜No.6 は implement で Claude が OK（`docs/tests/open/I758_manual_test.md`）
+- 手動: 画面の確かめ No.1〜No.6 は implement で Claude が OK。test-gate でレビュー済みのコードの管理者にする・戻すを確かめ直して OK（`docs/tests/open/I758_manual_test.md`）。人の手動テストは無い
+- test-gate: `gate-check.sh` OK（CI は review-gate で OK）
 
 ## 計画との差分
 - あり: 確認のダイアログを共通の部品 `ConfirmActionButton.tsx` にし、`RemoveMemberAction.tsx` を包みに替えた（/simplify の指摘・振る舞いは同じ）。計画変更記録に書いた
@@ -32,9 +33,12 @@
 - [implement] 画面の確かめに使った `e2e_user_c`（E2E の前提はメンバー）は、確かめの最後にメンバーに戻し、DB でも `user` を確かめた — E2E の前提を壊さない
 - [review-gate] コードレビューは OK（Low 4 件は台帳に残し retro で振り分ける）。反証のレビューは 1 周で OK（V1〜V4 確認済み）
 - [review-gate] 反証のレビューが手元の未コミットのメモ（`docs/proposals/simple_pattern_check_20261212.md`・前のイシューからの返事待ち）で DIRTY になったので、レビューの間だけスクラッチパッドへ移し、終わってから戻した — 消さずに作業ツリーを比べられる状態にするため（I757 と同じ扱い）
+- [test-gate] gate-check が未コミットのメモで dirty になったので、レビューのときと同じくスクラッチパッドへ移して流した。メモは流れの最後（close の後）に戻す — この流れで作ったものでも実装の一部でもなく、ユーザーの返事待ちのメモ（消さない）
+- [test-gate] 画面の確かめは、レビュー済みのコードで管理者にする・戻すを流し直し、No.4・No.6 は implement の結果を使った — /simplify の後の変更は確認のダイアログの部品だけで、その画面は 02:36 に確かめ済み
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro

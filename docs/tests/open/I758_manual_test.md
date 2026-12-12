@@ -19,5 +19,6 @@
 |---|---|---|---|---|---|---|
 | 2026-12-13 02:30 | 3fa13185 の上の作業ツリー（implement・/simplify の前） | `/members` で `e2e_user_c` を［管理者にする］（［やめる］も）→ `e2e_user_c` で入り直して問題管理・科目管理・メンバー管理 → `e2e_user_a` で［メンバーに戻す］→ `e2e_user_c` で入り直して `/quiz-management`・375px で横に動かす | e2e_user_a・e2e_user_c | 手動 No.1〜No.6 の期待結果 | 期待どおり（コンソールのエラー 0・`e2e_user_c` はメンバーに戻した） | members-a-1.png,members-a-2.png,members-a-3.png,quiz-management-c-1.png,members-c-1.png,members-a-4.png,members-a-5.png,members-a-6.png,quiz-management-c-2.png |
 | 2026-12-13 02:36 | 3fa13185 の上の作業ツリー（/simplify の後・共通の確認の部品） | `/members` で `e2e_user_c` の行の［外す］のダイアログ（I757）と［管理者にする］のダイアログを開き、どちらも［やめる］ | e2e_user_a | 共通の部品にしても［外す］は赤の塗り・文言が前と同じ、［管理者にする］は青の塗り | 期待どおり（何も変えずに閉じた） | members-a-7.png,members-a-8.png |
+| 2026-12-13 02:50 | e35e54c7（レビュー済み・コードは ee7f8710 のまま） | `/members` で `e2e_user_c` を［管理者にする］→ 本人確認 → ［メンバーに戻す］（本人確認の印の使い回し） | e2e_user_a | 知らせ「…管理者にしました」「…メンバーに戻しました」・役割とボタンが替わる | 期待どおり（コンソールのエラー 0・DB の `e2e_user_c` は `user` に戻った）。No.4・No.6 は implement の結果を使う（/simplify の後の変更はダイアログの部品だけで、02:36 と同じ画面を確かめた） | members-a-9.png,members-a-10.png |
 
-結論: OK（実施者はすべて Claude。人の手動テストは無い。test-gate でレビュー済みの HEAD の確かめを足す）
+結論: OK（実施者はすべて Claude。人の手動テストは無い）

@@ -46,3 +46,5 @@
 <!-- この計画の確かめは pytest・Vitest（CI が PR ごとに流す）だけで、1 回流すゲートは置かない -->
 
 ## 実行記録（test-gate）
+- 2026-12-13 02:48 `bash scripts/claude/gate-check.sh I758` → exit 0（GATE_CHECK: OK・コードレビューと反証のレビューの記録がどちらも VERDICT OK）
+- pytest・Vitest は CI（review-gate の `code-review.sh` で CI_WAIT: OK）が正。手元では流し直さない。この計画には test-gate で流す決定論ゲートが無い
