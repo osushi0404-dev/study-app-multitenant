@@ -19,7 +19,7 @@
 | TC-05 | `admin_a` が問題を 1 つ（選択肢 2 つ・`created_by=admin_a2`）作っておき、`admin_a2` を外す（再発防止） | 204。問題と選択肢が残り、問題の `created_by_id` が None・`subject`・`organization` は前のまま。失敗の注入: 今のコード（`on_delete=CASCADE`）では問題が消えて落ちる（実装前に落ちることを確かめる・V4） |
 | TC-06 | 外せない人と形: (a) 未ログイン (b) `alice`（一般の会員・本人確認つき）が `admin_a` を外す (c) `op_admin`（公式の組織の管理者・本人確認つき）が `solo` を外す (d) `admin_a` が本人確認なしで `alice` を外す (e) `admin_a` が古い印（`passkeys.issue_reauth_token` の後に時刻を 6 分進める）で外す | (a) 401 (b) 403・`メンバーを管理する権限がありません` (c) 403・同じ文 (d) 403・`続けるには、本人であることを確かめてください` (e) 403・同じ文。どれも利用者の総数が前と同じ |
 | TC-07 | 同じ人を 2 回外す | 1 回目 204・2 回目 404（何も消さない） |
-| TC-08 | 同時に外し合ったときの確かめ直し: `admin_a2` が `admin_a` を API で外した後に、古い `admin_a` の物（外す前に取っておいた Python の物）で `account_deletion.remove_member(actor=admin_a, target=admin_a2)` を呼ぶ。もう 1 つ、`admin_a` の `role` を `'user'` に書き換えた後に、古い物（`role='admin'`）で `remove_member(actor=admin_a, target=alice)` を呼ぶ | どちらも `Http404`。`admin_a2`・`alice` が残る（組織 A の管理者が 0 人にならない）。失敗の注入: 確かめ直し（`actor_now is None` などの条件）を外した写しで流すと `admin_a2` が消えて落ちる（実装の時に一時的に外して確かめ、結果を記録する・V2） |
+| TC-08 | 同時に外し合ったときの確かめ直し: `admin_a2` が `admin_a` を API で外した後に、古い `admin_a` の物（外す前に取っておいた Python の物）で `account_deletion.remove_member(actor=admin_a, target=admin_a2)` を呼ぶ。もう 1 つ、`admin_a` の `role` を `'user'` に書き換えた後に、古い物（`role='admin'`）で `remove_member(actor=admin_a, target=alice)` を呼ぶ。3 つ目に、`admin_a` を `is_active=False` にした後に、古い物（`is_active=True`）で同じく呼ぶ | 3 つとも `Http404`。`admin_a2`・`alice` が残る（組織 A の管理者が 0 人にならない）。失敗の注入: 確かめ直し（`actor_now is None` などの条件）を外した写しで流すと `admin_a2` が消えて落ちる（実装の時に一時的に外して確かめ、結果を記録する・V2） |
 | TC-09 | ログに個人の情報が出ない: `caplog` で TC-01 を流す | `member removed user_id=<alice.pk> removed_by=<admin_a.pk>` の行が 1 つ。ログの文に `alice`（ユーザー ID）・メールアドレスが入らない |
 
 ## 変わる既存のテスト・表

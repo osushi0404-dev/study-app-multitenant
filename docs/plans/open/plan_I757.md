@@ -86,13 +86,14 @@ def remove_member(*, actor: User, target: User) -> None:
         locked = {u.pk: u for u in User.objects.select_for_update()
                   .filter(pk__in=[actor.pk, target.pk]).order_by('pk')}
         actor_now, target_now = locked.get(actor.pk), locked.get(target.pk)
-        if (actor_now is None or target_now is None or not actor_now.can_manage_members
+        if (actor_now is None or target_now is None or not actor_now.is_active
+                or not actor_now.can_manage_members
                 or actor_now.organization_id != target_now.organization_id):
             raise Http404
         delete_account(user=target_now)
     logger.info('member removed user_id=%s removed_by=%s', target.pk, actor.pk)
 ```
-- ロックの後の確かめ直し: actor がまだいて、まだメンバーを管理できて（`can_manage_members`）、target と同じ組織か。外れたら 404（範囲の外と同じ扱い・ほかの組織の物があることを知らせない）
+- ロックの後の確かめ直し: actor がまだいて、有効で（`is_active`）、まだメンバーを管理できて（`can_manage_members`）、target と同じ組織か。外れたら 404（範囲の外と同じ扱い・ほかの組織の物があることを知らせない）
 - ログは利用者の ID だけ（規約 §11。ユーザー ID・メールは出さない）
 
 ### B2. API（`backend/accounts/views.py` の `MemberViewSet`）
@@ -293,7 +294,53 @@ P9: 15 に書く
 | V4 | 3 | 読んで可 | 外した人が作った問題・その選択肢・画像のつながりが残る（TC-05）。今のコード（CASCADE）で落ちることを確かめたか |
 
 ## 計画変更記録
+- 2026-12-12 design-security-review: 計画書の記載: [確かめ直しは actor の有無・`can_manage_members`・同じ組織] → 採った方法: [`actor_now.is_active` も確かめる（TC-08 に無効にした actor の場合を足す）] — 理由: `can_manage_members` は有効かを見ないため。ログイン中に無効にされた管理者の、すでに受け付けた操作を止める。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 - 2026-12-12 plan-review: 計画書の記載: [V3「失効を外す注入で 200 になる」・TC-02 (c)「400 か 401」] → 採った方法: [V3 を TC-02 と同じ「401 にならない」にそろえ、注入しても 401 のままなら失効の表の件数の確かめに替える。(c) は実装の時に実測して 1 つに絞る] — 理由: 計画レビューの Warning・Info（期待値の食い違い・幅の広い期待値）。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 
 ## レビュー結果
 - [20261212_1907 判定: ✅ 完了](../../reviews/I757_plan_review_20261212_1907.md)
+
+## セキュリティレビュー結果
+
+**実施日**: 2026-12-12
+
+### セキュリティ設計レビュー
+
+| 重大度 | 分類 | 設計上のリスク | 対処（禁止事項 / 必須防御条件） |
+|--------|------|--------------|-------------------------------|
+| Medium | 認証・認可 | ロックの後の確かめ直し（B1）が `can_manage_members` だけだと、外す操作の受け付けの後に無効にされた管理者の操作が通る（`can_manage_members` は `is_active` を見ない） | 必須: 確かめ直しに `actor_now.is_active` を入れる（B1 を直した）。TC-08 に「actor を無効にした後の古い物で呼ぶと 404・相手が残る」を足す |
+| Low | 認証・認可 | 本人確認の印（`X-Reauth-Token`）は 5 分の間なら何回でも使える。access トークンと印の両方を盗まれると、その間に組織のメンバーを続けて外せる | 今の資格情報の操作（パスキーの削除・リンクの発行）と同じ設計。1 回きりの印・回数の制限は後に回す（幹を先に・I708「回数や量で悪用するものへの対策」）。受け入れ（残余リスク） |
+| Low | 認証・認可 | 運営の `AdminUserViewSet` の既定の削除（`DELETE /api/admin/users/<pk>/`）は、今も本人確認なしで利用者を消せ、作った問題も今は CASCADE で消える（B3 の後は残る） | 変えない（運営だけ・#677 で撤去予定）。B3 で問題が消えなくなるのは良い方向の変化 |
+| Low | マルチテナント | 番号で他の組織の人を指す（IDOR） | 必須: `get_queryset` で組織と運営でない人に絞った結果の 404（今の資格情報の操作と同じ・規約 §5）。TC-03 で 404 と何も消えないことを確かめる |
+| なし | 入力検証 | 受け取るのは URL の UUID（`lookup_value_regex`）と本人確認のヘッダーだけで、本文を読まない | — |
+| Low | 機密情報 | 外した人の refresh が残って延長できる・ログに個人の情報が出る | 必須: 消す前に `revoke_sessions`（TC-02）。ログは内部の ID だけ（TC-09） |
+| なし | OWASP Top 10 | XSS: ユーザー ID は React の文字として描く（`dangerouslySetInnerHTML` なし）。SQLi: ORM だけ。CSRF: 認証は JWT のヘッダー（Cookie で認証しない）。IDOR は上の行 | — |
+| なし | ファイル操作 | 無し（画像の行は利用者を参照せず、問題と一緒に残る） | — |
+| なし | 外部通信 | 無し | — |
+| なし | 依存ライブラリ | 追加・更新なし | — |
+
+### 攻撃シナリオレビュー
+
+| # | 入口 | 想定権限 | 想定操作 | 守るべき条件 | 自動テスト化対象 | 手動確認対象 | 残余リスク | 重大度 |
+|---|------|---------|---------|------------|----------------|------------|---------|--------|
+| 1 | `DELETE /api/members/<pk>/` | 未認証 | 番号を当てて消す | 401・何も消えない | Yes: TC-06 (a) | No | なし | High |
+| 2 | 同 | 一般の会員 | 管理者や他の会員を消す（権限の昇格） | 403（`IsOrgMemberManager`）・何も消えない | Yes: TC-06 (b) | No | なし | High |
+| 3 | 同 | 組織 A の管理者 | 組織 B の人・運営のアカウント・公式の組織の人を番号で消す | 404・何も消えない | Yes: TC-03 | No | なし | High |
+| 4 | 同 | 公式の組織の管理者 | ひとりで使う人を消す | 403（`can_manage_members` が偽） | Yes: TC-06 (c) | No | なし | High |
+| 5 | 同 | 組織の管理者（盗まれた access だけ） | 本人確認を通さずに消す | 403（`HasRecentReauth`）・古い印も 403 | Yes: TC-06 (d)(e) | No | 印も盗まれた場合は 5 分の間続けて外せる（設計レビューの Low） | Medium |
+| 6 | 同 | 組織の管理者 2 人 | 同時にお互いを外して組織の管理者を 0 人にする／無効にされた後の受け付け済みの操作 | 行のロックの後の確かめ直しで後の方が 404 | Yes: TC-08（失敗の注入の記録つき） | No | なし | Medium |
+| 7 | `POST /api/auth/refresh/`・`GET /api/auth/me/`・パスキーのログイン | 外された人 | 古いトークン・パスキーで使い続ける | どれも入れない | Yes: TC-02 | No | access トークンは利用者を引き直すので即時に 401 | High |
+| 8 | 同（作った人の削除） | 組織の管理者 | 問題を作った管理者を外して組織の問題を消す（データの破壊） | 問題・選択肢が残る（SET_NULL） | Yes: TC-05 | No | なし | High |
+| 9 | 画面の［外す］ | 組織の管理者 | 自分の行から自分を外す | 自分の行に出ない・API も 400 | Yes: TC-04・TC-12 | Yes: 手動 No.1 | なし | Low |
+
+### レビュー結果サマリー
+
+| 重大度 | 設計レビュー | シナリオ |
+|--------|------------|---------|
+| Blocker | 0件 | 0件 |
+| High    | 0件 | 0件（High の 5 件はどれも設計とテストで守られている） |
+| Medium  | 1件（計画を直した） | 2件 |
+| Low     | 4件 | 1件 |
+
+### 残余リスク処遇
+（retro 段階で決定する）
