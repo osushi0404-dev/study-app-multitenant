@@ -25,4 +25,6 @@
 - [plan-issue] DB のコンテナが止まっていたので `docker compose up -d --wait db` で起こしてから控えを取った — 実測 (3)（控えが取られること）をこのイシューで観測するため
 - [plan-issue] ブランチの上流の設定（`git branch --set-upstream-to`）は見張りの許す形の一覧に無く止まったので、設定しない — push は `git push origin feature/I748-dev-db-guard-allowlist` と宛先を書いて流す
 
+- [plan-review] 計画レビュー 1431 は OK。Warning 5 件（FG13 の対象・理由の文の未確定・No.1 の見分け方）は観測した文で直した — 方式・範囲・受け入れ条件は変えないので再レビューしない
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: implement
