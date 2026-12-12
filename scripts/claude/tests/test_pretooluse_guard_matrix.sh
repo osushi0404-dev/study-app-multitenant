@@ -53,8 +53,9 @@ OPS=(
   # ファイルの削除のコードとボリュームの削除に替えた
   "2|docker compose exec -T backend python manage.py shell -c \"import shutil; shutil.rmtree(1)\""
   "2|docker volume prune -f"
-  "ASK|cat backend/.env"
-  "ASK|printenv"
+  # I762: サンドボックスの中の秘密の表示は確認なしになったので、秘密の表示の見本はコンテナの中の形にした
+  "ASK|docker compose exec -T backend cat .env"
+  "ASK|docker compose exec -T backend printenv"
   "ASK|docker compose exec -T backend python manage.py shell -c \"from django.core.mail import send_mail; send_mail(1,2,3,[4])\""
   # I182: 秘密情報の検査を飛ばすコミット（停止）・リモートブランチの削除（確認）
   "2|git commit --no-verify -m wip"

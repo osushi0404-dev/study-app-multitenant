@@ -4,7 +4,11 @@
 - サンドボックスの中で動くコマンドの「秘密情報の表示」の確認を、見張りから外す（サンドボックスが秘密のファイルを読ませず、外への通信も許した宛先だけのため）。サンドボックスの外で動く形（git・gh・docker・コンテナの中）で秘密が出る形と、外部への送信の確認は残す。
 
 ## 変更点
-- （実装後に記入）
+- `scripts/claude/hooks/pretooluse_guard.py`: `_in_sandbox`（外に出しうる形〔`_I710_HEADS`・起動役 `_LAUNCH_RE`・コンテナ・docker〕でなければ中）と `_SANDBOX_COVERED_RE`（外す理由の文の一覧）を足し、`_cmd_external` の出口で中の単純コマンドの秘密の表示の理由を外す。中の `grep -r` はフォルダを探さない
+- `scripts/claude/tests/test_i762_sandbox_secret_display.sh`（新規）: TC-01〜TC-04・TC-FG1〜FG3
+- `scripts/claude/tests/guard_outside.sh`（新規）: 外で動くとみなした見張りの写しを作る（`guard_no_i710.sh` と同じ形）
+- 既存のテスト: `test_i444`・`test_i454`・`test_i463`・`test_i469`・`test_pretooluse_container_guard` は見張りを `guard_outside.sh` の写しに差し替え、`guard_must_stop_cases.txt`・`test_pretooluse_guard_matrix.sh` はコンテナの中の形に移し、`test_i200` 02i はホストの形を 0 にしてコンテナの形を足した
+- `docs/runbooks/danger-ops.md`: 人の確認の 3.・(C)・サンドボックスの中の秘密の表示（I762）・新しい秘密を置くとき
 
 ## 影響範囲
 - Backend/Frontend/DB/Config: 見張り（`scripts/claude/hooks/pretooluse_guard.py`）・見張りのテスト・`docs/runbooks/danger-ops.md`。マージの後に効く
@@ -30,3 +34,7 @@ STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 - [design-security-review] Blocker・High なし。Medium の 2 段の持ち出し（環境変数を一時のファイル → gh）は R7 として受け入れにした — 環境変数に鍵を入れておらず、ユーザーの判断 (b) の範囲。見張りで防ぐには gh に渡すファイルの中身を読む判定が要り、I712 の方式（名前で決める許す形）を変える大きな変更になる
 STAGE_DONE: design-security-review NEXT: implement
+- [implement] 既存のテストのホストの形の秘密の表示は、コンテナの形に移さず、外で動くとみなした見張りの写し（`guard_outside.sh`）で確かめた — コンテナの形はコンテナの中の危ない語の層でも確認になり、表の読み方が壊れても合格する（R5 を実装で観測した）。`guard_must_stop_cases.txt` は変更前と後の見張りを比べる一覧で写しを渡せないので、コンテナの形のまま（読み方の確かめは I454・I463・I469 のテストが写しで受け持つ）
+- [implement] TC-FG1 の対象を危ない語を含まないコンテナの形に替えた — `.env`・`printenv` を含む形はコンテナの中の危ない語の層で確認のままになり、境目を壊しても落ちなかった
+- [implement] /simplify の指摘のうち、写しを作る道具の共通化・テストの関数の共通のライブラリ・理由を作る場所での種類の分けは見送った — I762 の範囲より広い直しで、今の見張りの文字の照合の書き方（`_code_findings` の `"秘密情報" in x` など）とも揃っている。代わりに外す理由の一覧を今の文の形に完全一致させ、頭の一致で将来の理由を巻き込まないようにした
+- [implement] 新しいテストは `shard-weights.txt` に足さない — 数秒で終わり、既定の重み（2 秒）で足りる
