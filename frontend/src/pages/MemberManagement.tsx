@@ -3,6 +3,7 @@
  * - 自分の組織の利用者の一覧・ユーザー ID だけでの追加・登録用リンクの発行と取り消し・パスキーの一覧と削除
  * - 自分以外のメンバー（一般の会員・ほかの管理者）を組織から外す（I757。自分の行には出さない）
  * - 自分以外のメンバーを管理者にする・自分以外の管理者をメンバーに戻す（I758。自分の行には出さない）
+ *   どちらも行の［その他の操作］（⋮）のメニューに置く（行の操作が表の外に押し出されないように・I758 AC8）
  * - メンバー管理を使えない管理者（無効・共有の personal の組織）には出さない。判定は裏側の
  *   can_manage_members（API の権限と同じ・I636）
  * - 「公式」の組織の管理者（can_view_members だけが真）には、見るだけの一覧（MemberListReadOnly）を出す（I734）
@@ -22,12 +23,12 @@ import { credentialApi, MEMBERS_BASE } from '../services/member.service';
 import { Member, RegistrationLinkIssued } from '../types/api';
 import { apiErrorText } from '../utils/passkeyErrors';
 import AddMemberDialog from '../components/members/AddMemberDialog';
-import ChangeRoleAction, { roleChangeOf } from '../components/members/ChangeRoleAction';
 import MemberListBody, { memberRoleLabel } from '../components/members/MemberListBody';
 import MemberListReadOnly from '../components/members/MemberListReadOnly';
 import MemberCredentialActions, { ISSUE_FAILED } from '../components/members/MemberCredentialActions';
 import RegistrationLinkDialog from '../components/members/RegistrationLinkDialog';
-import RemoveMemberAction from '../components/members/RemoveMemberAction';
+import MemberMoreActions from '../components/members/MemberMoreActions';
+import { roleChangeOf, roleChangedText } from '../components/members/memberActions';
 import PasskeyReauthDialog from '../components/settings/PasskeyReauthDialog';
 
 const HEADERS = ['ユーザーID', '役割', 'パスキー', '登録用リンク', '操作'];
@@ -102,11 +103,12 @@ function MemberManagementContent({ viewerId }: { viewerId: string }) {
   };
 
   const handleChangeRole = async (member: Member, userId: string) => {
-    const change = roleChangeOf(member.role);
+    const { next } = roleChangeOf(member.role);
     try {
-      await reauth.withReauth((token) =>
-        changeRole.mutateAsync({ reauthToken: token, memberId: member.id, role: change.next }));
-      toast.success(change.done(userId));
+      const updated = await reauth.withReauth((token) =>
+        changeRole.mutateAsync({ reauthToken: token, memberId: member.id, role: next }));
+      // 知らせはサーバーの応答の役割で決める（手元の一覧の役割に頼らない・I758 レビュー F3）
+      toast.success(roleChangedText(updated.role, userId));
     } catch (error) {
       if (!(error instanceof ReauthCancelledError)) toast.error(apiErrorText(error, ROLE_CHANGE_FAILED));
     }
@@ -138,15 +140,12 @@ function MemberManagementContent({ viewerId }: { viewerId: string }) {
               issueBusy={issuingFor === member.id}
               wrap={false}
             />
-            <ChangeRoleAction
+            <MemberMoreActions
               userId={userId}
               role={member.role}
-              changing={changeRole.isPending && changeRole.variables?.memberId === member.id}
-              onChange={() => void handleChangeRole(member, userId)}
-            />
-            <RemoveMemberAction
-              userId={userId}
-              removing={remove.isPending && remove.variables?.memberId === member.id}
+              busy={(changeRole.isPending && changeRole.variables?.memberId === member.id)
+                || (remove.isPending && remove.variables?.memberId === member.id)}
+              onChangeRole={() => void handleChangeRole(member, userId)}
               onRemove={() => void handleRemove(member, userId)}
             />
           </Box>

@@ -179,12 +179,13 @@ async changeRole(reauthToken: string, memberId: string, role: MemberRole): Promi
 ### F3. 行の［その他の操作］のメニューと確認のダイアログ（2026-12-13 計画変更）
 達成すること: 役割の変更と［外す］（I757）を、行ごとの［その他の操作］（⋮）のメニューにまとめる（行の操作が増えても表の外に押し出されない・AC8）。確認 → 本人確認 → 変更 → 知らせ、の流れは変えない。
 ファイルは消さずに名前を変える（`git mv`）:
-- `ConfirmActionButton.tsx` → `ConfirmActionDialog.tsx`: 開閉を呼ぶ側が持つ確認のダイアログ。props `{ open: boolean; title: string; body: string; confirmLabel: string; color?: 'primary' | 'error'; onCancel: () => void; onConfirm: () => void; onExited?: () => void }`。MUI の `Dialog`（`aria-labelledby` で見出しに結ぶ・`useId`）。左［やめる］・右に確定（`variant="contained"`・`color`）。どちらも `minHeight: 44`。閉じ終わったら `onExited`（`TransitionProps.onExited`・既存の `RegistrationLinkDialog` と同じ書き方）
+- `ConfirmActionButton.tsx` → `ConfirmActionDialog.tsx`: 開閉を呼ぶ側が持つ確認のダイアログ。props `{ open: boolean; title: string; body: string; confirmLabel: string; color?: 'primary' | 'error'; onCancel: () => void; onConfirm: () => void }`。MUI の `Dialog`（`aria-labelledby` で見出しに結ぶ・`useId`）。左［やめる］・右に確定（`variant="contained"`・`color`）。どちらも `minHeight: 44`
 - `ChangeRoleAction.tsx` → `memberActions.tsx`: 文言の表（9）と `roleChangeOf(role)`（今の役割から、変えた後の役割・文言を選ぶ）・`roleChangedText(role, userId)`（変えた後の役割から成功の知らせを選ぶ）・［外す］の文言（I757 のまま）
 - `RemoveMemberAction.tsx` → `MemberMoreActions.tsx`: props `{ userId: string; role: Member['role']; busy: boolean; onChangeRole: () => void; onRemove: () => void }`
-  - ボタン: MUI の `IconButton`（`<MoreVert />`・`aria-label="〇〇 さんのその他の操作"`・`aria-haspopup="menu"`・`aria-expanded`・`aria-controls`・`sx={{ width: 44, height: 44 }}`・`disabled={busy}`）
+  - ボタン: MUI の `IconButton`（操作の欄の右端にそろえる `ml: 'auto'`・`<MoreVert />`・`aria-label="〇〇 さんのその他の操作"`・`aria-haspopup="menu"`・`aria-expanded`・`aria-controls`・`sx={{ width: 44, height: 44 }}`。処理の間もボタンは押せるまま残す）
   - メニュー: MUI の `Menu`（`MenuListProps` の `aria-labelledby` でボタンに結ぶ）。項目は上から［管理者にする］か［メンバーに戻す］（`ListItemIcon` に `AdminPanelSettings`／`RemoveModerator`）・区切り（`Divider`）・［組織から外す］（`PersonRemove`・文字とアイコンは `error.main`。取り消せない操作を下に離す）
-  - 項目を選ぶとメニューを閉じ、その確認のダイアログを開く。確定でダイアログを閉じてから `onChangeRole()`／`onRemove()` を呼ぶ（本人確認のダイアログと重ねない）。ダイアログが閉じ終わったら［その他の操作］のボタンにフォーカスを戻す（キーボードの利用者が位置を失わない）
+  - 処理の間（`busy`）はメニューの項目を `disabled` にする（二重の送信を防ぐ）。ボタンを押せなくすると、確定の後にダイアログが戻すフォーカスの行き先が無くなり、キーボードの利用者が位置を失うため（画面で確かめた）
+  - 項目を選ぶとメニューを閉じ、その確認のダイアログを開く。確定でダイアログを閉じてから `onChangeRole()`／`onRemove()` を呼ぶ（本人確認のダイアログと重ねない）。ダイアログを閉じた後のフォーカスは［その他の操作］のボタンに戻る（MUI の Menu と Dialog が開く前の要素へ戻す。キーボードの利用者が位置を失わない・TC-14 で確かめる）
 - 書き換えるテスト（`frontend/src/pages/__tests__/MemberManagement.test.tsx`）: I757 の［外す］の TC-12〜TC-15 と I758 の TC-12〜TC-15 は、行のボタンを押す所を「行の［その他の操作］→ メニューの項目」に替える（ダイアログの見出し・本文・確定のボタンの名前・呼び出しの引数・知らせの期待値は変えない）。I757 の TC-12 の「自分以外の行に［外す］を出し、自分の行には出さない」は「自分以外の行の［その他の操作］に［組織から外す］があり、自分の行には［その他の操作］が無い」に替える。確かめる内容は弱めない — 押す所が 1 段深くなるだけで、出し分け・確定までの流れ・本人確認・API の引数・知らせを同じく確かめる。`src/components/members/__tests__` の既存のテスト（`StaffCredentialsCard.test.tsx`）は運営の画面の部品のテストで、名前を変える 3 つの部品を読まない（変えない）
 
 ### F4. 画面（`frontend/src/pages/MemberManagement.tsx`）
@@ -338,6 +339,9 @@ P9: 15 に書く
 - 2026-12-13（マージの前・ユーザーの「BP の観点でベストなやり方で」の依頼から）: 行の操作を［その他の操作］（⋮）のメニューにまとめる（F3・F4・AC1・AC2・AC4 の言い方・AC8 を足した）。理由: 横幅 1280 でリンクを発行中の行の［外す］が表の外に押し出されていた（今回のボタンで悪くなった）。あわせてレビューの F3（知らせを手元の一覧の役割で決める）を直し、知らせはサーバーの応答の役割で決める。部品のファイルは消さずに名前を変える（`git mv`）。方式・範囲・受け入れ条件を変えるので計画レビューを通し直す
 - 2026-12-13 plan-review（2 回目・0322）: Blocker「後に回す項目の表に、残余リスクで #669 に回した 3 件が無い」→ 表に 3 行を足した。Warning「書き換える既存のテストと理由が無い」→ F3 に「書き換えるテスト」を足した。Warning「計画変更の記録が散らばっている・AC の順」→ 変更の記録をこの節に集め、AC8 を AC7 の後へ動かした。方式・範囲・受け入れ条件は前回の計画変更から変えていない
 - 2026-12-13 plan-review（3 回目・0324・HIGHRISK）: Warning「影響範囲の Frontend の欄が名前を変える前のまま」→ 新しい名前と書き換える画面のテストを書いた（再レビューは要らない・範囲は変えない）
+- 2026-12-13 implement（計画変更の後）: 計画書の記載: [確認のダイアログの `onExited` でフォーカスを［その他の操作］へ戻す] → 採った方法: [書かない。MUI の Menu と Dialog がすでに開く前の要素へ戻す] — 理由: 戻しの処理を外しても TC-14 のフォーカスの確かめが通り、画面（Playwright）でも閉じた後のフォーカスが［その他の操作］にあった。同じことを 2 か所で行う写しになるため。TC-14 のフォーカスの確かめは振る舞いの確かめとして残す（失敗の注入はしない）。計画レビューのやり直し: 不要（範囲・受け入れ条件を変えない）
+- 2026-12-13 implement（計画変更の後・画面の確かめから）: 計画書の記載: [［その他の操作］のボタンを処理の間 `disabled`] → 採った方法: [ボタンは押せるまま、メニューの項目を `disabled`] — 理由: 確定の後にボタンが押せなくなり、フォーカスがページの本体へ落ちた（Playwright で確かめた）。二重の送信は項目で防げる。計画レビューのやり直し: 不要（範囲・受け入れ条件を変えない）
+- 2026-12-13 implement（計画変更の後・/simplify）: 採った: (1) メニューの開閉を `anchorEl` の 1 つの状態にまとめる（MUI の決まった形・ref を使わない）(2) 成功の知らせの文言を役割の表 `ROLE_CHANGE` の `done` に戻し、`roleChangedText` は応答の役割で表の組を選ぶだけにする。採らなかった: (a) 確認のダイアログを 1 つにまとめる — 閉じる動きの途中で文言が入れ替わる（2 つのままが安全）(b) 行の外に部品をまとめる — 効率の点検で、閉じた Dialog・Menu は何も描かず、行の数も少ないので得るものが無い (c) ほかの確認のダイアログ（`IssueLinkConfirmDialog`・パスキーの削除の 2 か所）を `ConfirmActionDialog` に寄せる — 差分の外。#669 に同梱する（retro）。計画レビューのやり直し: 不要
 
 ## レビュー結果
 - [20261213_0324 判定: ✅ 完了](../../reviews/I758_plan_review_20261213_0324.md)
