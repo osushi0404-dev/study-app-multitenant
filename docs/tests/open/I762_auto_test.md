@@ -33,3 +33,10 @@ bash scripts/claude/tests/test_pretooluse_guard_matrix.sh
 
 実行記録:
 -
+
+## 再発防止記録（fix-loop・2026-12-13）
+- なぜ失敗したか: implement で `docs/runbooks/danger-ops.md` に、外で動く形の例として gh の鍵を出すコマンドの名前を書き足し、決まりの置き場にその書き方が無いことを確かめる `test_i223_gh_app.sh` G10（I225・I226）が CI（Harness Tests 2/4）で不合格になった。手元では見張りに関係するテストだけを流し、手順書の検査を流していなかった
+- 何を変えたか: 名前を消し「gh の鍵を出す形」と言葉で書いた（検査は変えない）
+- セキュリティ上の考慮点: 手順書に鍵を出すコマンドを書かない決まりを守る側の直し。鍵の漏れは起きていない
+- 次回どう防ぐか: `docs/runbooks/` を変えたときは `test_i223_gh_app.sh` も手元で流す
+- 確かめた結果: `bash scripts/claude/tests/test_i223_gh_app.sh` → pass=38 fail=0

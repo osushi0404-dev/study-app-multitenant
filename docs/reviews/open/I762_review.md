@@ -41,3 +41,4 @@ STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 - [review-gate] CI の Harness Tests 2/4 が失敗（CI_WAIT: FAIL）したので fix-loop へ回す
 STAGE_DONE: review-gate NEXT: fix-loop
+- [fix-loop] CI の G10 の不合格は案 A（手順書から gh の鍵を出すコマンドの名前を消し、言葉で書く）で直した — 診断レビュー PASS。検査を緩める案 B は I226 の決まりを崩すので採らない
