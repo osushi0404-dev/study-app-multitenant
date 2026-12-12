@@ -20,6 +20,7 @@ CONTRACT_PATHS = frozenset({
     '/api/auth/passkeys/reauth/',
     # I620: メンバー管理と登録用リンク
     '/api/members/',
+    '/api/members/{id}/',  # I757: 組織から外す
     '/api/members/{id}/passkeys/',
     '/api/members/{id}/passkeys/{passkey_id}/',
     '/api/members/{id}/registration-link/',

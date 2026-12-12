@@ -263,6 +263,9 @@ OUT_OF_SCOPE = {
            "POST api/auth/registration-links/options/", "POST api/auth/registration-links/complete/",
            # 運営専用。パスキーの番号を埋める仕組みがこの表に無いので、403 は I620 の TC-09 が確かめる
            "DELETE api/admin/users/<pk>/passkeys/<passkey_id>/")},
+    # I757: 組織から外す。利用者の番号は組織で絞り（範囲の外は 404・何も消さない）、問題・科目・記録の番号を
+    # 受け取らない。境界は accounts/tests/test_I757_remove_member.py（TC-03）
+    "DELETE api/members/<pk>/": "利用者の番号は組織で絞る（範囲の外は 404・境界は test_I757_remove_member.py）",
     # I666: /signup。ログイン前の入口で、問題・科目・記録の番号を受け取らず中身も返さない（カテゴリーは全組織に
     # 共通の名前と説明だけ）。作った組織・利用者の境界は accounts/tests/test_I666_signup.py（TC-08・TC-14）が確かめる
     **{key: "ログイン前の登録の入口。番号を受け取らない（境界は test_I666_signup.py の TC-08・TC-14）" for key in (

@@ -287,17 +287,36 @@ export interface paths {
         /**
          * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
          *
-         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
          */
         get: operations["members_list"];
         put?: never;
         /**
          * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
          *
-         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
          */
         post: operations["members_create"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description 組織から外す（I757）。範囲の外は 404・自分は 400（ensure_target）。消す処理は account_deletion */
+        delete: operations["members_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -313,7 +332,8 @@ export interface paths {
         /**
          * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
          *
-         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
          */
         get: operations["members_passkeys_list"];
         put?: never;
@@ -337,7 +357,8 @@ export interface paths {
         /**
          * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
          *
-         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
          */
         delete: operations["members_passkeys_destroy"];
         options?: never;
@@ -357,13 +378,15 @@ export interface paths {
         /**
          * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
          *
-         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
          */
         post: operations["members_registration_link_create"];
         /**
          * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
          *
-         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
          */
         delete: operations["members_registration_link_destroy"];
         options?: never;
@@ -1341,6 +1364,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Member"];
                 };
+            };
+        };
+    };
+    members_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

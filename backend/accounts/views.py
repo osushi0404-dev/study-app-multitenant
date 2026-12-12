@@ -20,7 +20,7 @@ from core.throttling import AppScopedRateThrottle
 
 from django.db.models import Count, OuterRef, Subquery
 
-from . import passkeys, registration_links, signup
+from . import account_deletion, passkeys, registration_links, signup
 from .models import (
     User, EmailVerification, PasswordResetToken, UserSettings, StudyStreak,
     Passkey, RegistrationLink,
@@ -334,13 +334,17 @@ class MemberCredentialActionsMixin:
 
 @extend_schema(tags=['members'])
 class MemberViewSet(MemberCredentialActionsMixin, mixins.ListModelMixin, mixins.CreateModelMixin,
-                    viewsets.GenericViewSet):
+                    mixins.DestroyModelMixin, viewsets.GenericViewSet):
     """組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
 
-    一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+    一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+    削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
     """
     serializer_class = MemberSerializer
     permission_classes = [permissions.IsAuthenticated, IsOrgMemberManager]
+    # 外す（destroy）にも本人確認を求める。mixin の側に足すと運営の AdminUserViewSet の削除も変わるので、
+    # ここだけ（I757）。運営の画面を撤去する（#677）ときに、'destroy' を mixin の既定へ移す
+    credential_write_actions = (*MemberCredentialActionsMixin.credential_write_actions, 'destroy')
     lookup_value_regex = '[0-9a-f-]{36}'
     filter_backends = []  # 並びはユーザー ID 順に固定（検索・並べ替えのクエリは受けない）
 
@@ -353,11 +357,14 @@ class MemberViewSet(MemberCredentialActionsMixin, mixins.ListModelMixin, mixins.
     def get_queryset(self):
         if getattr(self, 'swagger_fake_view', False):  # OpenAPI を作るとき（利用者がいない）
             return User.objects.none()
+        members = User.objects.filter(
+            organization_id=self.request.user.organization_id, is_staff=False, is_superuser=False)
+        if self.action == 'destroy':  # 外すときは一覧の集計を使わない（I757）
+            return members
         open_link = RegistrationLink.objects.filter(
             user=OuterRef('pk'), used_at__isnull=True, revoked_at__isnull=True,
             expires_at__gt=timezone.now()).values('expires_at')[:1]
-        return (User.objects
-                .filter(organization_id=self.request.user.organization_id, is_staff=False, is_superuser=False)
+        return (members
                 .annotate(passkey_count=Count('passkeys'),
                           registration_link_expires_at=Subquery(open_link))
                 .order_by('user_id'))
@@ -373,6 +380,13 @@ class MemberViewSet(MemberCredentialActionsMixin, mixins.ListModelMixin, mixins.
         user.registration_link_expires_at = None
         return Response(MemberSerializer(user, context=self.get_serializer_context()).data,
                         status=status.HTTP_201_CREATED)
+
+    @extend_schema(request=None, responses={204: None})
+    def destroy(self, request, *args, **kwargs):
+        """組織から外す（I757）。範囲の外は 404・自分は 400（ensure_target）。消す処理は account_deletion"""
+        target = self._credential_target()
+        account_deletion.remove_member(actor=request.user, target=target)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class EmailVerificationView(APIView):
