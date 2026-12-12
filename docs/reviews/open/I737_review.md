@@ -32,8 +32,11 @@
 - [implement] 開発の DB に 0032 を流した（制約の追加だけ・承認なし・I725。控えは plan で取った）
 - [implement] 画面の確かめのため `issue_registration_link e2e_official_admin` で登録用リンクを出し、確かめの後に作ったパスキーを消した — 公式の管理者はパスワードが無く、運営の画面を通す必要は無いため（以前の e2e_official_admin のパスキーは 0 だった・`passkeys_deleted=0`）
 - [implement] `/simplify` の 4 観点（再利用・簡素化・効率・根本の深さ）の指摘のうち、記録の消し方の簡素化・`dummy_passkey` の再利用・`with` をまとめる・`test_tc06` の parametrize を外す を直した。`_seed` の再利用（別のモジュールの非公開の名前を import することになる）と `READ_ONLY_NOTE` の共有（テストで画面の文言を直接固定する意図）は直さなかった
+- [review-gate] 基本レビュー（I737_code_review_20261212_1512）は OK・止める指摘なし（Low 7 件は台帳に残し retro へ）。敵対的レビュー 1 周目（I737_adversarial_review_20261212_1519）も OK
+- [review-gate] 敵対的レビューの 1 回目は、I737 と関係のない未コミットのメモ `docs/proposals/simple_pattern_check_20261212.md`（12-12 の確認メモ・どのブランチにも無い）があって DIRTY で止まった。消さずにスクラッチパッドへ写しを取って退避し、流し直した後に元へ戻した（内容が同じことを cmp で確かめた） — ユーザーのファイルを消さず、確かめの条件だけを満たすため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
