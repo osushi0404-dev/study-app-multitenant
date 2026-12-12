@@ -70,6 +70,9 @@
 - [retro] 計画の後に回した項目は、check-plan-followups が exit 0（F10→#761・サービスの一時停止→#675。どちらも番号つき）
 - [retro] 改善案「作業ツリーに残った関係のない未コミットのメモで、反証レビューと gate-check が止まった」は見送り — その場で捕まり、退避して戻すだけで手戻りが無かった（2.7 の問 2）。判定の止め方は正しい（作業ツリーの変化を比べられないため）。メモそのものの扱い（コミットするか・消すか）は close でユーザーに伝える
 - [retro] 改善案「共有の `.git/config.lock` が残っていて上流を書けない」は見送り — push は名前を付けて流せば足り、手戻りが無い。ロックを消すかはユーザーの判断なので close で伝える
+- [close] develop への追従は不要（BLOCKED＝承認待ち）。gate-check は、関係のないメモを一時的に退避して OK を確かめ、すぐ戻した
+- [close] DB の控え `backup_I737_before_*.sql` を消す。確かめに作ったパスキーは implement で消し済み（e2e_official_admin のパスキー 0）
+- [close] 共有の `.git/config.lock`（0 バイト・12-09）は消さずに残す — 別のワークツリーと共有の場所で、消すかはユーザーの判断
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -78,3 +81,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
