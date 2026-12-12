@@ -6,6 +6,8 @@ from accounts.models import Organization, OrganizationCategory
 User = get_user_model()
 # 公式の組織の E2E の管理者（開発で入るときは issue_registration_link にこの ID を渡す・I665）
 E2E_OFFICIAL_ADMIN_ID = 'e2e_official_admin'
+# I734 より前の seed が作ったひとりの利用者の組織（e2e_solo が公式の組織へ移ると空になる。空なら消す・I737 F5）
+LEGACY_E2E_SOLO_ORG_SLUG = 'e2e-org-solo'
 
 SCENARIOS = {
     'login': '_seed_login',
@@ -146,6 +148,9 @@ class Command(BaseCommand):
             organization=official,
             role='user',
         )
+        # 中身（利用者・科目）のある組織は消さない
+        Organization.objects.filter(
+            slug=LEGACY_E2E_SOLO_ORG_SLUG, users__isnull=True, subjects__isnull=True).delete()
 
     def _seed_quiz_session(self):
         self._seed_login()
