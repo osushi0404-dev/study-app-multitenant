@@ -1,6 +1,6 @@
 # I758 手動テスト: 組織の管理者がメンバーを管理者にする・メンバーに戻す
 
-画面の確かめは Playwright MCP で行う（`docs/runbooks/frontend-verify.md`）。アカウントは組織 A の管理者 `e2e_user_a@example.com` と、組織 A のメンバー `e2e_user_c`（ログインはユーザー ID とパスワード）。パスワード欄には秘密の名前 `E2E_TEST_PASSWORD`。`e2e_user_c` は E2E の前提（メンバーで、問題管理のメニューが出ない）なので、No.5 で必ずメンバーに戻す。
+画面の確かめは Playwright MCP で行う（`docs/runbooks/frontend-verify.md`）。アカウントは組織 A の管理者 `e2e_user_a@example.com` と、組織 A のメンバー `e2e_user_c`（ログインはユーザー ID とパスワード）。パスワード欄には秘密の名前 `E2E_TEST_PASSWORD`。`e2e_user_c` は E2E の前提（メンバーで、問題管理のメニューが出ない）なので、No.5 で必ずメンバーに戻す。No.3〜No.5 の途中で失敗して管理者のまま残ったときは、`docker compose exec -T backend python manage.py shell -c "from accounts.models import User; User.objects.filter(user_id='e2e_user_c').update(role='user')"` で戻す（DB の操作・承認なし・I725）。
 
 | No | 手順 | 期待結果 | 実施者 | 実結果 | 備考 |
 |---:|------|----------|--------|--------|------|
