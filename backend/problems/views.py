@@ -1,6 +1,6 @@
 from rest_framework import generics, viewsets, status, permissions
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -22,7 +22,8 @@ from .serializers import (
     SubmitAnswerSerializer, MediaAssetSerializer, ImageUploadSerializer, SubjectDeletionSummarySerializer
 )
 from .services import ProblemService, QuizService
-from .services.subject_deletion import delete_subject, get_subject_deletion_summary
+from .services.subject_cache import invalidate_subject_caches, subject_learner_ids
+from .services.subject_deletion import SubjectInUseError, delete_subject, get_subject_deletion_summary
 from .services.quiz_service import (
     ActiveSessionConflictError, IdempotencyKeyReusedError, spaced_repetition_service,
 )
@@ -30,7 +31,7 @@ from .selectors import media_asset_data, visible_media_assets
 from .services.tenant_scope import available_problems, available_subjects, scope_to_user_org
 from .services.user_subject_service import add_subject_to_org_members
 from .utils import ALLOWED_IMAGE_FORMATS
-from core.cache_service import cache_service, invalidate_problem_dependent_caches
+from core.cache_service import cache_service
 from core.exceptions import create_error_response
 from core.subject_service import subject_service
 from common.mixins import MultipartFormDataMixin
@@ -38,6 +39,14 @@ from common.mixins import MultipartFormDataMixin
 
 # 同じ組織に同じ名前の科目があるとき（作成・更新で同じ文・I541）
 DUPLICATE_SUBJECT_NAME = '同名の科目が既に存在します'
+SUBJECT_IN_USE_MESSAGE = 'ほかの科目の問題がこの科目の画像を使っているため、削除できません'
+
+
+class SubjectInUse(APIException):
+    """ほかの科目の問題がこの科目の画像を使っていて消せない（今の状態と食い違う操作なので 409・I753）"""
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = SUBJECT_IN_USE_MESSAGE
+    default_code = 'subject_in_use'
 
 
 class IsOrgAdmin(permissions.BasePermission):
@@ -105,15 +114,20 @@ class SubjectViewSet(viewsets.ModelViewSet):
         except IntegrityError:
             # 同じ組織の別の科目と同じ名前（unique_together の name・organization）。作成と同じ文（I541）
             raise DRFValidationError({'name': [DUPLICATE_SUBJECT_NAME]})
-        # 科目更新時にキャッシュを無効化
-        subject_service.invalidate_cache(self.request.user.organization_id)
-        # 問題一覧の応答は科目名（subject_name）を含むので、確定の後に消す（I541）
-        subject_id = serializer.instance.id
-        transaction.on_commit(lambda: invalidate_problem_dependent_caches(subject_id))
+        # 科目の一覧・問題の一覧（科目名を含む・I541）と、この科目の問題の復習のカードを持つ人の取り置き
+        # （科目名を含む・I753）を、確定の後に消す
+        subject = serializer.instance
+        org_id, subject_id = subject.organization_id, subject.id
+        learner_ids = subject_learner_ids(subject=subject)
+        transaction.on_commit(lambda: invalidate_subject_caches(
+            org_id=org_id, subject_id=subject_id, learner_ids=learner_ids))
 
     def perform_destroy(self, instance):
         # 問題・解答などの記録ごと 1 つのトランザクションで消し、確定の後にキャッシュを消す（I541）
-        delete_subject(subject=instance, deleted_by=self.request.user)
+        try:
+            delete_subject(subject=instance, deleted_by=self.request.user)
+        except SubjectInUseError:
+            raise SubjectInUse()
 
     @extend_schema(responses=SubjectDeletionSummarySerializer)
     @action(detail=True, methods=['get'], url_path='deletion-summary')
