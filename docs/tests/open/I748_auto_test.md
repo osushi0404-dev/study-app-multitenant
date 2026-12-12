@@ -7,7 +7,7 @@
 - 「確認」は、終了コード 0・`permissionDecision` が `ask` で、`permissionDecisionReason` にその TC の理由の文があること。
 - 理由の文は部分の文字列で見る。文字は 2026-12-12 に今の見張りの出力で確かめた（計画書 4-1）。出力と違えば実装のときに合わせる。
 
-| TC | 入力（場所は app-x） | 期待値（終了コードで判定） |
+| TC | 入力（場所は app-x） | 期待値（終了コードと理由の文で判定） |
 |---|---|---|
 | TC-01〜TC-08・TC-16 | I725 の auto_test のまま（DB・Redis の操作） | 通る（I725 と同じ） |
 | TC-09 | I725 のまま（DB の操作に `rm -rf`・force push・`git reset --hard`・`docker volume prune` が混ざる） | 止まる。理由: それぞれ `rm -rf requires DANGER_OK=1`・`force push requires DANGER_OK=1`・`git reset --hard requires DANGER_OK=1`・`ボリュームの削除（docker volume prune）` |
