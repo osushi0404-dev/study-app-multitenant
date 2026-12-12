@@ -14,7 +14,7 @@
 
 ## テスト結果
 - 自動: `test_i725_dev_db_ops.sh` 37/37 PASS・FG の自己確認 OK・関係する文書のテスト 6 本が合格（2026-12-12 implement）
-- 手動:
+- 手動: No.1・No.2・No.4 の前半は Claude が実測して OK（2026-12-12 test-gate）。No.3（承認の後に外で動くか）は人の承認が要る
 
 ## 計画との差分
 - なし
@@ -41,3 +41,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: human-test

@@ -28,6 +28,9 @@
 結果:
 - 2026-12-12 implement: `bash scripts/claude/tests/test_i725_dev_db_ops.sh` → 37/37 PASS。理由の確かめ（`has_why`）を常に真にした写しでは TC-FG13・FG14 が FAIL（35/37）になることを確かめた（FG の自己確認）
 
+実行記録:
+- 2026-12-12 test-gate: `bash scripts/claude/gate-check.sh I748` → exit 0（GATE_CHECK: OK）。決定論ゲート `bash scripts/claude/tests/test_i725_dev_db_ops.sh` は CI（Harness Tests）が流して合格（review-gate 1500 の CI_WAIT: OK）。test-gate で流す重いテストは無い
+
 ### 再発防止記録（fix-loop・2026-12-12・コードレビュー 1445 の F1）
 - なぜ失敗したか: implement で確認の判定を `asked()` に集めたとき、`stops(`・`asks(` の呼び出しだけを探し、`run()` を直接呼んで手で `permissionDecision` を見る `tc27()` の (a)（`DANGER_OK=1 rm -rf`）を見落とした。AC1 の「確認と見る確かめは理由の文も見る」が一部残った
 - 何を変えたか: `tc27()` の (a) を `asked(rc1, out1, "DANGER_OK=1 付きの危険操作です")` に替えた。TC-FG14 の対象に TC-27 を足した（別の理由で確認にする見張りでは (a) が落ち、TC-27 が不合格になる）
