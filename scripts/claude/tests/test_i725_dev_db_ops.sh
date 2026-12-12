@@ -4,6 +4,8 @@
 #   今までどおりであること、DANGER_OK=1 の付け替えを確かめる。
 #   本体は同じフォルダの i725_cases.py（一時フォルダに小さなリポジトリとワークツリーを作り、見張りを別のプロセスで呼ぶ。
 #   本物のリポジトリには何も書かない）。FG: 見張りの写しの条件を外すと、対応する確かめが不合格になること
+#   I748（plan_I748.md 4-1・TC-FG13・TC-FG14）: 止まる・確認の確かめは理由の文も見る。別の理由で止める・確認にする
+#   見張りに替えると、その確かめが不合格になること
 # 実行: bash scripts/claude/tests/test_i725_dev_db_ops.sh
 set -uo pipefail
 REPO_ROOT="$(git rev-parse --show-toplevel)"
