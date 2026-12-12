@@ -72,6 +72,7 @@
 - [close] 未コミットのメモ（`docs/proposals/simple_pattern_check_20261212.md`）はマージ依頼の後に元の場所へ戻す — ユーザーの返事待ちのメモで、このイシューではコミットしない
 - [close→plan] マージの前にユーザーから「BP の観点（UI/UX を含む）で問題ないか」と聞かれ、「BP の観点でベストなやり方で進めて」と依頼された。横幅 1280 でリンクを発行中の行の［外す］が表の外に押し出されていることを画面で確かめた（`.evidence/I758/layout-1280.png`）ので、記録を open へ戻し、行の役割の変更と［外す］を［その他の操作］（⋮）のメニューにまとめる計画変更をした。あわせてレビューの F3 を直す。方式・受け入れ条件が変わるので計画レビューから通り直す — 知っている表示の崩れを残したままマージしないため。ほかの Low（F1・F2・F4）は #669 のまま
 - [plan-review] 計画変更の後の計画レビュー: 2 回目は Blocker 1 件（後に回す項目の表の書き漏れ 3 件）→ 表に足して流し直し、3 回目は HIGHRISK（Warning 1 件は影響範囲の書き直しで済ませた）。高リスクなので設計のセキュリティレビューを通り直す
+- [design-security-review] 計画変更は画面だけ（API・権限・入力は変えない）なので、追加のリスクは無しとし、計画書のセキュリティレビュー結果に追加の確かめを書いた
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -83,3 +84,4 @@ STAGE_DONE: retro NEXT: close
 STAGE_DONE: close NEXT: merge
 STAGE_DONE: close NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement
