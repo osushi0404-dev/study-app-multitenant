@@ -4,7 +4,7 @@
 # 実行: bash scripts/claude/tests/test_i762_sandbox_secret_display.sh
 #
 # 見張りに JSON を渡して判定だけを見る（コマンドは実行しない）。期待値: 2＝停止・ASK＝確認・0＝通す。
-# ケースは docs/tests/open/I762_auto_test.md の TC-01〜TC-04・TC-FG1〜FG3 と 1 対 1。0=全 PASS / 1=FAIL あり。
+# ケースは docs/tests/open/I762_auto_test.md の TC-01〜TC-04・TC-FG1〜FG4 と 1 対 1。0=全 PASS / 1=FAIL あり。
 set -uo pipefail
 unset CLAUDE_PROJECT_DIR
 REPO_ROOT="$(git rev-parse --show-toplevel)"
@@ -91,6 +91,9 @@ T02=(
   "$D env"
   "$D cat x.pem"
   "$D echo \$API_TOKEN"
+  "$D ls <(ps -A e)"
+  "$D echo \$(ps -A e)"
+  "$D ls < <(declare +x)"
 )
 i=0
 for c in "${T02[@]}"; do i=$((i+1)); ck "02-$i" ASK "$(b "$c")"; done
@@ -134,6 +137,11 @@ if patch "$TMP/g_fg3.py" '        r = [x for x in r if not _SANDBOX_COVERED_RE.m
   ck FG3-e 0 "$(b 'celery -A config call x' "$TMP/g_fg3.py")"
   ck FG3-f 0 "$(b 'curl -X POST http://localhost:8000/api/auth/register/' "$TMP/g_fg3.py")"
 else ck "FG3 置き換え" ok NOPATCH; fi
+
+# ---- TC-FG4 呼び出しの単位の判定を消す（_invocation_may_leave を常に偽）: 外の呼び出しの中の <( )・$( ) の (q)〜(s) が確認でなくなる（F1） ----
+if patch "$TMP/g_fg4.py" 'def _invocation_may_leave() -> bool:' $'def _invocation_may_leave() -> bool:\n    return False'; then
+  for k in 17 18 19; do ck "FG4-02-$k" 0 "$(b "${T02[$((k-1))]}" "$TMP/g_fg4.py")"; done
+else ck "FG4 置き換え" ok NOPATCH; fi
 
 echo "pass=$pass fail=$fail"
 [ "$fail" = 0 ]

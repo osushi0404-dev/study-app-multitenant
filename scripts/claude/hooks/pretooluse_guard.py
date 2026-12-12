@@ -3557,13 +3557,24 @@ _SANDBOX_COVERED_RE = re.compile(r"(秘密情報ファイルの読み出し(（<
                                  r"秘密情報（[^）]*）の参照|秘密情報（[^）]*で設定をまとめて参照）)$")
 
 
+# 外で動く型の語（excludedCommands の git・gh・docker・docker-compose）が呼び出しのどこかにあるか（I762 F1）
+_OUTSIDE_WORD_RE = re.compile(r"(?<![\w.-])(?:" + "|".join(re.escape(h) for h in _I710_HEADS) + r")(?![\w.-])")
+
+
+def _invocation_may_leave() -> bool:
+    """Bash の呼び出し全体がサンドボックスの外で動きうるなら True（I762 F1）。外に出るのは呼び出しの全部のコマンドが
+    excludedCommands の型のときで、そのときは `<( )`・`$( )` の中のコマンドも外で動く。呼び出しのどこかに外の型の語か
+    起動役があれば外とみなす（語が引数や文字の中にあるだけでも外にする。確認を残す側に倒す）"""
+    cmd = ((_INPUT.get("tool_input") or {}).get("command") or "") if isinstance(_INPUT, dict) else ""
+    return bool(_OUTSIDE_WORD_RE.search(cmd) or _LAUNCH_RE.search(cmd))
+
+
 def _in_sandbox(c: dict) -> bool:
     """単純コマンドがサンドボックスの中で動くなら True（I762）。外に出しうる形（excludedCommands の git・gh・docker・
-    docker-compose と起動役・コンテナの中）は False。外に出るのは呼び出し全体がこの型のときだけなので、ほかの語で始まる
-    単純コマンドは必ず中で動く"""
+    docker-compose と起動役・コンテナの中）は False。呼び出し全体が外で動きうるときは、どの単純コマンドも False"""
     toks = c["toks"]
     return bool(toks) and not (c["ctr"] or c.get("docker") or os.path.basename(toks[0]) in _I710_HEADS
-                               or _LAUNCH_RE.search(" ".join(toks)))
+                               or _LAUNCH_RE.search(" ".join(toks)) or _invocation_may_leave())
 
 
 def _cmd_external(c: dict) -> list:
