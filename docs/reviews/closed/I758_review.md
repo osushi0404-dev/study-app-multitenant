@@ -68,6 +68,8 @@
 - [retro] 台帳の残り F1〜F4（どれも Low・再現なし・アプリ本体）→ #669 にコメントで同梱（一覧 0 件）
 - [retro] 計画の後に回した項目 4 件 → すべて #669（コメントで同梱・check-plan-followups OK）
 - [retro] 残余リスク（Low 3 件）は受け入れ、#669 に同梱。改善案の新規起票 0 件・予防処置 0 件（見送り 4 件の理由は「## 振り返り」）
+- [close] develop への追従は不要（BLOCKED＝承認待ち）・gate-check OK。記録を closed へ移し、PR の説明を埋めた
+- [close] 未コミットのメモ（`docs/proposals/simple_pattern_check_20261212.md`）はマージ依頼の後に元の場所へ戻す — ユーザーの返事待ちのメモで、このイシューではコミットしない
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -76,3 +78,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
