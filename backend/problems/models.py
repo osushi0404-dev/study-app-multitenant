@@ -92,7 +92,9 @@ class Problem(models.Model):
         related_name='problems',
         help_text='SubjectのOrganizationと一致する必要がある（データ移行中）'
     )
-    created_by = models.ForeignKey(User, on_delete=models.CASCADE, related_name='created_problems')
+    # 作った人を消しても組織の問題は残す（SET_NULL・I757）。応答には出さない（serializers.py の I665 のコメント）
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='created_problems')
     question = models.TextField()
     problem_type = models.CharField(max_length=10, choices=PROBLEM_TYPE_CHOICES, default='single')
     difficulty = models.IntegerField(choices=DIFFICULTY_CHOICES, default=1)

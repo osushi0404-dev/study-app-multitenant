@@ -281,11 +281,15 @@ def test_i636_create_member_error_messages(people, payload, message):
 
 
 @pytest.mark.django_db
-def test_tc02_create_member_forbidden_and_no_detail_route(people):
+def test_tc02_create_member_forbidden_and_detail_route_is_delete_only(people):
     assert client_for(people["solo"]).post(MEMBERS, {"user_id": "y_y"}, format="json").status_code == 403
+    # 詳細の経路は外す（DELETE・本人確認つき・I757）だけ。読む・書き換えるは無い
     detail = f"{MEMBERS}{people['alice'].id}/"
-    for method in ("get", "patch", "put", "delete"):
-        assert getattr(client_for(people["admin_a"]), method)(detail).status_code == status.HTTP_404_NOT_FOUND
+    for method in ("get", "patch", "put"):
+        response = getattr(client_for(people["admin_a"]), method)(detail)
+        assert response.status_code == status.HTTP_405_METHOD_NOT_ALLOWED
+    assert client_for(people["admin_a"]).delete(detail).status_code == status.HTTP_403_FORBIDDEN
+    assert User.objects.filter(pk=people["alice"].pk).exists()
 
 
 # ------------------------------------------------------------- TC-03 発行 ----
