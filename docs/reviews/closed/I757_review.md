@@ -84,3 +84,8 @@ STAGE_DONE: test-gate NEXT: retro
 | （なし） | | | 見送り 2 件は自律判断の記録 | |
 
 STAGE_DONE: retro NEXT: close
+
+- [close] base 追従で develop（I748 の記録・ハーネスの手順書とテスト）を取り込んだ。gate-check は OK（ブランチで変えたファイルに触れていない）。gate-check の間だけユーザーのメモを外へ移し、戻した（ハッシュ一致）
+- [close] PR の説明の書き直しは、1 回目に GitHub の鍵の受け取りに失敗し、同じ形の再試行で通った — 一時的な失敗とみなした
+
+STAGE_DONE: close NEXT: merge
