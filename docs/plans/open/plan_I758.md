@@ -30,10 +30,11 @@
 12. アイコン: `@mui/icons-material` に `AdminPanelSettings`・`RemoveModerator` がある（コンテナの `node_modules` で確かめた）。依存の追加は要らない
 
 ## 2. 受け入れ条件
-- [ ] AC1: 組織の管理者がメンバー管理の画面で、自分以外のメンバーの行の［管理者にする］→ 確認のダイアログの［管理者にする］→ 本人確認 を通すと、一覧のその人の役割が「管理者」になり、その人は問題管理・科目管理・メンバー管理の画面と API を使える
-- [ ] AC2: 自分以外の管理者の行の［メンバーに戻す］→ 確認のダイアログの［メンバーに戻す］→ 本人確認 を通すと、一覧のその人の役割が「メンバー」になり、その人は管理の API を使えなくなる（403）。その人のアカウント・学習の記録は変わらない
+- [ ] AC1: 組織の管理者がメンバー管理の画面で、自分以外のメンバーの行の［その他の操作］（⋮）の［管理者にする］→ 確認のダイアログの［管理者にする］→ 本人確認 を通すと、一覧のその人の役割が「管理者」になり、その人は問題管理・科目管理・メンバー管理の画面と API を使える
+- [ ] AC2: 自分以外の管理者の行の［その他の操作］（⋮）の［メンバーに戻す］→ 確認のダイアログの［メンバーに戻す］→ 本人確認 を通すと、一覧のその人の役割が「メンバー」になり、その人は管理の API を使えなくなる（403）。その人のアカウント・学習の記録は変わらない
 - [ ] AC3: ほかの組織の人・運営のアカウントの役割は変えられず（404）、役割は変わらない
-- [ ] AC4: 自分の役割は変えられない。自分の行にボタンが出ず、API でも断る（400）
+- [ ] AC4: 自分の役割は変えられない。自分の行に［その他の操作］が出ず、API でも断る（400）
+- [ ] AC8: 登録用リンクを発行中の行でも、横幅 1280 の画面で行のすべての操作（［その他の操作］を含む）が横に流さずに見える（I757 の［外す］を含めて、行の操作が表の外に押し出されない）
 - [ ] AC5: 本人確認の無い呼び出し・メンバーを管理できない人（一般のメンバー・公式の組織の管理者・未ログイン）は役割を変えられず（403・401）、役割は変わらない
 - [ ] AC6: 管理者どうしが同時にお互いをメンバーに戻しても、組織の管理者が 0 人にならない（どちらか片方だけが通る）
 - [ ] AC7: ボタン・確認のダイアログ・知らせの文言が「9. 確定事項と自律判断」の表のとおり
@@ -175,32 +176,35 @@ async changeRole(reauthToken: string, memberId: string, role: MemberRole): Promi
 ### F2. フック（`frontend/src/hooks/useMembers.ts`）
 - `changeRole` の mutation を足す: `mutationFn: ({ reauthToken, memberId, role }) => memberService.changeRole(reauthToken, memberId, role)`・`onSuccess: refresh`（規約 §5）。戻り値を `{ list, create, remove, changeRole }` にする。冒頭のコメントに I758 を足す
 
-### F3. 行のボタンと確認のダイアログ（`frontend/src/components/members/ChangeRoleAction.tsx`・新しい）
-達成すること: 確認 → 本人確認 → 変更 → 知らせ、を 1 つの部品にする（`RemoveMemberAction` と同じ形）。
-- props: `{ userId: string; role: Member['role']; changing: boolean; onChange: () => void }`（呼び出しと本人確認は画面の側〔F4〕が持つ。部品は確認のダイアログと押せる状態だけを持つ）
-- 中身は役割で 2 つに分ける（文言の表は 9）。`role === 'user'` なら「管理者にする」の組、`'admin'` なら「メンバーに戻す」の組の文言を出す
-- ボタン: MUI の `Button`・`size="small"`・`variant="outlined"`・色は既定（`primary`）・`startIcon` は「管理者にする」が `<AdminPanelSettings />`・「メンバーに戻す」が `<RemoveModerator />`・`sx={{ minHeight: 44 }}`・`disabled={changing}`
-- ダイアログ: MUI の `Dialog`（`aria-labelledby` で見出しに結ぶ・`useId`・規約 §13）。左［やめる］（閉じる・`minHeight: 44`）・右に確定のボタン（`variant="contained"`・色は既定・`minHeight: 44`）
-- 確定のボタンを押すとダイアログを閉じてから `onChange()` を呼ぶ（本人確認のダイアログと重ねない。I757 と同じ）
+### F3. 行の［その他の操作］のメニューと確認のダイアログ（2026-12-13 計画変更）
+達成すること: 役割の変更と［外す］（I757）を、行ごとの［その他の操作］（⋮）のメニューにまとめる（行の操作が増えても表の外に押し出されない・AC8）。確認 → 本人確認 → 変更 → 知らせ、の流れは変えない。
+ファイルは消さずに名前を変える（`git mv`）:
+- `ConfirmActionButton.tsx` → `ConfirmActionDialog.tsx`: 開閉を呼ぶ側が持つ確認のダイアログ。props `{ open: boolean; title: string; body: string; confirmLabel: string; color?: 'primary' | 'error'; onCancel: () => void; onConfirm: () => void; onExited?: () => void }`。MUI の `Dialog`（`aria-labelledby` で見出しに結ぶ・`useId`）。左［やめる］・右に確定（`variant="contained"`・`color`）。どちらも `minHeight: 44`。閉じ終わったら `onExited`（`TransitionProps.onExited`・既存の `RegistrationLinkDialog` と同じ書き方）
+- `ChangeRoleAction.tsx` → `memberActions.tsx`: 文言の表（9）と `roleChangeOf(role)`（今の役割から、変えた後の役割・文言を選ぶ）・`roleChangedText(role, userId)`（変えた後の役割から成功の知らせを選ぶ）・［外す］の文言（I757 のまま）
+- `RemoveMemberAction.tsx` → `MemberMoreActions.tsx`: props `{ userId: string; role: Member['role']; busy: boolean; onChangeRole: () => void; onRemove: () => void }`
+  - ボタン: MUI の `IconButton`（`<MoreVert />`・`aria-label="〇〇 さんのその他の操作"`・`aria-haspopup="menu"`・`aria-expanded`・`aria-controls`・`sx={{ width: 44, height: 44 }}`・`disabled={busy}`）
+  - メニュー: MUI の `Menu`（`MenuListProps` の `aria-labelledby` でボタンに結ぶ）。項目は上から［管理者にする］か［メンバーに戻す］（`ListItemIcon` に `AdminPanelSettings`／`RemoveModerator`）・区切り（`Divider`）・［組織から外す］（`PersonRemove`・文字とアイコンは `error.main`。取り消せない操作を下に離す）
+  - 項目を選ぶとメニューを閉じ、その確認のダイアログを開く。確定でダイアログを閉じてから `onChangeRole()`／`onRemove()` を呼ぶ（本人確認のダイアログと重ねない）。ダイアログが閉じ終わったら［その他の操作］のボタンにフォーカスを戻す（キーボードの利用者が位置を失わない）
 
 ### F4. 画面（`frontend/src/pages/MemberManagement.tsx`）
 - `useMembers` から `changeRole` を受け取り、`handleChangeRole(member, userId)` を足す:
 ```ts
 const ROLE_CHANGE_FAILED = '役割を変えられませんでした。もう一度お試しください';
 const handleChangeRole = async (member: Member, userId: string) => {
-  const role = member.role === 'admin' ? 'user' : 'admin';
+  const { next } = roleChangeOf(member.role);
   try {
-    await reauth.withReauth((token) => changeRole.mutateAsync({ reauthToken: token, memberId: member.id, role }));
-    toast.success(role === 'admin' ? `${userId} さんを管理者にしました` : `${userId} さんをメンバーに戻しました`);
+    const updated = await reauth.withReauth((token) =>
+      changeRole.mutateAsync({ reauthToken: token, memberId: member.id, role: next }));
+    toast.success(roleChangedText(updated.role, userId)); // 知らせはサーバーの応答の役割で決める（手元の一覧の役割に頼らない・レビュー F3）
   } catch (error) {
     if (!(error instanceof ReauthCancelledError)) toast.error(apiErrorText(error, ROLE_CHANGE_FAILED));
   }
 };
 ```
-- `renderRow` の自分でない行の操作の欄: 並びを［登録用リンク］［パスキー］（［リンクを取り消す］）→［管理者にする］か［メンバーに戻す］→［外す］にする（取り消せない［外す］を右端に残す）。`changing` は `changeRole.isPending && changeRole.variables?.memberId === member.id`
-- 自分の行は今のまま「（自分は操作できません）」（ボタンを出さない・AC4）
+- `renderRow` の自分でない行の操作の欄: 並びを［登録用リンク］［パスキー］（［リンクを取り消す］）→［その他の操作］（⋮・右端）にする。`busy` はその行の役割の変更か外す処理が動いている間（`changeRole.isPending && changeRole.variables?.memberId === member.id` または同じ形の `remove`）
+- 自分の行は今のまま「（自分は操作できません）」（［その他の操作］を出さない・AC4）
 - 冒頭のコメントに「自分以外のメンバーを管理者にする・管理者をメンバーに戻す（I758）」を足す
-- 表の `minWidth`（720）は変えない（I757 の計画変更記録と同じく、狭い幅は横に流れる枠で届く。手動 No.6 で見る）
+- 表の `minWidth`（720）は変えない（狭い幅は横に流れる枠で届く。手動 No.6 で見る）。横幅 1280 でリンクを発行中の行の操作が表の中に収まることは手動 No.7 で見る（AC8）
 
 ## 5. 実装手順（ステップ）
 1. 確かめ直しの共通の関数と、外す処理の置き換え（B1 の `lock_manageable_target`・B2）→ TC-10（I757 のテストがそのまま通る）
@@ -245,7 +249,7 @@ const handleChangeRole = async (member: Member, userId: string) => {
 文言（設計確認でユーザーが「UI/UX 的にベストなものに」と委ねた範囲。ボタンの文言・流れは確定済みで、ダイアログと知らせの文はその言い方と I757 の形に合わせて Claude が決めた）:
 | 場面 | 管理者にする（メンバーの行） | メンバーに戻す（管理者の行） |
 |---|---|---|
-| 行のボタン | 管理者にする（アイコン `AdminPanelSettings`） | メンバーに戻す（アイコン `RemoveModerator`） |
+| 行の［その他の操作］（⋮）のメニューの項目 | 管理者にする（アイコン `AdminPanelSettings`） | メンバーに戻す（アイコン `RemoveModerator`） |
 | ダイアログの見出し | `〇〇 さんを管理者にしますか？` | `〇〇 さんをメンバーに戻しますか？` |
 | ダイアログの本文 | `管理者は、問題・科目・メンバーを管理できます。ほかの人を組織から外すこともできます。` | `問題・科目・メンバーの管理ができなくなります。アカウントと学習の記録はそのまま残ります。` |
 | ダイアログのボタン | 左［やめる］・右［管理者にする］ | 左［やめる］・右［メンバーに戻す］ |
@@ -260,8 +264,9 @@ Claude が決めた（技術的な選択と理由）:
 - 同じ役割への変更は書き換えずに 200 — 二重に押した・画面が古いときにエラーにしない（冪等）
 - 相手の確かめ（404・自分の 400）を入力の確かめ（400）より先にする — 範囲の外の人の有無を入力の誤りで探らせない（規約 §5）
 - 無効のメンバー（`is_active=False`）の役割も変えられる — `ensure_target(for_issue=False)`（I757 の外すと同じ）。ログインできない人の役割を変えても害は無く、断る理由を足すのは細部
-- 画面のボタンは別の部品 `ChangeRoleAction.tsx` にし、`MemberCredentialActions` に足さない — 運営の画面と共有しているため（I757 と同じ）。部品は 200 行を超えない（規約 §4）
-- ボタンの色は既定（青）の枠線、ダイアログの確定は既定の塗り — 取り消せる操作なので赤（取り消せない［外す］の色）にしない。並びは［外す］を右端に残す
+- 役割の変更と［外す］は［その他の操作］（⋮）のメニューにまとめる（2026-12-13 計画変更）— 行の操作が 5 つになり、リンクを発行中の行で［外す］が表の外に押し出された（横幅 1280 で確かめた）。よく使う［登録用リンク］［パスキー］は見えるまま残し、たまにしか使わない役割の変更と、取り消せない［外す］をメニューに入れるのが表の行の操作の定石（Material Design のデータの表・GitHub の組織のメンバーの画面と同じ形）。メニューの中で［組織から外す］は区切りの下・赤にし、役割の変更と離す
+- 画面の部品は `MemberMoreActions.tsx` にし、`MemberCredentialActions` に足さない — 運営の画面と共有しているため（I757 と同じ）。部品は 200 行を超えない（規約 §4）
+- 役割の変更のダイアログの確定は既定（青）の塗り — 取り消せる操作なので赤（取り消せない［外す］の色）にしない
 - トーストは `react-hot-toast` を直接使う — 今のメンバー管理の画面と同じ（I757 の調査結果 12）
 - 変えた後は一覧を読み直すだけ — 今の外す・発行と同じ
 - 受け入れ条件の範囲の外の仕様は足さない（「持ち主」の立場・最後の管理者の特別な制限・変えたことの知らせのメール・追加のときに役割を選ぶ）
@@ -325,7 +330,7 @@ P9: 15 に書く
 ## 計画変更記録
 
 ## レビュー結果
-- [20261213_0217 判定: ✅ 完了](../../reviews/closed/I758_plan_review_20261213_0217.md)
+- [20261213_0217 判定: ✅ 完了](../../reviews/I758_plan_review_20261213_0217.md)
 - 2026-12-13 plan-review: 計画書の記載: [TC-02 は `force_authenticate`・TC-08 の失敗の注入は実装の時の一時の確かめ] → 採った方法: [TC-02 は変える前に作った本物の access トークンを使い回す。TC-08 の失敗の注入を常設の TC-08b（`mock.patch`）にする。手動テストに失敗の時の戻し方を足す] — 理由: 計画レビューの Warning 2 件・Info 1 件。応答を `target_now` から返す Info は、集計の注釈を持つのが `target` の側なので採らない（ロック後に書き換わる経路は無い）。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 
 ## セキュリティレビュー結果
@@ -377,3 +382,4 @@ P9: 15 に書く
 - 受け入れて後へ回す（Low）: 本人確認の印の 5 分の使い回し・戻される前に受け付けた 1 件・戻された人が発行したリンク → #669 に同梱（I757 と同じ設計で、データの破壊・組織の越境に当たらない）
 - 2026-12-13 implement: 計画書の記載: [F3 `ChangeRoleAction.tsx` は `RemoveMemberAction` と同じ形の別の部品・F4 は画面が次の役割と知らせの文を三項で決める] → 採った方法: [確認のダイアログを共通の部品 `frontend/src/components/members/ConfirmActionButton.tsx`（label・icon・color・title・body・busy・onConfirm）にし、`RemoveMemberAction.tsx`（I757）と `ChangeRoleAction.tsx` はその薄い包みにした。次の役割・ダイアログ・知らせの文は `ChangeRoleAction.tsx` の 1 つの表にまとめ、画面は `roleChangeOf(member.role)` で読む] — 理由: /simplify の再利用・簡潔さ・位置の 3 つの点検が同じ写しを指摘した（約 35 行の写し・ダイアログの直しが 2 か所になる）。表は添字で引かず 2 つの枝で選ぶ（ESLint の `security/detect-object-injection` を無効にしない）。見た目・文言・振る舞いは変えない（I757 の画面のテストがそのまま通り、画面でも［外す］のダイアログが前と同じことを確かめた）。計画レビューのやり直し: 不要（範囲・受け入れ条件を変えない）
 - 2026-12-13 implement: /simplify で採らなかった指摘: (1) 役割の変更で一覧の集計（パスキーの数・リンク）を問い合わせる・画面が応答を使わず一覧を読み直す（効率）— 応答は 200 で変えた後の `Member` と計画で決めた形。操作はまれで、1 回の問い合わせの差 (2) テストの下準備が I757 と重なる（簡潔さ）— このプロジェクトはイシューごとのテストのファイルに下準備を持つ形。共通にするのは別の整理 (3) 応答を `target_now` から返す — 計画レビューの Info と同じ理由で採らない。計画レビューのやり直し: 不要
+- 2026-12-13（マージの前・ユーザーの「BP の観点でベストなやり方で」の依頼から）: 行の操作を［その他の操作］（⋮）のメニューにまとめる（F3・F4・AC1・AC2・AC4 の言い方・AC8 を足した）。理由: 横幅 1280 でリンクを発行中の行の［外す］が表の外に押し出されていた（今回のボタンで悪くなった）。あわせてレビューの F3（知らせを手元の一覧の役割で決める）を直し、知らせはサーバーの応答の役割で決める。部品のファイルは消さずに名前を変える（`git mv`）。方式・範囲・受け入れ条件を変えるので計画レビューを通し直す
