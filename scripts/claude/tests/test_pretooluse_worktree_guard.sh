@@ -85,10 +85,10 @@ ck "A21 falsegreen複製=allow" 0 \
 ck "A21 falsegreen実体=block" 2 "$(edit Edit "$OTHER/x.py")"
 
 # --- Docker のデータ削除（I179 TC-DV1〜DV8・worktree.md §4 の取り残しの片付け手順の二重ガード） ---
-ck "DV1 compose down -v→block"                    2 "$(bash_c "docker compose down -v")"
-ck "DV2 compose -p <名前> down -v→block"          2 "$(bash_c "docker compose -p wt-harness down -v")"
-ck "DV3 --project-name down --volumes→block"     2 "$(bash_c "docker compose --project-name wt-harness down --volumes")"
-ck "DV4 docker-compose -f x.yml down -v→block"    2 "$(bash_c "docker-compose -f x.yml down -v")"
+ck "DV1 compose down -v→allow（I725 承認なし）"     0 "$(bash_c "docker compose down -v")"
+ck "DV2 compose -p <名前> down -v→allow（I725）"   0 "$(bash_c "docker compose -p wt-harness down -v")"
+ck "DV3 --project-name down --volumes→allow（I725）" 0 "$(bash_c "docker compose --project-name wt-harness down --volumes")"
+ck "DV4 docker-compose -f x.yml down -v→allow（I725）" 0 "$(bash_c "docker-compose -f x.yml down -v")"
 ck "DV5 docker volume rm→block"                  2 "$(bash_c "docker volume rm wt-harness_postgres_data")"
 ck "DV6 docker volume prune→block"               2 "$(bash_c "docker volume prune -f")"
 ck "DV7 compose -p <名前> down（-v なし）→allow"   0 "$(bash_c "docker compose -p wt-harness down")"
@@ -98,73 +98,74 @@ ck "DV9 docker volume ls→allow"                  0 "$(bash_c "docker volume ls
 bash_j() { python3 -c 'import json,sys; print(json.dumps({"tool_name":"Bash","tool_input":{"command":sys.argv[1]}}))' "$1" \
              | ( cd "$MAIN" && python3 "${2:-$GUARD}" >/dev/null 2>&1 ); echo $?; }
 # --- 敵対的レビュー第2周: docker 本体のオプション・クォート・短縮結合・ラッパー・区切り（DV10〜DV21） ---
-ck "DV10 docker --context x compose down -v→block" 2 "$(bash_j 'docker --context x compose down -v')"
-ck "DV11 docker -H unix:///s compose down -v→block" 2 "$(bash_j 'docker -H unix:///s compose down -v')"
-ck "DV12 クォートした down/-v→block"               2 "$(bash_j 'docker compose "down" "-v"')"
-ck "DV13 短縮結合 -vt 5→block"                     2 "$(bash_j 'docker compose down -vt 5')"
+ck "DV10 docker --context x volume rm→block" 2 "$(bash_j 'docker --context x volume rm v1')"
+ck "DV11 docker -H unix:///s volume rm→block" 2 "$(bash_j 'docker -H unix:///s volume rm v1')"
+ck "DV12 クォートした volume/rm→block"           2 "$(bash_j 'docker "volume" "rm" v1')"
+ck "DV13 短縮結合 -vt 5→allow（I725）"             0 "$(bash_j 'docker compose down -vt 5')"
 ck "DV14 docker --log-level error volume rm→block" 2 "$(bash_j 'docker --log-level error volume rm foo')"
 ck "DV15 docker volume remove→block"               2 "$(bash_j 'docker volume remove foo')"
 ck "DV16 docker system prune --volumes→block"      2 "$(bash_j 'docker --context x system prune --volumes -f')"
-ck "DV17 bash -c の中→block"                       2 "$(bash_j 'bash -c "docker compose -p x down -v"')"
-ck "DV18 改行の後→block"                           2 "$(bash_j "$(printf 'echo hi\ndocker compose down -v')")"
-ck "DV19 サブシェル・& の後→block"                 2 "$(bash_j 'sleep 1 & ( docker compose down -v )')"
+ck "DV17 bash -c の中→block"                       2 "$(bash_j 'bash -c "docker volume rm v1"')"
+ck "DV18 改行の後→block"                           2 "$(bash_j "$(printf 'echo hi\ndocker volume rm v1')")"
+ck "DV19 サブシェル・& の後→block"                 2 "$(bash_j 'sleep 1 & ( docker volume rm v1 )')"
 # 文字列・ヒアドキュメント本文の中の記述は実行されないので止めない（I174 の見張りはコマンドを読み解いて判定する・計画変更記録 7）
 ck "DV20 コミットメッセージ中の文字列→allow" 0 "$(bash_j 'git commit -m "docs: docker volume rm の手順"')"
 ck "DV20b cat のヒアドキュメント本文→allow"  0 "$(bash_j "$(printf "cat <<'EOF'\ndocker compose down -v\nEOF")")"
 ck "DV21 pytest -k down -v（down はサブコマンドでない）→allow" 0 "$(bash_j 'docker compose exec backend pytest -k down -v')"
 ck "DV21b pytest -k \"count down\" -v→allow"                0 "$(bash_j 'docker compose exec backend pytest -k "count down" -v')"
 ck "DV22 system prune（--volumes なし）→allow"     0 "$(bash_j 'docker system prune -f')"
-ck "DV23 down --volumes=false→block（安全側）"     2 "$(bash_j 'docker compose down --volumes=false')"
+ck "DV23 down --volumes=false→allow（I725）"         0 "$(bash_j 'docker compose down --volumes=false')"
 
+# I725: docker compose down -v は承認なしになったので、書き方の確かめは今も止まる docker volume rm に替えた
 # --- fix-loop（敵対的レビュー第3周の後退・ヒアドキュメントの穴）: シェルの書き方に関係なく止まる（DV24〜DV45） ---
 while IFS= read -r c; do
   [ -n "$c" ] || continue
   ck "DV-sh ${c}→block" 2 "$(bash_j "$(printf '%b' "$c")")"
 done <<'CASES'
-true;docker compose down -v
-cd /tmp&&docker compose down -v
-echo a|docker compose down -v
-echo $(docker compose down -v)
+true;docker volume rm v1
+cd /tmp&&docker volume rm v1
+echo a|docker volume rm v1
+echo $(docker volume rm v1)
 echo `docker volume rm v1`
-bash -lc 'docker compose down -v'
+bash -lc 'docker volume rm v1'
 sh -ec 'docker volume prune -f'
-timeout 60 docker compose down -v
-nice -n 5 docker compose down -v
-sudo -E docker compose down -v
-env -i docker compose down -v
-env -u X docker compose down -v
-stdbuf -oL docker compose down -v
-if true; then docker compose down -v; fi
-for p in a b; do docker compose -p $p down -v; done
-f(){ docker compose down -v; }; f
-eval docker compose down -v
+timeout 60 docker volume rm v1
+nice -n 5 docker volume rm v1
+sudo -E docker volume rm v1
+env -i docker volume rm v1
+env -u X docker volume rm v1
+stdbuf -oL docker volume rm v1
+if true; then docker volume rm v1; fi
+for p in a b; do docker volume rm $p; done
+f(){ docker volume rm v1; }; f
+eval docker volume rm v1
 sudo docker volume rm v1
-sleep 1 & docker compose down -v
+sleep 1 & docker volume rm v1
 docker volume ls -q -f dangling=true | xargs -r docker volume rm
 find . -name x -exec docker volume rm {} \;
-docker compose down -vt5
-cat <<EOF && docker compose down -v\nx\nEOF
+docker volume rm -f v1
+cat <<EOF && docker volume rm v1\nx\nEOF
 echo "<<EOF"\ndocker volume rm v1
-cat <<<x; docker compose -p x down -v
+cat <<<x; docker volume rm v1
 true <<x && docker volume rm wt-app_postgres_data
-bash -c "$(cat <<'EOF'\ndocker compose down -v\nEOF\n)"
-docker compose down \\\n  -v
-timeout 120 docker compose down \\\n  --volumes --remove-orphans
-true;docker compose down \\\n -v
-bash -lc 'docker compose down \\\n  -v'
-sudo -E docker compose down \\\n  -v
-echo $(docker compose down \\\n -v)
+bash -c "$(cat <<'EOF'\ndocker volume rm v1\nEOF\n)"
+docker volume \\\n  rm v1
+timeout 120 docker volume \\\n  rm v1
+true;docker volume \\\n rm v1
+bash -lc 'docker volume \\\n  rm v1'
+sudo -E docker volume \\\n  rm v1
+echo $(docker volume \\\n rm v1)
 timeout 60 docker \\\n volume rm wt-app_postgres_data
 timeout 5 docker system prune -af \\\n --volumes
 CASES
 
 # --- トークン層でしか捕まらない形（docker 本体のオプション付き）を、前置コマンド・eval・& の後でも止める ---
 #     （正規表現の層はこれらを捕まえないので、トークン層の前置き読み飛ばし・eval の再帰・& の区切りが停止要因になる）
-ck "DV-tok sudo の後→block"  2 "$(bash_j 'sudo docker --context x compose down -v')"
-ck "DV-tok env X=1 の後→block" 2 "$(bash_j 'env X=1 docker --context x compose down -v')"
-ck "DV-tok eval の中→block"  2 "$(bash_j 'eval docker --context x compose down -v')"
-ck "DV-tok & の後→block"     2 "$(bash_j 'sleep 1 & docker --context x compose down -v')"
-ck "DV-tok ( の後→block"     2 "$(bash_j '( docker --context x compose down -v )')"
+ck "DV-tok sudo の後→block"  2 "$(bash_j 'sudo docker --context x volume rm v1')"
+ck "DV-tok env X=1 の後→block" 2 "$(bash_j 'env X=1 docker --context x volume rm v1')"
+ck "DV-tok eval の中→block"  2 "$(bash_j 'eval docker --context x volume rm v1')"
+ck "DV-tok & の後→block"     2 "$(bash_j 'sleep 1 & docker --context x volume rm v1')"
+ck "DV-tok ( の後→block"     2 "$(bash_j '( docker --context x volume rm v1 )')"
 
 # --- develop のガードとの比較（後退しないこと）: develop で止まっていた入力は、今のガードでも止まる ---
 OLD_GUARD="$TMP/guard_develop.py"
@@ -177,19 +178,19 @@ if git -C "$REPO_ROOT" show origin/develop:scripts/claude/hooks/pretooluse_guard
       ck "NOREG ${c}（develop=2）" 2 "$(bash_j "$cmd")"
     fi
   done <<'CASES'
-docker compose down -v
-docker compose down --volumes
-true;docker compose down -v
-timeout 60 docker compose down -v
-if true; then docker compose down -v; fi
-cat <<EOF && docker compose down -v\nx\nEOF
-echo "<<EOF"\ndocker compose down -v
-bash -lc 'docker compose down -v'
-docker compose down -v; echo ok
-x=1 docker compose down -v
-timeout 120 docker compose down \\\n  -v
-true;docker compose down \\\n -v
-env -i docker compose down \\\n -v
+docker volume rm v1
+docker volume rm v2
+true;docker volume rm v1
+timeout 60 docker volume rm v1
+if true; then docker volume rm v1; fi
+cat <<EOF && docker volume rm v1\nx\nEOF
+echo "<<EOF"\ndocker volume rm v1
+bash -lc 'docker volume rm v1'
+docker volume rm v1; echo ok
+x=1 docker volume rm v1
+timeout 120 docker volume \\\n  rm v1
+true;docker volume \\\n rm v1
+env -i docker volume \\\n rm v1
 CASES
 else
   echo "SKIP NOREG（origin/develop を取得できない環境）"
@@ -267,7 +268,7 @@ else
   echo "SKIP X21（/mnt/<ドライブ>/ 配下の別ワークツリーが無い環境）"
 fi
 # DO1/DO2: 区切りの後ろの DANGER_OK=1 では解除しない
-ck "DO1 echo DANGER_OK=1; docker compose down -v→block" 2 "$(bj_in "$MAIN" 'echo DANGER_OK=1; docker compose down -v')"
+ck "DO1 echo DANGER_OK=1; docker volume rm→block" 2 "$(bj_in "$MAIN" 'echo DANGER_OK=1; docker volume rm v1')"
 ck "DO2 echo hi && DANGER_OK=1 git reset --hard→block"   2 "$(bj_in "$MAIN" 'echo hi && DANGER_OK=1 git reset --hard')"
 
 printf -- '---\npass=%s fail=%s\n' "$pass" "$fail"

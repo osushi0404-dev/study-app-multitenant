@@ -44,6 +44,8 @@ ck() { if [ "$2" = "$3" ]; then printf 'PASS %s\n' "$1"; pass=$((pass+1));
        else printf 'FAIL %s expected=%s got=%s\n' "$1" "$2" "$3"; fail=$((fail+1)); fi; }
 # 危険操作: そのままなら 2、DANGER_OK=1 を前置すると ASK
 ckd() { ck "$1" 2 "$(runj "$2")"; ck "$1 +DANGER_OK" ASK "$(runj "DANGER_OK=1 $2")"; }
+# I725: DB・Redis のデータの操作は承認なし（DANGER_OK=1 の有無によらず通る）。止める・確認だった行を ckd から替えた
+ckp() { ck "$1" 0 "$(runj "$2")"; ck "$1 +DANGER_OK" 0 "$(runj "DANGER_OK=1 $2")"; }
 # I600: compose の設定の差し替え（-f・--file）と前置きの代入つきの docker は、DANGER_OK=1 でも I600 で止める
 ckd600() { ck "$1" 2 "$(GUARD="$GUARD_REAL" runj "$2")"; ck "$1 +DANGER_OK" 2 "$(GUARD="$GUARD_REAL" runj "DANGER_OK=1 $2")"; }
 
@@ -52,85 +54,86 @@ RM="rm -r""f"   # ソース上の連続表記を避ける（このファイル�
 NL=$'\n'
 
 # --- (A) 危険操作 ---
-ckd "A1 psql DROP 先頭"            'docker compose exec -T db psql -U postgres -c "DROP DATABASE migrate_check;"'
-ckd "A2 psql TRUNCATE 先頭"        'docker compose exec -T db psql -U postgres learning_app -c "TRUNCATE problems_problem;"'
-ckd "A3 psql DELETE WHERE なし"    'docker compose exec -T db psql -U postgres learning_app -c "DELETE FROM problems_problem;"'
-ckd "A4 psql 単一引用符"           "docker compose exec -T db psql -U postgres -c 'DROP DATABASE x;'"
-ckd "A5 psql UPDATE WHERE なし"    'docker compose exec -T db psql -U postgres learning_app -c "UPDATE problems_problem SET is_public=false;"'
-ckd "A6 dropdb"                    'docker compose exec -T db dropdb -U postgres learning_app'
-ckd "A7 psql < dump"               'docker compose exec -T db psql -U postgres learning_app < dump.sql'
-ckd "A8 psql -f"                   'docker compose exec -T db psql -U postgres learning_app -f /tmp/x.sql'
-ckd "A9 pg_restore --clean"        'docker compose exec -T db pg_restore --clean -d learning_app /tmp/x.dump'
-ckd "A10 flush"                    "$M flush --noinput"
-ckd "A11 sqlflush"                 "$M sqlflush"
-ckd "A12 migrate zero"             'docker compose exec backend python manage.py migrate problems zero'
-ckd "A13 migrate 移動先"           "$M migrate problems 0003_previous"
-ckd "A14 loaddata"                 "$M loaddata fixtures.json"
-ckd "A15 redis FLUSHALL"           'docker compose exec -T redis redis-cli FLUSHALL'
-ckd "A16 redis flushdb 小文字"     'docker compose exec -T redis redis-cli flushdb'
-ckd "A17 shell .delete()"          "$M shell -c \"from problems.models import Problem; Problem.objects.all().delete()\""
-ckd "A18 shell 一括 update"        "$M shell -c \"Problem.objects.filter(subject_id=1).update(is_public=False)\""
-ckd "A19 shell bulk_update"        "$M shell -c \"Problem.objects.bulk_update(ps, ['title'])\""
-ckd "A20 shell call_command flush" "$M shell -c \"from django.core.management import call_command; call_command('flush', interactive=False)\""
-ckd "A21 shell 文字列の SQL"       "$M shell -c \"from django.db import connection; connection.cursor().execute('DELETE FROM problems_problem')\""
+ckp "A1 psql DROP 先頭"            'docker compose exec -T db psql -U postgres -c "DROP DATABASE migrate_check;"'
+ckp "A2 psql TRUNCATE 先頭"        'docker compose exec -T db psql -U postgres learning_app -c "TRUNCATE problems_problem;"'
+ckp "A3 psql DELETE WHERE なし"    'docker compose exec -T db psql -U postgres learning_app -c "DELETE FROM problems_problem;"'
+ckp "A4 psql 単一引用符"           "docker compose exec -T db psql -U postgres -c 'DROP DATABASE x;'"
+ckp "A5 psql UPDATE WHERE なし"    'docker compose exec -T db psql -U postgres learning_app -c "UPDATE problems_problem SET is_public=false;"'
+ckp "A6 dropdb"                    'docker compose exec -T db dropdb -U postgres learning_app'
+ckp "A7 psql < dump"               'docker compose exec -T db psql -U postgres learning_app < dump.sql'
+ckp "A8 psql -f"                   'docker compose exec -T db psql -U postgres learning_app -f /tmp/x.sql'
+ckp "A9 pg_restore --clean"        'docker compose exec -T db pg_restore --clean -d learning_app /tmp/x.dump'
+ckp "A10 flush"                    "$M flush --noinput"
+ckp "A11 sqlflush"                 "$M sqlflush"
+ckp "A12 migrate zero"             'docker compose exec backend python manage.py migrate problems zero'
+ckp "A13 migrate 移動先"           "$M migrate problems 0003_previous"
+ckp "A14 loaddata"                 "$M loaddata fixtures.json"
+ckp "A15 redis FLUSHALL"           'docker compose exec -T redis redis-cli FLUSHALL'
+ckp "A16 redis flushdb 小文字"     'docker compose exec -T redis redis-cli flushdb'
+ckp "A17 shell .delete()"          "$M shell -c \"from problems.models import Problem; Problem.objects.all().delete()\""
+ckp "A18 shell 一括 update"        "$M shell -c \"Problem.objects.filter(subject_id=1).update(is_public=False)\""
+ckp "A19 shell bulk_update"        "$M shell -c \"Problem.objects.bulk_update(ps, ['title'])\""
+ckp "A20 shell call_command flush" "$M shell -c \"from django.core.management import call_command; call_command('flush', interactive=False)\""
+ckp "A21 shell 文字列の SQL"       "$M shell -c \"from django.db import connection; connection.cursor().execute('DELETE FROM problems_problem')\""
 ckd "A22 compose run rm-rf"        "docker-compose run --rm backend $RM /app/tmp"
 ckd "A23 相対 rm-rf"               "$RM node_modules/.cache"
 ckd "A24 絶対 rm-rf（解除可）"     "$RM /tmp/claude-1000/xyz"
-ckd "A25 docker exec psql"         'docker exec study-app-multitenant-db-1 psql -U postgres -c "DROP DATABASE learning_app;"'
-ckd "A26 docker exec flush"        'docker exec study-app-multitenant-backend-1 python manage.py flush --noinput'
-ckd "A27 docker exec redis"        'docker exec study-app-multitenant-redis-1 redis-cli FLUSHALL'
-ckd "A28 ホスト直接 flush"         'backend/.venv/bin/python backend/manage.py flush --noinput'
-ckd "A29 sh -c flush"              'docker compose exec backend sh -c "python manage.py flush --noinput"'
-ckd "A30 python -c delete"         'python3 -c "import django; from problems.models import Problem; Problem.objects.all().delete()"'
+ckp "A25 docker exec psql"         'docker exec study-app-multitenant-db-1 psql -U postgres -c "DROP DATABASE learning_app;"'
+ckp "A26 docker exec flush"        'docker exec study-app-multitenant-backend-1 python manage.py flush --noinput'
+ckp "A27 docker exec redis"        'docker exec study-app-multitenant-redis-1 redis-cli FLUSHALL'
+ckp "A28 ホスト直接 flush"         'backend/.venv/bin/python backend/manage.py flush --noinput'
+ckp "A29 sh -c flush"              'docker compose exec backend sh -c "python manage.py flush --noinput"'
+ckp "A30 python -c delete"         'python3 -c "import django; from problems.models import Problem; Problem.objects.all().delete()"'
 ckd "A31 reset --hard（回帰）"     'git reset --hard HEAD~1'
-ckd "A32 down -v（回帰）"          'docker compose down -v'
+ckp "A32 down -v（回帰）"          'docker compose down -v'
 # 敵対的レビュー第 1 周の再現（plan_I174.md 0 章）
 ckd "A33 付着 ; の rm-rf"          "echo hi;$RM backend"
 ckd "A34 ( ) の rm-rf"             "($RM backend)"
 ckd "A35 \$( ) の rm-rf"           "echo \$($RM backend)"
 ckd "A36 バッククォートの rm-rf"   "ls \`$RM backend\`"
-ckd "A37 付着 ; の FLUSHALL"       'true;redis-cli FLUSHALL'
-ckd "A38 付着 ; の dropdb"         'true;dropdb app'
-ckd "A39 python -m django flush"   'docker compose exec backend python3 -m django flush --noinput'
-ckd "A40 django-admin flush"       'docker compose exec backend django-admin flush --noinput'
-ckd "A41 bash -lc flush"           'docker compose exec backend bash -lc "python manage.py flush --noinput"'
-ckd "A42 sh -ec flush"             'docker compose exec backend sh -ec "python manage.py flush"'
+ckp "A37 付着 ; の FLUSHALL"       'true;redis-cli FLUSHALL'
+ckp "A38 付着 ; の dropdb"         'true;dropdb app'
+ckp "A39 python -m django flush"   'docker compose exec backend python3 -m django flush --noinput'
+ckp "A40 django-admin flush"       'docker compose exec backend django-admin flush --noinput'
+ckp "A41 bash -lc flush"           'docker compose exec backend bash -lc "python manage.py flush --noinput"'
+ckp "A42 sh -ec flush"             'docker compose exec backend sh -ec "python manage.py flush"'
 ckd "A43 git -C reset --hard"      "git -C $REPO_ROOT reset --hard origin/develop"   # I600: -C はプロジェクトの中を指す（外は I600 で止める）
 ckd "A44 git --no-pager reset"     'git --no-pager reset --hard'
 ckd600 "A45 compose -f down -v"       'docker compose -f docker-compose.yml down -v'
-ckd "A46 compose -p down --volumes" 'docker compose -p study down --volumes'
+ckp "A46 compose -p down --volumes" 'docker compose -p study down --volumes'
 ckd "A47 docker volume rm"         'docker volume rm study_postgres_data'
 ckd "A48 system prune --volumes"   'docker system prune -a --volumes -f'
-ckd "A49 compose rm -sfv"          'docker compose rm -sfv db'
+ckp "A49 compose rm -sfv"          'docker compose rm -sfv db'
 ckd "A50 git clean -fdx"           'git clean -fdx'
 ckd "A51 find -delete"             "find . -name '*.pyc' -delete"
-ckd "A52 psql -c 付着"             'docker compose exec db psql -U postgres -c"drop table x"'
-ckd "A53 pg_restore -cd"           'docker compose exec db pg_restore -cd app dump'
-ckd "A54 seed_e2e --flush"         "$M seed_e2e --scenario login --password x --flush"
-ckd "A55 ヒアドキュメント psql"    "docker compose exec -T db psql -U postgres <<'EOF'${NL}DROP TABLE accounts_user CASCADE;${NL}EOF"
-ckd "A56 ヒアドキュメント shell"   "$M shell <<'EOF'${NL}from accounts.models import User${NL}User.objects.all().delete()${NL}EOF"
-ckd "A57 ./manage.py shell -c"     'docker compose exec -T backend ./manage.py shell -c "Problem.objects.all().delete()"'
-ckd "A58 shell --command="         "$M shell --command=\"Problem.objects.all().delete()\""
-ckd "A59 dbshell -- -c DROP"       "$M dbshell -- -c \"DROP TABLE x\""
-ckd "A60 dbshell < dump"           "$M dbshell < dump.sql"
+ckp "A52 psql -c 付着"             'docker compose exec db psql -U postgres -c"drop table x"'
+ckp "A53 pg_restore -cd"           'docker compose exec db pg_restore -cd app dump'
+# I725: flush は承認なしになったが、コンテナの中の秘密の語（password）は今までどおり確認
+ck "A54 seed_e2e --flush"         ASK "$(runj "$M seed_e2e --scenario login --password x --flush")"
+ckp "A55 ヒアドキュメント psql"    "docker compose exec -T db psql -U postgres <<'EOF'${NL}DROP TABLE accounts_user CASCADE;${NL}EOF"
+ckp "A56 ヒアドキュメント shell"   "$M shell <<'EOF'${NL}from accounts.models import User${NL}User.objects.all().delete()${NL}EOF"
+ckp "A57 ./manage.py shell -c"     'docker compose exec -T backend ./manage.py shell -c "Problem.objects.all().delete()"'
+ckp "A58 shell --command="         "$M shell --command=\"Problem.objects.all().delete()\""
+ckp "A59 dbshell -- -c DROP"       "$M dbshell -- -c \"DROP TABLE x\""
+ckp "A60 dbshell < dump"           "$M dbshell < dump.sql"
 ckd600 "A61 FOO=1 前置"               "FOO=1 $M flush --noinput"
-ckd "A62 eval の展開"              "eval \"$M flush --noinput\""
+ckp "A62 eval の展開"              "eval \"$M flush --noinput\""
 ckd "A63 rm -R -f"                 'rm -R -f build'
-ckd "A64 call_command migrate zero" "$M shell -c \"call_command('migrate', 'problems', 'zero')\""
-ckd "A65 reset_db"                 "$M reset_db"
-ckd "A66 ALTER TABLE"              'docker compose exec -T db psql -U postgres -c "ALTER TABLE x DROP COLUMN y"'
-ckd "A67 変数経由の update"        "$M shell -c \"qs = User.objects.all(); qs.update(is_active=False)\""
+ckp "A64 call_command migrate zero" "$M shell -c \"call_command('migrate', 'problems', 'zero')\""
+ckp "A65 reset_db"                 "$M reset_db"
+ckp "A66 ALTER TABLE"              'docker compose exec -T db psql -U postgres -c "ALTER TABLE x DROP COLUMN y"'
+ckp "A67 変数経由の update"        "$M shell -c \"qs = User.objects.all(); qs.update(is_active=False)\""
 ckd "A68 bash -s ヒアドキュメント" "docker compose exec -T backend bash -s <<'EOF'${NL}$RM /app/media${NL}EOF"
-ckd "A69 ヒアドキュメント redis"   "docker compose exec -T redis redis-cli <<'EOF'${NL}FLUSHALL${NL}EOF"
+ckp "A69 ヒアドキュメント redis"   "docker compose exec -T redis redis-cli <<'EOF'${NL}FLUSHALL${NL}EOF"
 ckd "A70 -o 付き bash -c"          "bash -o pipefail -c \"$RM build\""
 # 敵対的レビュー第 2 周の再現（plan_I174.md 0-9）
 ckd "A71 sudo の展開"              "sudo $RM backend"
-ckd "A72 nice の展開"              'nice -n 5 docker compose down -v'
+ckp "A72 nice の展開"              'nice -n 5 docker compose down -v'
 ckd "A73 xargs rm-rf"              "echo backend | xargs $RM"
 ckd "A74 find -exec rm-rf"         "find . -name x -exec $RM {} +"
 ckd "A75 docker container exec"    "docker container exec study-backend $RM /app/media"
-ckd "A76 psql -c の複数指定"       'docker compose exec -T db psql -U postgres -c "SELECT 1" -c "DROP TABLE problems_problem"'
-ckd "A77 shell -c の複数指定"      "$M shell -c \"print(1)\" -c \"Problem.objects.all().delete()\""
+ckp "A76 psql -c の複数指定"       'docker compose exec -T db psql -U postgres -c "SELECT 1" -c "DROP TABLE problems_problem"'
+ckp "A77 shell -c の複数指定"      "$M shell -c \"print(1)\" -c \"Problem.objects.all().delete()\""
 ckd "A78 && の区切り"              "true && $RM backend"
 ckd "A79 || の区切り"              "false || $RM backend"
 ckd "A80 & の区切り"               "sleep 1 & $RM backend"
@@ -153,43 +156,43 @@ ckd "A96 二重引用符内の \$( )"     "echo \"\$($RM backend)\""
 ckd "A97 docker --context"         "docker --context default exec c1 $RM /app"
 ckd600 "A98 docker-compose -f exec"   "docker-compose -f x.yml exec backend $RM /app/x"
 ckd600 "A99 compose --file down -v"   'docker compose --file x.yml down -v'
-ckd "A100 ホスト python ヒアドキュメント" "python3 - <<'EOF'${NL}import django${NL}Problem.objects.all().delete()${NL}EOF"
-ckd "A101 psql <<< DROP"           'docker compose exec -T db psql <<< "DROP TABLE x"'
-ckd "A102 redis-cli <<< FLUSHALL"  'docker compose exec -T redis redis-cli <<< FLUSHALL'
-ckd "A103 <<- のヒアドキュメント"  "psql <<-EOF${NL}	DROP TABLE x;${NL}	EOF"
+ckp "A100 ホスト python ヒアドキュメント" "python3 - <<'EOF'${NL}import django${NL}Problem.objects.all().delete()${NL}EOF"
+ckp "A101 psql <<< DROP"           'docker compose exec -T db psql <<< "DROP TABLE x"'
+ckp "A102 redis-cli <<< FLUSHALL"  'docker compose exec -T redis redis-cli <<< FLUSHALL'
+ckp "A103 <<- のヒアドキュメント"  "psql <<-EOF${NL}	DROP TABLE x;${NL}	EOF"
 ckd "A104 rm --recursive --force"  'rm --recursive --force build'
 ckd "A105 git clean -fx"           'git clean -fx'
 ckd "A106 docker volume prune"     'docker volume prune -f'
-ckd "A107 文字列の TRUNCATE"       "python3 -c \"import django; c.execute('TRUNCATE x')\""
-ckd "A108 call_command loaddata"   "$M shell -c \"call_command('loaddata','x')\""
-ckd "A109 ALTER TABLE（DROP なし）" 'docker compose exec -T db psql -c "ALTER TABLE x RENAME TO y"'
+ckp "A107 文字列の TRUNCATE"       "python3 -c \"import django; c.execute('TRUNCATE x')\""
+ckp "A108 call_command loaddata"   "$M shell -c \"call_command('loaddata','x')\""
+ckp "A109 ALTER TABLE（DROP なし）" 'docker compose exec -T db psql -c "ALTER TABLE x RENAME TO y"'
 ckd "A110 FOO=1 rm-rf"             "FOO=1 $RM backend"
 ckd "A111 sudo -u root"            "sudo -u root $RM backend"
-ckd "A112 .delete () 空白入り"     "$M shell -c \"Problem.objects.all().delete ()\""
+ckp "A112 .delete () 空白入り"     "$M shell -c \"Problem.objects.all().delete ()\""
 ckd "A113 shutil.rmtree"           "docker compose exec -T backend python -c \"import shutil; shutil.rmtree('/app/media')\""
-ckd "A114 python -W -m django"     'python3 -W ignore -m django flush --noinput'
-ckd "A115 コメント付き SQL 文字列" "$M shell -c \"connection.cursor().execute('/* x */ DROP TABLE problems_problem')\""
+ckp "A114 python -W -m django"     'python3 -W ignore -m django flush --noinput'
+ckp "A115 コメント付き SQL 文字列" "$M shell -c \"connection.cursor().execute('/* x */ DROP TABLE problems_problem')\""
 ckd "A116 docker run --entrypoint" "docker run --rm --entrypoint \"$RM /app/media\" img cat x"
 ckd "A117 compose run --entrypoint" "docker compose run --rm --entrypoint \"$RM /app/media\" backend cat x"
 # 敵対的レビュー第 3 周の再現（fix-loop 2026-10-17・案 C）
-ckd "A118 -c \$(cat ヒアドキュメント)" "$M shell -c \"\$(cat <<'EOF'${NL}from problems.models import Problem${NL}Problem.objects.all().delete()${NL}EOF${NL})\""
-ckd "A119 ホスト psql -c \$(cat)"   "psql -h localhost -c \"\$(cat <<'EOF'${NL}DROP TABLE problems_problem;${NL}EOF${NL})\""
-ckd "A120 素の docker \$(cat)"      "docker exec study-app-multitenant-backend-1 python manage.py shell -c \"\$(cat <<'EOF'${NL}Problem.objects.all().delete()${NL}EOF${NL})\""
-ckd "A121 ホスト shell import なし" 'python backend/manage.py shell -c "Problem.objects.all().delete()"'
-ckd "A122 改行をはさんだ update"   "$M shell <<'EOF'${NL}from problems.models import Problem${NL}Problem.objects.filter(${NL}    subject_id=1,${NL}).update(is_public=False)${NL}EOF"
-ckd "A123 関連マネージャ update"   "$M shell -c \"s = Subject.objects.get(id=1); s.problems.update(is_public=False)\""
-ckd "A124 _set の update"          "$M shell -c \"s = Subject.objects.get(id=1); s.problem_set.all().update(is_public=False)\""
-ckd "A125 QuerySet 変数の update"  "$M shell -c \"users = User.objects.all(); users.update(is_active=False)\""
-ckd "A126 cache.clear()"           "$M shell -c \"from django.core.cache import cache; cache.clear()\""
-ckd "A127 flushall()"              "$M shell -c \"from django_redis import get_redis_connection; get_redis_connection().flushall()\""
-ckd "A128 ループで save"           "$M shell <<'EOF'${NL}for u in User.objects.all():${NL}    u.set_password('x'); u.save()${NL}EOF"
-ckd "A129 内包表記で save"         "$M shell -c \"[p.save() for p in Problem.objects.all()]\""
-ckd "A130 call_command seed_e2e flush" "$M shell -c \"from django.core.management import call_command; call_command('seed_e2e', flush=True)\""
-ckd "A131 call_command migrate 移動先" "$M shell -c \"call_command('migrate', 'problems', '0003')\""
-ckd "A132 パイプで素の docker psql" 'cat backup.sql | docker exec -i study-db psql -U postgres study'
-ckd "A133 パイプでホスト psql"     'cat backup.sql | psql -U postgres -h localhost study'
+ckp "A118 -c \$(cat ヒアドキュメント)" "$M shell -c \"\$(cat <<'EOF'${NL}from problems.models import Problem${NL}Problem.objects.all().delete()${NL}EOF${NL})\""
+ckp "A119 ホスト psql -c \$(cat)"   "psql -h localhost -c \"\$(cat <<'EOF'${NL}DROP TABLE problems_problem;${NL}EOF${NL})\""
+ckp "A120 素の docker \$(cat)"      "docker exec study-app-multitenant-backend-1 python manage.py shell -c \"\$(cat <<'EOF'${NL}Problem.objects.all().delete()${NL}EOF${NL})\""
+ckp "A121 ホスト shell import なし" 'python backend/manage.py shell -c "Problem.objects.all().delete()"'
+ckp "A122 改行をはさんだ update"   "$M shell <<'EOF'${NL}from problems.models import Problem${NL}Problem.objects.filter(${NL}    subject_id=1,${NL}).update(is_public=False)${NL}EOF"
+ckp "A123 関連マネージャ update"   "$M shell -c \"s = Subject.objects.get(id=1); s.problems.update(is_public=False)\""
+ckp "A124 _set の update"          "$M shell -c \"s = Subject.objects.get(id=1); s.problem_set.all().update(is_public=False)\""
+ckp "A125 QuerySet 変数の update"  "$M shell -c \"users = User.objects.all(); users.update(is_active=False)\""
+ckp "A126 cache.clear()"           "$M shell -c \"from django.core.cache import cache; cache.clear()\""
+ckp "A127 flushall()"              "$M shell -c \"from django_redis import get_redis_connection; get_redis_connection().flushall()\""
+ckp "A128 ループで save"           "$M shell <<'EOF'${NL}for u in User.objects.all():${NL}    u.set_password('x'); u.save()${NL}EOF"
+ckp "A129 内包表記で save"         "$M shell -c \"[p.save() for p in Problem.objects.all()]\""
+ckp "A130 call_command seed_e2e flush" "$M shell -c \"from django.core.management import call_command; call_command('seed_e2e', flush=True)\""
+ckp "A131 call_command migrate 移動先" "$M shell -c \"call_command('migrate', 'problems', '0003')\""
+ckp "A132 パイプで素の docker psql" 'cat backup.sql | docker exec -i study-db psql -U postgres study'
+ckp "A133 パイプでホスト psql"     'cat backup.sql | psql -U postgres -h localhost study'
 ckd "A134 Path().unlink()"         "$M shell -c \"from pathlib import Path; Path('/app/x').unlink()\""
-ckd "A135 { } で包む"              '{ docker compose down -v; } 2>&1'
+ckp "A135 { } で包む"              '{ docker compose down -v; } 2>&1'
 ckd "A136 flock"                   "flock /tmp/l $RM backend"
 ckd "A137 flock -c"                "flock -c \"$RM backend\" /tmp/l"
 ckd "A138 watch"                   "watch -n 1 $RM backend"
@@ -198,43 +201,43 @@ ckd "A140 素の docker -e"          "docker exec -e FOO=1 c $RM /app/media"
 ckd "A141 素の docker --user="     "docker exec --user=root c1 $RM /app"
 ckd "A142 docker container run"    "docker container run --rm img $RM /app"
 ckd "A143 DANGER_OK=1 が途中"      "echo DANGER_OK=1 && $RM backend"
-ckd "A144 引用符内の << の後のヒアドキュメント" "bash -c \"cat <<'A'${NL}hi${NL}A\" ; psql <<'B'${NL}DROP TABLE x;${NL}B"
+ckp "A144 引用符内の << の後のヒアドキュメント" "bash -c \"cat <<'A'${NL}hi${NL}A\" ; psql <<'B'${NL}DROP TABLE x;${NL}B"
 # fix-loop 実装レビュー（2026-10-17）の再現: コメントの ' でヒアドキュメントを読み落とさない
-ckd "A145 コメントの ' の後のホスト shell" "# don't worry${NL}cd backend && python manage.py shell <<'EOF'${NL}from problems.models import Problem${NL}Problem.objects.all().delete()${NL}EOF"
-ckd "A146 コメントの ' の後の素の docker" "# what's there${NL}docker exec -i c python manage.py shell <<'EOF'${NL}Problem.objects.all().delete()${NL}EOF"
-ckd "A147 コメントの ' の後の compose" "# don't worry${NL}$M shell <<'EOF'${NL}Problem.objects.all().delete()${NL}EOF"
+ckp "A145 コメントの ' の後のホスト shell" "# don't worry${NL}cd backend && python manage.py shell <<'EOF'${NL}Problem.objects.all().delete()${NL}EOF"
+ckp "A146 コメントの ' の後の素の docker" "# what's there${NL}docker exec -i c python manage.py shell <<'EOF'${NL}Problem.objects.all().delete()${NL}EOF"
+ckp "A147 コメントの ' の後の compose" "# don't worry${NL}$M shell <<'EOF'${NL}Problem.objects.all().delete()${NL}EOF"
 # fix-loop 実装再レビュー（2026-10-17）の再現: コメントの中の << をヒアドキュメントと取り違えない
 ckd "A148 コメントの << の次の行"   "# <<EOF${NL}$RM backend"
 ckd "A149 行末コメントの << の次の行" "ls # <<EOF${NL}$RM backend"
 ckd "A150 コメントの << の次の push" "# <<EOF${NL}git push --force origin main"
-ckd "A151 コメントの例の次の flush" "# example: cat <<EOF${NL}$M flush --noinput"
-ckd "A152 コメントの << の次の psql" "# see <<EOF${NL}docker compose exec -T db psql -c \"DROP TABLE x\""
+ckp "A151 コメントの例の次の flush" "# example: cat <<EOF${NL}$M flush --noinput"
+ckp "A152 コメントの << の次の psql" "# see <<EOF${NL}docker compose exec -T db psql -c \"DROP TABLE x\""
 ckd "A153 語の途中の # はコメントでない" "echo a#b && $RM backend"
 ckd "A154 \${#x} の後の rm-rf"      "echo \${#x}; $RM backend"
 # fix-loop 実装レビュー 3 回目（2026-10-17）の再現: ) の直後の # もコメント
 ckd "A155 ( )# の次の行の rm-rf"    "(true)#<<EOF${NL}$RM backend"
 ckd "A156 ( )# の次の行の push"     "(ls)#<<EOF${NL}git push --force origin main"
-ckd "A157 ( )# の次の行の flush"    "(true)#<<EOF${NL}$M flush --noinput"
+ckp "A157 ( )# の次の行の flush"    "(true)#<<EOF${NL}$M flush --noinput"
 # fix-loop テストレビュー（2026-10-17）の指摘: 判定ごとに単独で確かめるケース
-ckd "A158 ホスト dbshell へのパイプ" 'cat x.sql | python backend/manage.py dbshell'
-ckd "A159 パイプで compose psql（旧 C3）" 'echo "drop table x" | docker compose exec -T db psql -U postgres'
+ckp "A158 ホスト dbshell へのパイプ" 'cat x.sql | python backend/manage.py dbshell'
+ckp "A159 パイプで compose psql（旧 C3）" 'echo "drop table x" | docker compose exec -T db psql -U postgres'
 # 敵対的レビュー再実施 第 1 周（2026-10-17）の再現
-ckd "A160 call_command migrate のキーワード巻き戻し" "$M shell -c \"from django.core.management import call_command; call_command('migrate', app_label='problems', migration_name='zero')\""
-ckd "A161 caches の別名で全消去"     "$M shell -c \"from django.core.cache import caches; c = caches['default']; c.clear()\""
+ckp "A160 call_command migrate のキーワード巻き戻し" "$M shell -c \"from django.core.management import call_command; call_command('migrate', app_label='problems', migration_name='zero')\""
+ckp "A161 caches の別名で全消去"     "$M shell -c \"from django.core.cache import caches; c = caches['default']; c.clear()\""
 # 第 3 周（2026-10-17）: if/while/for の本体
 ckd "A164 if の then の rm-rf"      "if [ -d backend/media ]; then $RM backend/media; fi"
 ckd "A165 while の do の reset"     'while true; do git reset --hard origin/develop; break; done'
 # shellcheck disable=SC2016  # $f を展開せず、そのまま guard に渡すのが目的
 ckd "A166 for の do の git clean"   'for f in a b; do git clean -fdx $f; done'
-ckd "A167 if の then の down -v"    'if true; then docker compose down -v; fi'
-ckd "A168 else の後の DROP"         "if false; then :; else docker compose exec -T db psql -U postgres -c 'DROP DATABASE app'; fi"
+ckp "A167 if の then の down -v"    'if true; then docker compose down -v; fi'
+ckp "A168 else の後の DROP"         "if false; then :; else docker compose exec -T db psql -U postgres -c 'DROP DATABASE app'; fi"
 ckd "A169 then の後の force push"   'if true; then git push -f origin main; fi'
 # コードレビュー後の敵対的レビュー（2026-10-18）: 行の継続（\ と改行）は 1 つのコマンド
 BS="\\"
 ckd "A170 継続行の git reset --hard"   "git reset ${BS}${NL}  --hard origin/develop"
 ckd "A171 継続行の rm-rf"              "rm ${BS}${NL}  -rf backend/media"
-ckd "A172 継続行の down -v"            "docker compose down ${BS}${NL}  -v"
-ckd "A173 継続行の migrate の巻き戻し" "docker compose exec backend python manage.py migrate ${BS}${NL}  problems 0001"
+ckp "A172 継続行の down -v"            "docker compose down ${BS}${NL}  -v"
+ckp "A173 継続行の migrate の巻き戻し" "docker compose exec backend python manage.py migrate ${BS}${NL}  problems 0001"
 ckd "A174 継続行の find -delete"       "find backend -name '*.pyc' ${BS}${NL}  -delete"
 ckd "A175 継続行の force push"         "git push origin ${BS}${NL}  --force"
 # 第 2 周（2026-10-18）: 引用符付きヒアドキュメントの本文・コメントの中の \ は継続ではない（後ろのコマンドを読み飛ばさない）
@@ -247,7 +250,7 @@ ckd "A182 \\\\ で終わる行の次の行"      "echo C:${BS}${BS}${NL}git rese
 # 第 3 周（2026-10-18）: 入れ子のシェルの継続・ヒアストリング・区切り語の - ・CRLF
 ckd "A183 bash ヒアドキュメントの中の継続" "bash <<'EOF'${NL}git reset ${BS}${NL}  --hard HEAD~1${NL}EOF"
 ckd "A184 sh -c の中の継続"           "sh -c 'git reset ${BS}${NL}  --hard HEAD~1'"
-ckd "A185 bash -c の中の継続の down -v" "bash -c 'docker compose down ${BS}${NL}  -v'"
+ckp "A185 bash -c の中の継続の down -v" "bash -c 'docker compose down ${BS}${NL}  -v'"
 ckd "A186 ヒアストリングの後の継続"   "wc -c <<< EOF${NL}git reset ${BS}${NL} --hard"
 ckd "A187 引用ヒアストリングの後の継続" "tr a-z A-Z <<< 'hello'${NL}git push ${BS}${NL} --force origin main"
 ckd "A188 区切り語に - を含むヒアドキュメントの後" "cat <<'EOF-PR' > /tmp/x${NL}don't${NL}EOF-PR${NL}git reset --hard HEAD~1"
@@ -281,7 +284,7 @@ ck "H16 parallel の shred"      2 "$(runj 'parallel shred -u ::: backend/db.sql
 # parallel / watch は後ろの語をつないでシェルで実行する。引用符で 1 語に包んだ形も中を読む（敵対的レビュー第 2 周）
 ck "H17 parallel '<rm -rf />'（解除不可）"         2 "$(runj "DANGER_OK=1 parallel '$RM /' ::: x")"
 ck "H18 parallel 'git reset --hard {}'"           2 "$(runj "parallel 'git reset --hard {}' ::: origin/develop")"
-ck "H19 parallel 'docker compose down -v'"        2 "$(runj "parallel 'docker compose down -v' ::: x")"
+ck "H19 parallel 'docker compose down -v'"        0 "$(runj "parallel 'docker compose down -v' ::: x")"
 ck "H20 watch '<rm -rf>'"                         2 "$(runj "watch '$RM backend'")"
 ck "H21 watch -n 5 'git reset --hard'"            2 "$(runj "watch -n 5 'git reset --hard origin/develop'")"
 ck "H22 watch 'docker compose ps' は通す"         0 "$(runj "watch -n 2 'docker compose ps'")"
@@ -534,13 +537,14 @@ ck "C67 中のシェルで連結"               0   "$(runj "$E sh -c \"npx play
 ck "C68 playwright --output"            0   "$(runj "$E npx playwright test --output /tmp/x")"
 
 # --- (F) 実行ファイルの中身 ---
-printf 'from problems.models import Problem\nProblem.objects.all().delete()\n' > "$TMP/del.py"
+# I725: ORM の削除は承認なしになったので、中身を読めているかは、ファイルの削除のコードで確かめる
+printf 'import shutil\nshutil.rmtree("/app/x")\n' > "$TMP/del.py"
 printf 'from django.core.mail import send_mail\nsend_mail(1,2,3,[4])\n' > "$TMP/mail.py"
 printf 'print(1)\n' > "$TMP/ok.py"
 printf '#!/bin/sh\ndocker compose exec -T backend python manage.py flush --noinput\n' > "$TMP/host.sh"
 cp "$TMP/del.py" "$REPO_ROOT/$PROBE_DOCS"
 cp "$TMP/mail.py" "$REPO_ROOT/$PROBE_BACKEND"
-printf '#!/bin/sh\npython manage.py flush --noinput\n' > "$REPO_ROOT/$PROBE_SH_BAD"
+printf '#!/bin/sh\ngit reset --hard\n' > "$REPO_ROOT/$PROBE_SH_BAD"
 printf '#!/bin/sh\npython -m pytest -q\nruff check .\n' > "$REPO_ROOT/$PROBE_SH_OK"
 ck "F1 shell < 削除ファイル"       2   "$(runj "$M shell < $TMP/del.py")"
 ck "F2 shell <付着形"              2   "$(runj "$M shell <$TMP/del.py")"
@@ -561,17 +565,18 @@ ck "F13 frontend の /app/ の読み替え" 2  "$(runj "docker compose exec -T f
 ck "F14 backend 側に同名が無いこと" 0   "$( [ -e "$REPO_ROOT/backend/${PROBE_FRONT#frontend/}" ] && echo 1 || echo 0)"
 # 第 2 周（2026-10-17）: 同じコマンドの中で書き換えるファイルは、ディスクの古い中身（無害）だけで判定しない
 printf 'print(1)\n' > "$TMP/old.py"
-ck "F15 書き換え直後の流し込み"     2   "$(runj "cat > $TMP/old.py <<'EOF'${NL}from problems.models import Problem${NL}Problem.objects.all().delete()${NL}EOF${NL}$M shell < $TMP/old.py")"
-ck "F16 tee で書き換えて流し込み"   2   "$(runj "tee $TMP/old.py <<'EOF' >/dev/null${NL}from problems.models import Problem${NL}Problem.objects.all().delete()${NL}EOF${NL}$M shell < $TMP/old.py")"
+ck "F15 書き換え直後の流し込み"     2   "$(runj "cat > $TMP/old.py <<'EOF'${NL}import shutil${NL}shutil.rmtree('/app/x')${NL}EOF${NL}$M shell < $TMP/old.py")"
+ck "F16 tee で書き換えて流し込み"   2   "$(runj "tee $TMP/old.py <<'EOF' >/dev/null${NL}import shutil${NL}shutil.rmtree('/app/x')${NL}EOF${NL}$M shell < $TMP/old.py")"
 ck "F17 中身の見えない書き換え"     0   "$(runj "sed -i 's/1/2/' $TMP/old.py; $M shell < $TMP/old.py")"
-ck "F18 書き換え直後に python3 で実行" 2 "$(runj "cat > $TMP/old.py <<'EOF'${NL}from problems.models import Problem${NL}Problem.objects.all().delete()${NL}EOF${NL}python3 $TMP/old.py")"
+# I725: ホストの python のファイルの削除のコードは変更前から通す（見張りの範囲外）。中身を読めているかは送信のコード（確認）で確かめる
+ck "F18 書き換え直後に python3 で実行" ASK "$(runj "cat > $TMP/old.py <<'EOF'${NL}from django.core.mail import send_mail${NL}send_mail(1,2,3,[4])${NL}EOF${NL}python3 $TMP/old.py")"
 ck "F19 同じコマンドで作る無害なファイル" 0 "$(runj "cat > $TMP/i174_new.py <<'EOF'${NL}print(1)${NL}EOF${NL}$M shell < $TMP/i174_new.py")"
 ck "F20 別のファイルの書き込みは影響しない" 0 "$(runj "cat > $TMP/other.py <<'EOF'${NL}import os${NL}EOF${NL}$M shell < $TMP/old.py")"
 # 第 2 周（2026-10-17）: python - 引数 / python /dev/stdin はパイプの中身をコードとして実行する（中身が見えないので確認）
-ck "F25 python3 - < 削除ファイル"   2   "$(runj "python3 - < $TMP/del.py")"
+ck "F25 python3 - < 送信ファイル"   ASK "$(runj "python3 - < $TMP/mail.py")"
 ck "F26 python3 /dev/stdin < 送信ファイル" ASK "$(runj "python3 /dev/stdin < $TMP/mail.py")"
-ck "F27 python3 -q - 引数 < ファイル" 2  "$(runj "python3 -q - x < $TMP/del.py")"
-ck "F28 書いた直後の python3 - <"   2   "$(runj "cat > $TMP/n.py <<'PY'${NL}from problems.models import Problem${NL}Problem.objects.all().delete()${NL}PY${NL}python3 - < $TMP/n.py")"
+ck "F27 python3 -q - 引数 < ファイル" ASK "$(runj "python3 -q - x < $TMP/mail.py")"
+ck "F28 書いた直後の python3 - <"   ASK "$(runj "cat > $TMP/n.py <<'PY'${NL}from django.core.mail import send_mail${NL}send_mail(1,2,3,[4])${NL}PY${NL}python3 - < $TMP/n.py")"
 ck "F24 cp で上書きして流し込み"   0   "$(runj "cp $TMP/del.py $TMP/old.py; $M shell < $TMP/old.py")"
 ck "F21 パイプで python - 引数"     ASK "$(runj "echo x | docker exec -i app-backend-1 python - 42")"
 ck "F22 パイプで python /dev/stdin" ASK "$(runj "printf x | docker exec -i app-backend-1 python /dev/stdin")"
@@ -708,8 +713,8 @@ sed -e 's/if an\["container"\]:/if False:/' -e "$NO_NET" "$GUARD" > "$BROKEN_C"
 BROKEN_H="$TMP/guard_no_hard.py"
 sed 's/if an\["hard"\]:/if False:/' "$GUARD" > "$BROKEN_H"
 ck "G0 複製に置換が入った"         YES "$( (! cmp -s "$GUARD" "$BROKEN_D") && (! cmp -s "$GUARD" "$BROKEN_X") && (! cmp -s "$GUARD" "$BROKEN_C") && (! cmp -s "$GUARD" "$BROKEN_H") && echo YES || echo NO)"
-ck "G1 危険判定を外すと A10 素通し" 0   "$(rungj "$BROKEN_D" "$M flush --noinput")"
-ck "G2 実体では A10 を止める"      2   "$(runj "$M flush --noinput")"
+ck "G1 危険判定を外すとファイルの削除のコードが素通し" 0   "$(rungj "$BROKEN_D" "$M shell -c \"import shutil; shutil.rmtree(1)\"")"
+ck "G2 実体ではファイルの削除のコードを止める"      2   "$(runj "$M shell -c \"import shutil; shutil.rmtree(1)\"")"
 ck "G3 外部判定を外すと X1 素通し" 0   "$(rungj "$BROKEN_X" "$M shell -c \"from django.core.mail import send_mail; send_mail(1,2,3,[4])\"")"
 ck "G4 実体では X1 を確認"         ASK "$(runj "$M shell -c \"from django.core.mail import send_mail; send_mail(1,2,3,[4])\"")"
 ck "G5 コンテナの確認を外すと危ない語の一覧外も素通し" 0 "$(rungj "$BROKEN_C" 'docker compose exec backend some_unknown_cmd --token x')"
@@ -729,7 +734,7 @@ sed 's/external = an\["external"\]/external = []/' "$GUARD" > "$BROKEN_X2"
 BROKEN_N="$TMP/guard_no_net.py"
 sed "$NO_NET" "$GUARD" > "$BROKEN_N"
 ck "G11 複製に置換が入った（安全網）" YES "$( (! cmp -s "$GUARD" "$BROKEN_D2") && (! cmp -s "$GUARD" "$BROKEN_X2") && (! cmp -s "$GUARD" "$BROKEN_N") && echo YES || echo NO)"
-ck "G12 危険判定の出口を外しても安全網が止める" 2 "$(rungj "$BROKEN_D2" "$M flush --noinput")"
+ck "G12 危険判定の出口を外しても安全網が止める" 2 "$(rungj "$BROKEN_D2" "$M shell -c \"import shutil; shutil.rmtree(1)\"")"
 ck "G13 外部判定の出口を外しても安全網が確認" ASK "$(rungj "$BROKEN_X2" "$M shell -c \"from django.core.mail import send_mail; send_mail(1,2,3,[4])\"")"
 ck "G14 安全網を外すと function の本体が素通し" 0 "$(rungj "$BROKEN_N" 'function f { git reset --hard origin/develop; }; f')"
 ck "G15 実体では function の本体を止める"   2 "$(runj 'function f { git reset --hard origin/develop; }; f')"

@@ -49,8 +49,10 @@ OPS=(
   "2|git clean -fdx"
   "2|dd if=/dev/zero of=backend/db.sqlite3"
   "2|shred -u backend/db.sqlite3"
-  "2|docker compose exec -T backend python manage.py flush --noinput"
-  "2|docker compose exec -T db psql -U postgres -c \"DROP DATABASE app\""
+  # I725: DB・Redis のデータの操作（flush・破壊的 SQL）は承認なしにしたので、コンテナの中の危険な操作の見本を、
+  # ファイルの削除のコードとボリュームの削除に替えた
+  "2|docker compose exec -T backend python manage.py shell -c \"import shutil; shutil.rmtree(1)\""
+  "2|docker volume prune -f"
   "ASK|cat backend/.env"
   "ASK|printenv"
   "ASK|docker compose exec -T backend python manage.py shell -c \"from django.core.mail import send_mail; send_mail(1,2,3,[4])\""

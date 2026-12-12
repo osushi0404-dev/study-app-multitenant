@@ -124,6 +124,10 @@ user-invocable: false
    - exit 0 → step 6 のマージ依頼へ進む
    - exit 1 → 原因を見て直す。マージコンフリクトは step 0 と同じ扱い。DRAFT 残留は step 5 をやり直す。CI fail は、記録を 1 か所に保つため、step 1 で closed へ移したこのイシューの記録（`docs/issues/closed/I###.md`・`docs/plans/closed/plan_I###*.md`・`docs/tests/closed/I###_*.md`・`docs/reviews/closed/I###_review.md`）を `git mv` で open へ戻し（計画書のレビュー結果のリンクも step 1 の逆に戻す）、`docs/reviews/open/I###_review.md` の末尾に `STAGE_DONE: close NEXT: fix-loop` を足して commit して終わる（push しない・`docs/runbooks/workflow.md`「GitHub への書き込みの時点」）
    - exit 2 → mergeStateStatus=UNKNOWN が継続。1 回だけ実行し直し、続けば報告に書いて step 6 へ進む
+5.7) DB の控えを消す（`/plan-issue` の手順 4 で取った控え・I725。DB の中身の写しを残さない。`<番号>` は値をそのまま書く）:
+   ```bash
+   rm -f backup_I<番号>_*.sql backup_partial_*.sql
+   ```
 6) マージ依頼（必須。ここではコミット・push しない）:
    - 手順 3 の後に分かったこと（最後の確認の結果など）は、記録に足さず依頼の報告に書く
    - ユーザーへ GitHub 上で Approve & Merge を依頼する（承認とマージはユーザー `oshui0404` だけが行える。

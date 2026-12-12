@@ -3281,6 +3281,15 @@ def _django_sub(toks: list):
             opts, pos = _getopt("python", toks[i + 1:])   # python の読み方は表で 1 つに（I463）
             if opts[-1:] == [("-m", "django")]:
                 return (pos[0], pos[1:]) if pos else ("", [])
+            # python が動かすのは -c のコード・-m のモジュール・最初の位置引数。manage.py でなければ管理コマンドでない
+            # （python -c '<コード>' manage.py … を管理コマンドと読むと、-c のコードが読まれない・I725）
+            if pos and os.path.basename(pos[0]) == "manage.py" and not any(n in ("-c", "-m") for n, _v in opts):
+                return (pos[1], pos[2:]) if len(pos) > 1 else ("", [])
+            # python 自身が別のものを動かすと分かる形（-c のコード・-m のモジュール・manage.py でない .py）だけ、
+            # 管理コマンドでないと結論する（-c のコードが読まれなくなるため・I725 F22）。それ以外（包みの語・python 風の語・
+            # 値など。uv run -p python3.12 env python manage.py …）は、変更前と同じく後ろを探し続ける（I725 F24・F31）
+            if any(n in ("-c", "-m") for n, _v in opts) or (pos and pos[0].endswith(".py")):
+                return None
     return None
 
 def _python_code_raw(c: dict):
@@ -3371,6 +3380,18 @@ def _risky_git_cfg(key: str, val: str) -> bool:
         return v in ("false", "no", "off", "0", "")             # 空の値も偽
     return False
 
+# I725: Python のコードの判定（_code_findings）の理由のうち、DB・Redis のデータの操作のもの（文の頭）。ここに無い理由
+# （ファイルの削除など）は今までどおり危険な操作
+_DB_CODE_KINDS = ("データ削除", "QuerySet の一括更新", "一括更新", "キャッシュ（Redis）の全消去", "ループでの一括操作",
+                  "管理コマンドによる", "文字列中の破壊的 SQL")
+# I725: DB・Redis のデータの操作がある呼び出しで、コンテナの中の確認（_container_risky）の危ない語から除く語
+# psql・dbshell からシェルのコマンドを動かせる書き方（バックスラッシュのメタコマンド・COPY … PROGRAM・-o/--output の
+# 値の | ＝出力をシェルに渡す・I725 F32）。あれば DB の操作の語を
+# 除かない（シェルの中の削除の語まで外れるため・I725 F27。粗い文字の規則で、無害なメタコマンドも確認の側に倒す）
+_PSQL_SHELL_RE = re.compile(r"\\[!A-Za-z]|\bprogram\b|(?:^|\s)(?:-o|--output)(?:\s*=?\s*|\s+)['\"]?\|", re.I)
+_DB_RISKY_WORDS = ("truncate", "drop", "delete", "flush", ".update(", "bulk_update")
+
+
 def _cmd_danger(c: dict) -> list:
     """単純コマンドの危険操作の理由（DANGER_OK=1 で人の承認）。"""
     toks = c["toks"]
@@ -3426,13 +3447,18 @@ def _cmd_danger(c: dict) -> list:
         # -d / -x が無くても、追跡済みのディレクトリの中の追跡されていないファイル（未コミットの記録等）は消える
         if sub == "clean" and _has_short(args, "f", "--force") and not _has_short(args, "n", "--dry-run"):
             r.append("追跡されていないファイルの削除（git clean -f）requires DANGER_OK=1")
+    # I725: DB・Redis のデータの操作（compose の down -v・rm -v・DB と Redis のコマンド・Python のコードの DB の操作）は、
+    # 場所によらず承認なし（ユーザーの判断 2026-12-10）。危険な操作の理由（r）に入れず、初めから c["dbops"] に入れる（コンテナの中の
+    # 危ない語の確認で、DB の操作の語を除くのに使う）。docker volume rm|prune・system prune --volumes は compose の
+    # プロジェクトに閉じないので、今までどおり危険な操作
+    dbops = []
     dp = c.get("docker")
     if dp:
         subs, args = dp["subs"], dp["args"]
         if subs[:2] == ["compose", "down"] and _has_short(args, "v", "--volumes"):
-            r.append("docker compose down -v/--volumes requires DANGER_OK=1")
+            dbops.append("docker compose down -v/--volumes")
         if subs[:2] == ["compose", "rm"] and _has_short(args, "v", "--volumes"):
-            r.append("ボリュームごと削除（docker compose rm -v）requires DANGER_OK=1")
+            dbops.append("ボリュームごと削除（docker compose rm -v）")
         if subs[:1] == ["volume"] and args[:1] and args[0] in ("rm", "remove", "prune"):   # remove は rm の別名
             r.append(f"ボリュームの削除（docker volume {args[0]}）requires DANGER_OK=1")
         if subs[:1] == ["system"] and args[:1] == ["prune"] and "--volumes" in args:
@@ -3442,39 +3468,44 @@ def _cmd_danger(c: dict) -> list:
         sub, args = dj
         pos = [a for a in args if not a.startswith("-")]
         if sub in ("flush", "sqlflush", "reset_db"):
-            r.append(f"DB 全消去（{sub}）requires DANGER_OK=1")
+            dbops.append(f"DB 全消去（{sub}）")
         elif sub == "loaddata":
-            r.append("既存データの上書き（loaddata）requires DANGER_OK=1")
+            dbops.append("既存データの上書き（loaddata）")
         elif sub == "migrate":
             vals = {args[k + 1] for k, a in enumerate(args[:-1]) if a in ("--database", "--settings",
                                                                           "--pythonpath", "-v", "--verbosity")}
             if len([a for a in pos if a not in vals]) >= 2:
-                r.append("マイグレーションの巻き戻し（migrate <app> <移動先>）requires DANGER_OK=1")
+                dbops.append("マイグレーションの巻き戻し（migrate <app> <移動先>）")
         elif sub == "seed_e2e" and "--flush" in args:
-            r.append("DB 全消去（seed_e2e --flush）requires DANGER_OK=1")
+            dbops.append("DB 全消去（seed_e2e --flush）")
         elif sub == "dbshell":
             sql = _sql_of(c)
             if (sql is not None and _sql_is_destructive(sql)) or c["stdin"] or c["piped"]:
-                r.append("dbshell での破壊的 SQL・流し込み requires DANGER_OK=1")
+                dbops.append("dbshell での破壊的 SQL・流し込み")
     if head == "psql":
         sql = _sql_of(c)
         if sql is not None and _sql_is_destructive(sql):
-            r.append("destructive SQL requires DANGER_OK=1")
+            dbops.append("destructive SQL")
         if _opt_values(toks[1:], ("-f", "--file"), cmd="psql") or c["stdin"] or c["piped"]:
-            r.append("ダンプ・SQL ファイルの流し込み（psql -f / < / パイプ）requires DANGER_OK=1")
+            dbops.append("ダンプ・SQL ファイルの流し込み（psql -f / < / パイプ）")
     if head == "dropdb":
-        r.append("データベースの削除（dropdb）requires DANGER_OK=1")
+        dbops.append("データベースの削除（dropdb）")
     if head == "pg_restore" and _has_short(toks[1:], "c", "--clean"):
-        r.append("既存データを消して復元（pg_restore --clean）requires DANGER_OK=1")
+        dbops.append("既存データを消して復元（pg_restore --clean）")
     if head == "redis-cli":
         text = " ".join(toks[1:] + [c["heredoc"] or "", c["herestr"] or ""])
         if re.search(r"\bflush(all|db)\b", text, re.I):
-            r.append("Redis の全消去（FLUSHALL/FLUSHDB）requires DANGER_OK=1")
+            dbops.append("Redis の全消去（FLUSHALL/FLUSHDB）")
     if head == "find" and "-delete" in toks:
         r.append("find -delete requires DANGER_OK=1")
     f = _code_findings(c)
     if f:
-        r += [f"{why} requires DANGER_OK=1" for why in f[1]]
+        for why in f[1]:
+            if why.startswith(_DB_CODE_KINDS):
+                dbops.append(why)
+            else:
+                r.append(f"{why} requires DANGER_OK=1")
+    c["dbops"] = dbops
     return r
 
 def _grep_recursive_secret(c: dict) -> bool:
@@ -3683,7 +3714,7 @@ _OPT_READ_PATH = ("rootdir", "confcutdir", "cov", "cov-config", "ignore", "ignor
 _OPT_PATH_RE = re.compile(r"--(?!(?:" + "|".join(map(re.escape, _OPT_READ_PATH)) + r")=)[\w-]+=/")
 
 
-def _container_risky(c: dict, text: str) -> list:
+def _container_risky(c: dict, text: str, skip: tuple = ()) -> list:
     """I200: コンテナ内の単純コマンドを確認にする理由（無ければ []）。環境変数の表示は _cmd_external が見る（I444）。
     /tmp/ 以外へ書き込むとき（リダイレクト・_write_targets・`--opt=/絶対パス` の値）は常に確認（I454）。危ない語が当たっても
     通す形（_container_safe）でなければ、コマンドの語・ヒアドキュメント・here-string・読める Python コードの危ない語も見る。
@@ -3703,7 +3734,7 @@ def _container_risky(c: dict, text: str) -> list:
         parts.append(code)
     if c["piped"] or c["stdin"] or c["note"]:
         parts.append(text)
-    found = _risky_words("\n".join(parts))
+    found = [w for w in _risky_words("\n".join(parts)) if w not in skip]
     return reasons + (["危ない語: " + "・".join(found)] if found else [])
 
 
@@ -3922,7 +3953,7 @@ def _analyze(text: str) -> dict:
         res["external"] += e
         # I200: コンテナ内の操作は、/tmp/ 以外への書き込みと、危ない語が当たっても通す形（_container_safe）以外の危ない語で確認
         if c["compose"] and not d and not e:
-            why = _container_risky(c, text)
+            why = _container_risky(c, text, _DB_RISKY_WORDS if c.get("dbops") and not _PSQL_SHELL_RE.search(text) else ())
             if why:
                 res["container"].append(_describe(c) + "（" + "／".join(why) + "）")
         dp = c.get("docker")
@@ -4022,6 +4053,30 @@ def _safety_net(text: str) -> dict:
 def _revert_reason(target: str) -> str:
     return (f"git checkout/restore would discard uncommitted changes in '{target}'. "
             f"Edit で戻すか、どうしても必要なら DANGER_OK=1 を前置してください。")
+
+# I725: DANGER_OK=1 の承認で、前置きを外した形に付け替えてよい最初の語（DANGER_OK を読まないもの）
+_DANGER_OK_STRIP_HEADS = ("docker", "docker-compose", "git", "gh")
+
+
+def _rewritable_danger_ok(pcmd: str) -> bool:
+    """DANGER_OK=1 を外したコマンド pcmd を、そのまま実行させてよいか（最初の語が _DANGER_OK_STRIP_HEADS のとき）。
+    DANGER_OK を自分で読むもの（wt-remove.sh など）は外さない。"""
+    m = re.match(r"\s*(\S+)", pcmd)
+    return bool(m) and os.path.basename(m.group(1)) in _DANGER_OK_STRIP_HEADS
+
+
+def _danger_gate(pcmd: str, raw: str, reasons: list, danger_ok: bool):
+    """危険な操作の理由があるときの扱い（精密判定と安全網で共通・I174）。DANGER_OK=1 なら確認、無ければ止める。
+    DANGER_OK=1 のときは、docker・git・gh の前置きを外した形を実行させる（外に出す型に当てる・I725）。"""
+    global _REWRITE
+    if not reasons:
+        return
+    if danger_ok:
+        if _REWRITE is None and _rewritable_danger_ok(pcmd):
+            _REWRITE = pcmd
+        _ask("DANGER_OK=1 付きの危険操作です。内容を確認して承認してください: " + " / ".join(reasons))
+    _block(reasons[0], raw)
+
 
 def _danger_reasons(pcmd: str) -> list:
     """DANGER_OK=1 で人の承認に切り替わる危険操作の理由を集める（該当なしは []）。
@@ -4243,11 +4298,8 @@ def main():
 
     # 危険操作（danger-ops.md）。I174: DANGER_OK=1 は素通しではなく人の承認（ask）に切り替える。
     # settings.json の ask ルールに頼らず、決定論的に人の承認を求める（CLAUDE.md 絶対ルール 4）。
-    reasons = _danger_reasons(pcmd)
-    if reasons:
-        if danger_ok:
-            _ask("DANGER_OK=1 付きの危険操作です。内容を確認して承認してください: " + " / ".join(reasons))
-        _block(reasons[0], raw)
+    # I725: DANGER_OK=1 の承認では、docker・git・gh の前置きを外した形を実行させる（外に出す型に当てる）
+    _danger_gate(pcmd, raw, _danger_reasons(pcmd), danger_ok)
 
     # I430: fork の PR の取り込み（gh pr checkout・gh co）は .claude/settings.json の deny が、マージ・承認は GitHub の
     # ブランチ保護が止める。見張りの判定は消した
@@ -4280,10 +4332,7 @@ def main():
         _pass()
     if net["hard"]:
         _block(net["hard"], raw)
-    if net["danger"]:
-        if danger_ok:
-            _ask("DANGER_OK=1 付きの危険操作です。内容を確認して承認してください: " + " / ".join(net["danger"]))
-        _block(net["danger"][0], raw)
+    _danger_gate(pcmd, raw, net["danger"], danger_ok)
     if net["external"] or net["container"] or net["git_unsure"] or net["remote_ask"]:
         _ask("見張りが読み落としかけた書き方の中に、確認が必要な操作があります: "
              + " / ".join(net["external"] + net["container"] + net["git_unsure"] + net["remote_ask"]))
