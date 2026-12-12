@@ -5,6 +5,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.validators import RegexValidator
 from django.db import transaction
+from problems.serializers import MAX_SELECTABLE_SUBJECTS, TOO_MANY_SUBJECTS, AvailableSubjectSerializer
 from .models import Organization, OrganizationCategory, Passkey, User, UserSettings, StudyStreak
 from .services import (
     SIGNUP_DUPLICATE_EMAIL,
@@ -266,11 +267,20 @@ class RegistrationLinkOptionsSerializer(serializers.Serializer):
     challenge_id = serializers.UUIDField()
     options = serializers.DictField()
     user_id = serializers.CharField()
+    # 設定画面の「学ぶ科目」と同じ形（I744）。ログインの前に出すので、名前と説明だけ
+    subjects = AvailableSubjectSerializer(
+        many=True, allow_null=True,
+        help_text='初めての登録で選べる、その人の組織の科目（名前の順）。作り直しのリンクでは null')
 
 
 class RegistrationLinkCompleteSerializer(RegistrationLinkTokenSerializer):
     challenge_id = serializers.UUIDField()
     credential = serializers.DictField()
+    # 形と上限だけを確かめる。0 件・自組織かは、初めての登録かで変わるのでサービスが決める（I744）
+    subject_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), required=False, default=list,
+        max_length=MAX_SELECTABLE_SUBJECTS, error_messages={'max_length': TOO_MANY_SUBJECTS},
+        help_text='初めての登録で学ぶ科目にする科目の番号。作り直しのリンクでは使わない')
 
 
 class AdminUserSerializer(serializers.ModelSerializer):

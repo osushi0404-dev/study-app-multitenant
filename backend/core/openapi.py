@@ -32,6 +32,9 @@ CONTRACT_PATHS = frozenset({
     # I678: 組織の情報の編集と、組織の管理者の「はじめにすること」
     '/api/organization/',
     '/api/dashboard/getting-started/',
+    # I541: 科目の更新・削除・削除で消える件数
+    '/api/subjects/{id}/',
+    '/api/subjects/{id}/deletion-summary/',
 })
 
 

@@ -630,6 +630,122 @@ paths:
               schema:
                 $ref: '#/components/schemas/UserSettings'
           description: ''
+  /api/subjects/{id}/:
+    get:
+      operationId: subjects_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this subject.
+        required: true
+      tags:
+      - subjects
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subject'
+          description: ''
+    put:
+      operationId: subjects_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this subject.
+        required: true
+      tags:
+      - subjects
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Subject'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Subject'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subject'
+          description: ''
+    patch:
+      operationId: subjects_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this subject.
+        required: true
+      tags:
+      - subjects
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSubject'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSubject'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subject'
+          description: ''
+    delete:
+      operationId: subjects_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this subject.
+        required: true
+      tags:
+      - subjects
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/subjects/{id}/deletion-summary/:
+    get:
+      operationId: subjects_deletion_summary_retrieve
+      description: 科目を消すと一緒に消える問題・解答・学ぶ人の数（組織の管理者だけ・get_permissions・I541）
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this subject.
+        required: true
+      tags:
+      - subjects
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubjectDeletionSummary'
+          description: ''
   /api/user/subjects/:
     get:
       operationId: user_subjects_list
@@ -1281,6 +1397,28 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+    PatchedSubject:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+        problem_count:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
     PatchedUserSettings:
       type: object
       properties:
@@ -1318,6 +1456,13 @@ components:
         credential:
           type: object
           additionalProperties: {}
+        subject_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: 初めての登録で学ぶ科目にする科目の番号。作り直しのリンクでは使わない
+          maxItems: 200
       required:
       - challenge_id
       - credential
@@ -1344,9 +1489,16 @@ components:
           additionalProperties: {}
         user_id:
           type: string
+        subjects:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailableSubject'
+          nullable: true
+          description: 初めての登録で選べる、その人の組織の科目（名前の順）。作り直しのリンクでは null
       required:
       - challenge_id
       - options
+      - subjects
       - user_id
     RegistrationLinkToken:
       type: object
@@ -1415,6 +1567,54 @@ components:
       description: |-
         * `organization` - organization
         * `individual` - individual
+    Subject:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+        problem_count:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - problem_count
+      - updated_at
+    SubjectDeletionSummary:
+      type: object
+      description: 科目を消すと一緒に消えるものの件数（読むだけ・I541）
+      properties:
+        problem_count:
+          type: integer
+          readOnly: true
+          description: 問題の数（論理削除済みを含む）
+        answer_count:
+          type: integer
+          readOnly: true
+          description: 解答の記録の数
+        learner_count:
+          type: integer
+          readOnly: true
+          description: この科目を学ぶ科目にしている人の数
+      required:
+      - answer_count
+      - learner_count
+      - problem_count
     ThemePreferenceEnum:
       enum:
       - light

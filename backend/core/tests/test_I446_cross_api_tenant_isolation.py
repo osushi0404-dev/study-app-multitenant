@@ -151,6 +151,8 @@ ROUTE_TABLE = {
         **{f"{m} {prefix}<pk>/": [_detail("subject", "org_admin", method=m,
                                           body=(("name", "I446"),))]
            for m in ("PUT", "PATCH", "DELETE")},
+        # I541: 削除で消える件数（組織の管理者だけ）
+        f"GET {prefix}<pk>/deletion-summary/": [_detail("subject", "org_admin")],
     }.items()},
     # ---- 問題 ----
     "GET api/problems/": [ListCheck("org_admin"),

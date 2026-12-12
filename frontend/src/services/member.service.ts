@@ -58,12 +58,15 @@ export const registrationLinkService = {
     return (await apiClient.post<RegistrationLinkOptions>('/api/auth/registration-links/options/', { token })).data;
   },
 
-  async complete(token: string, challengeId: string, credential: CredentialJSON): Promise<LoginResponse> {
+  async complete(
+    token: string, challengeId: string, credential: CredentialJSON, subjectIds: number[]
+  ): Promise<LoginResponse> {
     return (
       await apiClient.post<LoginResponse>('/api/auth/registration-links/complete/', {
         token,
         challenge_id: challengeId,
         credential,
+        subject_ids: subjectIds,  // 初めての登録で選んだ学ぶ科目（作り直しでは空・I744）
       })
     ).data;
   },
