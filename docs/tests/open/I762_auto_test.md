@@ -48,3 +48,8 @@ bash scripts/claude/tests/test_pretooluse_guard_matrix.sh
 - セキュリティ上の考慮点: 外に出るのは全部が外の型のときだけなので、語がどこかにあることは外に出る必要条件で、外を取りこぼさない。語が引数や文字の中にあるだけでも外にする（確認が増える側）
 - 次回どう防ぐか: 中か外かの判定を足すときは、判定の単位（呼び出し全体か単純コマンドか）を excludedCommands の決まりと照らす
 - 確かめた結果: `bash scripts/claude/tests/test_i762_sandbox_secret_display.sh` → pass=75 fail=0。見張り・手順書に関係するテスト 42 本も全部合格
+
+## 実行記録（test-gate・2026-12-13）
+- `bash scripts/claude/gate-check.sh I762` → exit 0（GATE_CHECK: OK・コードレビュー 0347・敵対的レビュー 0353）
+- 決定論ゲートの 3 本（test_i762・test_guard_must_stop_cases・test_pretooluse_guard_matrix）は review-gate の code-review.sh と CI（run の HEAD 74589d82）で合格。test-gate に委譲された重いテストは無い
+- 手元: `bash scripts/claude/tests/test_i762_sandbox_secret_display.sh` → exit 0（pass=75 fail=0）。見張り・手順書に関係するテスト 42 本 → 全部 exit 0（fix-loop F1 の後）

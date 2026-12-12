@@ -14,8 +14,8 @@
 - Backend/Frontend/DB/Config: 見張り（`scripts/claude/hooks/pretooluse_guard.py`）・見張りのテスト・`docs/runbooks/danger-ops.md`。マージの後に効く
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: CI 合格（HEAD 74589d82）・test_i762 pass=75 fail=0・見張りと手順書に関係するテスト 42 本合格（docs/tests/open/I762_auto_test.md の実行記録）
+- 手動: No.1（Claude）は実施待ち
 
 ## 計画との差分
 - なし
