@@ -5,7 +5,7 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { isAxiosError } from 'axios';
 import toast from 'react-hot-toast';
-import { extractApiErrorMessage, fieldErrorsFrom } from '../utils/apiError';
+import { extractApiErrorMessage, fieldErrorsFrom, nonFieldErrorMessagesFrom } from '../utils/apiError';
 
 // フォームは yup のまま（Zod への移行は #552）
 const schema = yup.object({
@@ -70,6 +70,9 @@ function SubjectFormDialog({ open, mode, initialValues, onClose, onSubmit }: Sub
       const byField = fieldErrorsFrom(caught, SERVER_FIELDS);
       if (byField.length > 0) {
         byField.forEach(([field, message], i) => setError(field, { message }, { shouldFocus: i === 0 }));
+        // 欄に当たらない誤り（non_field_errors など）も残さず出す（I753・F9）
+        const others = nonFieldErrorMessagesFrom(caught, SERVER_FIELDS);
+        if (others.length > 0) toast.error(others.join(' '));
         return;
       }
       const data = isAxiosError(caught) ? caught.response?.data : undefined;

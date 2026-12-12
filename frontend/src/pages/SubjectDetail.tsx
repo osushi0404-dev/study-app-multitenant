@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Box,
@@ -9,10 +9,8 @@ import {
   Alert,
   Divider,
 } from '@mui/material';
-import { ArrowBack, Delete, Edit } from '@mui/icons-material';
+import { ArrowBack, Delete, Edit, Replay } from '@mui/icons-material';
 import { toast } from 'react-hot-toast';
-import { Subject } from '../services/types';
-import apiClient from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import SubjectFormDialog, {
   EMPTY_SUBJECT_FORM_VALUES,
@@ -20,7 +18,7 @@ import SubjectFormDialog, {
   SubjectFormValues,
 } from '../components/SubjectFormDialog';
 import SubjectDeleteDialog from '../components/SubjectDeleteDialog';
-import { useUpdateSubject } from '../hooks/useSubjectAdmin';
+import { useSubject, useUpdateSubject } from '../hooks/useSubjectAdmin';
 
 const SubjectDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -28,36 +26,11 @@ const SubjectDetail: React.FC = () => {
   const { user } = useAuth();
   const isOrgAdmin = user?.role === 'admin';
 
-  const [subject, setSubject] = useState<Subject | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
+  const subjectState = useSubject(user?.id ?? '', Number(id), isOrgAdmin);
   // 編集で開いた時の値（state に置き、描き直しで作り直さない）
   const [editValues, setEditValues] = useState<SubjectFormValues | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const updateSubject = useUpdateSubject();
-
-  useEffect(() => {
-    if (!isOrgAdmin) {
-      setLoading(false);
-      return;
-    }
-    const fetchSubject = async () => {
-      setLoading(true);
-      try {
-        const response = await apiClient.get(`/api/subjects/${id}/`);
-        setSubject(response.data);
-      } catch (e: any) {
-        if (e?.response?.status === 404) {
-          setNotFound(true);
-        } else {
-          toast.error('科目情報の取得に失敗しました');
-        }
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchSubject();
-  }, [id, isOrgAdmin]);
 
   if (!isOrgAdmin) {
     return (
@@ -67,7 +40,7 @@ const SubjectDetail: React.FC = () => {
     );
   }
 
-  if (loading) {
+  if (subjectState.status === 'loading') {
     return (
       <Box sx={{ p: 3, display: 'flex', justifyContent: 'center' }}>
         <CircularProgress />
@@ -75,11 +48,22 @@ const SubjectDetail: React.FC = () => {
     );
   }
 
-  if (notFound || !subject) {
+  if (subjectState.status !== 'success') {
     return (
       <Box sx={{ p: 3 }}>
-        <Alert severity="error" sx={{ mb: 2 }}>
-          科目が見つかりません。
+        <Alert
+          severity="error"
+          sx={{ mb: 2 }}
+          action={
+            // 見つからないときは取り直しても変わらないので出さない
+            subjectState.notFound ? undefined : (
+              <Button color="inherit" size="small" startIcon={<Replay />} onClick={subjectState.retry}>
+                再読み込み
+              </Button>
+            )
+          }
+        >
+          {subjectState.notFound ? '科目が見つかりません。' : '科目情報の取得に失敗しました'}
         </Alert>
         <Button
           startIcon={<ArrowBack />}
@@ -90,6 +74,8 @@ const SubjectDetail: React.FC = () => {
       </Box>
     );
   }
+
+  const subject = subjectState.data;
 
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return '─';
@@ -102,9 +88,9 @@ const SubjectDetail: React.FC = () => {
 
   // 失敗はダイアログが受けて、欄の誤りは欄の下に・それ以外はトーストに出す
   const handleSaveEdit = async (values: SubjectFormSubmitValues) => {
-    const updated = await updateSubject.mutateAsync({ id: subject.id, body: values });
+    // 詳細の表示は更新の応答で取り置きを書き換えて変わる（useUpdateSubject・I753）
+    await updateSubject.mutateAsync({ id: subject.id, body: values });
     toast.success('科目を更新しました');
-    setSubject((prev) => (prev ? { ...prev, ...updated } : prev));
     setEditValues(null);
   };
 

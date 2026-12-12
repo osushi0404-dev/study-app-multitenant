@@ -12,12 +12,16 @@ import logging
 from typing import TypedDict
 
 from django.db import transaction
+from django.db.models.deletion import RestrictedError
 
-from core.cache_service import invalidate_problem_dependent_caches
-from core.subject_service import subject_service
 from problems.models import Problem, QuizAnswer, Subject, UserSubjectAccess
+from problems.services.subject_cache import invalidate_subject_caches, subject_learner_ids
 
 logger = logging.getLogger(__name__)
+
+
+class SubjectInUseError(Exception):
+    """ほかの科目の問題がこの科目の画像を使っていて、科目を消せない（ProblemMediaAsset.asset が RESTRICT・I753）"""
 
 
 class SubjectDeletionSummary(TypedDict):
@@ -41,22 +45,29 @@ def delete_subject(*, subject: Subject, deleted_by) -> SubjectDeletionSummary:
     """
     科目を、その下の記録ごと消す（元に戻せない）
 
-    件数の数え上げと削除を 1 つのトランザクションで行い、科目の一覧・問題の一覧のキャッシュは
-    確定の後（on_commit）に消す（取り消されたときにキャッシュだけ消えないように）。
-    学ぶ科目のキャッシュは UserSubjectAccess の削除のシグナルが消す。利用者ごとの分析・統計の
-    キャッシュの消し方はもとから効かない既存の不具合なので呼ばない（計画書 I541 の調査結果 10）
+    件数の数え上げと削除を 1 つのトランザクションで行い、科目の一覧・問題の一覧と、この科目の問題の
+    復習のカードを持つ人の取り置きは確定の後（on_commit）に消す（取り消されたときにキャッシュだけ
+    消えないように・I753）。学ぶ科目のキャッシュは UserSubjectAccess の削除のシグナルが消す。
+
+    ほかの科目の問題がこの科目の画像を使っていると SubjectInUseError を投げ、何も消さない
+    （トランザクションの中で投げるので、取り消される）。
     """
     subject_id = subject.id
     org_id = subject.organization_id
     with transaction.atomic():
         summary = get_subject_deletion_summary(subject=subject)
-        subject.delete()
+        learner_ids = subject_learner_ids(subject=subject)
+        try:
+            subject.delete()
+        except RestrictedError as exc:
+            logger.warning(
+                "subject delete restricted subject_id=%s org_id=%s user_id=%s",
+                subject_id, org_id, deleted_by.id,
+            )
+            raise SubjectInUseError from exc
 
-        def _invalidate_caches() -> None:
-            subject_service.invalidate_cache(org_id)
-            invalidate_problem_dependent_caches(subject_id)
-
-        transaction.on_commit(_invalidate_caches)
+        transaction.on_commit(lambda: invalidate_subject_caches(
+            org_id=org_id, subject_id=subject_id, learner_ids=learner_ids))
 
     logger.info(
         "subject deleted subject_id=%s org_id=%s user_id=%s problems=%s answers=%s learners=%s",

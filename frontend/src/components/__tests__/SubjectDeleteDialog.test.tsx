@@ -7,6 +7,7 @@ import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { toast } from 'react-hot-toast';
 import SubjectDeleteDialog from '../SubjectDeleteDialog';
 import SubjectService from '../../services/subjectService';
 import { SubjectDeletionSummary } from '../../types/api';
@@ -132,5 +133,58 @@ describe('SubjectDeleteDialog', () => {
 
     expect(await screen.findByText(/削除で消えるものを確かめられませんでした/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '削除する' })).not.toBeInTheDocument();
+  });
+
+  it('I753 TC-F08: 削除の通信中は背景をクリックしても閉じない', async () => {
+    const user = userEvent.setup();
+    service.getSubjectDeletionSummary.mockResolvedValue(summary(0, 0, 0));
+    service.deleteSubject.mockReturnValue(new Promise<void>(() => {}));
+    const onClose = vi.fn();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SubjectDeleteDialog open subject={SUBJECT} onClose={onClose} onDeleted={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    await screen.findByText('削除してよろしいですか？');
+    await user.click(deleteButton());
+    await waitFor(() => expect(service.deleteSubject).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'キャンセル' })).toBeDisabled());
+
+    // ダイアログの外側（背景のクリックを受ける MUI の入れ物・role="presentation" のいちばん内側）を押す
+    const outside = screen.getAllByRole('presentation').at(-1);
+    expect(outside).toBeDefined();
+    await user.click(outside as HTMLElement);
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('I753 TC-F09: 画像の参照で消せない（409）ときは、サーバーの文をトーストに出して閉じない', async () => {
+    const user = userEvent.setup();
+    service.getSubjectDeletionSummary.mockResolvedValue(summary(0, 0, 0));
+    service.deleteSubject.mockRejectedValue({
+      response: {
+        status: 409,
+        data: {
+          error: {
+            main_message: '操作を完了できません',
+            sub_message: 'ほかの科目の問題がこの科目の画像を使っているため、削除できません',
+            details: {},
+          },
+        },
+      },
+    });
+    const { onDeleted } = mountDialog();
+
+    await screen.findByText('削除してよろしいですか？');
+    await user.click(deleteButton());
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('ほかの科目の問題がこの科目の画像を使っているため、削除できません'),
+    );
+    expect(onDeleted).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 });

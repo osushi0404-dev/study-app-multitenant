@@ -7,6 +7,7 @@ Redis キャッシュサービス
 
 import json
 import hashlib
+import uuid
 from typing import Any, Optional, List, Dict, Iterable
 
 from django.core.cache import caches
@@ -46,12 +47,15 @@ class CacheService:
         """キャッシュキーを生成"""
         key_parts = [prefix]
 
-        # 引数を追加
+        # 引数を追加。利用者の ID は UUID（I753）。キーに入らない型は黙って捨てない
+        # （捨てるとほかの人と同じキーになり、ほかの人・ほかの組織の人の値を返す・I753）
         for arg in args:
-            if isinstance(arg, (int, str)):
+            if isinstance(arg, (int, str, uuid.UUID)):
                 key_parts.append(str(arg))
             elif hasattr(arg, 'id'):
                 key_parts.append(f"{arg.__class__.__name__}_{arg.id}")
+            else:
+                raise TypeError(f"キャッシュのキーに入れられない値の型です: {type(arg).__name__}")
 
         # キーワード引数を追加
         for k, v in sorted(kwargs.items()):
@@ -64,6 +68,17 @@ class CacheService:
             return f"{prefix}_{key_hash}"
 
         return key_string
+
+    def _user_key_pattern(self, prefix: str, user_id: "uuid.UUID | int | str", *parts: str) -> str:
+        """利用者ごとのキーを消すパターン（_generate_key と同じ区切り・I753）
+
+        django-redis の delete_pattern が KEY_PREFIX とバージョンを付けるので、ここではキー本体だけを作る
+        （前置きを手で付けると二重になり、どのキーにも当たらない・イシュー#073・I753）。
+        user_id の後ろに必ず "_" を入れるので、1 番の人のパターンが 12 番の人のキーに当たらない。
+        前提: 利用者ごとのキー（spaced_repetition_<id>_due_cards_… など）は 200 文字に届かず、
+        _generate_key のハッシュへの置き換え（パターンに当たらない形）にならない。
+        """
+        return self._generate_key(prefix, user_id, *parts) + "_*"
 
     def _serialize_data(self, data: Any) -> str:
         """データをシリアライズ"""
@@ -182,10 +197,8 @@ class CacheService:
 
     def invalidate_analytics_cache(self, user_id: int, analytics_type: Optional[str] = None):
         """分析データキャッシュを無効化"""
-        if analytics_type:
-            pattern = f"learning_app_analytics:analytics_{user_id}_{analytics_type}_*"
-        else:
-            pattern = f"learning_app_analytics:analytics_{user_id}_*"
+        parts = (analytics_type,) if analytics_type else ()
+        pattern = self._user_key_pattern('analytics', user_id, *parts)
 
         self._delete_by_pattern(self.analytics_cache, pattern)
 
@@ -203,7 +216,7 @@ class CacheService:
 
     def invalidate_spaced_repetition_cache(self, user_id: int):
         """間隔反復学習キャッシュを無効化"""
-        pattern = f"learning_app:spaced_repetition_{user_id}_*"
+        pattern = self._user_key_pattern('spaced_repetition', user_id)
         self._delete_by_pattern(self.default_cache, pattern)
 
     # 統計関連
@@ -220,7 +233,7 @@ class CacheService:
 
     def invalidate_statistics_cache(self, user_id: int):
         """統計キャッシュを無効化"""
-        pattern = f"learning_app_analytics:statistics_{user_id}_*"
+        pattern = self._user_key_pattern('statistics', user_id)
         self._delete_by_pattern(self.analytics_cache, pattern)
 
     # ユーティリティメソッド
@@ -230,9 +243,8 @@ class CacheService:
         重要（イシュー#073）: django-redis の delete_pattern は KEY_PREFIX とバージョンを
         自動付与する。そのため `pattern` には KEY_PREFIX（例: ``learning_app_problems:``）を
         含めず、キー本体部分（例: ``"problems_*"``）のみを渡すこと。プレフィックスを手書きすると
-        二重付与となり、どのキーにもマッチせず無効化が無言で失敗する。
-        （analytics / spaced_repetition 等の他 invalidate_* は現状この罠を踏んでいるため、
-        系統的是正は別イシューで対応する。）
+        二重付与となり、どのキーにもマッチせず無効化が無言で失敗する（利用者ごとのパターンは
+        _user_key_pattern で作る・I753）。
         """
         try:
             # django-redisの場合
