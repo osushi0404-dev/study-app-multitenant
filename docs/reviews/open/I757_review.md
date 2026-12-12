@@ -25,3 +25,5 @@
 - [plan] イシューに書いた `MemberListBody.tsx` ではなく、行の操作を描く `pages/MemberManagement.tsx` と新しい `RemoveMemberAction.tsx` を変える — `MemberListBody` は一覧の外枠で行の操作を持たない（計画書の調査結果 2）
 - [plan] 消す処理は新しい `accounts/account_deletion.py` に置く — `services.py` からは循環の import になる（計画書の調査結果 11）
 - [plan] 成功・失敗の知らせの文は、確定した見出しの言い方と今の画面の知らせの形から決めた（計画書 9）
+
+STAGE_DONE: plan NEXT: plan-review
