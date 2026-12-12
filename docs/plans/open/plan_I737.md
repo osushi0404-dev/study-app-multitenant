@@ -194,6 +194,7 @@ Danger Ops（有無）:
 | V3 | 3 | 読んで可 | ふつうの組織を無効にしたときのパスキーの削除（I619 AC8）が変わっていない（シグナル・`passkeys.py` を変えていない・TC-02） |
 
 ## 計画変更記録
+- 2026-12-12 implement: 計画書の記載: [手動テストの前提「`e2e_staff` で `/admin/users` から登録用リンクを出す」・4.7「`QuizAnswer`・`QuizSession`・`SpacedRepetitionReview`・`SpacedRepetitionCard` を消す」・4.1「`{"is_active": False}` の引数を消す」] → 採った方法: [登録用リンクは今ある管理コマンド `issue_registration_link e2e_official_admin` で出した（画面で確かめるのは公式の管理者の一覧で、運営の画面ではないため）。ほかの人の記録は `QuizSession`（回答は CASCADE で一緒に消える）・`SpacedRepetitionReview`・`SpacedRepetitionCard` の 3 つを消し、件数は `delete()` の戻り値で数えた。引数が 1 つになった `test_tc06_individual_signup_without_official` は parametrize を外して `update(is_official=False)` を直接書いた。パスキーは `test_I619_passkeys.dummy_passkey` を使った] — 理由: `/simplify` の指摘（重複・余分な件数のクエリ）と、確かめる対象に要らない手順を省くため。確かめる中身（消す記録の範囲・確かめる形）は変えない。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 - 2026-12-12 plan-review（2 回目）: 計画書の記載: [4.7 の #481 の書き方・句点の抜け] → 採った方法: [#481 は参考と書き直し、文を 2 つに分けた。TC-01c の先頭で公式の組織が 0 件であることを確かめると書いた] — 理由: 計画レビューの Warning 2 件・Info 1 件への対応。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 - 2026-12-12 plan-review: 計画書の記載: [TC-01 の (c)「公式の組織を消した後に作り直す」] → 採った方法: [(c) を公式の組織が無い別のテスト TC-01c に分け、無効のまま作る・無効の組織を公式に変える 2 つにした。(a)〜(c) で制約の名前 `official_organization_always_active` を確かめる。4.7 に時刻の差し替え先の根拠（import の形）を足した。手動テストの公式の管理者を `e2e_official_admin` と書いた] — 理由: 計画レビューの Blocker（消すとメンバーとパスキーも消える・消さずに作ると一意の制約で今のコードでも断られる false-green）と Warning 2 件への対応。計画レビューのやり直し: 要（テストの形を変えた）
 

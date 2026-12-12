@@ -3,8 +3,10 @@
 実行コマンド（例）: `docker compose exec -T backend python -m pytest accounts/tests/test_I737_official_org_followups.py accounts/tests/test_I668_legacy_cleanup.py accounts/tests/test_I734_official_members.py accounts/tests/test_I619_passkeys.py core/tests/test_I446_cross_api_tenant_isolation.py` / `docker compose exec -T frontend npx vitest run src/components/__tests__/Layout.members.test.tsx src/pages/__tests__/MemberManagement.test.tsx`
 
 結果:
-- backend（2026-12-12 plan・手元）: TC-02（`test_tc09_deactivation_deletes_passkeys`）は今のコードで 1 passed。TC-01・TC-03〜TC-09 は実装前のため未実行（TC-01・TC-04・TC-05 は実装の前に落ちることを確かめる）
-- frontend: 実装前のため未実行（TC-10・TC-11 は実装の前に落ちることを確かめる）
+- backend（2026-12-12 implement・手元・コミット 891d4cd4）: `test_I737_official_org_followups.py` 5 件（TC-01・TC-01c・TC-04a・TC-04b）・`test_I668_legacy_cleanup.py` 8 件（TC-05・TC-06）・`test_I734_official_members.py`（TC-03）・`test_I446_cross_api_tenant_isolation.py` 132 件（TC-07〜TC-09）が通過。関係する既存のテスト（`test_I619_passkeys.py`〔TC-02〕・`test_I636_member_access.py`・`test_I665_official_org.py`・`test_I678_organization_settings.py`・`test_I620_registration_links.py`・`dashboard/tests/test_I678_getting_started.py`）を合わせて 194 件が通過
+  - 直す前に落ちることを確かめた: TC-01・TC-01c（`DID NOT RAISE IntegrityError`。ログに「passkeys deleted on deactivation … count=1」＝F2 の再現）・TC-04a（`e2e-org-solo` が残る）・TC-05（出力に `i668_staff_member` が出る）
+  - TC-09 の失敗の注入: (i) ダッシュボードは「消す前と後の応答が違う」で落ちる (ii) クイズの回は「同じ組織の別の利用者: 200」で落ちる（一時のテストで落ちる理由を確かめ、消した）
+- frontend（同）: `Layout.members.test.tsx` 4 件・`MemberManagement.test.tsx` 21 件が通過。直す前に落ちることを確かめた: TC-10（見出しが「メンバー管理」→ 見出しだけ直した後も「—」が 1 つで落ちる）・TC-11 (a)（「メンバー一覧」が無い）。`npm run build`（`tsc --noEmit`＋`vite build`）が通過
 
 ## 公式の組織は常に有効（F2・F3）（`backend/accounts/tests/test_I737_official_org_followups.py`・新しい）
 | TC | 内容 | 期待値 |
