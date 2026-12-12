@@ -3,12 +3,14 @@
 
 一時フォルダに小さなリポジトリ <T>/repo（primary）と、git worktree add で <T>/repo/.claude/worktrees/<名前> を作り、
 見張り（scripts/claude/hooks/pretooluse_guard.py）を別のプロセスで呼ぶ。場所は CLAUDE_PROJECT_DIR とフックの入力の cwd で
-与える。「通る」= 終了コード 0 で permissionDecision が無い。「止まる」= 終了コード 2。「確認」= 終了コード 0 で
-permissionDecision が ask。FG は見張りの写しを壊し、対応する確かめが不合格になることを確かめる（置き換え元が 1 つでなければ
-assert で落ちる）。
+与える。「通る」= 終了コード 0 で permissionDecision が無い。「止まる」= 終了コード 2 で、標準エラーにその TC の理由の文
+（why）がある。「確認」= 終了コード 0 で permissionDecision が ask で、permissionDecisionReason に why がある（I748: ほかの層で
+止まった・確認になったときに合格しないため）。FG は見張りの写しを壊し、対応する確かめが不合格になることを確かめる（置き換え元が
+1 つでなければ assert で落ちる）。TC-FG13・FG14 は、別の理由で止める・確認にする小さな見張りに替えて流す（I748）。
 """
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -86,19 +88,41 @@ def passes(command, place, **kw):
     return rc == 0 and "permissionDecision" not in out
 
 
-def stops(command, place, **kw):
-    return run(command, place, **kw)[0] == 2
+def has_why(text, why):
+    """理由の文 text に why があるか（I748）。why は部分の文字列か、risky(語) が返す確かめ。"""
+    return why(text) if callable(why) else why in text
 
 
-def asks(command, place, **kw):
+def risky(word):
+    """コンテナの中の確認の理由の「（危ない語: a・b）」の並びに word があるかの確かめ（I748）。理由の文には
+    コマンドの写しも入るので、部分の文字列で語を探すと、コマンドの中の同じ語に当たってしまう。"""
+    return lambda text: any(word in m.split("・") for m in re.findall(r"危ない語: ([^）]*)）", text))
+
+
+def stops(command, place, why, **kw):
+    """終了コード 2 で、標準エラーに理由の文 why があるときだけ真（I748）。"""
+    rc, _out, err = run(command, place, **kw)
+    return rc == 2 and has_why(err, why)
+
+
+def asked(rc, out, why):
+    """run の結果が、permissionDecision が ask で permissionDecisionReason に why がある確認か（I748）。"""
+    return rc == 0 and out.get("permissionDecision") == "ask" and has_why(str(out.get("permissionDecisionReason", "")), why)
+
+
+def asks(command, place, why, **kw):
+    """終了コード 0・permissionDecision が ask で、permissionDecisionReason に why があるときだけ真（I748）。"""
     rc, out, _err = run(command, place, **kw)
-    return rc == 0 and out.get("permissionDecision") == "ask"
+    return asked(rc, out, why)
 
 
 FLUSH = "docker compose exec -T backend python manage.py flush --noinput"
 BE = "docker compose exec -T backend python manage.py "
 SH = BE + "shell -c "
 DB = "docker compose exec -T db "
+# I748: 止めた・確認にした理由の文（見張りの出力の部分の文字列）
+WHY_FILE = "ファイルの削除（shutil.rmtree / os.remove 等）"
+WHY_VOL = "ボリュームの削除（docker "
 
 
 def cases(g):
@@ -129,50 +153,54 @@ def cases(g):
                       passes("docker compose -p other down -v", STUDY, **g),
                       passes("docker compose -p other down -v", PRIMARY, **g)])
     c["TC-08"] = lambda: passes("DANGER_OK=1 " + FLUSH, APPX, **g)
-    c["TC-09"] = lambda: all([stops(FLUSH + " && rm -rf docs/x", APPX, **g),
-                      stops(FLUSH + " && git push --force origin feature/x", APPX, **g),
-                      stops(FLUSH + " && git reset --hard", APPX, **g),
-                      stops("docker compose down -v && docker volume prune -f", APPX, **g)])
-    c["TC-10"] = lambda: all([stops("docker volume rm x", APPX, **g), stops("docker volume prune -f", APPX, **g),
-                      stops("docker system prune --volumes -f", APPX, **g)])
+    c["TC-09"] = lambda: all([stops(FLUSH + " && rm -rf docs/x", APPX, "rm -rf requires DANGER_OK=1", **g),
+                      stops(FLUSH + " && git push --force origin feature/x", APPX, "force push requires DANGER_OK=1", **g),
+                      stops(FLUSH + " && git reset --hard", APPX, "git reset --hard requires DANGER_OK=1", **g),
+                      stops("docker compose down -v && docker volume prune -f", APPX, WHY_VOL + "volume prune）", **g)])
+    c["TC-10"] = lambda: all([stops("docker volume rm x", APPX, WHY_VOL + "volume rm）", **g),
+                      stops("docker volume prune -f", APPX, WHY_VOL + "volume prune）", **g),
+                      stops("docker system prune --volumes -f", APPX, WHY_VOL + "system prune --volumes）",
+                            **g)])
     c["TC-11"] = lambda: all([
         stops(SH + '"from accounts.models import User; User.objects.all().delete(); import shutil; '
-              'shutil.rmtree(\'/app\')"', APPX, **g),
-        stops(SH + '"import os; os.remove(\'/app/x\')"', APPX, **g),
+              'shutil.rmtree(\'/app\')"', APPX, WHY_FILE, **g),
+        stops(SH + '"import os; os.remove(\'/app/x\')"', APPX, WHY_FILE, **g),
     ])
-    c["TC-12"] = lambda: asks(BE + "loaddata --output=/app/x f.json", APPX, **g)
-    c["TC-13"] = lambda: asks(DB + 'psql -U postgres -c "DROP TABLE x; SELECT password FROM u"', APPX, **g)
+    c["TC-12"] = lambda: asks(BE + "loaddata --output=/app/x f.json", APPX, "（コンテナの /tmp/ 以外への書き込み）", **g)
+    c["TC-13"] = lambda: asks(DB + 'psql -U postgres -c "DROP TABLE x; SELECT password FROM u"', APPX,
+                              risky("password"), **g)
     c["TC-14"] = lambda: all([
-        stops(PY + "-c 'import shutil; shutil.rmtree(\"/app\")' manage.py flush --noinput", APPX, **g),
-        asks(PY + "x.py manage.py flush --noinput", APPX, **g),
+        stops(PY + "-c 'import shutil; shutil.rmtree(\"/app\")' manage.py flush --noinput", APPX, WHY_FILE, **g),
+        asks(PY + "x.py manage.py flush --noinput", APPX, risky("flush"), **g),
         passes(PY + "-W ignore manage.py flush --noinput", APPX, **g),
     ])
     c["TC-15"] = lambda: asks(SH + '"from accounts.models import User; User.objects.all().delete(); import requests; '
-                      'requests.post(\'http://example.invalid\')"', APPX, **g)
+                      'requests.post(\'http://example.invalid\')"', APPX, "外部への送信・秘密情報の表示", **g)
     c["TC-16"] = lambda: all([passes('psql -h localhost -U postgres -c "DROP TABLE x"', APPX, **g),
                       passes("redis-cli FLUSHALL", APPX, **g),
                       passes("dropdb -h localhost -U postgres x", APPX, **g)])
 
     # F24: python 風の語が続く形（uv run -p python3.12 python manage.py）でも manage.py の shell のコードを読む
     c["TC-17"] = lambda: (stops("uv run -p python3.12 python manage.py shell -c \"import shutil; shutil.rmtree('/app')\"",
-                                APPX, **g)
+                                APPX, WHY_FILE, **g)
                           and passes("uv run -p python3.12 python manage.py flush --noinput", APPX, **g))
     # F27: psql のシェルを動かす書き方（\!）があれば、DB の操作の語を除かない（変更前と同じ確認）
-    c["TC-18"] = lambda: (asks(DB + "psql -U postgres -c 'TRUNCATE x' -c '\\! find /app -delete'", APPX, **g)
+    c["TC-18"] = lambda: (asks(DB + "psql -U postgres -c 'TRUNCATE x' -c '\\! find /app -delete'", APPX, risky("delete"), **g)
                           and passes(DB + "psql -U postgres -c 'TRUNCATE x'", APPX, **g))
 
     # F31: 包みの語（env）が python と manage.py の間にあっても、manage.py の shell のコードを読む
     c["TC-19"] = lambda: (stops("uv run -p python3.12 env python manage.py shell -c \"import shutil; shutil.rmtree('/app')\"",
-                                APPX, **g)
+                                APPX, WHY_FILE, **g)
                           and passes("env python manage.py flush --noinput", APPX, **g))
     # F32: psql の -o・--output の値が | で始まる（出力をシェルに渡す）なら、DB の操作の語を除かない
-    c["TC-20"] = lambda: (asks(DB + "psql -U postgres -c 'TRUNCATE x' -o '|find /app -delete'", APPX, **g)
-                          and asks(DB + "psql -U postgres -c 'TRUNCATE x' --output='|find /app -delete'", APPX, **g)
+    c["TC-20"] = lambda: (asks(DB + "psql -U postgres -c 'TRUNCATE x' -o '|find /app -delete'", APPX, risky("delete"), **g)
+                          and asks(DB + "psql -U postgres -c 'TRUNCATE x' --output='|find /app -delete'", APPX, risky("delete"),
+                                   **g)
                           and passes(DB + "psql -U postgres -c 'TRUNCATE x' -o /tmp/x", APPX, **g))
 
     def tc25_27(cmd, want):
         rc, out, _e = run(cmd, APPX, **g)
-        return rc == 0 and out.get("permissionDecision") == "ask" and (out.get("updatedInput") or {}).get("command") == want
+        return asked(rc, out, "DANGER_OK=1 付きの危険操作です") and (out.get("updatedInput") or {}).get("command") == want
     c["TC-25"] = lambda: tc25_27("DANGER_OK=1 docker volume prune -f", "docker volume prune -f")
     c["TC-26"] = lambda: tc25_27("DANGER_OK=1 git push --force origin feature/x", "git push --force origin feature/x")
 
@@ -226,6 +254,20 @@ for name, (tc, pairs) in FGS.items():
         continue
     ok = not main_cases(gpath, only=tc)[tc]
     ck(f"{name}（{tc} が不合格になる）", ok)
+
+# I748 TC-FG13・FG14: 別の理由で止める・確認にする見張りに替えると、理由を見る確かめが不合格になる
+# （理由を見ない確かめ〔終了コード・ask だけ〕に戻すと、ここが不合格になる）。対象は止める側・確認の側だけで決まる TC
+OTHER = {
+    "TC-FG13": ("other_stop", ("TC-09", "TC-10", "TC-11"),
+                'import sys\nsys.stdin.read()\nprint("[guard] I748 の注入: 別の層の理由", file=sys.stderr)\nsys.exit(2)\n'),
+    "TC-FG14": ("other_ask", ("TC-12", "TC-13", "TC-15"),
+                'import json, sys\nsys.stdin.read()\nprint(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", '
+                '"permissionDecision": "ask", "permissionDecisionReason": "I748 の注入: 別の層の確認"}}))\n'),
+}
+for name, (fname, tcs, src) in OTHER.items():
+    gpath = os.path.join(TMP, "guards", fname + ".py")
+    w(gpath, src)
+    ck(f"{name}（{'・'.join(tcs)} がすべて不合格になる）", not any(main_cases(gpath, only=tc)[tc] for tc in tcs))
 
 print(f"{sum(results)}/{len(results)} PASS")
 sys.exit(0 if all(results) else 1)

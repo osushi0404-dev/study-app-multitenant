@@ -4,8 +4,8 @@
 
 DB・Redis のデータの操作は、**場所によらず承認なしで流す**（primary・勉強用の `study`・ほかのワークツリーも同じ。ユーザーの方針 2026-12-09・12-10「GitHub を壊さないことが大前提。そのうえで承認待ちで止まるのを減らす」「例外を作るのではない。基本的に承認なしにする」「全部承認なし」）。どの DB もこの機械の docker の中のデータで、GitHub には届かない。見張りは、コマンドがどの DB に届くかを読まない（届き先を読む判定は抜け道が続いたため・I725 の方式の変更）。
 
-- **対象の操作**: `manage.py flush`・`sqlflush`・`reset_db`・`seed_e2e --flush`・`migrate <app> <移動先>`（巻き戻し）・`loaddata`、`psql`・`dbshell`・`pg_restore`・`dropdb` の破壊的な SQL と流し込み、`redis-cli FLUSHALL`／`FLUSHDB`、Python のコードの ORM の `.delete()`・一括 `update()`・`bulk_update()`・`call_command('flush')`・`cache.clear()`、`docker compose down -v`・`docker compose rm -v`、独自の管理コマンド。コンテナの中でも、ホストで直接動かしても同じ
-- **対象にしない（今までどおり）**: 同じ呼び出しに DB 以外の危険な操作（`rm -rf`・git の取り消せない操作・ファイルの削除のコード・`docker volume rm|prune`・`docker system prune --volumes`）があれば止める。コンテナの中の確認（`/tmp/` 以外への書き込み・外への送信・秘密の語）も今までどおり。`docker volume rm|prune` は、この機械のほかの docker のデータまで消すので止める
+- **対象の操作**: `manage.py flush`・`sqlflush`・`reset_db`・`seed_e2e --flush`・`migrate <app> <移動先>`（巻き戻し）・`loaddata`、`psql`・`dbshell`・`pg_restore`・`dropdb` の破壊的な SQL と流し込み、`redis-cli FLUSHALL`／`FLUSHDB`、Python のコードの ORM の `.delete()`（ストレージ・画像の欄の `.delete()`〔`default_storage.delete()`・`FieldFile.delete()`〕も見分けずに含む。消えるのはこの機械の docker の中だけ・I725 の R6）・一括 `update()`・`bulk_update()`・`call_command('flush')`・`cache.clear()`、`docker compose down -v`・`docker compose rm -v`、独自の管理コマンド。コンテナの中でも、ホストで直接動かしても同じ
+- **対象にしない（今までどおり）**: 同じ呼び出しに DB 以外の危険な操作（`rm -rf`・git の取り消せない操作・ファイルの削除のコード〔`shutil.rmtree`・`os.remove` など〕・`docker volume rm|prune`・`docker system prune --volumes`）があれば止める。コンテナの中の確認（`/tmp/` 以外への書き込み・外への送信・秘密の語）も今までどおり。`docker volume rm|prune` は、この機械のほかの docker のデータまで消すので止める
 - **保険の控え**: イシューの初め（`/plan-issue`）に `bash scripts/claude/db-backup.sh I<番号>_before` で今いるワークツリーの DB の控えを取り、close で消す（下の「控え（I597・I725）」）。見張りは控えを確かめない
 - **計画書の Danger Ops 欄**: DB・Redis のデータの操作だけなら「無」でよい（流すコマンドを実装の手順に書く）
 
