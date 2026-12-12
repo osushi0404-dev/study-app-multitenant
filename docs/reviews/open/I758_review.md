@@ -76,6 +76,7 @@
 - [implement] 計画変更の実装: 行の役割の変更と［外す］を［その他の操作］（⋮）のメニューへ移し（部品は `git mv` で名前を変えた・消していない）、知らせを応答の役割で決めた。画面で確かめて、確定の後にフォーカスがページの本体へ落ちることを見つけ、処理の間はボタンでなくメニューの項目を押せなくした（TC-17・失敗の注入で落ちることを確かめた）。フォーカスを戻す自前の処理は MUI と同じことの写しだったので書かなかった。⋮ は行ごとに位置がそろうよう右端に置いた
 - [implement] 画面のテスト（Vitest）: メンバー管理 34 件＋部品 6 件が通る・ESLint・型チェック・ビルドもきれい。TC-16（知らせ）・TC-17（処理の間のフォーカス）は直しを外すと落ちることを確かめた
 - [review-gate] 計画変更の後のコードレビューは OK（Low の F5〜F7 は台帳に残す）・反証のレビューも 1 周で OK（通算 2 周目）。未コミットのメモは前と同じくスクラッチパッドへ移して流した
+- [test-gate] 計画変更の後: gate-check OK。手動テストの No.2・No.3・No.5 の手順を ⋮ を通る形に書き直し（コードレビュー F7・記録の場所だけ）、レビュー済みのコードで ⋮ の流れを確かめ直した。人の手動テストは無い
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -90,3 +91,4 @@ STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro
