@@ -28,3 +28,5 @@
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
+- [design-security-review] Blocker・High なし。Medium の 2 段の持ち出し（環境変数を一時のファイル → gh）は R7 として受け入れにした — 環境変数に鍵を入れておらず、ユーザーの判断 (b) の範囲。見張りで防ぐには gh に渡すファイルの中身を読む判定が要り、I712 の方式（名前で決める許す形）を変える大きな変更になる
+STAGE_DONE: design-security-review NEXT: implement
