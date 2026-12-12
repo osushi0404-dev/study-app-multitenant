@@ -30,8 +30,11 @@
 - [implement] 確認のダイアログを共通の部品にした（計画変更記録）— /simplify の 3 つの点検が同じ写しを指摘。振る舞いは I757 の画面のテストと画面の確かめで同じことを確かめた
 - [implement] /simplify の効率・テストの下準備の重なりの指摘は採らない（計画変更記録）— 計画で決めた応答の形・イシューごとのテストのファイルの形
 - [implement] 画面の確かめに使った `e2e_user_c`（E2E の前提はメンバー）は、確かめの最後にメンバーに戻し、DB でも `user` を確かめた — E2E の前提を壊さない
+- [review-gate] コードレビューは OK（Low 4 件は台帳に残し retro で振り分ける）。反証のレビューは 1 周で OK（V1〜V4 確認済み）
+- [review-gate] 反証のレビューが手元の未コミットのメモ（`docs/proposals/simple_pattern_check_20261212.md`・前のイシューからの返事待ち）で DIRTY になったので、レビューの間だけスクラッチパッドへ移し、終わってから戻した — 消さずに作業ツリーを比べられる状態にするため（I757 と同じ扱い）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
