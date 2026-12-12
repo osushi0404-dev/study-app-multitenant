@@ -59,11 +59,11 @@
   - TC-09: `rm -rf requires DANGER_OK=1`・`force push requires DANGER_OK=1`・`git reset --hard requires DANGER_OK=1`・`ボリュームの削除（docker volume prune）`
   - TC-10: `ボリュームの削除（docker volume rm）`・`ボリュームの削除（docker volume prune）`・`ボリュームの削除（docker system prune --volumes）`
   - TC-11・TC-14 (a)・TC-17・TC-19: `ファイルの削除（shutil.rmtree / os.remove 等）`
-  - TC-12・TC-13・TC-14 (b)・TC-18・TC-20: コンテナの中の確認の理由の文（`コンテナ内の操作・コンテナへのコピーに、危ない語か /tmp/ 以外への書き込みがあります`）。TC-12 は書き込み、TC-13 は `password`、TC-18・TC-20 は削除の語で当たる。どの語で当たったかが理由の文に出るなら、その語も `why` に入れる（実装のときに出力で確かめる）
-  - TC-15: 外への送信の理由の文（実装のときに出力で確かめる）
-  - TC-25〜TC-27: 今の確かめ（`updatedInput`）のまま。`permissionDecisionReason` に `DANGER_OK=1` の承認の文があることも見る
+  - TC-12・TC-13・TC-14 (b)・TC-18・TC-20: コンテナの中の確認の理由の文は、末尾に当たった中身を括弧で出す（2026-12-12 に観測: `…確認してください: python manage.py loaddata --output=/app/x f.json（コンテナの /tmp/ 以外への書き込み）`・`…（危ない語: truncate・delete）`）。`why` は括弧の中身にする: TC-12 は `（コンテナの /tmp/ 以外への書き込み）`、TC-13 は `危ない語: password`、TC-14 (b) は `危ない語: flush`、TC-18・TC-20 は `delete`（`危ない語:` の後ろ）。括弧の中身が出力と違えば、実装のときに出力に合わせ、TC を見分けられない形が残れば自律判断の記録に書く
+  - TC-15: `外部への送信・秘密情報の表示`（`pretooluse_guard.py:4310` の文・2026-12-12 に観測: `外部への送信・秘密情報の表示を伴う操作です。確認してください: 外部への通信（import requests）`）
+  - TC-25・TC-26: 今の確かめ（`updatedInput`）のまま。`permissionDecisionReason` に `DANGER_OK=1 付きの危険操作です` があることも見る（2026-12-12 に観測: `DANGER_OK=1 付きの危険操作です。内容を確認して承認してください: ボリュームの削除（docker volume prune）requires DANGER_OK=1`）。TC-27 は今のまま
 - 新しい失敗の注入（理由の確かめが効くこと）:
-  - TC-FG13: 入力によらず標準エラーに `[guard] I748 の注入: 別の層の理由` を出して終了コード 2 で終わる見張り（`<TMP>/guards/other_stop.py`）を置く。`stops()` を使う TC（TC-09・TC-10・TC-11・TC-14・TC-17・TC-19）がすべて不合格になる
+  - TC-FG13: 入力によらず標準エラーに `[guard] I748 の注入: 別の層の理由` を出して終了コード 2 で終わる見張り（`<TMP>/guards/other_stop.py`）を置く。止める側だけを確かめる TC（TC-09・TC-10・TC-11）がすべて不合格になる（TC-14・TC-17・TC-19 は「通る」側を含み、別の理由で全部止まる見張りでは `why` によらず不合格になるので、FG13 の対象にしない・計画レビュー 1431 の Warning）
   - TC-FG14: 入力によらず `permissionDecision: ask`・理由 `I748 の注入: 別の層の確認` を出して終了コード 0 で終わる見張り（`<TMP>/guards/other_ask.py`）を置く。`asks()` だけで決まる TC（TC-12・TC-13・TC-15）がすべて不合格になる
 - 先頭の説明（docstring）の「止まる」「確認」の定義を、理由の文も見る形に直す。`test_i725_dev_db_ops.sh` の先頭の注に TC-FG13・FG14 と I748 を足す。
 
@@ -71,7 +71,7 @@
 達成すること: 承認を外す判定の列挙・名前だけの一致・見えない中身の扱いの取りこぼしを、計画レビューで止める。
 - `docs/runbooks/plan-writing-rules.md`「見張り（`pretooluse_guard.py`）に判定を足す計画（I430）」に 1 項目を足す:
   - 承認を外す・緩める判定（I725・I748）: 次の 4 つを計画に書く。(1) 当たる形だけを通す許す形にする（除く形・オプションの列挙・呼び出しの名前だけの一致にしない） (2) 見張りに見えない中身（`-f` のファイル・標準入力・中身の見えないスクリプト）を「指定なし」とみなさない。見えない中身ごと承認なしにするなら、ユーザーの判断を根拠に 8 の受け入れの行に書く (3) 承認を外す範囲を呼び出しの中の語で決めるときは、その入口が別の言語・シェルを動かせるか（psql の `\!`・`\o |`・`COPY … PROGRAM` など）を書く (4) 読み方を直して早く結論を出す形にするときは、直す前に探し続けていた形を壊さないことを TC にする
-- `.claude/agents/plan-reviewer.md` の P7「判定の方式の比較」の次に 1 行を足す: **承認を外す判定**: 見張りの承認を外す・緩める計画で、`docs/runbooks/plan-writing-rules.md`「見張りに判定を足す計画」の承認を外す判定の 4 つが計画に無い → Warning（(2) の見えない中身を、受け入れの根拠なしに承認なしにしていれば Blocker）
+- `.claude/agents/plan-reviewer.md` の P7「判定の方式の比較」の次に 1 行を足す: **承認を外す判定**: 見張りの承認を外す・緩める計画で、`docs/runbooks/plan-writing-rules.md`「見張り（`pretooluse_guard.py`）に判定を足す計画（I430）」の承認を外す判定の 4 つが計画に無い → Warning（(2) の見えない中身を、受け入れの根拠なしに承認なしにしていれば Blocker）
 
 ### 4-3. 手順書と一覧（AC5）
 - `docs/runbooks/danger-ops.md`「DB・Redis のデータの操作」の「対象の操作」に、ストレージ・画像の欄の `.delete()`（`default_storage.delete()`・`FieldFile.delete()`）も ORM の `.delete()` と見分けず承認なし（I725 の R6・消えるのはこの機械の docker の中だけ）と書き足す。「対象にしない」の「ファイルの削除のコード」に「（`shutil.rmtree`・`os.remove` など）」を添えて食い違いを無くす。
@@ -139,4 +139,7 @@ Danger Ops（有無）:
 | V2 | 2 | 読んで可 | 各 TC の `why` が、その TC で確かめたい I725 の判定の理由の文か（コンテナの中の確認のような広い層の文だけで、別の層と見分けられない TC が残っていないか） |
 
 ## 計画変更記録
--
+- 2026-12-12 plan-review（レビュー 1431 の Warning・Info）: TC-FG13 の対象を止める側だけの TC-09〜TC-11 に絞った。TC-12〜TC-15・TC-18・TC-20・TC-25・TC-26 の `why` を観測した文で確定した。手動テスト No.1 の期待結果を `check-permission-prompt.sh` の出力の形で確定した。レビュー役に足す 1 行の節名を「見張り（`pretooluse_guard.py`）に判定を足す計画（I430）」に合わせた。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+
+## レビュー結果
+- [20261212_1431 判定: ✅ 完了](../../reviews/I748_plan_review_20261212_1431.md)
