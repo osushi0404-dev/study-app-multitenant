@@ -93,6 +93,8 @@ const confirmWithPassword = async () => {
 const rowOf = (userId: string) =>
   screen.findByRole('row', { name: (accessibleName) => accessibleName.startsWith(`${userId} `) });
 
+const READ_ONLY_NOTE = 'このページは見るだけです。メンバーの学習の記録は表示されません。';
+
 describe('MemberManagement', () => {
   beforeEach(() => {
     mockUser = { id: 'viewer-1', role: 'admin', can_manage_members: true, can_view_members: true };
@@ -112,6 +114,14 @@ describe('MemberManagement', () => {
   // user-event 14 の userEvent.setup() は navigator.clipboard を自分の代わりの物に替える（読み取り専用）。
   // そのため setup() の後に、その代わりの物の writeText を差し替える
   const stubClipboardWrite = () => vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+
+  // ---------------------------------------------- I737 TC-12: 管理できる管理者 ----
+  it('I737 TC-12: 管理できる管理者の見出しは「メンバー管理」のままで、見るだけの説明を出さない', async () => {
+    mountPage();
+    expect(screen.getByRole('heading', { level: 1, name: 'メンバー管理' })).toBeInTheDocument();
+    expect(await screen.findByText('taro')).toBeInTheDocument();
+    expect(screen.queryByText(READ_ONLY_NOTE)).not.toBeInTheDocument();
+  });
 
   // ------------------------------------------------------------- TC-20 ----
   it('TC-20: 行の中身・自分の行・キャッシュのキーに見ている人が入る', async () => {
@@ -164,20 +174,24 @@ describe('MemberManagement', () => {
   describe('I734 TC-22: 公式の組織の管理者（見るだけ）', () => {
     const SOLO: Member = { ...SELF, id: 'm-9', user_id: 'solo1', email: 'solo1@example.com', role: 'user', is_self: false };
     const NO_MAIL: Member = { ...SELF, id: 'm-8', user_id: 'nomail', email: null, role: 'user', is_self: false };
+    // I737 TC-10: メールアドレスが空文字の人も「—」にする（F4）
+    const EMPTY_MAIL: Member = { ...SELF, id: 'm-7', user_id: 'emptymail', email: '', role: 'user', is_self: false };
 
     beforeEach(() => {
       mockUser = { id: 'op-admin', role: 'admin', can_manage_members: false, can_view_members: true };
     });
 
     it('ユーザーID・メールアドレス・役割だけの表を出し、操作の入口を出さない', async () => {
-      members.list.mockResolvedValue(page([SOLO, NO_MAIL]));
+      members.list.mockResolvedValue(page([SOLO, NO_MAIL, EMPTY_MAIL]));
       mountPage();
-      expect(screen.getByRole('heading', { name: 'メンバー管理' })).toBeInTheDocument();
+      // I737 TC-10: 見るだけのときは見出しを「メンバー一覧」にし、見るだけであることを説明する（F9）
+      expect(screen.getByRole('heading', { level: 1, name: 'メンバー一覧' })).toBeInTheDocument();
+      expect(screen.getByText(READ_ONLY_NOTE)).toBeInTheDocument();
       const table = await screen.findByRole('table', { name: 'メンバーの一覧' });
       const headers = within(table).getAllByRole('columnheader').map((cell) => cell.textContent);
       expect(headers).toEqual(['ユーザーID', 'メールアドレス', '役割']);
       expect(within(table).getByText('solo1@example.com')).toBeInTheDocument();
-      expect(within(table).getByText('—')).toBeInTheDocument();
+      expect(within(table).getAllByText('—')).toHaveLength(2);
       expect(screen.queryByRole('button', { name: 'メンバーを追加' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: '登録用リンク' })).not.toBeInTheDocument();
       expect(within(table).queryByText('操作')).not.toBeInTheDocument();

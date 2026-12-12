@@ -103,6 +103,13 @@ class Organization(models.Model):
             models.UniqueConstraint(
                 fields=['is_official'], condition=models.Q(is_official=True),
                 name='unique_official_organization'),
+            # 公式の組織は止めない（常に有効）。止めるとメンバー全員のパスキーが消え、
+            # ひとりで使う人全員が使えなくなる（I737 F2）
+            models.CheckConstraint(
+                condition=models.Q(is_official=False) | models.Q(is_active=True),
+                name='official_organization_always_active',
+                violation_error_message='公式の組織は無効にできません',
+            ),
         ]
 
     def __str__(self):
