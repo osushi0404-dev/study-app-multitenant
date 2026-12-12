@@ -38,3 +38,4 @@ STAGE_DONE: design-security-review NEXT: implement
 - [implement] TC-FG1 の対象を危ない語を含まないコンテナの形に替えた — `.env`・`printenv` を含む形はコンテナの中の危ない語の層で確認のままになり、境目を壊しても落ちなかった
 - [implement] /simplify の指摘のうち、写しを作る道具の共通化・テストの関数の共通のライブラリ・理由を作る場所での種類の分けは見送った — I762 の範囲より広い直しで、今の見張りの文字の照合の書き方（`_code_findings` の `"秘密情報" in x` など）とも揃っている。代わりに外す理由の一覧を今の文の形に完全一致させ、頭の一致で将来の理由を巻き込まないようにした
 - [implement] 新しいテストは `shard-weights.txt` に足さない — 数秒で終わり、既定の重み（2 秒）で足りる
+STAGE_DONE: implement NEXT: review-gate
