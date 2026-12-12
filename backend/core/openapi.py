@@ -24,6 +24,7 @@ CONTRACT_PATHS = frozenset({
     '/api/members/{id}/passkeys/',
     '/api/members/{id}/passkeys/{passkey_id}/',
     '/api/members/{id}/registration-link/',
+    '/api/members/{id}/role/',  # I758: 役割を変える
     '/api/auth/registration-links/options/',
     '/api/auth/registration-links/complete/',
     # I666: /signup の登録

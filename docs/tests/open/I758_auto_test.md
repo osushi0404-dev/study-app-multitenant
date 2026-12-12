@@ -3,7 +3,11 @@
 実行コマンド（例）: `docker compose exec -T backend python -m pytest accounts/tests/test_I758_change_member_role.py accounts/tests/test_I757_remove_member.py accounts/tests/test_I620_registration_links.py core/tests/test_I446_cross_api_tenant_isolation.py core/tests/test_I493_openapi_contract.py` / `docker compose exec -T frontend npx vitest run src/pages/__tests__/MemberManagement.test.tsx`
 
 結果:
-- 実装前のため未実行
+- backend（2026-12-13 implement・手元）: `test_I758_change_member_role.py` 13 件・`test_I757_remove_member.py`・`test_I620_registration_links.py` の計 96 件が通過。`test_I446_cross_api_tenant_isolation.py`・`test_I493_openapi_contract.py` の 143 件が通過（スキーマ・型は手順どおり作り直した）
+  - 実装前に落ちることを確かめた: `member_management` が無く import で落ちた（TC-01〜TC-09）。TC-11 は `OUT_OF_SCOPE` に足す前に「表に無い経路: ['PATCH api/members/<pk>/role/']」で落ちた
+  - TC-08 の失敗の注入: `lock_manageable_target` の確かめ直しを `target_now is None` だけにすると、I758 の TC-08 の 3 件と I757 の TC-08 の 3 件がどれも `DID NOT RAISE Http404` で落ちた（TC-08b は通る＝注入の形を常設で確かめている）。戻した
+  - TC-02 は変える前に作った access トークンの使い回しで (a) 403×3 (b) 200・200・201 (c) 403×3
+- frontend（同）: `MemberManagement.test.tsx` 32 件（新しい 6 件は実装前に「管理者にする」のボタンが無くて落ちた）・`src/components/members` の 6 件が通過。ESLint（変えたファイル）は 0 件・`npm run build`（`tsc --noEmit`＋`vite build`）が通過
 
 下準備（`backend/accounts/tests/test_I758_change_member_role.py`・新しい）: `test_I757_remove_member.py` と同じ形で、組織 A（ふつうの組織）・組織 B・公式の組織を作り、`admin_a`・`admin_a2`（組織 A の管理者）・`alice`（組織 A の一般のメンバー）・`ghost`（組織 A の無効のメンバー）・`admin_b`・`bob`（組織 B）・`solo`・`op_admin`（公式の組織のメンバーと管理者）・`staff`（組織 A の運営・`is_staff=True`）を作る。本人確認の印は `passkeys.issue_reauth_token(user=…)` をヘッダー `HTTP_X_REAUTH_TOKEN` で渡す。呼び出しは `client.patch(f"/api/members/{id}/role/", {"role": …}, format="json", **reauth)`。応答の文は `response.json()["error"]["sub_message"]`。役割の確かめは毎回 `User.objects.get(pk=…).role`（DB から読み直す）。
 

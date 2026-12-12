@@ -253,6 +253,15 @@ class MemberCreateSerializer(serializers.Serializer):
         return value
 
 
+class MemberRoleSerializer(serializers.Serializer):
+    """役割の変更（I758）。受け取るのは role だけ（組織・有効などは受け取らない）"""
+    role = serializers.ChoiceField(
+        choices=User.ROLE_CHOICES,
+        error_messages={'required': '役割を指定してください',
+                        'null': '役割を指定してください',
+                        'invalid_choice': '役割は admin か user で指定してください'})
+
+
 class RegistrationLinkIssuedSerializer(serializers.Serializer):
     url = serializers.CharField()
     expires_at = serializers.DateTimeField()

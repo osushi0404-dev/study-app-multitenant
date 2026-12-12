@@ -20,7 +20,7 @@ from core.throttling import AppScopedRateThrottle
 
 from django.db.models import Count, OuterRef, Subquery
 
-from . import account_deletion, passkeys, registration_links, signup
+from . import account_deletion, member_management, passkeys, registration_links, signup
 from .models import (
     User, EmailVerification, PasswordResetToken, UserSettings, StudyStreak,
     Passkey, RegistrationLink,
@@ -37,6 +37,7 @@ from .serializers import (
     ReauthTokenSerializer,
     LoginResponseSerializer,
     MemberCreateSerializer,
+    MemberRoleSerializer,
     MemberSerializer,
     OrganizationSettingsSerializer,
     OrganizationSettingsUpdateSerializer,
@@ -338,13 +339,15 @@ class MemberViewSet(MemberCredentialActionsMixin, mixins.ListModelMixin, mixins.
     """組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
 
     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
-    削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
+    削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+    役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
     """
     serializer_class = MemberSerializer
     permission_classes = [permissions.IsAuthenticated, IsOrgMemberManager]
     # 外す（destroy）にも本人確認を求める。mixin の側に足すと運営の AdminUserViewSet の削除も変わるので、
-    # ここだけ（I757）。運営の画面を撤去する（#677）ときに、'destroy' を mixin の既定へ移す
-    credential_write_actions = (*MemberCredentialActionsMixin.credential_write_actions, 'destroy')
+    # ここだけ（I757）。運営の画面を撤去する（#677）ときに、'destroy' を mixin の既定へ移す。
+    # 役割の変更（I758）は運営の画面に無い操作なので、ここだけに足す
+    credential_write_actions = (*MemberCredentialActionsMixin.credential_write_actions, 'destroy', 'change_role')
     lookup_value_regex = '[0-9a-f-]{36}'
     filter_backends = []  # 並びはユーザー ID 順に固定（検索・並べ替えのクエリは受けない）
 
@@ -387,6 +390,21 @@ class MemberViewSet(MemberCredentialActionsMixin, mixins.ListModelMixin, mixins.
         target = self._credential_target()
         account_deletion.remove_member(actor=request.user, target=target)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(request=MemberRoleSerializer, responses={200: MemberSerializer})
+    @action(detail=True, methods=['patch'], url_path='role')
+    def change_role(self, request, pk=None):
+        """役割を変える（I758）。範囲の外は 404・自分は 400（ensure_target）。書き換えは member_management
+
+        相手を先に確かめてから入力を確かめる（範囲の外の人には入力の誤りの 400 より先に 404 を返す）
+        """
+        target = self._credential_target()
+        serializer = MemberRoleSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        role = serializer.validated_data['role']
+        member_management.change_role(actor=request.user, target=target, role=role)
+        target.role = role  # 一覧の集計（パスキーの数・リンクの期限）は get_object の注釈のまま返す
+        return Response(MemberSerializer(target, context=self.get_serializer_context()).data)
 
 
 class EmailVerificationView(APIView):
