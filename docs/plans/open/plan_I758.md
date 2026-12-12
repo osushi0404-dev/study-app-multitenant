@@ -372,6 +372,8 @@ P9: 15 に書く
 | Low     | 6件 | 1件 |
 
 ### 残余リスク処遇
-（retro 段階で決定する）
+（retro・2026-12-13）
+- Blocker・High・Medium は無い
+- 受け入れて後へ回す（Low）: 本人確認の印の 5 分の使い回し・戻される前に受け付けた 1 件・戻された人が発行したリンク → #669 に同梱（I757 と同じ設計で、データの破壊・組織の越境に当たらない）
 - 2026-12-13 implement: 計画書の記載: [F3 `ChangeRoleAction.tsx` は `RemoveMemberAction` と同じ形の別の部品・F4 は画面が次の役割と知らせの文を三項で決める] → 採った方法: [確認のダイアログを共通の部品 `frontend/src/components/members/ConfirmActionButton.tsx`（label・icon・color・title・body・busy・onConfirm）にし、`RemoveMemberAction.tsx`（I757）と `ChangeRoleAction.tsx` はその薄い包みにした。次の役割・ダイアログ・知らせの文は `ChangeRoleAction.tsx` の 1 つの表にまとめ、画面は `roleChangeOf(member.role)` で読む] — 理由: /simplify の再利用・簡潔さ・位置の 3 つの点検が同じ写しを指摘した（約 35 行の写し・ダイアログの直しが 2 か所になる）。表は添字で引かず 2 つの枝で選ぶ（ESLint の `security/detect-object-injection` を無効にしない）。見た目・文言・振る舞いは変えない（I757 の画面のテストがそのまま通り、画面でも［外す］のダイアログが前と同じことを確かめた）。計画レビューのやり直し: 不要（範囲・受け入れ条件を変えない）
 - 2026-12-13 implement: /simplify で採らなかった指摘: (1) 役割の変更で一覧の集計（パスキーの数・リンク）を問い合わせる・画面が応答を使わず一覧を読み直す（効率）— 応答は 200 で変えた後の `Member` と計画で決めた形。操作はまれで、1 回の問い合わせの差 (2) テストの下準備が I757 と重なる（簡潔さ）— このプロジェクトはイシューごとのテストのファイルに下準備を持つ形。共通にするのは別の整理 (3) 応答を `target_now` から返す — 計画レビューの Info と同じ理由で採らない。計画レビューのやり直し: 不要
