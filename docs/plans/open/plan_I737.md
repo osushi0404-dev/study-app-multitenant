@@ -94,7 +94,7 @@
 ### 4.7 同じ組織のほかの人の記録が集計にも出ないこと（F8）
 `backend/core/tests/test_I446_cross_api_tenant_isolation.py` を広げる（冒頭の説明の文にも 1 行足す）:
 - `world` の同じ組織の別の利用者（`a2_i446`）の記録に、回答を 1 つ足す（`QuizAnswer(session=同じ組織の別の人の回, problem=problem_a, is_correct=True)`）。ほかの人の回答が集計に入ると数字が変わるようにするため
-- 新しいテスト `test_list_unchanged_without_other_users_records`（`ListCheck` の経路のうち GET のものを全部、`_params(ListCheck)` で回す）: 呼ぶ → キャッシュを空にする → ほかの利用者（`a2_i446`・`b_i446`）の記録（`QuizAnswer`・`QuizSession`・`SpacedRepetitionReview`・`SpacedRepetitionCard`）を消す → キャッシュを空にする → もう一度呼ぶ。2 回の応答の本文（`_masked`）が同じなら合格。2 回とも `django.utils.timezone.now` を同じ時刻に差し替えて呼ぶ（応答の中の「今」の時刻で揺れないため）。POST の `ListCheck`（`update_analytics`）は書き込みがあるので外す（理由をテストの中のコメントに書く）
+- 新しいテスト `test_list_unchanged_without_other_users_records`（`ListCheck` の経路のうち GET のものを全部、`_params(ListCheck)` で回す）: 呼ぶ → キャッシュを空にする → ほかの利用者（`a2_i446`・`b_i446`）の記録（`QuizAnswer`・`QuizSession`・`SpacedRepetitionReview`・`SpacedRepetitionCard`）を消す → キャッシュを空にする → もう一度呼ぶ。2 回の応答の本文（`_masked`）が同じなら合格。2 回とも `django.utils.timezone.now` を同じ時刻に差し替えて呼ぶ（応答の中の「今」の時刻で揺れないため）。アプリのコードは `from django.utils import timezone` の形で `timezone.now()` を呼び、`from django.utils.timezone import now` の形は無い（2026-12-12 に `backend/dashboard`・`studylogs`・`problems`・`accounts` を grep で確かめた）ので、モジュールの属性の差し替えで全部に効く。`datetime.now()`・`date.today()` を使う所（`studylogs/spaced_repetition.py:57/105`・`studylogs/services.py:327/356/425`・#481 の直し待ち）は差し替えが効かないが、日付だけか 1 回の呼び出しの中の値で、2 回の呼び出しの間に日付をまたがなければ揺れない。それでも揺れたら R3 のとおり扱うPOST の `ListCheck`（`update_analytics`）は書き込みがあるので外す（理由をテストの中のコメントに書く）
 - 失敗の注入（`SCOPE_REMOVED` と同じ考え方。確かめ方が false-green でないことを CI で毎回確かめる）:
   - `test_checks_fail_when_scope_is_org_only`（新しい・2 つの場合）:
     - (i) `dashboard.selectors.user_answers` を「組織だけで絞る」もの（`QuizAnswer.objects.filter(problem__subject__organization_id=user.organization_id)`）に差し替えると、`GET api/dashboard/overview/` の上のテストの判定が落ちる
@@ -188,9 +188,12 @@ Danger Ops（有無）:
 ## 必ず確かめる項目（高リスク時の敵対的レビューが判定に使う）
 | 項目 | 観点 | 確かめ方 | 内容 |
 |---|---|---|---|
-| V1 | 1 | 読んで可 | 公式の組織を無効にするどの入口（`save()`・`update()`・作るとき）でも DB が断り、パスキーが残る。TC-01 が 3 つの入口とパスキーの数を確かめているか |
+| V1 | 1 | 読んで可 | 公式の組織を無効にするどの入口（`save()`・`update()`・無効のまま作る・無効の組織を公式に変える）でも DB の新しい制約（`official_organization_always_active` の名前で見分ける）が断り、パスキーが残る。TC-01（save・update・パスキーの数）と TC-01c（作るとき・公式に変えるとき。公式の組織が無い状態で一意の制約に当たらない）が確かめているか |
 | V2 | 2 | 読んで可 | F8 の比べ方が false-green でない: 組織だけの絞り込みに差し替えると落ちる（TC-09 の 2 つの注入）。比べる前後でキャッシュを空にしているか（キャッシュで同じ応答が返って見かけだけ通らないか） |
 | V3 | 3 | 読んで可 | ふつうの組織を無効にしたときのパスキーの削除（I619 AC8）が変わっていない（シグナル・`passkeys.py` を変えていない・TC-02） |
 
 ## 計画変更記録
-- なし
+- 2026-12-12 plan-review: 計画書の記載: [TC-01 の (c)「公式の組織を消した後に作り直す」] → 採った方法: [(c) を公式の組織が無い別のテスト TC-01c に分け、無効のまま作る・無効の組織を公式に変える 2 つにした。(a)〜(c) で制約の名前 `official_organization_always_active` を確かめる。4.7 に時刻の差し替え先の根拠（import の形）を足した。手動テストの公式の管理者を `e2e_official_admin` と書いた] — 理由: 計画レビューの Blocker（消すとメンバーとパスキーも消える・消さずに作ると一意の制約で今のコードでも断られる false-green）と Warning 2 件への対応。計画レビューのやり直し: 要（テストの形を変えた）
+
+## レビュー結果
+- [20261212_1455 判定: 差し戻し（Blocker 1件）](../../reviews/I737_plan_review_20261212_1455.md)
