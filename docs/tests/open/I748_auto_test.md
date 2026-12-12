@@ -45,6 +45,13 @@
 - 次回どう防ぐか: 見出しの前に差し込むときは、Edit ツールで見出しの行を残す形にする。書いた後に見出しの有無を確かめる
 - 確かめた結果: 見出しの行が 1 件あること（`grep -c`）。ゲートのコマンドの中身は変えていない（直前の確かめ 37/37 PASS のまま）
 
+### 再発防止記録（fix-loop・2026-12-12・close の最後の CI の test_i202_ledger_cleanup.sh D3）
+- なぜ失敗したか: retro で作った一覧 `docs/reviews/backlog/I748.md` の見出しの説明の行を「- F5（…）」と `- F` で書き始め、指摘の行の決まった形の確かめ（`- F` で始まる行は指摘の行）に合わなかった。retro の記録は review-gate を通らないので、close の最後の CI まで気づかなかった
+- 何を変えたか: 説明の行を「- 載せない指摘: F5（…）・F6（…）は retro で直した」に書き換えた
+- セキュリティ上の考慮点: なし（記録の形。テストが fail-closed で止めた）
+- 次回どう防ぐか: 一覧のファイルの見出しは `docs/reviews/backlog/I206.md` と同じ形だけにし、`- F` で始まる行は `code-review.sh --route backlog` の出力の行だけにする
+- 確かめた結果: `bash scripts/claude/tests/test_i202_ledger_cleanup.sh` → exit 0（D3 実物の一覧のどの行も決まった形: PASS）
+
 ## 決定論ゲート（自動実走）
 ```bash
 bash scripts/claude/tests/test_i725_dev_db_ops.sh

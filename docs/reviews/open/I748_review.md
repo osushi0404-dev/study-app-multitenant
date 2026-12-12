@@ -42,6 +42,7 @@
 - [close] 診断メモ（`docs/reviews/I748_fix_diagnosis_*.md`）は close-move-records.sh の対象外で、前のイシューと同じく `docs/reviews/` に残す
 - [close] DB の控えを消したことの確かめ（手動テスト No.4 の後半）はマージ依頼の報告に書く（close の手順 6: 手順 3 の後に分かったことは記録に足さない）
 - [close] 最後の CI 確認（pr-base-sync final）で Harness Tests 3/4 の `test_i202_ledger_cleanup.sh` D3（一覧のどの行も決まった形）が落ちた。retro で `docs/reviews/backlog/I748.md` の見出しに書いた「- F5（…）・F6 … は直したので載せない」の行が、指摘の行の形と合わない。close の手順 5.5 どおり記録を open に戻し、fix-loop に回す
+- [fix-loop] close の最後の CI の D3 は案 A（説明の行を `- F` で始めない形に書き換える）で直した — 診断レビュー 1610 は OK。手元で test_i202_ledger_cleanup.sh が exit 0
 ## 振り返り
 
 ### かんたんなまとめ
@@ -87,3 +88,4 @@ STAGE_DONE: human-test NEXT: retro
 STAGE_DONE: retro NEXT: close
 STAGE_DONE: close NEXT: merge
 STAGE_DONE: close NEXT: fix-loop
+STAGE_DONE: fix-loop NEXT: review-gate
