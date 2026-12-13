@@ -389,7 +389,8 @@ paths:
         組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
 
         一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
-        削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
+        削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+        役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
       parameters:
       - name: page
         required: false
@@ -414,7 +415,8 @@ paths:
         組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
 
         一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
-        削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
+        削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+        役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
       tags:
       - members
       requestBody:
@@ -460,7 +462,8 @@ paths:
         組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
 
         一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
-        削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
+        削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+        役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
       parameters:
       - in: path
         name: id
@@ -492,7 +495,8 @@ paths:
         組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
 
         一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
-        削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
+        削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+        役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
       parameters:
       - in: path
         name: id
@@ -520,7 +524,8 @@ paths:
         組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
 
         一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
-        削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
+        削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+        役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
       parameters:
       - in: path
         name: id
@@ -545,7 +550,8 @@ paths:
         組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
 
         一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
-        削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
+        削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+        役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
       parameters:
       - in: path
         name: id
@@ -560,6 +566,39 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/members/{id}/role/:
+    patch:
+      operationId: members_role_partial_update
+      description: |-
+        役割を変える（I758）。範囲の外は 404・自分は 400（ensure_target）。書き換えは member_management
+
+        相手を先に確かめてから入力を確かめる（範囲の外の人には入力の誤りの 400 より先に 404 を返す）
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^[0-9a-f-]{36}$
+        required: true
+      tags:
+      - members
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMemberRole'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMemberRole'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+          description: ''
   /api/organization/:
     get:
       operationId: organization_retrieve
@@ -1401,6 +1440,12 @@ components:
         credential:
           type: object
           additionalProperties: {}
+    PatchedMemberRole:
+      type: object
+      description: 役割の変更（I758）。受け取るのは role だけ（組織・有効などは受け取らない）
+      properties:
+        role:
+          $ref: '#/components/schemas/RoleEnum'
     PatchedPasskey:
       type: object
       description: パスキーの一覧・名前の変更（I619）。鍵・認証器の ID・署名回数は出さない
