@@ -24,4 +24,6 @@
 - [plan] API は新しい経路を作らず `DELETE /api/auth/me/` にした — 番号を受け取らないので、ほかの人・ほかの組織を指せない
 - [plan] 最後の管理者の数に、無効の管理者と運営のアカウントを入れない — 組織を管理する人として頼れないため
 - [plan] push の後に `.git/config.lock` で上流が設定できなかった（I757・I758 と同じ・ユーザーの返事待ちのファイル）。push は `git push origin <ブランチ>` で困らないので、そのまま進めた
+- [plan-review] Warning 4 件（TC-08b を本物の withdraw への注入に・null の user と移動の順序・手動 No.4 の文・ロックの範囲を本人が管理者のときだけに）を直し、方式・範囲・受け入れ条件を変えないので再レビューしない — plan-review の決まり。Info 2 件（後に回す項目の番号・並行の実測）は retro が番号を埋める・逐次の確かめで足りるので直さない
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: design-security-review
