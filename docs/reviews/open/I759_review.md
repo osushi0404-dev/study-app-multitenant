@@ -24,3 +24,4 @@
 - [plan] API は新しい経路を作らず `DELETE /api/auth/me/` にした — 番号を受け取らないので、ほかの人・ほかの組織を指せない
 - [plan] 最後の管理者の数に、無効の管理者と運営のアカウントを入れない — 組織を管理する人として頼れないため
 - [plan] push の後に `.git/config.lock` で上流が設定できなかった（I757・I758 と同じ・ユーザーの返事待ちのファイル）。push は `git push origin <ブランチ>` で困らないので、そのまま進めた
+STAGE_DONE: plan NEXT: plan-review
