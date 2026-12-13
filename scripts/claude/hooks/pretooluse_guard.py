@@ -745,6 +745,10 @@ def _pass():
 # （python3 .claude/hooks/unreviewed.py run）だけで、起動役がレビュー前の中身が無いときに一覧のスクリプトを動かす。
 # 見張りは、単体の形の `bash scripts/claude/<一覧の名前> …` を起動役の形に付け替え、起動役の形（単体・最上位の cwd）と
 # test-session.sh の引数を確かめるだけ（判定の本体は .claude/hooks/unreviewed.py の route） ---
+# 起動役（python3 .claude/hooks/unreviewed.py run …）を呼ぶ形（読み込みに失敗したときの止め方・I599 と、外で動く形の見分け・I762）
+_LAUNCH_RE = re.compile(r"unreviewed\.py['\"]?\s+['\"]?run\b")
+
+
 def _route(command: str):
     """(付け替え後のコマンド | None, 承認の理由 | None, 止める理由 | None, 判定にかける同じ意味の形 | None)。"""
     if "scripts/claude/" not in command and "unreviewed.py" not in command:   # 当たらないコマンドは読み込まない
@@ -759,7 +763,7 @@ def _route(command: str):
         spec.loader.exec_module(mod)
         r = mod.route(command, root, _INPUT.get("cwd"))
     except Exception:  # noqa: BLE001 — 読み込めないときは、起動役の形だけ止める（ほかは既定で中なので安全）
-        if re.search(r"unreviewed\.py['\"]?\s+['\"]?run\b", command):
+        if _LAUNCH_RE.search(command):
             return None, None, "起動役の判定（.claude/hooks/unreviewed.py）を読み込めないので、起動役は流せません（I599）", None
         return None, None, None, None
     return r.new_command, r.ask_reason, r.block_reason, r.analyze_as
@@ -3544,8 +3548,45 @@ def _walk_shallow(top: str, depth: int):
 _PS_VALUE_OPT_RE = re.compile(r"-[A-Za-z]*[CGOUgopqstu]|[OUopqt]|--(sort|format|pid|ppid|user|group|tty|sid|cols|rows)")
 
 
+# --- I762: サンドボックスの中で動く単純コマンドの「秘密情報の表示」の確認は外す ---
+# 秘密のファイルはサンドボックスの読み取りの拒否が読ませず、外への通信は許した宛先だけなので、見張りの確認は二重の守りだった
+# （ユーザーの判断・docs/issues/closed/I762.md）。新しい秘密のファイルは Read(**/<名前>) を足さないと守られない（danger-ops.md）。
+# 外す理由は今ある文の形の一覧（許す形）。一覧に無い理由（送信・gh のトークン・docker・diffsettings・git の表示）は残る
+_SANDBOX_COVERED_RE = re.compile(r"(秘密情報ファイルの読み出し(（< で流し込み）)?|秘密情報ファイルを含むディレクトリの再帰検索.*|"
+                                 r"環境変数（秘密情報を含む）の表示|秘密の環境変数の展開|秘密情報ファイル（\.env 等）の読み出し|"
+                                 r"秘密情報（[^）]*）の参照|秘密情報（[^）]*で設定をまとめて参照）)$")
+
+
+# 外で動く型の語（excludedCommands の git・gh・docker・docker-compose）が呼び出しのどこかにあるか（I762 F1）
+_OUTSIDE_WORD_RE = re.compile(r"(?<![\w.-])(?:" + "|".join(re.escape(h) for h in _I710_HEADS) + r")(?![\w.-])")
+
+
+def _invocation_may_leave() -> bool:
+    """Bash の呼び出し全体がサンドボックスの外で動きうるなら True（I762 F1）。外に出るのは呼び出しの全部のコマンドが
+    excludedCommands の型のときで、そのときは `<( )`・`$( )` の中のコマンドも外で動く。呼び出しのどこかに外の型の語か
+    起動役があれば外とみなす（語が引数や文字の中にあるだけでも外にする。確認を残す側に倒す）"""
+    cmd = ((_INPUT.get("tool_input") or {}).get("command") or "") if isinstance(_INPUT, dict) else ""
+    return bool(_OUTSIDE_WORD_RE.search(cmd) or _LAUNCH_RE.search(cmd))
+
+
+def _in_sandbox(c: dict) -> bool:
+    """単純コマンドがサンドボックスの中で動くなら True（I762）。外に出しうる形（excludedCommands の git・gh・docker・
+    docker-compose と起動役・コンテナの中）は False。呼び出し全体が外で動きうるときは、どの単純コマンドも False"""
+    toks = c["toks"]
+    return bool(toks) and not (c["ctr"] or c.get("docker") or os.path.basename(toks[0]) in _I710_HEADS
+                               or _LAUNCH_RE.search(" ".join(toks)) or _invocation_may_leave())
+
+
 def _cmd_external(c: dict) -> list:
-    """単純コマンドの外部送信・秘密情報の理由（人の確認）。"""
+    """単純コマンドの外部送信・秘密情報の理由（人の確認）。サンドボックスの中で動くなら秘密の表示の理由を除く（I762）。"""
+    r = _cmd_external_reasons(c)
+    if _in_sandbox(c):
+        r = [x for x in r if not _SANDBOX_COVERED_RE.match(x)]
+    return r
+
+
+def _cmd_external_reasons(c: dict) -> list:
+    """単純コマンドの外部送信・秘密情報の理由（I762 の除外の前）。"""
     toks = c["toks"]
     if not toks:
         return []
@@ -3589,7 +3630,7 @@ def _cmd_external(c: dict) -> list:
         r.append("秘密情報ファイルの表示（git）")
     if c["stdin"] and _secret_path(c["stdin"]):
         r.append("秘密情報ファイルの読み出し（< で流し込み）")
-    if head in ("grep",) and _grep_recursive_secret(c):
+    if head in ("grep",) and not _in_sandbox(c) and _grep_recursive_secret(c):   # I762: 中では理由ごと外すので探さない
         r.append("秘密情報ファイルを含むディレクトリの再帰検索（grep -r。--include で絞るか rg を使う）")
     # 環境変数をまとめて表示する形（I444。ホストとコンテナで同じ）。env はコマンドを包むときは読み解きで外れるので、
     # 先頭に残った env は引数によらず表示（env -u X・env FOO=1・env -0）。ps は BSD 形式の e（英字だけの引数で、
