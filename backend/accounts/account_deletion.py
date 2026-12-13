@@ -6,8 +6,8 @@
 import logging
 
 from django.db import transaction
-from django.http import Http404
 
+from .member_management import lock_manageable_target
 from .models import User
 from .registration_links import revoke_sessions
 
@@ -23,17 +23,9 @@ def delete_account(*, user: User) -> None:
 def remove_member(*, actor: User, target: User) -> None:
     """組織の管理者（actor）が、同じ組織のほかの人（target）を外す
 
-    2 人の行を主キーの順にロックしてから確かめ直す。同時にお互いを外したとき、後の方は
-    相手（＝自分を外した人）か自分が消えているので 404 になり、管理者が 0 人にならない。
-    受け付けの後に無効にされた・管理者でなくなった actor の操作も 404 で止める
+    2 人の行のロックと確かめ直し（同時の外し合い・受け付けの後に変わった actor）は
+    member_management.lock_manageable_target（役割の変更・I758 と共通）
     """
     with transaction.atomic():
-        locked = {user.pk: user for user in User.objects.select_for_update()
-                  .filter(pk__in=[actor.pk, target.pk]).order_by('pk')}
-        actor_now, target_now = locked.get(actor.pk), locked.get(target.pk)
-        if (actor_now is None or target_now is None or not actor_now.is_active
-                or not actor_now.can_manage_members
-                or actor_now.organization_id != target_now.organization_id):
-            raise Http404
-        delete_account(user=target_now)
+        delete_account(user=lock_manageable_target(actor=actor, target=target))
     logger.info('member removed user_id=%s removed_by=%s', target.pk, actor.pk)

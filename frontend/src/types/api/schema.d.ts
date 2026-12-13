@@ -288,7 +288,8 @@ export interface paths {
          * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
          *
          *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
-         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
+         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+         *     役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
          */
         get: operations["members_list"];
         put?: never;
@@ -296,7 +297,8 @@ export interface paths {
          * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
          *
          *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
-         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
+         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+         *     役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
          */
         post: operations["members_create"];
         delete?: never;
@@ -333,7 +335,8 @@ export interface paths {
          * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
          *
          *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
-         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
+         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+         *     役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
          */
         get: operations["members_passkeys_list"];
         put?: never;
@@ -358,7 +361,8 @@ export interface paths {
          * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
          *
          *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
-         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
+         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+         *     役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
          */
         delete: operations["members_passkeys_destroy"];
         options?: never;
@@ -379,19 +383,42 @@ export interface paths {
          * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
          *
          *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
-         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
+         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+         *     役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
          */
         post: operations["members_registration_link_create"];
         /**
          * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
          *
          *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
-         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）
+         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+         *     役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
          */
         delete: operations["members_registration_link_destroy"];
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/members/{id}/role/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * @description 役割を変える（I758）。範囲の外は 404・自分は 400（ensure_target）。書き換えは member_management
+         *
+         *     相手を先に確かめてから入力を確かめる（範囲の外の人には入力の誤りの 400 より先に 404 を返す）
+         */
+        patch: operations["members_role_partial_update"];
         trace?: never;
     };
     "/api/organization/": {
@@ -754,6 +781,10 @@ export interface components {
             credential?: {
                 [key: string]: unknown;
             };
+        };
+        /** @description 役割の変更（I758）。受け取るのは role だけ（組織・有効などは受け取らない） */
+        PatchedMemberRole: {
+            role?: components["schemas"]["RoleEnum"];
         };
         /** @description パスキーの一覧・名前の変更（I619）。鍵・認証器の ID・署名回数は出さない */
         PatchedPasskey: {
@@ -1470,6 +1501,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    members_role_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedMemberRole"];
+                "multipart/form-data": components["schemas"]["PatchedMemberRole"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
             };
         };
     };
