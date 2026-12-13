@@ -31,6 +31,7 @@
 - [implement] 本人確認のダイアログの「パスキーで確かめる」を出すかは、パスキーの欄と同じ `usePasskeys` の一覧で決めた（同じキーなので通信は増えない）。失敗の文は `extractApiErrorMessage` でなく、本人確認の流れで使っている `apiErrorText`（`utils/passkeyErrors`）にそろえた — 計画の「サーバーの文を知らせる」を同じ形で満たし、メンバー管理の書き方とそろう
 - [implement] TC-19b（利用者が null なら何も描かない）を足し、TC-21 は localStorage の中身でなく `clearLocalSession` を呼んだことを確かめる形にした — TC-19 の null の描き直しは移動の後の画面で見かけだけ通っていた（false-green）ため分けた。localStorage の項目はログアウトと同じ関数が受け持つので、その関数を呼んだかで足りる
 - [implement] /simplify の 4 つの点検から、「組織の管理者か」を `User.is_org_admin`、「運営か」を `User.is_operator` にまとめた（退会の判定・画面の印・権限のクラス・メンバー管理の確かめ直しが同じ定義を使う）。見送り: `registration_links.py` の運営の条件（差分の外）・`IsWithdrawableAccount` を外す案（計画 B3 で決めた入口の守り。ロックの前に止めて DB を触らない）・ロックの範囲をいつも広げる案（計画レビュー W4 で決めた）・`atomic(savepoint=False)`・`withdrawal_block` の問い合わせ（どちらも 1 回の小さな費用）・`initializeAuth` の消す処理を `clearLocalSession` に（差分の外の既存の処理）・テストの下準備の共通化（このリポジトリの前からの書き方）・最後の管理者の文の画面とサーバーの二重持ち（ボタンを押す前に出すため画面にも要る）
+- [review-gate] 台帳 F2（触っていない行のコロンの後の空白を消していた）は自分の差分の崩れなので、敵対的レビューの前に戻して差分のレビューを通し直した。F1・F3・F4 は Low（F1 は R7・F3 は #760 の系統）で retro に回す — 止める指摘でなく、直すと計画の範囲を広げる
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
