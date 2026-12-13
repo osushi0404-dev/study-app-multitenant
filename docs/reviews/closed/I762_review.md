@@ -89,3 +89,5 @@ STAGE_DONE: test-gate NEXT: retro
 - F1 の型の予防（判定の単位を照らす観点の追加）: コードレビューがその場で捕まえ、手戻りも小さかった
 - 結線の行の書き忘れ: 流れを決めるスクリプトは最後の行だけで進むので流れは壊れず、気づいてその場で足した
 STAGE_DONE: retro NEXT: close
+- [close] develop を取り込んだ（I758 の変更・I762 の変えたファイルに触れない。gate-check OK）。fix-loop の診断メモ 2 つも、ほかのイシューと同じく docs/reviews/closed/ へ移した（close-move-records.sh が移さない名前だった）
+STAGE_DONE: close NEXT: merge
