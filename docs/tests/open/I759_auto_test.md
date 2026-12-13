@@ -2,8 +2,10 @@
 
 実行コマンド（例）: `docker compose exec -T backend python -m pytest accounts/tests/test_I759_withdraw.py accounts/tests/test_I757_remove_member.py accounts/tests/test_I758_change_member_role.py core/tests/test_I446_cross_api_tenant_isolation.py core/tests/test_I493_openapi_contract.py` / `docker compose exec -T frontend npx vitest run src/components/settings src/pages/__tests__/Settings.test.tsx src/contexts`
 
-結果:
-- 実装前のため未実行
+結果（implement・2026-12-14・/simplify の後に流し直した値）:
+- Backend: `test_I759_withdraw.py`・`test_I757_remove_member.py`・`test_I758_change_member_role.py`・`test_I620_registration_links.py`・`test_I446_cross_api_tenant_isolation.py`・`test_I493_openapi_contract.py` で 258 passed（失敗 0）。Red の時点では I759 の 19 件のうち 18 件が落ちた（TC-10 は前からの振る舞いを確かめる TC なので通る）。`spectacular --fail-on-warn` は警告 0
+- Frontend: `src/components/settings`・`src/contexts`・`src/services`・`src/components/__tests__`・`Settings.test.tsx`・`MemberManagement.test.tsx` で 27 files・172 passed（失敗 0）。`npm run build`（tsc＋vite build）成功・変えたファイルの eslint はエラー 0
+- 注入: TC-17 は `disabled` から最後の管理者の条件を外すと落ち、`aria-describedby` を外しても落ちる（どちらも戻して通ることを確かめた）
 
 下準備（`backend/accounts/tests/test_I759_withdraw.py`・新しい）: `test_I757_remove_member.py` と同じ形で、組織 A・組織 B・公式の組織を作り、`admin_a`・`admin_a2`（組織 A の管理者）・`alice`（組織 A の一般のメンバー）・`ghost_admin`（組織 A の無効の管理者・`is_active=False`）・`admin_b`（組織 B のただ 1 人の管理者）・`bob`（組織 B）・`solo`（公式の組織のメンバー）・`op_admin`（公式の組織のただ 1 人の管理者）・`staff`（組織 A・`is_staff=True`・`role="admin"`）・`root`（組織 A・`is_superuser=True`・`role="user"`）を作る。本人確認の印は `passkeys.issue_reauth_token(user=…)` をヘッダー `HTTP_X_REAUTH_TOKEN` で渡す。呼び出しは `client.delete("/api/auth/me/", **reauth)`。応答の文は `response.json()["error"]["sub_message"]`。有無の確かめは毎回 DB から読み直す（`User.objects.filter(pk=…).exists()`）。
 

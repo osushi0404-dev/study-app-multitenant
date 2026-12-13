@@ -245,7 +245,9 @@ OUT_OF_SCOPE = {
                  "password-reset-confirm", "change-password")},
     **{f"{m} api/auth/me/": "本人の情報の書き換え。組織・役割は読み取り専用で、番号を受け取らない"
        for m in ("PUT", "PATCH")},
-    **{f"{m} api/settings/": "本人の設定の書き換え。番号を受け取らない" for m in ("PUT", "PATCH")},
+    "DELETE api/auth/me/": ("本人の退会。番号を受け取らず、指すのはログイン中の本人だけ"
+                            "（境界は accounts/tests/test_I759_withdraw.py）"),
+    **{f"{m} api/settings/":"本人の設定の書き換え。番号を受け取らない" for m in ("PUT", "PATCH")},
     # I619: パスキー。本人のパスキーだけを扱い、問題・科目・記録の番号を受け取らない。他人・別の組織の
     # パスキーの境界は accounts/tests/test_I619_passkeys.py（TC-03〜TC-06）が確かめる
     **{key: "本人のパスキーだけを扱う（境界は accounts/tests/test_I619_passkeys.py）" for key in (

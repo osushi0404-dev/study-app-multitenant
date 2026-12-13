@@ -306,6 +306,7 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 
 ## 計画変更記録
 - 2026-12-13 plan-review: 計画書の記載: [B2 の 1 回のロックで本人とほかの管理者をいつもロック・TC-08b は写しの `weak` を差し替える・F4 に `user` が null のときの扱いが無い・手動 No.4 の失敗の文が無い] → 採った方法: ロックは本人が組織の管理者のときだけ広げる（`_lock_withdrawal_rows`。受け付けの後に管理者になった人は数え直しの前にもう一度ロック・R7）。TC-08b は本物の `withdraw` の `_lock_withdrawal_rows` を読み直さない形に差し替える。F4 に null のときは描かない・退会の後の移動の順序を書いた。手動 No.4 にサーバーの文を書いた — 理由: 計画レビューの Warning 4 件への対応（方式・範囲・受け入れ条件は変えない）。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+- 2026-12-14 implement: 計画書の記載: [F4 の失敗の文は `extractApiErrorMessage`・本人確認のダイアログの出し方は書いていない・TC-21 は localStorage を見る] → 採った方法: 失敗の文は本人確認の流れの `apiErrorText`・パスキーの有無は `usePasskeys`・TC-19b を足す・TC-21 は `clearLocalSession` を呼んだかを見る・/simplify で `User.is_org_admin`／`User.is_operator` にまとめる — 理由: 既存の部品と書き方にそろえる・false-green を分ける（方式・範囲・受け入れ条件は変えない）。計画レビューのやり直し: 不要
 
 ## レビュー結果
 - [20261213_2326 判定: ✅ 完了](../../reviews/I759_plan_review_20261213_2326.md)

@@ -19,6 +19,8 @@ interface AuthContextType {
   }) => Promise<void>;
   completeSignup: (args: { challengeId: string; credential: CredentialJSON }) => Promise<void>;
   logout: () => Promise<void>;
+  /** 本人の退会（I759）。成功したら手元の保存だけを消してログアウトの状態にする。知らせと移動は呼ぶ側 */
+  withdraw: (reauthToken: string) => Promise<void>;
   verifyEmail: (token: string) => Promise<void>;
   resendEmailVerification: (email: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
@@ -85,19 +87,29 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     initializeAuth();
   }, []);
 
-  const handleLogout = useCallback(async () => {
-    // Clear auto-logout timers
+  const clearLogoutTimers = useCallback(() => {
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
     }
     if (warningTimeoutRef.current) {
       clearTimeout(warningTimeoutRef.current);
     }
+  }, []);
 
+  const handleLogout = useCallback(async () => {
+    clearLogoutTimers();
     await authService.logout();
     setUser(null);
     apiClient.removeAuthToken();
-  }, []);
+  }, [clearLogoutTimers]);
+
+  // 退会の後は refresh がもう失効しているので、ログアウトの API は呼ばず手元の保存だけを消す（I759）
+  const withdraw = useCallback(async (reauthToken: string) => {
+    await authService.withdraw(reauthToken);
+    clearLogoutTimers();
+    authService.clearLocalSession();
+    setUser(null);
+  }, [clearLogoutTimers]);
 
   const resetAutoLogoutTimer = useCallback(() => {
     // Clear existing timers
@@ -365,6 +377,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       completeRegistrationLink,
       completeSignup,
       logout,
+      withdraw,
       verifyEmail,
       resendEmailVerification,
       requestPasswordReset,

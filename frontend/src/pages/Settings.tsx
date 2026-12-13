@@ -41,6 +41,7 @@ import { PatchedUserSettings, UserSettings } from '../types/api';
 import LearningSubjectsCard from '../components/settings/LearningSubjectsCard';
 import PasskeysCard from '../components/settings/PasskeysCard';
 import OrganizationInfoCard from '../components/settings/OrganizationInfoCard';
+import WithdrawalCard from '../components/settings/WithdrawalCard';
 
 interface UserSettingsData {
   dailyStudyGoalMinutes: number;
@@ -549,6 +550,11 @@ const Settings: React.FC = () => {
                 />
               </CardContent>
             </Card>
+          </Grid>
+
+          {/* 退会（I759）。ほかの欄と分けていちばん下 */}
+          <Grid item xs={12}>
+            <WithdrawalCard />
           </Grid>
         </Grid>
 

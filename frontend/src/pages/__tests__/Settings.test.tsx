@@ -81,6 +81,11 @@ const renderSettings = (queryClient = new QueryClient({ defaultOptions: { querie
     </QueryClientProvider>
   );
 
+// 「退会」の欄（I759）の中身は WithdrawalCard のテストで見る。ここでは置き場所だけを見る（TC-22）
+vi.mock('../../components/settings/WithdrawalCard', () => ({
+  default: () => <section data-testid="withdrawal-card">退会の欄</section>,
+}));
+
 describe('Settings', () => {
   beforeEach(() => {
     // 各テストの前にモックの実装を決め直す（テストごとに同じ出発点にする）
@@ -179,6 +184,17 @@ describe('Settings', () => {
     const subjects = screen.getByTestId('learning-subjects-card');
     expect(studyForm.compareDocumentPosition(passkeys) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(passkeys.compareDocumentPosition(subjects) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('I759 TC-22: 「退会」の欄が画面のいちばん下（「学ぶ科目」と表示・通知の設定の後）にある', async () => {
+    renderSettings();
+
+    const subjects = await screen.findByTestId('learning-subjects-card');
+    const withdrawal = screen.getByTestId('withdrawal-card');
+    expect(subjects.compareDocumentPosition(withdrawal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const cards = screen.getAllByRole('heading', { level: 2 });
+    const lastCard = cards[cards.length - 1];
+    expect(lastCard.compareDocumentPosition(withdrawal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('TC-29b: 「学習設定」の form に名前があり、その中の「保存」だけを指せる。見出しは h1・各カード h2（I494）', async () => {
