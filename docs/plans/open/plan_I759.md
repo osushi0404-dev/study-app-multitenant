@@ -90,26 +90,44 @@ def delete_account(*, user: User) -> None:
         user.delete()
 
 
+def _is_org_admin(user: User) -> bool:
+    return user.role == 'admin' and user.organization_id is not None
+
+
+def _lock_withdrawal_rows(*, user: User) -> list[User]:
+    """本人の行と、本人が組織の管理者ならほかの管理者の行を、主キーの順に 1 回でロックして読み直す
+
+    管理者でない本人（一般のメンバー・ひとりの利用者）は本人の 1 行だけをロックする（ロックを広げない）
+    """
+    condition = models.Q(pk=user.pk)
+    if _is_org_admin(user):
+        condition |= user.other_org_admins_q()
+    return list(User.objects.select_for_update().filter(condition).order_by('pk'))
+
+
 def withdraw(*, user: User) -> None:
-    """本人が退会する（I759）。本人とほかの管理者の行を主キーの順に 1 回でロックしてから確かめ直す
+    """本人が退会する（I759）。ロックしてから確かめ直す
 
     2 人の管理者が同時に退会すると、後の方はロックを待った後に相手が消えているので、ほかの管理者が
     いないと数えて 400 になる（管理者が 0 人にならない）。受け付けの後に消えた・運営になった本人は止める
     """
     with transaction.atomic():
-        locked = list(User.objects.select_for_update()
-                      .filter(models.Q(pk=user.pk) | user.other_org_admins_q()).order_by('pk'))
+        locked = _lock_withdrawal_rows(user=user)
         me = next((u for u in locked if u.pk == user.pk), None)
         if me is None:
             raise Http404
+        if _is_org_admin(me) and not _is_org_admin(user):
+            # 受け付けの後に管理者になった。ほかの管理者の行もロックして数え直す（本人の行はロック済み）
+            locked = _lock_withdrawal_rows(user=me)
         if me.is_staff or me.is_superuser:
             raise PermissionDenied
-        if (me.role == 'admin' and me.organization_id is not None
-                and not any(u.pk != me.pk for u in locked)):
+        if _is_org_admin(me) and not any(u.pk != me.pk for u in locked):
             raise ValidationError(LAST_ADMIN)
         delete_account(user=me)
     logger.info('account withdrawn user_id=%s', user.pk)
 ```
+- ロックの範囲（計画レビュー W4）: 一般のメンバー・ひとりの利用者の退会は本人の 1 行だけ。組織の無い人では `other_org_admins_q` を足さない（`organization_id=None` が「組織の無い管理者」全員に当たらない）
+- 受け付けの後に管理者になった人の 2 回目のロックは、本人の行を持ったままほかの管理者の行を取るので、主キーの順にならず、同時の操作と待ち合うことがありうる。PostgreSQL が行き詰まりを見つけて片方を失敗にする（データは壊れない・やり直せる）。起きるのは「役割の変更」と「その人の退会」と「ほかの管理者の操作」が同時に重なるときだけ（R7）
 - `ValidationError`・`PermissionDenied` は `rest_framework.exceptions` のもの（`core.exceptions.custom_exception_handler` が `{"error": {...}}` の形にする）
 - ロックの問い合わせの WHERE は、待った後に PostgreSQL が行を読み直して当てはめ直す（READ COMMITTED。消えた行・役割の変わった行は入らない）ので、ロックの後の `locked` がそのまま「今のほかの管理者」になる
 - `remove_member`（`lock_manageable_target` で 2 人の行をロック）と同じく主キーの順で取るので、外す操作と退会が重なっても順番待ちになる
@@ -181,7 +199,8 @@ def destroy(self, request, *args, **kwargs):
 
 ### F4. 退会の欄（`frontend/src/components/settings/WithdrawalCard.tsx`・新しい）
 達成すること: 押す前に退会できるかが分かり、確認 → 本人確認 → 退会 → ログインの画面、が 1 つの部品で済む。
-- `useAuth()` の `user.withdrawal_block` が `'staff'` なら何も描かない（`null`）
+- `useAuth()` の `user` が `null`（退会の直後・ログアウトの途中）か、`user.withdrawal_block` が `'staff'` なら何も描かない（`null`）
+- 退会の後の順序（計画レビュー W2）: `withdraw`（F3）が `setUser(null)` した後、保護の道筋（`ProtectedRoute`）が先にログインの画面へ移すことがある。どちらが先でも、部品は続けて `navigate(LOGIN_PATH, { replace: true })`（戻り先の状態を付けない）で `/login` に置き直すので、行き先は `/login` で、戻るボタンで設定の画面に戻らない（TC-19）
 - `Card` の中:
   - 見出し（`Typography variant="h6" component="h2"`）「退会」
   - 説明（`Typography variant="body2" color="text.secondary"`）「退会すると、アカウントと学習の記録が消え、元に戻せません。」
@@ -225,6 +244,7 @@ def destroy(self, request, *args, **kwargs):
 | R4: 古い印（ログインの時点の `withdrawal_block`）で、押せるのに 400・押せないのに実はできる | API が毎回数え直す（正は API）。画面は 400 の文をそのまま出す。画面の読み込みのたびに `/api/auth/me/` を取り直す今の作り（`AuthContext.initializeAuth`）で直る | 受け入れ（R4: 画面の表示が古いだけで、データは壊れない・断られた文で次にすることが分かる） |
 | R5: 組織にほかの人がいない管理者は、解約（#760）ができるまで退会の手段が無い | 後に回す項目に書く（#760 で解約を作るときに、退会の欄の文言を見直す） | 受け入れ（R5: データは失わない。根幹の範囲で、#760 が解約の幹） |
 | R6: `withdrawal_block` の列挙でスキーマの作り直しに警告が出る | ステップ 3 で `--fail-on-warn` を通す。出たら計画を直してから直す | 回避 |
+| R7: 受け付けの後に管理者になった人の退会で、2 回目のロックが同時の操作と待ち合い、片方が PostgreSQL の行き詰まりの検出で失敗する | 起きるのは 3 つの操作が同時に重なるときだけ。失敗しても 1 つのトランザクションごと戻り、データは壊れない（B2） | 受け入れ（R7: データを失わず、ほかの環境に及ばない。やり直せば通る） |
 
 ## 9. 確定事項と自律判断
 イシューに明記されている（設計確認メモ）:
@@ -279,10 +299,13 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 ## 必ず確かめる項目（高リスク時の敵対的レビューが判定に使う）
 | 項目 | 観点 | 確かめ方 | 内容 |
 |---|---|---|---|
-| V1 | 1 | 読んで可 | 2 人の管理者が同時に退会しても管理者が 0 人にならない: ロックの後の数え直しを TC-08（古い物での呼び出し）と TC-08b（数え直しを外す失敗の注入）が確かめている |
+| V1 | 1 | 読んで可 | 2 人の管理者が同時に退会しても管理者が 0 人にならない: ロックの後の数え直しを TC-08（古い物での呼び出し）と TC-08b（本物の `withdraw` の `_lock_withdrawal_rows` を、読み直さない形に差し替える失敗の注入）が確かめている |
 | V2 | 1 | 読んで可 | 運営・本人確認なし・未ログインで何も消えない、最後の管理者は 400 で何も消えない: TC-04〜TC-06 が DB を読み直して確かめている |
 | V3 | 3 | 読んで可 | 退会でほかの人・ほかの組織の物が消えない、組織の科目・問題が残る、退会した人はどの経路でもログインできない: TC-01・TC-03 が数と経路を確かめている |
 | V4 | 2 | 読んで可 | `delete_account` の atomic と確かめ直しの運営の条件の TC（TC-11・TC-12）が、直す前のコードで落ちる（見かけだけでない） |
 
 ## 計画変更記録
--
+- 2026-12-13 plan-review: 計画書の記載: [B2 の 1 回のロックで本人とほかの管理者をいつもロック・TC-08b は写しの `weak` を差し替える・F4 に `user` が null のときの扱いが無い・手動 No.4 の失敗の文が無い] → 採った方法: ロックは本人が組織の管理者のときだけ広げる（`_lock_withdrawal_rows`。受け付けの後に管理者になった人は数え直しの前にもう一度ロック・R7）。TC-08b は本物の `withdraw` の `_lock_withdrawal_rows` を読み直さない形に差し替える。F4 に null のときは描かない・退会の後の移動の順序を書いた。手動 No.4 にサーバーの文を書いた — 理由: 計画レビューの Warning 4 件への対応（方式・範囲・受け入れ条件は変えない）。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+
+## レビュー結果
+- [20261213_2326 判定: ✅ 完了](../../reviews/I759_plan_review_20261213_2326.md)
