@@ -15,7 +15,7 @@
 
 ## テスト結果
 - 自動: CI 合格（HEAD 74589d82）・test_i762 pass=75 fail=0・見張りと手順書に関係するテスト 42 本合格（docs/tests/open/I762_auto_test.md の実行記録）
-- 手動: No.1（Claude）は実施待ち
+- 手動: No.1（Claude）OK（サンドボックスの中で backend/.env が Permission denied）
 
 ## 計画との差分
 - なし
@@ -49,3 +49,4 @@ STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] コードレビュー 0347 は OK（F1〜F3 resolved・F4〜F7 は Low で retro へ）、敵対的レビュー 0353 も OK（V1〜V3 確認済み）
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] 手動 No.1 を `!` で流すよう案内したのは誤りだった — `!` はサンドボックスの外で動くので守りを確かめられない（行数だけ出て中身は出ていない）。ユーザーの許可を得て Bash ツール（中）で流し直して OK

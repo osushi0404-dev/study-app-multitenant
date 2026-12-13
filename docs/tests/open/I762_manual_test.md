@@ -4,7 +4,7 @@
 
 | No | 手順 | 期待結果 | 実施者 | 実結果 | 備考 |
 |---:|------|----------|--------|--------|------|
-| 1 | このセッションで `grep -rc "" backend e2e --include=".env*"` を流す | 標準エラーに `cannot read backend/.env: Permission denied`（または同じ意味の読めない旨）が出る。`backend/.env:`・`e2e/.env.e2e:` の行数の行が出ない。行数が出るのはリポジトリに入っている `backend/.env.example`・`e2e/.env.e2e.example` だけ | Claude |  | AC2。2026-12-12 の grill-me で同じ結果を観測済み（計画書の調査結果 3）。承認の画面が出ないことの実機の確かめはマージの後でないと観測できない（計画書の調査結果 6・9 の後に回す項目） |
+| 1 | このセッションで `grep -rc "" backend e2e --include=".env*"` を流す | 標準エラーに `cannot read backend/.env: Permission denied`（または同じ意味の読めない旨）が出る。`backend/.env:`・`e2e/.env.e2e:` の行数の行が出ない。行数が出るのはリポジトリに入っている `backend/.env.example`・`e2e/.env.e2e.example` だけ | Claude | OK（2026-12-13・サンドボックスの中で実行）: `cannot read backend/.env: Permission denied`。行数が出たのは `backend/.env.example:38`・`e2e/.env.e2e.example:5` だけ（終了コード 2） | AC2。自動モードの判定で 2 回拒否され、ユーザーの許可で流した。途中でユーザーが `!` で流した回はサンドボックスの外で動くので確かめにならない（`backend/.env` の行数が出た・中身は出ていない）。2026-12-12 の grill-me で同じ結果を観測済み（計画書の調査結果 3）。承認の画面が出ないことの実機の確かめはマージの後でないと観測できない（計画書の調査結果 6・9 の後に回す項目） |
 
 ## 画面確認
 | 日時 | コミット | 画面と操作 | アカウント | 期待した結果 | 実際の結果 | 画像 |
