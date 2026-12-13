@@ -50,3 +50,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] コードレビュー 0347 は OK（F1〜F3 resolved・F4〜F7 は Low で retro へ）、敵対的レビュー 0353 も OK（V1〜V3 確認済み）
 STAGE_DONE: review-gate NEXT: test-gate
 - [test-gate] 手動 No.1 を `!` で流すよう案内したのは誤りだった — `!` はサンドボックスの外で動くので守りを確かめられない（行数だけ出て中身は出ていない）。ユーザーの許可を得て Bash ツール（中）で流し直して OK
+STAGE_DONE: test-gate NEXT: retro
