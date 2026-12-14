@@ -57,4 +57,5 @@
 <!-- この計画の確かめは pytest・Vitest（CI が PR ごとに流す）だけで、1 回流すゲートは置かない -->
 
 ## 実行記録（test-gate）
+- 2026-12-14 23:58 `bash scripts/claude/gate-check.sh I759` → exit 0（GATE_CHECK: OK・コードレビュー 20261214_0043・敵対的レビュー 20261214_0049）。決定論ゲートは置いていない・pytest と Vitest は CI（review-gate の CI_WAIT: OK）が正なので手元で流し直していない
 -
