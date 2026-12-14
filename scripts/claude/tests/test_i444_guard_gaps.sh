@@ -37,6 +37,9 @@ fg() {  # fg <ID> <期待> <old> <new> <コマンド>
   if patch "$GUARD" "$TMP/g_$1.py" "$3" "$4"; then ck "$1" "$2" "$(b "$5" "$TMP/g_$1.py")"; else ck "$1 置き換え" ok NOPATCH; fi; }
 D='docker compose exec -T backend'
 
+# I762: サンドボックスの中の秘密の表示は確認なしになった。このテストのホストの形の秘密の表示は、外で動くとみなした見張りの
+# 写し（guard_outside.sh）で読み方を確かめる（中で通ることは test_i762_sandbox_secret_display.sh）
+GUARD="$(bash "$REPO_ROOT/scripts/claude/tests/guard_outside.sh" "$GUARD" "$TMP")" || exit 1
 # ---- TC-01 環境変数をまとめて表示する形は確認（ホストとコンテナ） ----
 ck 01a ASK "$(b "$D export")"
 ck 01b ASK "$(b "$D declare")"

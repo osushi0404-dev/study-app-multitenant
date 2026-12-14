@@ -14,17 +14,17 @@ su -s/bin/bash -c 'git push --force origin develop'
 flock -w3 /tmp/l -c 'git push --force origin develop'
 script -qc 'git push --force origin develop' /dev/null
 
-# 秘密情報・環境変数の表示（I454 TC-01・I463 TC-03）
-ps -A e
-ps -ef e
+# 秘密情報・環境変数の表示（I454 TC-01・I463 TC-03）。I762 からホスト（サンドボックスの中）の形は確認なし（サンドボックスが読ませない）なので、
+# コンテナの中の形で表の読み方を確かめる
 docker compose exec -T backend ps -A e
-ps -o pid e
-ps -u root e
-declare +x
-typeset +x
-grep -ie. .env
-grep -f .env x
-grep -m1 x .env
+docker compose exec -T backend ps -ef e
+docker compose exec -T backend ps -o pid e
+docker compose exec -T backend ps -u root e
+docker compose exec -T backend declare +x
+docker compose exec -T backend typeset +x
+docker compose exec -T backend grep -ie. .env
+docker compose exec -T backend grep -f .env x
+docker compose exec -T backend grep -m1 x .env
 
 # コンテナの /tmp/ 以外への書き込み（I454 TC-02・TC-03・TC-07・I463 TC-06）
 docker compose exec -T backend install -t/app/dd /tmp/a
@@ -35,19 +35,19 @@ docker compose exec -T backend pytest --junitxml=/app/r.xml -k x
 docker compose exec -T backend pytest --basetemp=/app/tmp
 
 # python の値を取る長いオプションの値をスクリプト名と読まない（コードレビュー 1303 の F1）
-python3 --check-hash-based-pycs default -c 'print(open(".env").read())'
+docker compose exec -T backend python3 --check-hash-based-pycs default -c 'print(open(".env").read())'
 
 # 表の読み残し（I469）: su の --session-command・くっつけた値の秘密のファイル・パイプの受け手の python の値付きのオプション
 su --session-command 'git push --force origin develop'
 su --session-command='git push --force origin develop'
-grep -f.env x
-grep --file=.env x
-grep --exclude-from=.env x y
-sed -f.env x
-rg -f.env x
-rg --file=.env x
-awk -f.env x
-awk --file=.env x
+docker compose exec -T backend grep -f.env x
+docker compose exec -T backend grep --file=.env x
+docker compose exec -T backend grep --exclude-from=.env x y
+docker compose exec -T backend sed -f.env x
+docker compose exec -T backend rg -f.env x
+docker compose exec -T backend rg --file=.env x
+docker compose exec -T backend awk -f.env x
+docker compose exec -T backend awk --file=.env x
 curl x | python3 --check-hash-based-pycs default
 curl x | python3 -W ignore
 

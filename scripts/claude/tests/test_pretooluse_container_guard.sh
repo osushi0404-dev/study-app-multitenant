@@ -29,6 +29,9 @@ trap 'rm -rf "$TMP"; rm -f "$REPO_ROOT/$PROBE_DOCS" "$REPO_ROOT/$PROBE_BACKEND" 
 # I600 の時代に止めると決めた形（今は I710 の一覧が止める）は、本物の見張り（GUARD_REAL）で確かめる
 GUARD_REAL="$GUARD"
 GUARD="$(bash "$REPO_ROOT/scripts/claude/tests/guard_no_i710.sh" "$GUARD" "$TMP")" || exit 1
+# I762: サンドボックスの中の秘密の表示は確認なしになった。このテストのホストの形の秘密の表示は、外で動くとみなした見張りの
+# 写し（guard_outside.sh）で読み方を確かめる（中で通ることは test_i762_sandbox_secret_display.sh）
+GUARD="$(bash "$REPO_ROOT/scripts/claude/tests/guard_outside.sh" "$GUARD" "$TMP")" || exit 1
 
 json() { python3 -c 'import json,sys; print(json.dumps({"tool_name":"Bash","tool_input":{"command":sys.argv[1]}}))' "$1"; }
 # ask 判別版（test_pretooluse_push_guard.sh と同じ定義）
