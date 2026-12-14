@@ -309,7 +309,7 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 - 2026-12-14 implement: 計画書の記載: [F4 の失敗の文は `extractApiErrorMessage`・本人確認のダイアログの出し方は書いていない・TC-21 は localStorage を見る] → 採った方法: 失敗の文は本人確認の流れの `apiErrorText`・パスキーの有無は `usePasskeys`・TC-19b を足す・TC-21 は `clearLocalSession` を呼んだかを見る・/simplify で `User.is_org_admin`／`User.is_operator` にまとめる — 理由: 既存の部品と書き方にそろえる・false-green を分ける（方式・範囲・受け入れ条件は変えない）。計画レビューのやり直し: 不要
 
 ## レビュー結果
-- [20261213_2326 判定: ✅ 完了](../../reviews/I759_plan_review_20261213_2326.md)
+- [20261213_2326 判定: ✅ 完了](../../reviews/closed/I759_plan_review_20261213_2326.md)
 
 ## セキュリティレビュー結果
 

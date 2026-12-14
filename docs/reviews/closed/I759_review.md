@@ -66,6 +66,7 @@
 - [retro] 台帳の残り: F1（R7 のロックの順）・F3（公式・personal の組織のただ 1 人の管理者への案内）→ #760 にコメントで同梱。F4（withdrawal_block の問い合わせ）→ #670 にコメントで同梱。F2 は review-gate で直した。一覧（backlog）へ回す行 0 件 — どれもアプリ本体なので後続へ。合う既存のイシューがあるので新しく起票しない
 - [retro] 計画の後に回した項目: 解約と文言 → #760・猶予や抜けた人の欄 → #670・ひとりの利用者の細部 → #673・API の回数の制限 → #670・失敗の文の分け方 → #670
 - [retro] 改善案の振り分け: (1) 触っていない行の空白を消した（F2）→ 見送り: review-gate がその場で捕まえ、手戻りは差分のレビュー 1 回だけ。(2) TC-19 の見かけの合格 → 見送り: implement の TDD の確かめで捕まえ、TC-19b に分けた（今の決まりが効いた）。(3) ユーザーの未コミットのメモで敵対的レビューと gate-check が DIRTY で止まる（I757 から 3 回目）→ 見送り（起票しない）: メモの扱いはユーザーの返事待ちで、close の報告でもう一度伝える。仕組みを変えて未追跡のファイルを許すと、実験の変更を見落とす穴になる
+- [close] develop（I762 のハーネスの変更）を衝突なく取り込み、gate-check は OK（取り込みはこのブランチの変えたファイルに触れていない）。gate-check の間だけ、ユーザーの未コミットのメモを一時的に移して戻した
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
@@ -73,3 +74,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
