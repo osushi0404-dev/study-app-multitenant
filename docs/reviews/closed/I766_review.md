@@ -74,6 +74,7 @@
 - [retro] 計画の後に回した項目 2 件（マージ後の実機の確かめ・残る確認 28 件の見直し）→ #774
 - [retro] 予防策 P1（確認を外す判定の表は許す形の一覧にする）→ #774 に同梱。新規起票はしない — #774 が次のハーネスのイシューで、同じ見張りの見直し
 - [retro] 見送り 3 件（テストの差し替え・診断レビューの起動の誤り・試作の見落とし）— どれもレビューがその場で捕まえた／既存の手順書にある
+- [close] develop を取り込んだ（pr-base-sync sync・食い違いなし）。取り込んだ後も gate-check OK（取り込んだ変更はブランチの変えたファイルに触れていない）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -88,3 +89,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
