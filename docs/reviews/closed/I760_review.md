@@ -77,6 +77,7 @@
 - ロックの順番の見落としを計画レビューの観点に足す — 既存のコードレビューがその場で捕まえ、手戻りは fix-loop 1 回だけ（2.7 の問 2）。観点を足すと毎回の計画レビューが重くなる
 - 敵対的レビューの前にユーザーのメモを移して戻す手間 — 既に知られた扱いで、手間は小さい
 - implement 段階で write() が使えない — Edit で代わりにでき、実害なし
+- [close] develop への追従は要らなかった（BLOCKED＝承認待ち）。gate-check OK。fix-loop の診断メモ（I760_fix_diagnosis_20261215_1310.md）は移す仕組みの対象外で、これまでのイシューと同じく docs/reviews/ に残した
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -87,3 +88,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
