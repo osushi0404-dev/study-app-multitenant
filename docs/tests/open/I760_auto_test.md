@@ -63,3 +63,10 @@
 - セキュリティ上の考慮点: 認証・認可・テナントの境界は変わらない。リンクの確かめ直しはロックの中のまま
 - 次回どう防ぐか: 新しくロックを取る処理を足すときは、利用者の行だけでなく、CASCADE で消える行（リンク・パスキー）をロックするほかの処理との順番も確かめる（診断メモ docs/reviews/I760_fix_diagnosis_20261215_1310.md）
 - 確かめた結果: 新しい `test_i760_complete_locks_user_before_link`（complete の中で users の FOR UPDATE が registration_links の FOR UPDATE より先に出る）を足した。`_lock_user_row` の鍵を外す失敗の注入で落ちる（StopIteration）ことを確かめた。既存の `test_i636_concurrent_without_row_lock_both_succeed` の失敗の注入は、新しい利用者の行の鍵も一緒に外す形に直した。`test_I620_registration_links.py`・`test_I744_link_subjects.py`・`test_I760_delete_organization.py` で 101 passed。ruff・bandit は指摘なし
+
+## 再発防止記録（fix-loop・2026-12-15・コードレビュー F2）
+- なぜ失敗したか: TC-18 の「解約の欄は退会のすぐ上」を見出し（h2）の並びで代わりに確かめたため、見出しの無い差し替えの欄（パスキーの欄）が間に入っても通った
+- 何を変えたか: 差し替えの欄の印（data-testid の末尾 -card）を文書の順に集め、最後の 2 つが解約の欄・退会の欄であることを確かめる形を足した（見出しの確かめも残す）
+- セキュリティ上の考慮点: 該当なし
+- 次回どう防ぐか: 「すぐ隣」を確かめるテストは、見出しの無い欄も含めた全部の欄の並びで見る（診断メモ docs/reviews/I760_fix_diagnosis_20261215_1417.md）
+- 確かめた結果: `Settings.test.tsx` 10 passed・ESLint 指摘なし。パスキーの欄の行を解約の欄と退会の欄の間へ移す失敗の注入で、新しい確かめ（276 行）が落ちることを確かめた

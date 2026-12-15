@@ -265,14 +265,15 @@ describe('Settings', () => {
     mockUser = { ...DEFAULT_USER, role: 'admin', can_manage_members: true };
     const { unmount } = renderSettings();
     const deletion = await screen.findByTestId('organization-deletion-card');
-    const withdrawal = screen.getByTestId('withdrawal-card');
-    // ほかの欄の見出しは全部「組織の解約」より前（間にほかの欄が無い）・「退会」は「組織の解約」の後
+    // 本物の欄（見出し h2 がある）は全部「組織の解約」より前
     const headings = screen.getAllByRole('heading', { level: 2 });
     expect(headings.map((h) => h.textContent)).toContain('通知設定');
     for (const heading of headings) {
       expect(heading.compareDocumentPosition(deletion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
-    expect(deletion.compareDocumentPosition(withdrawal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // 差し替えの欄（見出しの無いものを含む）を文書の順に並べると、最後の 2 つが「組織の解約」「退会」（間にほかの欄が無い）
+    const cards = screen.getAllByTestId(/-card$/).map((el) => el.dataset.testid);
+    expect(cards.slice(-2)).toEqual(['organization-deletion-card', 'withdrawal-card']);
     unmount();
 
     mockUser = { ...DEFAULT_USER, role: 'admin', can_manage_members: false };

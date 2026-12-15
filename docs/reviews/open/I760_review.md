@@ -80,6 +80,7 @@
 - [close] develop への追従は要らなかった（BLOCKED＝承認待ち）。gate-check OK。fix-loop の診断メモ（I760_fix_diagnosis_20261215_1310.md）は移す仕組みの対象外で、これまでのイシューと同じく docs/reviews/ に残した
 - [close の後] ユーザーの依頼（「はい、いちばん下に移して枠も赤くして」）で、解約の欄を退会の欄のすぐ上に移し、枠を赤にする。記録を open に戻し、計画変更記録を書いて implement からやり直す — マージ前の BP の確認で Claude が勧め、ユーザーが UI を決めた。受け入れ条件・方式・範囲は変えないので計画レビューはやり直さない
 - [implement（置き場所の変更）] /simplify: 直したのは 3 件（欄の部品のコメントから置き場所の説明を外す・画面の側の出し分けの理由をコメントに書く・TC-18 の待ちを解約の欄で待つ形にする）。見送り: (1) TC-18 を入れ物の隣の要素で比べる形 — Testing Library の ESLint が直接のノードの操作を禁じる (2) 退会の欄も赤い枠にする — 見た目の判断でユーザーの依頼の外（マージ依頼で伝える）
+- [fix-loop] F2（TC-18 が見出しの無い欄の割り込みを見逃す）は案 A（差し替えの欄の印を文書の順に並べ、最後の 2 つを確かめる）で直した — 隣の要素を直接見る案はテストの ESLint の決まり（no-node-access）に反するため採らなかった（診断レビュー PASS）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
