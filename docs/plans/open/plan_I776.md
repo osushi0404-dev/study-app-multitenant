@@ -22,7 +22,7 @@
 4. 同じ書き方は frontend/src に 2 か所だけ（`rg "@mui/icons-material/" frontend/src`）: `ImageModal.tsx:5`（`Close`）と `ProblemPreview.tsx:21`（`CheckCircle`）。`ProblemPreview` は問題管理（`frontend/src/pages/QuizManagement.tsx:940`）のプレビューで、正解の選択肢に `<Chip icon={<CheckCircleIcon />}>`（`ProblemPreview.tsx:123`）を描くので、正解のある問題のプレビューを開くと落ちる見立て。プレビューの画像も同じ `ImageModal`（`ProblemPreview.tsx:148`）を使う。`App.tsx:3` の `@mui/material/CssBaseline` は ESM のファイルに解決されるので当たらない（画面が出ているので落ちていない）
 5. 単体テスト（Vitest・jsdom）では再現しない: Vitest は依存の既定の読み込みで `__esModule` の `default` を取り出す（`deps.interopDefault` の既定）。今の `frontend/src/components/__tests__/ProblemPreview.test.tsx` は正解の印を描いても通っている。元に戻すと落ちる自動テストは、開発のサーバーで動く E2E（`.github/workflows/e2e.yml` は `docker compose up` の開発のサーバーに対して流す）にする
 6. E2E のデータ: `backend/accounts/management/commands/seed_e2e.py` の `_seed_quiz_session` が作る問題（E2E Quiz Subject の「E2E テスト用の問題文です。」）には画像が無く、今の E2E は画像を押していない（`e2e/tests/` に画像の言葉が無い）。このため不具合が E2E で見つからなかった
-7. 本番のビルドで落ちるか: 上の 2 から同じく落ちる見立て（事前変換とビルドが同じ Rolldown の読み方）。手順 1 で直す前のコードのビルドで確かめて記録する
+7. 本番のビルドで落ちるか: 上の 2 から同じく落ちる見立て（事前変換とビルドが同じ Rolldown の読み方）。手順 1 で直す前のコードのビルドで確かめて記録する → 2026-12-15 implement で確かめた: 直す前の本番のビルド（`vite preview`）でも問題の画像を押すと画面全体のエラーの画面になり、コンソールは `Minified React error #130`（`Element type is invalid` の短い番号）。開発のサーバーと同じ。問題管理のプレビューも直す前は開くだけで落ちた（4 の見立てどおり）
 8. ESLint: `frontend/eslint.config.mjs` に `no-restricted-imports` は無い。ESLint は CI（`.github/workflows/ci.yml:122` の frontend-lint・`npm run lint`）と pre-commit で流れる
 
 ## 2. 受け入れ条件
@@ -53,7 +53,7 @@
    - `frontend/eslint.config.mjs` の `CODE_RULES` に `"no-restricted-imports": ["error", { patterns: [{ group: ["@mui/icons-material/*"], message: "アイコンは import { Close } from '@mui/icons-material' の形で読む（1 つずつのファイルの既定の読み込みは Vite 8 の開発のサーバーで部品にならず画面が落ちる・I776）" }] }]` を足す。`@mui/material/*` は ESM に解決されるので止めない
 3. **E2E の問題に画像を足す**（AC4 の前提）
    - `seed_e2e.py` の `_seed_quiz_session` で、E2E Quiz Subject の問題に、問題の画像 1 枚・解説の画像 1 枚を付ける。新しい関数 `_seed_problem_images(problem, organization, subject)` を足す
-   - 中身は 1×1 の PNG のバイト列（定数 `E2E_PNG`。base64 の固定の文字列から作る）。`MediaAsset` は `get_or_create(organization=org_a, storage_key='e2e/quiz-subject/problem.png' / 'e2e/quiz-subject/explanation.png', defaults={subject, usage_kind, mime_type: 'image/png', original_filename, file_size_bytes})`、`MediaAssetContent` は `get_or_create(asset=…, defaults={'data': E2E_PNG})`、`ProblemMediaAsset` は `get_or_create(problem=…, asset=…, defaults={organization, usage_kind, position: 1})`。何度流しても増えない
+   - 中身は 240×160 の一色の PNG のバイト列（定数 `E2E_PNG`。依存にある Pillow で作る `_solid_png`・計画変更記録）。`MediaAsset` は `update_or_create(organization=org_a, storage_key='e2e/quiz-subject/problem.png' / 'e2e/quiz-subject/explanation.png', defaults={subject, usage_kind, mime_type: 'image/png', original_filename, file_size_bytes})`、`MediaAssetContent` は `update_or_create(asset=…, defaults={'data': E2E_PNG})`、`ProblemMediaAsset` は `get_or_create(problem=…, asset=…, defaults={organization, usage_kind, position: 1})`。何度流しても増えない
 4. **E2E で固定する**（AC1〜AC4）: 新しい `e2e/tests/image-modal.spec.ts`（利用者 A のログイン済みの状態・今の spec と同じ）
    - クイズ: ダッシュボードの「クイズを始める」→ 問題の画像（名前「問題画像 1枚目。クリックで拡大表示」）を押す → ダイアログの中に画像「拡大画像」が見える → ダイアログのボタンを押す → ダイアログが無くなる → 選択肢を押す → 答えの結果 → 解説の画像（「解説画像 1枚目。クリックで拡大表示」）で同じ
    - プレビュー: `/quiz-management` で「E2E テスト用の問題文です。」の行の［プレビュー］→ 「正解」のチップの中に `CheckCircleIcon` → プレビューの問題の画像を押して開いて閉じる
@@ -115,7 +115,7 @@ Danger Ops（有無）:
 | 拡大の画面の閉じるボタンに読み上げの名前（aria-label）が無い | | 幹を先に（I708）。イシューの「含まない」（拡大の画面の見た目・操作の改善）に当たる |
 
 ## 計画変更記録
--
+- 2026-12-15 implement: 計画書の記載: [中身は 1×1 の PNG のバイト列（base64 の固定の文字列）・画像の行と中身は get_or_create] → 採った方法: 240×160 の一色の PNG を依存にある Pillow（`backend/requirements.txt`・既存のテストの `png_bytes` と同じ書き方）で作る `_solid_png` にし、画像の行（MediaAsset）と中身（MediaAssetContent）は update_or_create にする（紐づけの ProblemMediaAsset は get_or_create のまま） — 理由: 1×1 では拡大の画面が画像の実寸（1px）で開き、右上の閉じるボタンが隠れて押せず E2E が時間切れになった（画面で確かめた）。実際の利用者の画像の大きさでは起きない。update_or_create は、開発と E2E の同じ DB に前に流した古い 1×1 の中身を置き換えるため（何度流しても増えないことは TC-01 が確かめる）。計画レビューのやり直し: 不要（種の画像の中身の細部だけで、方式・範囲・受け入れ条件は変わらない）
 
 ## レビュー結果
 - [20261215_1619 判定: ✅ 完了](../../reviews/I776_plan_review_20261215_1619.md)

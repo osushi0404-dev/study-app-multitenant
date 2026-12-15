@@ -1,3 +1,5 @@
+from io import BytesIO
+
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.contrib.auth import get_user_model
@@ -8,6 +10,24 @@ User = get_user_model()
 E2E_OFFICIAL_ADMIN_ID = 'e2e_official_admin'
 # I734 より前の seed が作ったひとりの利用者の組織（e2e_solo が公式の組織へ移ると空になる。空なら消す・I737 F5）
 LEGACY_E2E_SOLO_ORG_SLUG = 'e2e-org-solo'
+
+
+def _solid_png(width, height, rgb):
+    """一色の PNG のバイト列"""
+    from PIL import Image
+    buf = BytesIO()
+    Image.new('RGB', (width, height), rgb).save(buf, format='PNG')
+    return buf.getvalue()
+
+
+# E2E のクイズの問題に付ける画像の中身（I776）。画像を押して拡大の画面を開き、閉じる流れを E2E で確かめる。
+# 拡大の画面は画像の実寸で開くので、閉じるボタン（右上）が画像の上に収まる大きさにする（1×1 だとボタンが隠れる）
+E2E_PNG = _solid_png(240, 160, (63, 81, 181))
+# 画像の識別用のキー（組織の中で一意）。用途ごとに 1 枚
+E2E_QUIZ_IMAGE_KEYS = {
+    'problem': 'e2e/quiz-subject/problem.png',
+    'explanation': 'e2e/quiz-subject/explanation.png',
+}
 
 SCENARIOS = {
     'login': '_seed_login',
@@ -185,6 +205,7 @@ class Command(BaseCommand):
             text='不正解の選択肢',
             defaults={'is_correct': False, 'order': 1},
         )
+        self._seed_problem_images(problem, org_a, subj)
         # E2E Subject A も idempotent に確保（tenant_isolation 由来だが累積実行で存在する）
         subj_a, _ = Subject.objects.get_or_create(
             name='E2E Subject A',
@@ -201,6 +222,32 @@ class Command(BaseCommand):
             user=user_a, subject=subj_a, defaults={'granted_by': None}
         )
         self._seed_official_subject()
+
+    @staticmethod
+    def _seed_problem_images(problem, organization, subject):
+        """問題に問題の画像・解説の画像を 1 枚ずつ付ける（I776）。何度流しても増えない
+
+        画像の行と中身は、前に流した種の古い中身（大きさを変えたときなど）を今の E2E_PNG に置き換える
+        """
+        from problems.models import MediaAsset, MediaAssetContent, ProblemMediaAsset
+        for usage_kind, storage_key in E2E_QUIZ_IMAGE_KEYS.items():
+            asset, _ = MediaAsset.objects.update_or_create(
+                organization=organization,
+                storage_key=storage_key,
+                defaults={
+                    'subject': subject,
+                    'usage_kind': usage_kind,
+                    'mime_type': 'image/png',
+                    'original_filename': storage_key.rsplit('/', 1)[-1],
+                    'file_size_bytes': len(E2E_PNG),
+                },
+            )
+            MediaAssetContent.objects.update_or_create(asset=asset, defaults={'data': E2E_PNG})
+            ProblemMediaAsset.objects.get_or_create(
+                problem=problem,
+                asset=asset,
+                defaults={'organization': organization, 'usage_kind': usage_kind, 'position': 1},
+            )
 
     def _seed_official_subject(self):
         """/signup の「ひとりで使う」の E2E（I666 TC-25・I665 TC-21）: 「公式」の組織に科目と問題を 1 つずつ置く

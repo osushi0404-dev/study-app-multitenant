@@ -4,17 +4,20 @@
 - 拡大の画面の閉じるアイコンと、問題のプレビューの正解の印のアイコンの読み込みを、まとめて名前で読む書き方にそろえ、画像を押すと画面ごと落ちる不具合を直す。同じ書き方を ESLint で止め、E2E の問題に画像を足して流れを E2E で固定する
 
 ## 変更点
-- （implement で書く）
+- `frontend/src/components/ImageModal.tsx`・`frontend/src/components/ProblemPreview.tsx`: アイコンの読み込みを `import { Close as CloseIcon } from '@mui/icons-material'`・`import { CheckCircle as CheckCircleIcon } from '@mui/icons-material'` に直した
+- `frontend/eslint.config.mjs`: `no-restricted-imports` で `@mui/icons-material/*` を error にした
+- `backend/accounts/management/commands/seed_e2e.py`: E2E Quiz Subject の問題に問題の画像・解説の画像（240×160 の PNG）を 1 枚ずつ付ける `_seed_problem_images` を足した
+- 新しいテスト: `backend/accounts/tests/test_I776_seed_e2e_images.py`（TC-01）・`e2e/tests/image-modal.spec.ts`（TC-02〜TC-04）
 
 ## 影響範囲
 - Backend/Frontend/DB/Config: seed_e2e（E2E・開発のデータ）・ImageModal・ProblemPreview・ESLint の設定・E2E。DB の表の変更なし
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: pytest TC-01 passed（Red を確かめた）・E2E 2 passed（Red を確かめた・失敗の注入 TC-05 で落ちる）・ESLint の失敗の注入 TC-06 OK・typecheck・lint 成功
+- 手動: No.1〜No.5 すべて Claude が Playwright MCP で OK（開発のサーバー・本番のビルドの両方）
 
 ## 計画との差分
-- なし
+- あり: 種の画像を 1×1 から 240×160 に、画像の行と中身を update_or_create に（計画変更記録 2026-12-15 implement。1×1 では閉じるボタンが隠れて押せない）
 
 ## ロールバック
 - PR を revert する（計画書の 7）
@@ -24,6 +27,9 @@
 - [plan-issue] テストは開発のサーバーで動く E2E にし、Vitest の単体テストは作らない — Vitest は依存の既定の読み込みで default を取り出すので再現しない（計画書の調査結果の 5）
 - [plan-issue] 種の画像は今の E2E Quiz Subject の問題に足す — 新しい科目を足すと利用者 A の「すべて」で科目を選ぶダイアログが出て、今の quiz-session.spec.ts の前提が崩れる
 - [plan-issue] `git push -u` の上流の設定が `.git/config` のロック（`config.lock` が残っている）で書けなかった。push は済んでいる。上流の設定は後の push で `--set-upstream` を付けずに `origin <ブランチ>` で渡す — ロックのファイルは別のワークツリーの作業のものかもしれず、消さない（ユーザーへの確認待ちのまま・記憶の I734）
+- [implement] 種の画像を 240×160 にし、画像の行と中身を update_or_create にした — 1×1 では拡大の画面が 1px で開いて閉じるボタンが隠れ、E2E が時間切れになった（計画変更記録）
+- [implement] /simplify の指摘で、PNG を手で組み立てる処理を依存にある Pillow に置き換え、E2E の「落ちていない」の確かめを関数 expectNoCrash にまとめ、重複した待ちを消した。深さの観点の「CJS の包みを 1 つずつのファイルから既定の読み込みで読む形の全般を止める（vite の alias・規約に 1 行）」は見送った — 今の frontend/src に当たる形はほかに無く（整理役の確かめ）、範囲を広げる直しになるため
+- [implement] 本番のビルドの確かめのために docker compose run で preview のコンテナを起こした。入口の docker-entrypoint.sh が引数を無視して開発のサーバーを起こしたもの（ポート 4173）と、直す前のビルドの preview（ポート 4174）の 2 つが止まらずに残った（見張りが docker stop を止めるため、ユーザーに止めてもらう）。直した後のビルドの preview（4175）は timeout 900 で自分で終わる
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
