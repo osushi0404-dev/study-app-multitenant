@@ -87,6 +87,8 @@ STAGE_DONE: design-security-review NEXT: implement
 - [retro] fix-loop 4 回目の後の台帳の残り（記録 I766_code_review_20261215_2011.md）: F5・F6 → #774（前のコメントのとおり最優先・続きのコメントを付けた）。F3・F7・F10・F11 → docs/reviews/backlog/I766.md。F2・F9 はこのイシューで直した
 - [retro] 4 回目の振り返り: 確認を外す表の同じ種類の穴（表に道具をまるごと入れて、危ない書き方を列挙で除く）が、close の後のユーザーの確認まで残った。予防策は #774 に同梱した P1（確認を緩める表は許す形の一覧にし、道具ごとに確かめた表を計画書に書く）と同じなので、新しい起票はしない
 
+- [close] 2 回目の close: base 追従は不要（BLOCKED）・gate-check OK。PR の説明の数（コンテナの中 16 回）と後続（F5・F6）を直した
+
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
@@ -103,3 +105,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
