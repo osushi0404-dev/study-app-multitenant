@@ -18,7 +18,7 @@ import {
   Chip,
   Divider,
 } from '@mui/material';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import { CheckCircle as CheckCircleIcon } from '@mui/icons-material';
 import ImageModal from './ImageModal';
 import ProblemImageList from './ProblemImageList';
 import ProblemSource from './ProblemSource';
