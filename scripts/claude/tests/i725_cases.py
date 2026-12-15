@@ -211,8 +211,8 @@ def cases(g):
                 and rc2 == 0 and "updatedInput" not in out2)
     c["TC-27"] = tc27
     # I766: 中身の見えないコード（標準入力の SQL）でも、DB の操作の語（truncate）は除く（FG4 の的）
-    # I766: 中身の見えないコードでも、名前が入るだけの語（password）では確認にしない（FG3 の的）
-    c["TC-29"] = lambda: passes("printf 'select password from u\\n' | " + DB + "psql -U postgres", APPX, **g)
+    # I766 F2: 中身の見えないコード（標準入力の SQL）では名前の語（password）も除かない（変更前と同じ確認）
+    c["TC-29"] = lambda: asks("printf 'select password from u\\n' | " + DB + "psql -U postgres", APPX, risky("password"), **g)
     c["TC-28"] = lambda: passes(DB + 'psql -U postgres -c "TRUNCATE x" < /tmp/q.sql', APPX, **g)
     return c
 
@@ -232,8 +232,7 @@ FGS = {
     "TC-FG1": ("TC-01", [('            dbops.append(f"DB 全消去（{sub}）")', '            r.append(f"DB 全消去（{sub}）")')]),
     "TC-FG2": ("TC-10", [('            r.append(f"ボリュームの削除（docker volume {args[0]}）requires DANGER_OK=1")',
                           '            dbops.append(f"ボリュームの削除（docker volume {args[0]}）")')]),
-    "TC-FG3": ("TC-29", [("[w for w in _risky_words(body) if w not in _CTR_NAME_WORDS and w not in skip]",
-                          "[w for w in _risky_words(body) if w not in skip]")]),
+    # I766 F2: TC-FG3（中身の見えないコードの名前の語を除く段）は、その段を消したので外した
     "TC-FG4": ("TC-28", [("_container_risky(c, text, _DB_RISKY_WORDS if c.get(\"dbops\") and not _PSQL_SHELL_RE.search(text) else ())",
                           "_container_risky(c, text, ())")]),
     "TC-FG5": ("TC-25", [("def _rewritable_danger_ok(pcmd: str) -> bool:\n",

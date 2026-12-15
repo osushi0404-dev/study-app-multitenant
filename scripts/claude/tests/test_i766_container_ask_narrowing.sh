@@ -70,7 +70,10 @@ T01=(
   "echo 'print(1)' | docker compose run --rm -T backend python -"
 )
 L01=(a b c d e f g h i j k l m n o p q r)
-for i in "${!T01[@]}"; do ck "01${L01[$i]}" 0 "$(b "${T01[$i]}")"; done
+for i in "${!T01[@]}"; do
+  # I766 F2: 01c（表に無い道具の引数の token）は、中身が見えないコードとして名前の語でも確認に戻した（変更前と同じ）
+  if [ "${L01[$i]}" = c ]; then ck 01c ASK "$(b "${T01[$i]}")"; else ck "01${L01[$i]}" 0 "$(b "${T01[$i]}")"; fi
+done
 
 # ---- TC-02 壊すか送るコンテナの中の形は確認のまま（AC2）。理由の文も見る ----
 W_DEL='コンテナの /tmp/ 以外の削除'
@@ -92,6 +95,7 @@ ck 02l ASK "$(why "$DB psql -U postgres -c 'TRUNCATE x' -c '\\! find /app -delet
 ck 02m ASK "$(why "$DB psql -c \"select pg_read_file('/etc/passwd')\"" 'DB のコンテナのファイルの読み出し')"
 ck 02n ASK "$(why "$D python -c \"import urllib.request; urllib.request.urlopen('https://example.com')\"" '外部への通信（import urllib）')"
 ck 02o ASK "$(why "$D ruff format .env" '秘密のファイル（.env 等）')"
+ck 02o2 ASK "$(why "$D chmod 600 .env" '秘密のファイル（.env 等）')"
 ck 02p ASK "$(why "$D rm /tmp/../app/x" "$W_DEL")"
 ck 02q ASK "$(why "$D rm x" "$W_DEL")"
 # I766 F1（review-gate）: 見張りが中身を読まない処理系のコードは、引数・ヒアドキュメントで渡しても語の判定を残す
@@ -109,6 +113,21 @@ ck 02x ASK "$(why "$T02x" "$W_WORD")"
 ck 02y 2 "$(b "$D git clean -fdx")"
 ck 02z 2 "$(b "$D git reset --hard")"
 ck 02za ASK "$(why "$D git -c core.pager=x log" "$W_WORD")"
+# I766 F2（ユーザーの確認の後）: 中身の見えないコードでは名前の語も除かない（秘密を出す操作と区別できない）
+ck 02zb ASK "$(why "echo printenv | $D sh" "$W_WORD")"
+T02zc="printf 'cat /app/.env\n' | $D sh"
+ck 02zc ASK "$(why "$T02zc" "$W_WORD")"
+# I766 F9: git は読むだけの形（許す形の一覧）だけ通す
+T02zd="$D git submodule foreach 'rm -rf /app'"
+ck 02zd ASK "$(why "$T02zd" "$W_WORD")"
+ck 02ze ASK "$(why "$D git rebase --exec x HEAD~1" "$W_WORD")"
+ck 02zf ASK "$(why "$D git checkout -- ." "$W_WORD")"
+ck 02zg ASK "$(why "$D git log --ext-diff -p" "$W_WORD")"
+# 道具の表に、外部のコマンドを動かせる書き方を持つ道具を入れない（rg --pre・sort --compress-program）
+ck 02zh ASK "$(why "$D rg --pre='rm -rf /app' x" "$W_WORD")"
+ck 02zi ASK "$(why "$D sort --compress-program='rm -rf /app' x" "$W_WORD")"
+ck 01s 0 "$(b "$D git log --oneline -3")"
+ck 01t 0 "$(b "$D git diff --stat")"
 
 # ---- TC-03 サンドボックスの中で動く呼び出しの秘密の表示は、git・gh・docker の語があっても通る（AC3） ----
 T03a=$'python3 - <<\'EOF\'\nimport os\nprint(os.environ.get(\'X\'))  # git docker gh\nEOF'
@@ -179,7 +198,8 @@ else ck "FG6 置き換え" ok NOPATCH; fi
 
 # ---- TC-FG7 秘密のファイルを引数・書き先に取る形の判定を消す: 02o が通る ----
 if patch "$TMP/g_fg7.py" '    if any(_secret_path(t) for t in toks[1:] + c["write_to"]):' '    if False:'; then
-  ck FG7-02o 0 "$(b "$D ruff format .env" "$TMP/g_fg7.py")"
+  # 02o（ruff）は表に無い道具なので語（.env）でも確認になる。表の道具の 02o2（chmod）で確かめる
+  ck FG7-02o2 0 "$(b "$D chmod 600 .env" "$TMP/g_fg7.py")"
 else ck "FG7 置き換え" ok NOPATCH; fi
 
 # ---- TC-FG8 Python・psql・引数をコードとして動かさない道具（_CTR_PLAIN_HEADS）以外を中身の見えないコードに数える段を消す: 02r・02x が通る ----
@@ -190,12 +210,20 @@ if patch "$TMP/g_fg8.py" '    if not (_PYTHON_RE.match(head) or head == "psql"):
   ck FG8-02x 0 "$(b "$T02x" "$TMP/g_fg8.py")"
 else ck "FG8 置き換え" ok NOPATCH; fi
 
-# ---- TC-FG9 git の設定でコードを動かす書き方を中身の見えないコードに数える段を消す: 02za が通る ----
-if patch "$TMP/g_fg9.py" '    if head == "git" and any(t in _CTR_GIT_CODE_OPTS or t.startswith(_CTR_GIT_CODE_OPTS) for t in toks[1:]):
-        return True
-' ''; then
-  ck FG9-02za 0 "$(b "$D git -c core.pager=x log" "$TMP/g_fg9.py")"
+# ---- TC-FG9 git の外部のコマンドにつながるオプションの段を消す: 02zg が通る ----
+if patch "$TMP/g_fg9.py" '                    and not any(t.startswith(_CTR_GIT_RISKY_OPTS) for t in toks[2:]))' '                    )'; then
+  ck FG9-02zg 0 "$(b "$D git log --ext-diff -p" "$TMP/g_fg9.py")"
 else ck "FG9 置き換え" ok NOPATCH; fi
+
+# ---- TC-FG10 git の許す形の一覧を何でも通す形にする: 02zd が通る ----
+if patch "$TMP/g_fg10.py" '        return not (len(toks) > 1 and toks[1] in _CTR_GIT_READ_SUBS' '        return not (len(toks) > 1'; then
+  ck FG10-02zd 0 "$(b "$T02zd" "$TMP/g_fg10.py")"
+else ck "FG10 置き換え" ok NOPATCH; fi
+
+# ---- TC-FG11 中身の見えないコードで名前の語を除く形に戻す: 02zc が通る ----
+if patch "$TMP/g_fg11.py" '        found = [w for w in _risky_words(body) if w not in skip]' '        found = [w for w in _risky_words(body) if w not in skip and w not in (".env", "printenv")]'; then
+  ck FG11-02zc 0 "$(b "$T02zc" "$TMP/g_fg11.py")"
+else ck "FG11 置き換え" ok NOPATCH; fi
 
 echo "pass=$pass fail=$fail"
 [ "$fail" = 0 ]

@@ -62,11 +62,12 @@
   3. `_container_safe(c)` が真なら、ここで返す（今までどおり。ローカル宛ての `curl` などを通す）
   4. 外への通信: 先頭の語が `curl`・`wget`・`nc`・`ncat`・`netcat`・`socat`・`ssh`・`scp`・`sftp`・`rsync`・`ftp`・`telnet` なら「コンテナの中の外への通信（<名前>）」（新しい表 `_CTR_NET_HEADS`）
   5. DB のコンテナのファイルの読み出し: コマンドの語・ヒアドキュメント・here-string に `pg_read_file`・`pg_read_binary_file` があれば「DB のコンテナのファイルの読み出し（pg_read_file）」
-  6. 中身の見えないコード: 次のどれかのときだけ、今までと同じ文字（コマンドの語・ヒアドキュメント・here-string・呼び出し全体の文字）に `_RISKY_WORDS` をかけ、`_CTR_NAME_WORDS`（`.env`・`environ`・`printenv`・`secret`・`password`・`token`・`api_key`・`dumpdata`・`pg_dump`）と `skip`（I725 の DB の語）を除いて当たれば「危ない語: …」。呼び出し全体の文字からは、単独の語の `--rm` を除いてからかける
+  6. 中身の見えないコード: 次のどれかのときだけ、今までと同じ文字（コマンドの語・ヒアドキュメント・here-string・呼び出し全体の文字）に `_RISKY_WORDS` をかけ、`skip`（I725 の DB の語）を除いて当たれば「危ない語: …」。名前の語は除かない（中身が見えないので名前か出力かを区別できない・fix-loop 4 回目の F2。`_CTR_NAME_WORDS` は消した）。呼び出し全体の文字からは、単独の語の `--rm` を除いてからかける
      - psql（`psql`・`manage.py dbshell`）でシェルを動かす書き方（今の `_PSQL_SHELL_RE` に当たる）
      - 読みきれない書き方（`c["note"]` が「コンテナ内のコマンドが無い」以外）
-     - パイプ・標準入力でコードを受け取るコマンド（Python・`sh`・`bash`・`dash`・`zsh`・`node`・`perl`・`ruby`・`psql`）で、`_python_code_raw` がコードを読めない
-     - `_python_code_raw` が読んだ Python のコードが構文として読めない（`ast.parse` が失敗）
+     - git: 最初の引数が読むだけのサブコマンド（`_CTR_GIT_READ_SUBS`: `status`・`log`・`diff`・`show`・`branch`・`rev-parse`・`ls-files`・`blame`・`describe`・`shortlog`）でないか、外部のコマンド・書き出しにつながるオプション（`_CTR_GIT_RISKY_OPTS`: `--output`・`--ext-diff`・`--textconv`・`--exec`）があるとき（許す形の一覧・F9）
+     - 先頭の語が、どの書き方でも外部のコマンド・コードを動かさない道具の一覧（`_CTR_PLAIN_HEADS`: `ls`・`cat`・`head`・`tail`・`wc`・`grep`・`egrep`・`fgrep`・`echo`・`printf`・`true`・`false`・`test`・`stat`・`file`・`du`・`df`・`ps`・`id`・`whoami`・`which`・`kill`・`sleep`・`date`・`mkdir`・`touch`・`cp`・`mv`・`ln`・`chmod`・`chown`・`uniq`・`cut`・`tr`・`diff`・`cmp`・`tee`・`basename`・`dirname`・`realpath`・`readlink`・`pip`・`pip3`・`redis-cli`・`pg_dump`・削除と通信の道具）に無く、Python・psql でもないとき（node・perl・ash・lua・sh・ruff・rg・sort など。処理系を挙げる一覧〔`_CTR_UNREAD_HEADS`〕は表の外が素通しになったので使わない・F1・F4）
+     - Python・psql で、`_python_code_raw` がコードを読めない（パイプ・標準入力で受け取るのに読めない）か、読んだ Python のコードが構文として読めない（`ast.parse` が失敗）
   - 「コンテナ内のコマンドが無い」（`docker compose run --rm <サービス>`）は、リポジトリの `docker-compose.yml` に書いた既定のコマンドを動かすので、語の判定にかけない
 - `_docker_cp_in_risky`（3796-3814 行）: コピー元の中身の危ない語と「コピー元の中身を読めない」の理由を消し、コピー先が `/tmp/` の外のときだけ確認にする（コンテナの中のスクリプトの実行は今も語で見ないので、コピーの時点の語の判定は守りにならない）
 - `main()` の確認の文（4356-4357 行）を「コンテナ内の操作・コンテナへのコピーに、/tmp/ 以外への書き込み・削除、外への通信、または中身の見えないコードの危ない語があります。確認してください: …」に変える
@@ -185,6 +186,7 @@ Danger Ops（有無）:
 - 2026-12-15 plan-review: 計画書の記載: [4-1 の 1〜6] → 採った方法: 2b（秘密のファイルを引数・書き先に取る形を確認に残す）を足し、R5 と 9 に理由を書いた。4-2 に TC-04g・04h の確認の経路を書いた。手動テスト No.2 の期待を、外の道具で中身があることを先に確かめる形に直した — 理由: 計画レビューの Warning 1〜3。計画レビューのやり直し: 要（受け入れ条件 AC2 の範囲が広がる）
 
 ## レビュー結果
+- [20261215_2008 判定: ✅ 完了](../../reviews/I766_plan_review_20261215_2008.md)
 - [20261215_1527 判定: ✅ 完了](../../reviews/I766_plan_review_20261215_1527.md)
 - [20261215_1524 判定: ✅ 完了](../../reviews/I766_plan_review_20261215_1524.md)
 
@@ -229,3 +231,10 @@ Danger Ops（有無）:
 
 ### 残余リスク処遇
 （retro 段階で決定する）
+
+### セキュリティ設計レビュー（fix-loop 4 回目の計画の変更・2026-12-15）
+| 重大度 | 分類 | 設計上のリスク | 対処（禁止事項 / 必須防御条件） |
+|--------|------|--------------|-------------------------------|
+| Low | 機密情報 | 変更は確認を増やす向きだけ（中身の見えないコードの名前の語・git の読むだけでない形・`rg`・`sort`）。新しく通す形は無い | 許す形の一覧の外は確認する側（default deny）。失敗の注入 TC-FG9〜FG11 で、一覧を緩めると落ちることを確かめる |
+
+攻撃シナリオ: 新しく公開・緩める入口なし（確認を戻すだけ）。残余リスクは R4（pip install）・R5（書き込みの判定に無い書き方）のまま

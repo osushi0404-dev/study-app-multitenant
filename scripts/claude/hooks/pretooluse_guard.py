@@ -3792,7 +3792,7 @@ def _container_risky(c: dict, text: str, skip: tuple = ()) -> list:
     I766（設計確認メモ・2026-12-15）: 語の一致ではなく、その操作が何をするかで見る。見える操作は、/tmp/ の外への書き込み・削除・
     秘密のファイル（.env 等）を引数に取る操作・外への通信のコマンド・DB のコンテナのファイルの読み出しだけを確認にする。
     語の判定（_RISKY_WORDS）は、見張りが中身を読めないコード（標準入力・パイプで受け取るコード・psql のシェル・読みきれない
-    書き方・構文として読めない Python）にだけ残し、名前が入るだけの語（_CTR_NAME_WORDS）は除く。"""
+    書き方・構文として読めない Python）にだけ残す。中身が見えないので、名前が入るだけの語も除かない（F2）。"""
     reasons = []
     toks = c["toks"]
     head = os.path.basename(toks[0]) if toks else ""
@@ -3814,7 +3814,7 @@ def _container_risky(c: dict, text: str, skip: tuple = ()) -> list:
     if _ctr_code_unseen(c, head, visible, text):
         # 呼び出し全体の文字から docker compose run の --rm（片付けのオプション）を除いてから語を見る（rm と読まない）
         body = re.sub(r"(?<!\S)--rm(?!\S)", " ", visible + "\n" + text)
-        found = [w for w in _risky_words(body) if w not in _CTR_NAME_WORDS and w not in skip]
+        found = [w for w in _risky_words(body) if w not in skip]   # 中身が見えないので名前の語も除かない（F2）
         if found:
             reasons.append("危ない語: " + "・".join(found))
     return reasons
@@ -3826,17 +3826,20 @@ _CTR_DELETE_HEADS = ("rm", "rmdir", "unlink", "truncate")
 _CTR_NET_HEADS = ("curl", "wget", "nc", "ncat", "netcat", "socat", "ssh", "scp", "sftp", "rsync", "ftp", "telnet")
 # I766 F4: 引数をコードとして動かさない道具（引数は見えるので、書き込み・削除・秘密のファイル・通信の形で判定する）。
 # ここに無い先頭の語（node・perl・ash・lua・sed・awk・find・npx など）は、中身の見えないコードとして語の判定を残す
-# （表に足し忘れても確認が増える側に倒れる）。git は入れる（取り消せない git の形は git の層が止める）が、設定でコードを動かせる
-# 書き方（-c・--config-env・--exec-path）は中身の見えないコードに数える（_CTR_GIT_CODE_OPTS）。chmod・chown・mkdir・touch・
-# sort は変更前も語に当たらず通っていた形（計画書 R5）。pip は入れる: 動かすのはパッケージの中のコード（引数の語では読めない）で、
-# 語の判定はパッケージの名前（requests・urllib3）に当たるだけだった（設計確認メモ・計画書 R4）
+# （表に足し忘れても確認が増える側に倒れる）。表に入れるのは、どの書き方でも外部のコマンド・コードを動かさない道具だけ
+# （rg --pre・sort --compress-program があるので rg・sort は入れない）。git は表に入れず、読むだけの形（_ctr_git_read）だけ通す。
+# chmod・chown・mkdir・touch は変更前も語に当たらず通っていた形（計画書 R5）。pip は入れる: 動かすのはパッケージの中のコード
+# （引数の語では読めない）で、語の判定はパッケージの名前（requests・urllib3）に当たるだけだった（設計確認メモ・計画書 R4）
 _CTR_PLAIN_HEADS = frozenset({
-    "ls", "cat", "head", "tail", "wc", "grep", "egrep", "fgrep", "rg", "echo", "printf", "true", "false", "test",
+    "ls", "cat", "head", "tail", "wc", "grep", "egrep", "fgrep", "echo", "printf", "true", "false", "test",
     "stat", "file", "du", "df", "ps", "id", "whoami", "which", "kill", "sleep", "date", "mkdir", "touch", "cp", "mv",
-    "ln", "chmod", "chown", "sort", "uniq", "cut", "tr", "diff", "cmp", "tee", "basename", "dirname", "realpath",
-    "readlink", "pip", "pip3", "redis-cli", "pg_dump", "git", *_CTR_DELETE_HEADS, *_CTR_NET_HEADS})
-_CTR_GIT_CODE_OPTS = ("-c", "--config-env", "--exec-path")
-_CTR_NAME_WORDS = (".env", "environ", "printenv", "secret", "password", "token", "api_key", "dumpdata", "pg_dump")
+    "ln", "chmod", "chown", "uniq", "cut", "tr", "diff", "cmp", "tee", "basename", "dirname", "realpath",
+    "readlink", "pip", "pip3", "redis-cli", "pg_dump", *_CTR_DELETE_HEADS, *_CTR_NET_HEADS})
+# I766 F9: コンテナの中の git で通す形（許す形の一覧）。最初の引数が読むだけのサブコマンドで、外部のコマンド・書き出しに
+# つながるオプションが無いときだけ。git -c … status のように前にオプションがある形は一覧に当たらず確認の側
+_CTR_GIT_READ_SUBS = frozenset({"status", "log", "diff", "show", "branch", "rev-parse", "ls-files", "blame", "describe",
+                                "shortlog"})
+_CTR_GIT_RISKY_OPTS = ("--output", "--ext-diff", "--textconv", "--exec")
 _PG_READ_RE = re.compile(r"\bpg_read_(?:binary_)?file\b", re.I)
 
 
@@ -3853,8 +3856,9 @@ def _ctr_code_unseen(c: dict, head: str, visible: str, text: str) -> bool:
         return True
     if c["note"] not in (None, "コンテナ内のコマンドが無い"):
         return True
-    if head == "git" and any(t in _CTR_GIT_CODE_OPTS or t.startswith(_CTR_GIT_CODE_OPTS) for t in toks[1:]):
-        return True
+    if head == "git":
+        return not (len(toks) > 1 and toks[1] in _CTR_GIT_READ_SUBS
+                    and not any(t.startswith(_CTR_GIT_RISKY_OPTS) for t in toks[2:]))
     if head in _CTR_PLAIN_HEADS:
         return False
     if not (_PYTHON_RE.match(head) or head == "psql"):

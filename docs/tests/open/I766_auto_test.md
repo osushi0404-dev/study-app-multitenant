@@ -48,8 +48,8 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 ```
 
 ## 失敗の注入の確かめ（false-green でないこと）
-- TC-FG1〜TC-FG8 は新しいテストの中で写しの見張りを作って流す（本物のファイルは書き換えない）。置き換え元が 1 つでないときは不合格にする（`test_i444_guard_gaps.sh` の `fg` と同じ形）。
-- 実装前のため未実行。試作（計画書の調査結果 5）では、4-2 の続きの段が無い develop の見張りで 03a・03b が ASK（調査結果 1 の 31 件）、`<(` の段が無い試作で 04e が 0（調査結果 5 の (a)）、psql のシェルの段が無い試作で I725 の TC-18・TC-20 の形が 0（調査結果 5 の (b)）になることを見た。
+- TC-FG1〜TC-FG11 は新しいテストの中で写しの見張りを作って流す（本物のファイルは書き換えない）。置き換え元が 1 つでないときは不合格にする（`test_i444_guard_gaps.sh` の `fg` と同じ形）。
+- 実装済み（fix-loop 4 回目の後に pass=91・fail=0。それまでは pass=78）。実装前の試作（計画書の調査結果 5）では、4-2 の続きの段が無い develop の見張りで 03a・03b が ASK（調査結果 1 の 31 件）、`<(` の段が無い試作で 04e が 0（調査結果 5 の (a)）、psql のシェルの段が無い試作で I725 の TC-18・TC-20 の形が 0（調査結果 5 の (b)）になることを見た。
 
 ## 再発防止記録（fix-loop・2026-12-15・review-gate F1）
 - なぜ失敗したか: 「中身の見えないコード」を、パイプ・標準入力で受け取る形と読めない Python だけと数え、引数（`-e` など）やヒアドキュメントでコードを受け取る Python 以外の処理系（node・perl・ruby など）を読めた側に倒していた。見張りが中身を読めるのは Python とシェルの `-c` だけ
@@ -75,3 +75,10 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - 2026-12-15 implement: 決定論ゲートの 13 行（と関係する既存のテスト 30 本）を流し、すべて終了コード 0
 - 2026-12-15 fix-loop 1〜3 回目: test_i766_container_ask_narrowing.sh（最後は pass=78）・container_guard・i725・i444・i200・must_stop・i762・i454・i710・i600 を流し、すべて終了コード 0
 - 2026-12-15 test-gate: CI（PR #775・HEAD 133cabfd の後は記録だけ）が全部のジョブで成功（review-gate の CI_WAIT: OK）。heavy の委譲は無し（code-review の記録に test-gate への委譲の行が無い）
+
+## 再発防止記録（fix-loop 4 回目・2026-12-15・close の後のユーザーの確認・F2・F9）
+- なぜ失敗したか: 確認を外す判定で、中身の見えないコードにも名前の語の除き（`_CTR_NAME_WORDS`）をかけた（F2）。git を道具の表にまるごと入れ、コードを動かす書き方を危ないオプションの列挙で除いた（F9）。同じ表に `rg`（`--pre`）・`sort`（`--compress-program`）も入れていた（診断レビューの差し戻しで見つかった同型）
+- 何を変えたか: 中身の見えないコードでは名前の語を除かない。git は読むだけのサブコマンドの許す形の一覧に。`rg`・`sort` を表から外した。期待を変えたテスト: I766 01c（ASK）・I444 04l・04n（ASK・変更前と同じ）・コンテナの G6（ASK）・I725 TC-29（ASK）。I725 の TC-FG3 は的の段を消したので外した。足したテスト: 01s・01t・02o2・02zb〜02zi・TC-FG10・TC-FG11（TC-FG7・TC-FG9 は的を直した）
+- セキュリティ上の考慮点: 3 件とも、変更前は確認だった形が I766 の変更で通るようになっていた（後退）。直した後は変更前と同じ確認になる
+- 次回どう防ぐか: 確認を外す判定の表に道具を入れるときは、道具ごとに「どの書き方でも外部のコマンド・コードを動かさないか」を確かめ、確かめた表を計画書に書く（#774 に同梱した予防策 P1 と同じ）
+- 確かめた結果: test_i766_container_ask_narrowing.sh pass=91・test_pretooluse_container_guard.sh pass=784・test_i444_guard_gaps.sh pass=64・test_i725_dev_db_ops.sh・test_i200_guard_narrowing.sh・test_guard_must_stop_cases.sh・test_i762_sandbox_secret_display.sh・test_i454_guard_env_writes.sh・test_i710_guard_allowlist.sh・test_i600_git_docker_configs.sh すべて exit 0。過去 1 か月の流し直し（26,034 件）でコンテナの中の確認は 11 件→16 件（診断メモの基準 5 件以下の増え）

@@ -722,8 +722,9 @@ ck "G3 外部判定を外すと X1 素通し" 0   "$(rungj "$BROKEN_X" "$M shell
 ck "G4 実体では X1 を確認"         ASK "$(runj "$M shell -c \"from django.core.mail import send_mail; send_mail(1,2,3,[4])\"")"
 ck "G5 コンテナの確認を外すと危ない語の一覧外も素通し" 0 "$(rungj "$BROKEN_C" 'docker compose exec backend some_unknown_cmd --token x')"
 # I766: 名前が入るだけの語（token・password・dumpdata など）と、見える操作の語では確認にしない（A54・C5・C8・C9・C12・C13・C41・C45 も
-# 0 に替えた）。確認は /tmp/ 以外への書き込み・削除・秘密のファイル・外への通信・中身の見えないコードの語（test_i766_container_ask_narrowing.sh）
-ck "G6 実体では危ない語の一覧外を確認（I200→I766 は通す）" 0 "$(runj 'docker compose exec backend some_unknown_cmd --token x')"
+# 0 に替えた）。確認は /tmp/ 以外への書き込み・削除・秘密のファイル・外への通信・中身の見えないコードの語（test_i766_container_ask_narrowing.sh）。
+# G6 の some_unknown_cmd は表に無い道具（引数がコードかもしれない）なので、名前の語でも確認のまま（I766 F2）
+ck "G6 実体では危ない語の一覧外を確認（I200）" ASK "$(runj 'docker compose exec backend some_unknown_cmd --token x')"
 ck "G7 hard を外すと H4 は確認止まり" ASK "$(rungj "$BROKEN_H" "DANGER_OK=1 $RM /*")"
 ck "G8 実体では H4 を止める"       2   "$(runj "DANGER_OK=1 $RM /*")"
 # 判定の途中で例外が起きたら、素通しにせず確認（ask）に倒す（main の try/except）
