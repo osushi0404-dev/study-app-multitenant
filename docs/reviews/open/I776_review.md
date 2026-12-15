@@ -26,3 +26,4 @@
 - [plan-issue] `git push -u` の上流の設定が `.git/config` のロック（`config.lock` が残っている）で書けなかった。push は済んでいる。上流の設定は後の push で `--set-upstream` を付けずに `origin <ブランチ>` で渡す — ロックのファイルは別のワークツリーの作業のものかもしれず、消さない（ユーザーへの確認待ちのまま・記憶の I734）
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: implement
