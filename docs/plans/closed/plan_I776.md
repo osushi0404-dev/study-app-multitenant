@@ -118,4 +118,4 @@ Danger Ops（有無）:
 - 2026-12-15 implement: 計画書の記載: [中身は 1×1 の PNG のバイト列（base64 の固定の文字列）・画像の行と中身は get_or_create] → 採った方法: 240×160 の一色の PNG を依存にある Pillow（`backend/requirements.txt`・既存のテストの `png_bytes` と同じ書き方）で作る `_solid_png` にし、画像の行（MediaAsset）と中身（MediaAssetContent）は update_or_create にする（紐づけの ProblemMediaAsset は get_or_create のまま） — 理由: 1×1 では拡大の画面が画像の実寸（1px）で開き、右上の閉じるボタンが隠れて押せず E2E が時間切れになった（画面で確かめた）。実際の利用者の画像の大きさでは起きない。update_or_create は、開発と E2E の同じ DB に前に流した古い 1×1 の中身を置き換えるため（何度流しても増えないことは TC-01 が確かめる）。計画レビューのやり直し: 不要（種の画像の中身の細部だけで、方式・範囲・受け入れ条件は変わらない）
 
 ## レビュー結果
-- [20261215_1619 判定: ✅ 完了](../../reviews/I776_plan_review_20261215_1619.md)
+- [20261215_1619 判定: ✅ 完了](../../reviews/closed/I776_plan_review_20261215_1619.md)

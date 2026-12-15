@@ -79,6 +79,7 @@
 - [retro] test-gate で見た「消えた利用者のトークン延長の 500」→ 既存の #726 にコメント（同じ不具合が起票済み）
 - [retro] 改善案「依存の大きな版上げで移行の注意点をコードと突き合わせる手順・本番のビルドを画面で確かめる手順・frontend の開発のイメージの入口」→ 起票 I778（#778）— 実害（中心の流れが数週間壊れたまま・入れ物が 2 つ残った）があり、同梱先が無い
 - [retro] 見送り: 種の画像が 1×1 で閉じるボタンが隠れた件 — implement の中の E2E と画面の確かめでその場で捕まり、手戻りは数分だった
+- [close] develop への追従は不要（BLOCKED＝承認待ち）・gate-check OK。#751 に「6 は I776 で直した」とコメントした（計画書 9 の引き継ぎ）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
@@ -86,3 +87,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
