@@ -68,3 +68,8 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - 何を変えたか: git を表に戻し、`-c`・`--config-env`・`--exec-path` があるときだけ中身の見えないコードに数える。01n を `git status` に戻した
 - 次回どう防ぐか: 受け入れ条件に挙げた形をテストから差し替えない（期待を替えるときは計画書の受け入れ条件を先に直して計画レビューを通す）。指摘に答えるときは、危ないのが道具の一部の書き方か道具まるごとかを分けて直す
 - 確かめた結果: test_i766_container_ask_narrowing.sh（pass=78）と下の関係するテストがすべて終了コード 0
+
+## 実行記録
+- 2026-12-15 implement: 決定論ゲートの 13 行（と関係する既存のテスト 30 本）を流し、すべて終了コード 0
+- 2026-12-15 fix-loop 1〜3 回目: test_i766_container_ask_narrowing.sh（最後は pass=78）・container_guard・i725・i444・i200・must_stop・i762・i454・i710・i600 を流し、すべて終了コード 0
+- 2026-12-15 test-gate: CI（PR #775・HEAD 133cabfd の後は記録だけ）が全部のジョブで成功（review-gate の CI_WAIT: OK）。heavy の委譲は無し（code-review の記録に test-gate への委譲の行が無い）
