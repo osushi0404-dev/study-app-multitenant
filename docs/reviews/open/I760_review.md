@@ -26,6 +26,8 @@
 - [plan] 退会のロックは同じ組織の管理者の行も 1 回で取る形にした（R3）— 2 回目のロックをやめるのがいちばん単純に F1 の行き詰まりを無くせる
 - [plan] `git push -u` の上流の設定が `.git/config` のロック（`config.lock`）で書けなかった。push はブランチ名を書いて行う — 返事待ちの `config.lock` には触らない
 - [plan-review] 計画レビューの Warning 2 件（運営のいる組織の退会の案内・TC-01 のログインの期待）を計画とテスト文書に反映し、再レビューはしない — 方式・範囲・受け入れ条件を変えない追記だけ
+- [design-security-review] Blocker 0 件。CASCADE がほかの組織の行に及ぶ形（RESTRICT の 500 を含む）は Low とし、TC-01 の数で守る — 今の作りでそうした行は作られず、起きても全部戻る側に倒れる
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement
