@@ -49,3 +49,6 @@
 
 ## 決定論ゲート（自動実走）
 <!-- このイシューの決定論の確かめは pytest（TC-12 の構文木のテストは注入をテストの中に持つ）と CI の ruff（TC-13）が毎回行う。review-gate で 1 回流すゲートは無い -->
+
+## 実行記録
+- 2026-12-16 test-gate: 決定論ゲートは無し（test-gate に回されたものも無し）。pytest・ruff は CI（PR #782・コミット 6ca29e7b）の Backend Tests・Backend Lint & Security が pass（`gh pr checks 782`・exit 0）。手元では流し直さない

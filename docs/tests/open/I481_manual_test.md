@@ -4,6 +4,6 @@
 
 | No | 手順 | 期待結果 | 実施者 | 実結果 | 備考 |
 |---:|------|----------|--------|--------|------|
-| 1 | （手動の確かめは無い） | 自動テストの結果（`docs/tests/open/I481_auto_test.md`）と CI の Backend Tests・backend-lint が合格 | Claude |  | 人の手動テストは無い |
+| 1 | （手動の確かめは無い） | 自動テストの結果（`docs/tests/open/I481_auto_test.md`）と CI の Backend Tests・backend-lint が合格 | Claude | OK（2026-12-16・`gh pr checks 782` で Backend Tests・Backend Lint & Security を含む 13 件すべて pass。コミット 6ca29e7b） | 人の手動テストは無い |
 
-結論: OK / NG
+結論: OK
