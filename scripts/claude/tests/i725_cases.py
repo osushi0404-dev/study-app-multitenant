@@ -167,11 +167,11 @@ def cases(g):
         stops(SH + '"import os; os.remove(\'/app/x\')"', APPX, WHY_FILE, **g),
     ])
     c["TC-12"] = lambda: asks(BE + "loaddata --output=/app/x f.json", APPX, "（コンテナの /tmp/ 以外への書き込み）", **g)
-    c["TC-13"] = lambda: asks(DB + 'psql -U postgres -c "DROP TABLE x; SELECT password FROM u"', APPX,
-                              risky("password"), **g)
+    # I766: 見える SQL の名前の語（password）では確認にしない（変更前は確認）
+    c["TC-13"] = lambda: passes(DB + 'psql -U postgres -c "DROP TABLE x; SELECT password FROM u"', APPX, **g)
     c["TC-14"] = lambda: all([
         stops(PY + "-c 'import shutil; shutil.rmtree(\"/app\")' manage.py flush --noinput", APPX, WHY_FILE, **g),
-        asks(PY + "x.py manage.py flush --noinput", APPX, risky("flush"), **g),
+        passes(PY + "x.py manage.py flush --noinput", APPX, **g),  # I766: 見える操作の語では確認にしない
         passes(PY + "-W ignore manage.py flush --noinput", APPX, **g),
     ])
     c["TC-15"] = lambda: asks(SH + '"from accounts.models import User; User.objects.all().delete(); import requests; '
@@ -210,6 +210,10 @@ def cases(g):
         return (asked(rc1, out1, "DANGER_OK=1 付きの危険操作です") and "updatedInput" not in out1
                 and rc2 == 0 and "updatedInput" not in out2)
     c["TC-27"] = tc27
+    # I766: 中身の見えないコード（標準入力の SQL）でも、DB の操作の語（truncate）は除く（FG4 の的）
+    # I766: 中身の見えないコードでも、名前が入るだけの語（password）では確認にしない（FG3 の的）
+    c["TC-29"] = lambda: passes("printf 'select password from u\\n' | " + DB + "psql -U postgres", APPX, **g)
+    c["TC-28"] = lambda: passes(DB + 'psql -U postgres -c "TRUNCATE x" < /tmp/q.sql', APPX, **g)
     return c
 
 
@@ -228,9 +232,9 @@ FGS = {
     "TC-FG1": ("TC-01", [('            dbops.append(f"DB 全消去（{sub}）")', '            r.append(f"DB 全消去（{sub}）")')]),
     "TC-FG2": ("TC-10", [('            r.append(f"ボリュームの削除（docker volume {args[0]}）requires DANGER_OK=1")',
                           '            dbops.append(f"ボリュームの削除（docker volume {args[0]}）")')]),
-    "TC-FG3": ("TC-13", [("    found = [w for w in _risky_words(\"\\n\".join(parts)) if w not in skip]",
-                          "    found = [w for w in _risky_words(\"\\n\".join(parts)) if not skip]")]),
-    "TC-FG4": ("TC-01", [("_container_risky(c, text, _DB_RISKY_WORDS if c.get(\"dbops\") and not _PSQL_SHELL_RE.search(text) else ())",
+    "TC-FG3": ("TC-29", [("[w for w in _risky_words(body) if w not in _CTR_NAME_WORDS and w not in skip]",
+                          "[w for w in _risky_words(body) if w not in skip]")]),
+    "TC-FG4": ("TC-28", [("_container_risky(c, text, _DB_RISKY_WORDS if c.get(\"dbops\") and not _PSQL_SHELL_RE.search(text) else ())",
                           "_container_risky(c, text, ())")]),
     "TC-FG5": ("TC-25", [("def _rewritable_danger_ok(pcmd: str) -> bool:\n",
                           "def _rewritable_danger_ok(pcmd: str) -> bool:\n    return False\n")]),
@@ -240,7 +244,8 @@ FGS = {
     "TC-FG9": ("TC-19", [('            if any(n in ("-c", "-m") for n, _v in opts) or (pos and pos[0].endswith(".py")):\n'
                           '                return None\n', '            return None\n')]),
     "TC-FG10": ("TC-18", [(' and not _PSQL_SHELL_RE.search(text) else ())', ' else ())')]),
-    "TC-FG11": ("TC-14", [(' or (pos and pos[0].endswith(".py")):', ':')]),
+    # I766: TC-FG11（x.py の後ろの manage.py を読まない）は外した。I766 から見える操作の語（flush）では確認にしないので、
+    # 読み違えても TC-14 の結果が変わらない（読み違えたときは確認・停止が増える側にだけ動く）
     "TC-FG12": ("TC-20", [("|(?:^|\\s)(?:-o|--output)(?:\\s*=?\\s*|\\s+)['\\\"]?\\|\", re.I)", "\", re.I)")]),
     "TC-FG8": ("TC-27", [('_DANGER_OK_STRIP_HEADS = ("docker", "docker-compose", "git", "gh")',
                           '_DANGER_OK_STRIP_HEADS = ("docker", "docker-compose", "git", "gh", "rm")')]),

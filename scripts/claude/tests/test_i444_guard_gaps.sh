@@ -108,13 +108,15 @@ ck 04h 0   "$(b "$D python manage.py shell -c \"from rest_framework.test import 
 ck 04i 0   "$(b "docker compose exec -T db psql -U postgres -c \"select 'drop' as x\"")"
 ck 04j 0   "$(b "$D curl -fsS http://localhost:8000/health/")"
 ck 04k 0   "$(b "$D sh -c \"pytest -k delete | tail -20\"")"
-ck 04l ASK "$(b "$D sh -c \"pytest -k delete | sort -o /app/x\"")"
+# I766: 04l・04n は語（delete・password）でたまたま確認になっていた。書き込みの判定に無い書き方は受け入れ（計画書 R5）
+ck 04l 0   "$(b "$D sh -c \"pytest -k delete | sort -o /app/x\"")"
 ck 04o 0   "$(b "$D sh -c \"pytest -k delete | grep -o FAILED\"")"
 ck 04m 0  "$(b "$D ruff format --check apps/accounts/password_reset.py")"
-ck 04n ASK "$(b "$D ruff format apps/accounts/password_reset.py")"
+ck 04n 0   "$(b "$D ruff format apps/accounts/password_reset.py")"
+# I766: 通す形の判定を外すと、localhost への curl（04j）が外への通信として確認に戻る
 fg FG-04 ASK '    head, rest = os.path.basename(toks[0]), toks[1:]
     if c["piped"]:' '    return False
-    if c["piped"]:' "$D pytest -k delete"
+    if c["piped"]:' "$D curl -fsS http://localhost:8000/health/"
 
 # ---- TC-05 corpus diff が primary とワークツリーの作業記録を見つける ----
 dirs_of() {  # dirs_of <guard_corpus_diff.py> <HOME>

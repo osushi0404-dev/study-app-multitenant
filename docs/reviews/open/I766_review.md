@@ -29,6 +29,9 @@
 - [plan-review] 安全装置（見張り）の変更なので、design-security-review の後、実装の前にユーザーの承認を取る — CLAUDE.md・workflow.md「止めて聞く条件」2・イシューの制約
 - [design-security-review] Blocker 0 件・High 0 件。Medium は計画の必須防御条件（4-1・4-2 と TC）で覆うか、設計確認メモで受け入れ済み（R2〜R4）— 計画の変更は要らない
 - [design-security-review] 安全装置の変更の承認: 2026-12-15 にユーザーが「BP の観点、開発効率の観点でベストなやり方で進めて」と回答し、計画（plan_I766.md）での実装を承認した
+- [implement] テストの的の直し（I725 TC-28・TC-29 の追加と TC-FG11 の削除・I762 FG1 の (o) の削除・I766 TC-FG3・FG5 の的）を計画変更記録に書き、計画レビューはやり直さない — どれも確かめの細部で、方式・範囲・受け入れ条件を変えない（implement のスキルの決まり）
+- [implement] 軽い指摘の一覧の I200 F5・I762 F7 を直したので一覧から消した — 計画書 9 の同梱の決まり
+- [implement] /simplify の指摘のうち、外で動くかの読み解きを呼び出しごとに 1 回にする（lru_cache）・包みの語と代入の表を I710 の表に揃える（広がるのは外とみなす側＝確認を残す側）・Python の構文の読みを `_code_ast` に揃える・docker cp の判定を 1 行にする・TC-28/29 の並びを直したを入れた。通信のコマンドの表・pg_read_file の正規表現・名前の語の表を `_RISKY_WORDS` と 1 つにする案は、ほかの層の語の一覧に触れるので見送った。書き込みの判定の `c["toks"]` は既存のテストの置き換え元なのでそのまま — 計画の範囲を出ない整理だけ
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review

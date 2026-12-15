@@ -3561,12 +3561,45 @@ _SANDBOX_COVERED_RE = re.compile(r"(秘密情報ファイルの読み出し(（<
 _OUTSIDE_WORD_RE = re.compile(r"(?<![\w.-])(?:" + "|".join(re.escape(h) for h in _I710_HEADS) + r")(?![\w.-])")
 
 
+# I766: 外の側に数える先頭の語（外の型・後ろの語が外の型でありうる包みの語。包みの語は I710 の表を使う）
+_LEAVE_HEADS = frozenset(_I710_HEADS) | _I710_WRAPPERS
+
+
 def _invocation_may_leave() -> bool:
     """Bash の呼び出し全体がサンドボックスの外で動きうるなら True（I762 F1）。外に出るのは呼び出しの全部のコマンドが
-    excludedCommands の型のときで、そのときは `<( )`・`$( )` の中のコマンドも外で動く。呼び出しのどこかに外の型の語か
-    起動役があれば外とみなす（語が引数や文字の中にあるだけでも外にする。確認を残す側に倒す）"""
+    excludedCommands の型のときで、そのときは `<( )`・`$( )` の中のコマンドも外で動く。
+    I766: 外の型の語か起動役が文字のどこかにあるだけでは決めない。最上位のコマンド（$( )・バッククォートの中身は別の列に
+    分かれる）に、前置きの代入を除いた先頭の語が外の型でも包みの語でも起動役でもないものが 1 つでもあれば、呼び出し全体が
+    サンドボックスの中で動く（公式・docs/runbooks/danger-ops.md「外に出すコマンドの書き方」）。決められない形
+    （<( )・>( ) は読み解きで別のコマンドに分かれる・読み解きの失敗・読みきれない書き方）は外とみなす（確認を残す側）"""
     cmd = ((_INPUT.get("tool_input") or {}).get("command") or "") if isinstance(_INPUT, dict) else ""
-    return bool(_OUTSIDE_WORD_RE.search(cmd) or _LAUNCH_RE.search(cmd))
+    return _cmd_may_leave(cmd)
+
+
+@functools.lru_cache(maxsize=8)
+def _cmd_may_leave(cmd: str) -> bool:
+    """_invocation_may_leave の本体（呼び出しの文字だけで決まるので、単純コマンドごとに読み解き直さない）"""
+    if not (_OUTSIDE_WORD_RE.search(cmd) or _LAUNCH_RE.search(cmd)):
+        return False
+    if re.search(r"[<>]\(", cmd):
+        return True
+    try:
+        tops, _subs = _raw_commands(_join_continuations(cmd), False, False)
+    except Exception:  # noqa: BLE001 — 読み解けなければ外とみなす
+        return True
+    for c in tops:
+        if c["note"]:
+            return True
+        toks = c["toks"]
+        i = 0
+        while i < len(toks) and _I710_ASSIGN_RE.match(toks[i]):
+            i += 1
+        if i < len(toks) and os.path.basename(toks[i]) not in _LEAVE_HEADS \
+                and not _LAUNCH_RE.search(" ".join(toks[i:])):
+            return False
+    return True
+
+
 
 
 def _in_sandbox(c: dict) -> bool:
@@ -3749,34 +3782,71 @@ def _read_limited(path: str, limit: int):
 
 
 _CTR_SCRATCH = "/tmp/"   # コンテナの中で書いてよい場所（/app/ は手元の backend/・frontend/ に bind mount されている）
-_CP_READ_LIMIT = 1024 * 1024
 # 書き出し先を値で受ける形（pytest --junitxml=/app/r.xml）。粗い判定で、よく使う読む場所の指定だけ除く（I454・I463 F6）
 _OPT_READ_PATH = ("rootdir", "confcutdir", "cov", "cov-config", "ignore", "ignore-glob", "deselect")
 _OPT_PATH_RE = re.compile(r"--(?!(?:" + "|".join(map(re.escape, _OPT_READ_PATH)) + r")=)[\w-]+=/")
 
 
 def _container_risky(c: dict, text: str, skip: tuple = ()) -> list:
-    """I200: コンテナ内の単純コマンドを確認にする理由（無ければ []）。環境変数の表示は _cmd_external が見る（I444）。
-    /tmp/ 以外へ書き込むとき（リダイレクト・_write_targets・`--opt=/絶対パス` の値）は常に確認（I454）。危ない語が当たっても
-    通す形（_container_safe）でなければ、コマンドの語・ヒアドキュメント・here-string・読める Python コードの危ない語も見る。
-    パイプ・標準入力・読みきれない書き方では、流し込まれる中身が見えないので、コマンド全体の文字列も見る。"""
+    """I200→I766: コンテナ内の単純コマンドを確認にする理由（無ければ []）。環境変数・秘密の表示は _cmd_external が見る（I444）。
+    I766（設計確認メモ・2026-12-15）: 語の一致ではなく、その操作が何をするかで見る。見える操作は、/tmp/ の外への書き込み・削除・
+    秘密のファイル（.env 等）を引数に取る操作・外への通信のコマンド・DB のコンテナのファイルの読み出しだけを確認にする。
+    語の判定（_RISKY_WORDS）は、見張りが中身を読めないコード（標準入力・パイプで受け取るコード・psql のシェル・読みきれない
+    書き方・構文として読めない Python）にだけ残し、名前が入るだけの語（_CTR_NAME_WORDS）は除く。"""
     reasons = []
-    vals = [a.split("=", 1)[1] for a in c["toks"][1:] if _OPT_PATH_RE.match(a)]
+    toks = c["toks"]
+    head = os.path.basename(toks[0]) if toks else ""
+    vals = [a.split("=", 1)[1] for a in toks[1:] if _OPT_PATH_RE.match(a)]
+    dels = [a for a in toks[1:] if not a.startswith("-")] if head in _CTR_DELETE_HEADS else []
     if any(not _in_scratch(t) for t in c["write_to"] + _write_targets(c["toks"]) + vals):
         reasons.append("コンテナの /tmp/ 以外への書き込み")
+    if any(not _in_scratch(t) for t in dels):
+        reasons.append("コンテナの /tmp/ 以外の削除")
+    if any(_secret_path(t) for t in toks[1:] + c["write_to"]):       # .env は git で戻せない（計画レビューの Warning 1）
+        reasons.append("コンテナの中の秘密のファイル（.env 等）を引数に取る操作")
     if _container_safe(c):
         return reasons
-    parts = [" ".join(c["toks"]), c["heredoc"] or "", c["herestr"] or ""]
+    if head in _CTR_NET_HEADS:
+        reasons.append(f"コンテナの中の外への通信（{head}）")
+    visible = "\n".join([" ".join(toks), c["heredoc"] or "", c["herestr"] or ""])
+    if _PG_READ_RE.search(visible):
+        reasons.append("DB のコンテナのファイルの読み出し（pg_read_file）")
+    if _ctr_code_unseen(c, head, visible, text):
+        # 呼び出し全体の文字から docker compose run の --rm（片付けのオプション）を除いてから語を見る（rm と読まない）
+        body = re.sub(r"(?<!\S)--rm(?!\S)", " ", visible + "\n" + text)
+        found = [w for w in _risky_words(body) if w not in _CTR_NAME_WORDS and w not in skip]
+        if found:
+            reasons.append("危ない語: " + "・".join(found))
+    return reasons
+
+
+# I766: コンテナの中の削除のコマンド（オプションでない引数を消す先とみる）・外への通信のコマンド・パイプや標準入力でコードを
+# 受け取るコマンド（Python は _PYTHON_RE）・中身の見えないコードでも語の判定から除く語（名前が入るだけ・設計確認メモで外すと決めた語）
+_CTR_DELETE_HEADS = ("rm", "rmdir", "unlink", "truncate")
+_CTR_NET_HEADS = ("curl", "wget", "nc", "ncat", "netcat", "socat", "ssh", "scp", "sftp", "rsync", "ftp", "telnet")
+_CTR_CODE_HEADS = ("sh", "bash", "dash", "zsh", "node", "perl", "ruby", "psql")
+_CTR_NAME_WORDS = (".env", "environ", "printenv", "secret", "password", "token", "api_key", "dumpdata", "pg_dump")
+_PG_READ_RE = re.compile(r"\bpg_read_(?:binary_)?file\b", re.I)
+
+
+def _ctr_code_unseen(c: dict, head: str, visible: str, text: str) -> bool:
+    """I766: コンテナの中の単純コマンドが、見張りが中身を読めないコードを動かすか（そのときだけ語の判定を残す）。
+    psql のシェル（_PSQL_SHELL_RE・I725 の F27・F32）・読みきれない書き方（コマンドが無い docker compose run は既定の
+    コマンドを動かすので除く）・パイプや標準入力でコードを受け取るのに読めない・読んだ Python が構文として読めない。"""
+    toks = c["toks"]
+    fed = bool(c["piped"] or c["stdin"])
+    if (head == "psql" or (_django_sub(toks) or [""])[0] == "dbshell") \
+            and _PSQL_SHELL_RE.search(visible + ("\n" + text if fed else "")):
+        return True
+    if c["note"] not in (None, "コンテナ内のコマンドが無い"):
+        return True
     try:
         code = _python_code_raw(c)
-    except Exception:  # noqa: BLE001 — 読めなければ語の判定だけにする（コード全体の文字列は parts に入っている）
-        code = None
+    except Exception:  # noqa: BLE001 — 読めなければ中身の見えないコードとして扱う
+        return True
     if isinstance(code, str):
-        parts.append(code)
-    if c["piped"] or c["stdin"] or c["note"]:
-        parts.append(text)
-    found = [w for w in _risky_words("\n".join(parts)) if w not in skip]
-    return reasons + (["危ない語: " + "・".join(found)] if found else [])
+        return not _code_ast(code)[0]
+    return fed and bool(_PYTHON_RE.match(head) or head in _CTR_CODE_HEADS)
 
 
 def _in_scratch(path: str) -> bool:
@@ -3795,23 +3865,15 @@ def _is_container_ref(arg: str) -> bool:
 
 def _docker_cp_in_risky(args: list) -> list:
     """I200 5-3: ホスト→コンテナの docker cp を確認にする理由（無ければ []）。取り出し（コンテナ→ホスト）は
-    _cmd_external が扱うのでここでは見ない。コピー先が /tmp/ 以外・コピー元の中身に危ない語・中身を読めないとき。"""
+    _cmd_external が扱うのでここでは見ない。コピー先が /tmp/ 以外のときだけ（コピー元の中身は I766 から見ない）。"""
     pos = _docker_cp_positional(args)
     if len(pos) < 2:
         return ["コピーの向きを読めない"]
     src, dst = pos[0], pos[-1]
     if _is_container_ref(src):
         return []
-    reasons = []
     dst_path = dst.split(":", 1)[1] if _is_container_ref(dst) else dst
-    if not _in_scratch(dst_path):
-        reasons.append("コンテナの /tmp/ 以外への書き込み")
-    body = _read_limited(src, _CP_READ_LIMIT)
-    if body is None:
-        reasons.append("コピー元の中身を読めない")
-    elif _risky_words(body):
-        reasons.append("コピー元の中身の危ない語: " + "・".join(_risky_words(body)))
-    return reasons
+    return [] if _in_scratch(dst_path) else ["コンテナの /tmp/ 以外への書き込み"]
 
 
 # --- I200 5-4: ワークフローと pre-commit の設定の編集は、前と後の中身を比べて、語が増えた（減った）ときだけ確認 ---
@@ -4350,11 +4412,11 @@ def main():
     if external:
         _ask("外部への送信・秘密情報の表示を伴う操作です。確認してください: " + " / ".join(external))
 
-    # I174→I200: コンテナ内の操作は、危ない語が当たっても通す形（_container_safe）に入らず、危ない語か /tmp/ 以外への書き込みがあるときだけ確認
+    # I174→I200→I766: コンテナ内の操作は、/tmp/ 以外への書き込み・削除・秘密のファイル・外への通信・中身の見えないコードの危ない語で確認（_container_risky）
     # （docker compose cp のホスト→コンテナも同じ基準）
     if an["container"]:
-        _ask("コンテナ内の操作・コンテナへのコピーに、危ない語か /tmp/ 以外への書き込みがあります。"
-             "確認してください: " + " / ".join(an["container"]))
+        _ask("コンテナ内の操作・コンテナへのコピーに、/tmp/ 以外への書き込み・削除、外への通信、または中身の見えないコードの"
+             "危ない語があります。確認してください: " + " / ".join(an["container"]))
 
     # I174 0-15: 場所・対象が 1 つに決まらない、未コミットの変更を消しうる git の操作は確認
     if an["git_unsure"]:
