@@ -30,7 +30,9 @@
 - [implement] 種の画像を 240×160 にし、画像の行と中身を update_or_create にした — 1×1 では拡大の画面が 1px で開いて閉じるボタンが隠れ、E2E が時間切れになった（計画変更記録）
 - [implement] /simplify の指摘で、PNG を手で組み立てる処理を依存にある Pillow に置き換え、E2E の「落ちていない」の確かめを関数 expectNoCrash にまとめ、重複した待ちを消した。深さの観点の「CJS の包みを 1 つずつのファイルから既定の読み込みで読む形の全般を止める（vite の alias・規約に 1 行）」は見送った — 今の frontend/src に当たる形はほかに無く（整理役の確かめ）、範囲を広げる直しになるため
 - [implement] 本番のビルドの確かめのために docker compose run で preview のコンテナを起こした。入口の docker-entrypoint.sh が引数を無視して開発のサーバーを起こしたもの（ポート 4173）と、直す前のビルドの preview（ポート 4174）の 2 つが止まらずに残った（見張りが docker stop を止めるため、ユーザーに止めてもらう）。直した後のビルドの preview（4175）は timeout 900 で自分で終わる
+- [review-gate] コードレビューは OK（RISK: NO・敵対的レビュー不要）。台帳の Low 4 件（F1〜F4）は止めない指摘として retro に回す — 止める条件（変えた行の再現のある Blocker・High・Medium）に当たらない
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
