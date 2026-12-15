@@ -32,6 +32,7 @@
 - [implement] テストの的の直し（I725 TC-28・TC-29 の追加と TC-FG11 の削除・I762 FG1 の (o) の削除・I766 TC-FG3・FG5 の的）を計画変更記録に書き、計画レビューはやり直さない — どれも確かめの細部で、方式・範囲・受け入れ条件を変えない（implement のスキルの決まり）
 - [implement] 軽い指摘の一覧の I200 F5・I762 F7 を直したので一覧から消した — 計画書 9 の同梱の決まり
 - [implement] /simplify の指摘のうち、外で動くかの読み解きを呼び出しごとに 1 回にする（lru_cache）・包みの語と代入の表を I710 の表に揃える（広がるのは外とみなす側＝確認を残す側）・Python の構文の読みを `_code_ast` に揃える・docker cp の判定を 1 行にする・TC-28/29 の並びを直したを入れた。通信のコマンドの表・pg_read_file の正規表現・名前の語の表を `_RISKY_WORDS` と 1 つにする案は、ほかの層の語の一覧に触れるので見送った。書き込みの判定の `c["toks"]` は既存のテストの置き換え元なのでそのまま — 計画の範囲を出ない整理だけ
+- [fix-loop] review-gate の F1（引数でコードを渡す node・perl・ruby などが確認なしで通る）は、診断レビューを通った案A（見張りの読まない処理系は書き方によらず中身の見えないコードに数える）で直した — オプションの列挙（案B）は漏れがそのまま素通しになる。F2・F3 は止める指摘でないので直さず retro へ
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review

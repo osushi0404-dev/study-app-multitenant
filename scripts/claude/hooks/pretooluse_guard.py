@@ -3825,6 +3825,8 @@ def _container_risky(c: dict, text: str, skip: tuple = ()) -> list:
 _CTR_DELETE_HEADS = ("rm", "rmdir", "unlink", "truncate")
 _CTR_NET_HEADS = ("curl", "wget", "nc", "ncat", "netcat", "socat", "ssh", "scp", "sftp", "rsync", "ftp", "telnet")
 _CTR_CODE_HEADS = ("sh", "bash", "dash", "zsh", "node", "perl", "ruby", "psql")
+# I766 F1: 見張りが中身を読まない処理系（書き方〔-e・ファイル・ヒアドキュメント〕によらず、常に中身の見えないコードに数える）
+_CTR_UNREAD_HEADS = ("sh", "bash", "dash", "zsh", "node", "perl", "ruby", "php", "awk", "gawk", "mawk")
 _CTR_NAME_WORDS = (".env", "environ", "printenv", "secret", "password", "token", "api_key", "dumpdata", "pg_dump")
 _PG_READ_RE = re.compile(r"\bpg_read_(?:binary_)?file\b", re.I)
 
@@ -3839,6 +3841,8 @@ def _ctr_code_unseen(c: dict, head: str, visible: str, text: str) -> bool:
             and _PSQL_SHELL_RE.search(visible + ("\n" + text if fed else "")):
         return True
     if c["note"] not in (None, "コンテナ内のコマンドが無い"):
+        return True
+    if head in _CTR_UNREAD_HEADS:
         return True
     try:
         code = _python_code_raw(c)

@@ -94,6 +94,12 @@ ck 02n ASK "$(why "$D python -c \"import urllib.request; urllib.request.urlopen(
 ck 02o ASK "$(why "$D ruff format .env" '秘密のファイル（.env 等）')"
 ck 02p ASK "$(why "$D rm /tmp/../app/x" "$W_DEL")"
 ck 02q ASK "$(why "$D rm x" "$W_DEL")"
+# I766 F1（review-gate）: 見張りが中身を読まない処理系のコードは、引数・ヒアドキュメントで渡しても語の判定を残す
+T02r="$D perl -e \"unlink '/app/.env'\""
+ck 02r ASK "$(why "$T02r" "$W_WORD")"
+ck 02s ASK "$(why "docker compose exec -T frontend node -e \"require('child_process').execSync('rm -rf /app')\"" "$W_WORD")"
+ck 02t ASK "$(why "$D ruby -e \"File.delete('/app/.env')\"" "$W_WORD")"
+ck 02u ASK "$(why $'docker compose exec -T frontend node <<\'EOF\'\nrequire("fs").unlinkSync("/app/x")\nEOF' "$W_WORD")"
 
 # ---- TC-03 サンドボックスの中で動く呼び出しの秘密の表示は、git・gh・docker の語があっても通る（AC3） ----
 T03a=$'python3 - <<\'EOF\'\nimport os\nprint(os.environ.get(\'X\'))  # git docker gh\nEOF'
@@ -166,6 +172,13 @@ else ck "FG6 置き換え" ok NOPATCH; fi
 if patch "$TMP/g_fg7.py" '    if any(_secret_path(t) for t in toks[1:] + c["write_to"]):' '    if False:'; then
   ck FG7-02o 0 "$(b "$D ruff format .env" "$TMP/g_fg7.py")"
 else ck "FG7 置き換え" ok NOPATCH; fi
+
+# ---- TC-FG8 中身を読まない処理系の段を消す: 02r が通る ----
+if patch "$TMP/g_fg8.py" '    if head in _CTR_UNREAD_HEADS:
+        return True
+' ''; then
+  ck FG8-02r 0 "$(b "$T02r" "$TMP/g_fg8.py")"
+else ck "FG8 置き換え" ok NOPATCH; fi
 
 echo "pass=$pass fail=$fail"
 [ "$fail" = 0 ]
