@@ -3820,21 +3820,30 @@ def _container_risky(c: dict, text: str, skip: tuple = ()) -> list:
     return reasons
 
 
-# I766: コンテナの中の削除のコマンド（オプションでない引数を消す先とみる）・外への通信のコマンド・パイプや標準入力でコードを
-# 受け取るコマンド（Python は _PYTHON_RE）・中身の見えないコードでも語の判定から除く語（名前が入るだけ・設計確認メモで外すと決めた語）
+# I766: コンテナの中の削除のコマンド（オプションでない引数を消す先とみる）・外への通信のコマンド・中身の見えないコードでも
+# 語の判定から除く語（名前が入るだけ・設計確認メモで外すと決めた語）
 _CTR_DELETE_HEADS = ("rm", "rmdir", "unlink", "truncate")
 _CTR_NET_HEADS = ("curl", "wget", "nc", "ncat", "netcat", "socat", "ssh", "scp", "sftp", "rsync", "ftp", "telnet")
-_CTR_CODE_HEADS = ("sh", "bash", "dash", "zsh", "node", "perl", "ruby", "psql")
-# I766 F1: 見張りが中身を読まない処理系（書き方〔-e・ファイル・ヒアドキュメント〕によらず、常に中身の見えないコードに数える）
-_CTR_UNREAD_HEADS = ("sh", "bash", "dash", "zsh", "node", "perl", "ruby", "php", "awk", "gawk", "mawk")
+# I766 F4: 引数をコードとして動かさない道具（引数は見えるので、書き込み・削除・秘密のファイル・通信の形で判定する）。
+# ここに無い先頭の語（node・perl・ash・lua・sed・awk・find・npx など）は、中身の見えないコードとして語の判定を残す
+# （表に足し忘れても確認が増える側に倒れる）。git は設定・フックでコードを動かせるので入れない。chmod・chown・mkdir・touch・
+# sort は変更前も語に当たらず通っていた形（計画書 R5）。pip は入れる: 動かすのはパッケージの中のコード（引数の語では読めない）で、
+# 語の判定はパッケージの名前（requests・urllib3）に当たるだけだった（設計確認メモ・計画書 R4）
+_CTR_PLAIN_HEADS = frozenset({
+    "ls", "cat", "head", "tail", "wc", "grep", "egrep", "fgrep", "rg", "echo", "printf", "true", "false", "test",
+    "stat", "file", "du", "df", "ps", "id", "whoami", "which", "kill", "sleep", "date", "mkdir", "touch", "cp", "mv",
+    "ln", "chmod", "chown", "sort", "uniq", "cut", "tr", "diff", "cmp", "tee", "basename", "dirname", "realpath",
+    "readlink", "pip", "pip3", "redis-cli", "pg_dump", *_CTR_DELETE_HEADS, *_CTR_NET_HEADS})
 _CTR_NAME_WORDS = (".env", "environ", "printenv", "secret", "password", "token", "api_key", "dumpdata", "pg_dump")
 _PG_READ_RE = re.compile(r"\bpg_read_(?:binary_)?file\b", re.I)
 
 
 def _ctr_code_unseen(c: dict, head: str, visible: str, text: str) -> bool:
     """I766: コンテナの中の単純コマンドが、見張りが中身を読めないコードを動かすか（そのときだけ語の判定を残す）。
+    見張りが中身を読めるのは Python のコードと psql の SQL だけなので、それ以外の先頭の語（node・perl・ash・lua など。
+    処理系を表で挙げると表の外が素通しになる・review-gate の F1・F4）はすべて中身の見えないコードに数える。Python・psql でも、
     psql のシェル（_PSQL_SHELL_RE・I725 の F27・F32）・読みきれない書き方（コマンドが無い docker compose run は既定の
-    コマンドを動かすので除く）・パイプや標準入力でコードを受け取るのに読めない・読んだ Python が構文として読めない。"""
+    コマンドを動かすので除く）・パイプや標準入力でコードを受け取るのに読めない・読んだ Python が構文として読めないときは見えない。"""
     toks = c["toks"]
     fed = bool(c["piped"] or c["stdin"])
     if (head == "psql" or (_django_sub(toks) or [""])[0] == "dbshell") \
@@ -3842,7 +3851,9 @@ def _ctr_code_unseen(c: dict, head: str, visible: str, text: str) -> bool:
         return True
     if c["note"] not in (None, "コンテナ内のコマンドが無い"):
         return True
-    if head in _CTR_UNREAD_HEADS:
+    if head in _CTR_PLAIN_HEADS:
+        return False
+    if not (_PYTHON_RE.match(head) or head == "psql"):
         return True
     try:
         code = _python_code_raw(c)
@@ -3850,7 +3861,7 @@ def _ctr_code_unseen(c: dict, head: str, visible: str, text: str) -> bool:
         return True
     if isinstance(code, str):
         return not _code_ast(code)[0]
-    return fed and bool(_PYTHON_RE.match(head) or head in _CTR_CODE_HEADS)
+    return fed
 
 
 def _in_scratch(path: str) -> bool:

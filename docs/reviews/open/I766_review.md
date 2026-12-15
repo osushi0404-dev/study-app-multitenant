@@ -33,6 +33,8 @@
 - [implement] 軽い指摘の一覧の I200 F5・I762 F7 を直したので一覧から消した — 計画書 9 の同梱の決まり
 - [implement] /simplify の指摘のうち、外で動くかの読み解きを呼び出しごとに 1 回にする（lru_cache）・包みの語と代入の表を I710 の表に揃える（広がるのは外とみなす側＝確認を残す側）・Python の構文の読みを `_code_ast` に揃える・docker cp の判定を 1 行にする・TC-28/29 の並びを直したを入れた。通信のコマンドの表・pg_read_file の正規表現・名前の語の表を `_RISKY_WORDS` と 1 つにする案は、ほかの層の語の一覧に触れるので見送った。書き込みの判定の `c["toks"]` は既存のテストの置き換え元なのでそのまま — 計画の範囲を出ない整理だけ
 - [fix-loop] review-gate の F1（引数でコードを渡す node・perl・ruby などが確認なしで通る）は、診断レビューを通った案A（見張りの読まない処理系は書き方によらず中身の見えないコードに数える）で直した — オプションの列挙（案B）は漏れがそのまま素通しになる。F2・F3 は止める指摘でないので直さず retro へ
+- [fix-loop] review-gate の F4（処理系の表の外が素通し）は、引数をコードとして動かさない道具の表（表の外は語の判定を残す・default deny）で直した。診断レビュー役が勧めた「Python・psql 以外を全部見えないとする」案はテストで AC1 を壊したので採らず、診断し直した（1 回差し戻し: 表に git・pip が入っていた・照合が無い → git を外し、道具ごとの照合の表を診断メモに書いて通った）。診断レビューが 2 回 SKIP になったのは、起動の形にディレクトリの指定（cd）を付けてサンドボックスの中で動いたため（設定ファイルが読めなかった）。付けずに流し直して PASS。SKIP の記録 1715 は残した — 流れの記録を消さない
+- [fix-loop] F5（`fs.rmSync` などが `rm` の語境界に当たらない・変更前からの穴）は止める指摘でないので直さず retro へ
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -40,3 +42,4 @@ STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
+STAGE_DONE: review-gate NEXT: fix-loop

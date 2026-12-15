@@ -63,7 +63,7 @@ T01=(
   'docker compose run --rm --no-deps e2e-init'
   'docker compose run --rm --entrypoint ls backend -la'
   "$D rm -f /tmp/x"
-  "$D git status"
+  "$D ls -la /app"
   "$D kill 1"
   "docker compose cp $TMP/src.py backend:/tmp/x.py"
   "$DB psql -U postgres -c '\\dt'"
@@ -100,6 +100,15 @@ ck 02r ASK "$(why "$T02r" "$W_WORD")"
 ck 02s ASK "$(why "docker compose exec -T frontend node -e \"require('child_process').execSync('rm -rf /app')\"" "$W_WORD")"
 ck 02t ASK "$(why "$D ruby -e \"File.delete('/app/.env')\"" "$W_WORD")"
 ck 02u ASK "$(why $'docker compose exec -T frontend node <<\'EOF\'\nrequire("fs").unlinkSync("/app/x")\nEOF' "$W_WORD")"
+# I766 F4（review-gate）: 処理系を表で挙げない。Python・psql 以外の先頭の語はすべて中身の見えないコードに数える
+ck 02v ASK "$(why "docker compose exec frontend ash -c 'rm -rf /app/src'" "$W_WORD")"
+ck 02w ASK "$(why "docker compose exec -T frontend nodejs -e \"require('fs').unlinkSync('/app/x')\"" "$W_WORD")"
+T02x="$D lua -e \"os.remove('/app/x')\""
+ck 02x ASK "$(why "$T02x" "$W_WORD")"
+# git は設定・フックでコードを動かせるので、引数をコードとして動かさない道具の表に入れない（取り消せない git の形は止まるまま）
+ck 02y 2 "$(b "$D git clean -fdx")"
+ck 02z 2 "$(b "$D git reset --hard")"
+ck 02za ASK "$(why "$D git -c core.pager=x log" "$W_WORD")"
 
 # ---- TC-03 サンドボックスの中で動く呼び出しの秘密の表示は、git・gh・docker の語があっても通る（AC3） ----
 T03a=$'python3 - <<\'EOF\'\nimport os\nprint(os.environ.get(\'X\'))  # git docker gh\nEOF'
@@ -173,11 +182,12 @@ if patch "$TMP/g_fg7.py" '    if any(_secret_path(t) for t in toks[1:] + c["writ
   ck FG7-02o 0 "$(b "$D ruff format .env" "$TMP/g_fg7.py")"
 else ck "FG7 置き換え" ok NOPATCH; fi
 
-# ---- TC-FG8 中身を読まない処理系の段を消す: 02r が通る ----
-if patch "$TMP/g_fg8.py" '    if head in _CTR_UNREAD_HEADS:
+# ---- TC-FG8 Python・psql・引数をコードとして動かさない道具（_CTR_PLAIN_HEADS）以外を中身の見えないコードに数える段を消す: 02r・02x が通る ----
+if patch "$TMP/g_fg8.py" '    if not (_PYTHON_RE.match(head) or head == "psql"):
         return True
 ' ''; then
   ck FG8-02r 0 "$(b "$T02r" "$TMP/g_fg8.py")"
+  ck FG8-02x 0 "$(b "$T02x" "$TMP/g_fg8.py")"
 else ck "FG8 置き換え" ok NOPATCH; fi
 
 echo "pass=$pass fail=$fail"
