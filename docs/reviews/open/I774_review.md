@@ -31,3 +31,5 @@
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
+- [design-security-review] Blocker 0・High 0。Medium 2 件（同じ呼び出しで作るリンクを通る rm -r・代わりの層の設定を広げたとき）は必須防御条件 D1・D2 として計画に足した — 守りを足す追記で範囲は変えないので計画レビューはやり直さない
+STAGE_DONE: design-security-review NEXT: implement
