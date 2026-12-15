@@ -24,5 +24,7 @@
 <!-- 各段階が、止めずに自分で決めたことを `- [段階] 決めたこと — 理由` で足す。段階の結線の行（STAGE_DONE:）はこのファイルの末尾に足す -->
 - [plan] `git push -u` の上流の設定が `.git/config` のロック（`config.lock` が残っている）で書けなかった。push はできたので、以後の push はブランチ名を明示する — ロックのファイルは別の作業のもので、消すかはユーザーの返事待ち（記憶の I734 の項）。手を出さない
 - [plan] DB の控えを取った（`backup_I481_before_20261216_021250.sql`）— イシューの初めの保険（I725）。close で消す
+- [plan-review] Info 3 件は直さない（TC-14 は常設にしない〔設定の写しのテストを作らない決まり〕・TC-05 の相対の時刻は実装で守る・後に回す表の行き先は retro が埋める）— 方式・範囲を変えない
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: implement
