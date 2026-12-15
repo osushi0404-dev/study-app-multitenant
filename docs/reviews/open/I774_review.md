@@ -25,3 +25,5 @@
 - [plan] .claude/settings.json は変えない — deny とサンドボックスの重なりはどちらも公式の層で、見張りの保守の重さが減らない
 - [plan] #766 のマージ後の実測の 1 件（コンテナの中の Python に git の語）は check-permission-prompt.sh が 2 回とも 2 で判定できなかった — 見張りに直接流すと通す。手動テスト No.4 で引用符の無い形で測り直す
 - [plan] git push -u の上流の設定が .git/config.lock で失敗した（push は成功）— 上流が無くても PR・push に支障は無い。lock は別のワークツリーの作業の残りとみられ、消すのは承認制（ファイルの削除）なので触らない
+
+STAGE_DONE: plan NEXT: plan-review
