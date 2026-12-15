@@ -558,8 +558,16 @@ class UserProfileView(generics.RetrieveUpdateDestroyAPIView):
 
 @extend_schema(tags=['organization'])
 class OrganizationSettingsView(APIView):
-    """組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）。指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）"""
-    permission_classes = [permissions.IsAuthenticated, IsOrgSettingsManager]
+    """組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）と、組織の解約（DELETE・I760）
+
+    指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）
+    """
+
+    def get_permissions(self):
+        """解約（DELETE）だけ、直前の本人確認を求める（I760）。参照・編集は今のまま"""
+        if self.request.method == 'DELETE':
+            return [permissions.IsAuthenticated(), IsOrgSettingsManager(), HasRecentReauth()]
+        return [permissions.IsAuthenticated(), IsOrgSettingsManager()]
 
     @extend_schema(responses={200: OrganizationSettingsSerializer})
     def get(self, request):
@@ -572,6 +580,12 @@ class OrganizationSettingsView(APIView):
         organization = update_organization_settings(
             organization=request.user.organization, **serializer.validated_data)
         return Response(OrganizationSettingsSerializer(organization).data)
+
+    @extend_schema(request=None, responses={204: None})
+    def delete(self, request):
+        """組織の解約（I760）。処理は account_deletion.delete_organization（運営のいる組織は 400）"""
+        account_deletion.delete_organization(actor=request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class UserSettingsView(generics.RetrieveUpdateAPIView):

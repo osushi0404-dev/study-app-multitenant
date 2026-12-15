@@ -2,9 +2,9 @@
 
 実行コマンド（例）: `docker compose exec -T backend python -m pytest accounts/tests/test_I760_delete_organization.py accounts/tests/test_I759_withdraw.py accounts/tests/test_I757_remove_member.py accounts/tests/test_I758_change_member_role.py accounts/tests/test_I678_organization_settings.py core/tests/test_I446_cross_api_tenant_isolation.py core/tests/test_I493_openapi_contract.py` / `docker compose exec -T frontend npx vitest run src/components/settings src/pages/__tests__/Settings.test.tsx src/contexts src/hooks`
 
-結果:
-- backend: 実装前のため未実行
-- frontend: 実装前のため未実行
+結果（implement・2026-12-15）:
+- backend: Red の時点で `test_I760_delete_organization.py` の 15 件のうち 11 件が落ちた（TC-02・TC-04 は今の権限・今の振る舞いを確かめる TC なので通る）。Green の後、`test_I760_delete_organization.py`・`test_I759_withdraw.py`・`test_I757_remove_member.py`・`test_I758_change_member_role.py`・`test_I678_organization_settings.py`・`test_I620_registration_links.py`・`test_I446_cross_api_tenant_isolation.py` で 286 passed、`test_I493_openapi_contract.py` で 11 passed（失敗 0）。`spectacular --fail-on-warn` は警告 0
+- frontend: Red の時点で新しい・直した TC が落ちた（前の理由の文・部品が無い）。Green の後、`src/components/settings`・`src/contexts`・`src/hooks`・`src/services`・`src/components/__tests__`・`Settings.test.tsx`・`MemberManagement.test.tsx` で 29 files・186 passed（失敗 0）。`npm run build`（tsc＋vite build）成功
 
 下準備（`backend/accounts/tests/test_I760_delete_organization.py`・新しい）: `test_I759_withdraw.py` と同じ形で、組織 A（種類 school）・組織 B・公式の組織・共有の personal 組織（slug `personal`）を作り、`admin_a`・`admin_a2`（組織 A の管理者）・`alice`（組織 A の一般のメンバー・パスワードあり）・`admin_b`・`bob`（組織 B）・`solo`・`op_admin`（公式の組織のメンバーと管理者）・`shared_admin`（共有の personal 組織の管理者）を作る。組織 A と組織 B のそれぞれに、科目 1・問題 1（選択肢 2）・画像 1（中身つき）と問題への紐づけ 1・メンバーのクイズの回 1（回答 1）・間隔反復のカード 1・学ぶ科目の割り当て 1・パスキー 1・登録用リンク 1 を作る。本人確認の印は `passkeys.issue_reauth_token(user=…)` をヘッダー `HTTP_X_REAUTH_TOKEN` で渡す。呼び出しは `client.delete("/api/organization/", **reauth)`。応答の文は `response.json()["error"]["sub_message"]`。有無の確かめは毎回 DB から読み直す。`FORBIDDEN = "この操作を実行する権限がありません"`。
 

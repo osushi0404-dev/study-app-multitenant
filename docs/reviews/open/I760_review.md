@@ -27,6 +27,10 @@
 - [plan] `git push -u` の上流の設定が `.git/config` のロック（`config.lock`）で書けなかった。push はブランチ名を書いて行う — 返事待ちの `config.lock` には触らない
 - [plan-review] 計画レビューの Warning 2 件（運営のいる組織の退会の案内・TC-01 のログインの期待）を計画とテスト文書に反映し、再レビューはしない — 方式・範囲・受け入れ条件を変えない追記だけ
 - [design-security-review] Blocker 0 件。CASCADE がほかの組織の行に及ぶ形（RESTRICT の 500 を含む）は Low とし、TC-01 の数で守る — 今の作りでそうした行は作られず、起きても全部戻る側に倒れる
+- [implement] ユーザーの依頼（2026-12-15）: スキーマの型を作る `npm --prefix tools/api-types ci` で registry.npmjs.org への通信の承認が出た。必須かを retro で検討し、必須でなければ承認なしにする案を出す — 道具が入っていれば ci を飛ばす案・通信先を許す設定（安全装置の変更なのでユーザーの判断）を比べる
+- [implement] ユーザーの依頼（2026-12-15・2 件目）: 確かめ用の人を作る `docker compose exec -T backend python manage.py shell -c "…create_user(… password=…)"` が、見張りの「コンテナ内の操作に危ない語（password）」で承認になった。DB のデータの操作は承認なし（I725）なので、語の判定が要るかを retro で検討する
+- [implement] /simplify: 直したのは 1 件（解約のログに `actor.organization_id` を使い、一時の変数を消した）。見送ったのは次のとおり — (1) 2 枚の欄のダイアログの組み立てを部品にまとめる・フックが `reauth` を返す形: 計画に無い新しい部品になり、今の写しは 15 行で直しやすい (2) 欄と設定の画面の `can_manage_members` の二重の判定: 計画 F4 で意図して二重にした (3) `problems/signals.py` の科目の割り当ての削除の後の処理が 1 行ずつ利用者を読む（解約で「人数 × 科目数」の問い合わせ）: 計画の外のファイルで前からある形。retro で後続に回すかを決める (4) 「解約できるか」の判定を 1 つの印にまとめる: R7 と後に回す項目（#673）の範囲 (5) 確かめ直しの共通の関数: 条件が外す操作と少し違い、今は 1 か所ずつ
+- [implement] `Write` の道具がこの段階で使えなかったので、新しいファイルは `Edit`（空の元の文から作る）で作った — 中身は同じ
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review

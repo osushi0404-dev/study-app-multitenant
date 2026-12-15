@@ -1,7 +1,10 @@
-"""利用者のアカウントを消す（管理者が外す・I757、本人の退会・I759）
+"""利用者のアカウントを消す（管理者が外す・I757、本人の退会・I759）と、組織を解約する（I760）
 
-消すと、利用者を CASCADE で参照する物（パスキー・登録用リンク・学習の記録など）も一緒に消える。
-組織の科目・問題は残る（Problem.created_by は SET_NULL・I757）
+利用者を消すと、利用者を CASCADE で参照する物（パスキー・登録用リンク・学習の記録など）も一緒に消える。
+組織の科目・問題は残る（Problem.created_by は SET_NULL・I757）。
+組織を解約すると、組織を CASCADE で参照する物（全員のアカウント・科目・問題・画像など）がすべて消える。
+
+ロックの順番: 組織の解約だけが組織の行を先に取り、どの操作も利用者の行は主キーの順に取る（行き詰まらない）
 """
 import logging
 
@@ -10,12 +13,16 @@ from django.http import Http404
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from .member_management import lock_manageable_target
-from .models import User
-from .registration_links import revoke_sessions
+from .models import Organization, User
+from .registration_links import revoke_sessions, revoke_sessions_of
 
 logger = logging.getLogger(__name__)
 
-LAST_ADMIN = 'ほかに管理者がいないため退会できません。先にメンバー管理でほかの人を管理者にしてください'
+# 本人が解約できる組織の管理者（can_manage_members）のとき。
+# できない組織（公式・共有の personal）では案内を出さない（I760）
+LAST_ADMIN = 'ほかに管理者がいないため退会できません。ほかの人を管理者にするか、組織を解約してください'
+LAST_ADMIN_NO_DELETION = 'ほかに管理者がいないため退会できません'
+ORG_HAS_OPERATOR = '運営のアカウントが所属しているため、この組織は解約できません'
 
 
 def delete_account(*, user: User) -> None:
@@ -29,12 +36,13 @@ def delete_account(*, user: User) -> None:
 
 
 def _lock_withdrawal_rows(*, user: User) -> list[User]:
-    """本人の行と、本人が組織の管理者ならほかの管理者の行を、主キーの順に 1 回でロックして読み直す
+    """本人の行と、本人が組織に属していれば同じ組織のほかの管理者の行を、主キーの順に 1 回でロックして読み直す
 
-    管理者でない本人（一般のメンバー・ひとりの利用者）は本人の 1 行だけをロックする（ロックを広げない）
+    受け付けの時点の役割で範囲を変えない（受け付けの後に管理者になった人を、2 回目のロックなしで数え直せる。
+    2 回目のロックは主キーの順にならず行き詰まりうる・I759 F1）。組織の無い人は本人の 1 行だけ
     """
     condition = models.Q(pk=user.pk)
-    if user.is_org_admin:
+    if user.organization_id is not None:
         condition |= user.other_org_admins_q()
     return list(User.objects.select_for_update().filter(condition).order_by('pk'))
 
@@ -50,15 +58,37 @@ def withdraw(*, user: User) -> None:
         me = next((u for u in locked if u.pk == user.pk), None)
         if me is None:
             raise Http404
-        if me.is_org_admin and not user.is_org_admin:
-            # 受け付けの後に管理者になった。ほかの管理者の行もロックして数え直す（本人の行はロック済み）
-            locked = _lock_withdrawal_rows(user=me)
         if me.is_operator:
             raise PermissionDenied
         if me.is_org_admin and not any(u.pk != me.pk for u in locked):
-            raise ValidationError(LAST_ADMIN)
+            raise ValidationError(LAST_ADMIN if me.can_manage_members else LAST_ADMIN_NO_DELETION)
         delete_account(user=me)
     logger.info('account withdrawn user_id=%s', user.pk)
+
+
+def delete_organization(*, actor: User) -> None:
+    """組織の管理者（actor）が自分の組織を解約する（I760）。組織とその中のすべてを消す
+
+    組織の行 → 組織の全員の行（主キーの順）の順にロックしてから確かめ直す。2 人の管理者が同時に解約すると、
+    後の方はロックを待った後に組織が無いので 404。受け付けの後に管理者でなくなった・無効になった actor も 404。
+    運営のアカウントが属する組織は、運営を巻き込んで消さないよう 400
+    """
+    with transaction.atomic():
+        organization = (Organization.objects.select_for_update()
+                        .filter(pk=actor.organization_id).first())
+        if organization is None:
+            raise Http404
+        members = list(User.objects.select_for_update()
+                       .filter(organization=organization).order_by('pk'))
+        actor_now = next((u for u in members if u.pk == actor.pk), None)
+        if actor_now is None or not actor_now.is_active or not actor_now.can_manage_members:
+            raise Http404
+        if any(u.is_operator for u in members):
+            raise ValidationError(ORG_HAS_OPERATOR)
+        revoke_sessions_of(users=members)
+        organization.delete()
+    logger.info('organization deleted organization_id=%s deleted_by=%s members=%s',
+                actor.organization_id, actor.pk, len(members))
 
 
 def remove_member(*, actor: User, target: User) -> None:

@@ -65,13 +65,18 @@ def ensure_target(*, actor: User, target: User, scope: Scope, for_issue: bool) -
 
 
 # ---------------------------------------------------------------- 発行・失効 ----
-def revoke_sessions(*, user: User) -> int:
-    """その利用者の期限内の refresh トークンをすべて失効の表に入れる（simplejwt の公式の表）"""
+def revoke_sessions_of(*, users) -> int:
+    """その利用者たちの期限内の refresh トークンをすべて失効の表に入れる（1 回の問い合わせで集める・I760）"""
     tokens = (OutstandingToken.objects
-              .filter(user=user, expires_at__gt=timezone.now(), blacklistedtoken__isnull=True))
+              .filter(user__in=users, expires_at__gt=timezone.now(), blacklistedtoken__isnull=True))
     created = BlacklistedToken.objects.bulk_create(
         [BlacklistedToken(token=token) for token in tokens], ignore_conflicts=True)
     return len(created)
+
+
+def revoke_sessions(*, user: User) -> int:
+    """その利用者の期限内の refresh トークンをすべて失効の表に入れる（simplejwt の公式の表）"""
+    return revoke_sessions_of(users=[user])
 
 
 def _close_open_links(*, user: User, now) -> int:

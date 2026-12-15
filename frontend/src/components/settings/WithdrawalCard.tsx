@@ -3,50 +3,32 @@
  *
  * - 退会できない理由（/api/auth/me/ の withdrawal_block。API の判定と同じ）で出し分ける:
  *   運営のアカウントには出さない・最後の管理者はボタンを押せず理由を出す（押してから断られる前に分かるように）
- * - ［退会する］→ 確認のダイアログ → 本人確認 → 退会 → キャッシュを捨ててログインの画面へ（戻り先を残さない）
+ * - 最後の管理者の理由の文は、組織を解約できる人（can_manage_members）なら解約も案内し、できない組織（公式など）では案内しない（I760）
+ * - ［退会する］→ 確認のダイアログ → 本人確認 → 退会 → キャッシュを捨ててログインの画面へ（流れは useSessionEndingAction）
  */
-import { useId, useState } from 'react';
-import toast from 'react-hot-toast';
-import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useId } from 'react';
 import { Alert, Box, Button, Card, CardContent, Typography } from '@mui/material';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePasskeys } from '../../hooks/usePasskeys';
-import { ReauthCancelledError, usePasskeyReauth } from '../../hooks/usePasskeyReauth';
-import { LOGIN_PATH } from '../../constants/routes';
-import { apiErrorText } from '../../utils/passkeyErrors';
+import { useSessionEndingAction } from '../../hooks/useSessionEndingAction';
 import ConfirmActionDialog from '../members/ConfirmActionDialog';
 import PasskeyReauthDialog from './PasskeyReauthDialog';
 
-const LAST_ADMIN_REASON = 'ほかに管理者がいないため退会できません。先にメンバー管理でほかの人を管理者にしてください。';
+const LAST_ADMIN_REASON = 'ほかに管理者がいないため退会できません。ほかの人を管理者にするか、組織を解約してください。';
+const LAST_ADMIN_NO_DELETION_REASON = 'ほかに管理者がいないため退会できません。';
 const WITHDRAW_FAILED = '退会できませんでした。もう一度お試しください';
 
 function WithdrawalCard() {
   const { user, withdraw } = useAuth();
-  const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const reauth = usePasskeyReauth();
   const { list: passkeys } = usePasskeys(user?.id ?? '');
-  const [confirming, setConfirming] = useState(false);
-  const [withdrawing, setWithdrawing] = useState(false);
+  const action = useSessionEndingAction({
+    run: withdraw, successMessage: '退会しました', failedMessage: WITHDRAW_FAILED,
+  });
   const reasonId = useId();
 
   if (!user || user.withdrawal_block === 'staff') return null;
   const isLastAdmin = user.withdrawal_block === 'last_admin';
-
-  const handleWithdraw = async () => {
-    setConfirming(false);  // 本人確認のダイアログと重ねない
-    setWithdrawing(true);
-    try {
-      await reauth.withReauth((token) => withdraw(token));
-      queryClient.clear();  // 前の利用者の値を残さない（React 規約 §5）
-      navigate(LOGIN_PATH, { replace: true });
-      toast.success('退会しました');
-    } catch (error) {
-      if (!(error instanceof ReauthCancelledError)) toast.error(apiErrorText(error, WITHDRAW_FAILED));
-      setWithdrawing(false);
-    }
-  };
+  const reason = user.can_manage_members ? LAST_ADMIN_REASON : LAST_ADMIN_NO_DELETION_REASON;
 
   return (
     <Card>
@@ -59,16 +41,16 @@ function WithdrawalCard() {
         </Typography>
         {isLastAdmin && (
           <Alert severity="info" id={reasonId} sx={{ mb: 2 }}>
-            {LAST_ADMIN_REASON}
+            {reason}
           </Alert>
         )}
         <Box>
           <Button
             color="error"
             variant="outlined"
-            disabled={isLastAdmin || withdrawing}
+            disabled={isLastAdmin || action.running}
             aria-describedby={isLastAdmin ? reasonId : undefined}
-            onClick={() => setConfirming(true)}
+            onClick={action.open}
             sx={{ minHeight: 44 }}
           >
             退会する
@@ -76,19 +58,19 @@ function WithdrawalCard() {
         </Box>
       </CardContent>
       <ConfirmActionDialog
-        open={confirming}
+        open={action.confirming}
         title="退会しますか？"
         body="アカウントと学習の記録・パスキーが消え、元に戻せません。組織の科目と問題は残ります。"
         confirmLabel="退会する"
         color="error"
-        onCancel={() => setConfirming(false)}
-        onConfirm={handleWithdraw}
+        onCancel={action.cancel}
+        onConfirm={action.confirm}
       />
       <PasskeyReauthDialog
-        open={reauth.dialogOpen}
+        open={action.reauth.dialogOpen}
         hasPasskeys={passkeys.status === 'success' && passkeys.data.length > 0}
-        onSuccess={reauth.complete}
-        onCancel={reauth.cancel}
+        onSuccess={action.reauth.complete}
+        onCancel={action.reauth.cancel}
       />
     </Card>
   );

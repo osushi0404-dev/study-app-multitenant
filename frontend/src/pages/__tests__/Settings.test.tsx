@@ -81,6 +81,11 @@ const renderSettings = (queryClient = new QueryClient({ defaultOptions: { querie
     </QueryClientProvider>
   );
 
+// 「組織の解約」の欄（I760）の中身は OrganizationDeletionCard のテストで見る。ここでは出し分けと置き場所だけを見る（TC-18）
+vi.mock('../../components/settings/OrganizationDeletionCard', () => ({
+  default: () => <section data-testid="organization-deletion-card">組織の解約の欄</section>,
+}));
+
 // 「退会」の欄（I759）の中身は WithdrawalCard のテストで見る。ここでは置き場所だけを見る（TC-22）
 vi.mock('../../components/settings/WithdrawalCard', () => ({
   default: () => <section data-testid="withdrawal-card">退会の欄</section>,
@@ -254,5 +259,21 @@ describe('Settings', () => {
     renderSettings();
     await screen.findByLabelText('1日の学習目標時間（分）');
     expect(screen.queryByRole('heading', { name: '組織の情報' })).not.toBeInTheDocument();
+  });
+
+  it('I760 TC-18: 「組織の解約」は組織を管理できる人にだけ、「組織の情報」の下・「退会」の上に出る', async () => {
+    mockUser = { ...DEFAULT_USER, role: 'admin', can_manage_members: true };
+    const { unmount } = renderSettings();
+    const info = await screen.findByTestId('organization-card');
+    const deletion = screen.getByTestId('organization-deletion-card');
+    const withdrawal = screen.getByTestId('withdrawal-card');
+    expect(info.compareDocumentPosition(deletion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(deletion.compareDocumentPosition(withdrawal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    unmount();
+
+    mockUser = { ...DEFAULT_USER, role: 'admin', can_manage_members: false };
+    renderSettings();
+    await screen.findByLabelText('1日の学習目標時間（分）');
+    expect(screen.queryByTestId('organization-deletion-card')).not.toBeInTheDocument();
   });
 });

@@ -3,6 +3,7 @@ import authService from '../services/auth.service';
 import passkeyService, { CredentialJSON, getPasskeyAssertion } from '../services/passkey.service';
 import { registrationLinkService } from '../services/member.service';
 import { signupService } from '../services/signup.service';
+import { organizationService } from '../services/organization.service';
 import { PASSKEY_LOGIN_FAILED } from '../utils/passkeyErrors';
 import apiClient, { describeError } from '../services/api';
 import { User } from '../services/types';
@@ -21,6 +22,8 @@ interface AuthContextType {
   logout: () => Promise<void>;
   /** 本人の退会（I759）。成功したら手元の保存だけを消してログアウトの状態にする。知らせと移動は呼ぶ側 */
   withdraw: (reauthToken: string) => Promise<void>;
+  /** 組織の解約（I760）。成功したら退会と同じく手元の保存だけを消す。知らせと移動は呼ぶ側 */
+  deleteOrganization: (reauthToken: string) => Promise<void>;
   verifyEmail: (token: string) => Promise<void>;
   resendEmailVerification: (email: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
@@ -103,13 +106,22 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     apiClient.removeAuthToken();
   }, [clearLogoutTimers]);
 
-  // 退会の後は refresh がもう失効しているので、ログアウトの API は呼ばず手元の保存だけを消す（I759）
-  const withdraw = useCallback(async (reauthToken: string) => {
-    await authService.withdraw(reauthToken);
+  // 退会・解約の後は refresh がもう失効しているので、ログアウトの API は呼ばず手元の保存だけを消す（I759・I760）
+  const endDeletedSession = useCallback(() => {
     clearLogoutTimers();
     authService.clearLocalSession();
     setUser(null);
   }, [clearLogoutTimers]);
+
+  const withdraw = useCallback(async (reauthToken: string) => {
+    await authService.withdraw(reauthToken);
+    endDeletedSession();
+  }, [endDeletedSession]);
+
+  const deleteOrganization = useCallback(async (reauthToken: string) => {
+    await organizationService.delete(reauthToken);
+    endDeletedSession();
+  }, [endDeletedSession]);
 
   const resetAutoLogoutTimer = useCallback(() => {
     // Clear existing timers
@@ -378,6 +390,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       completeSignup,
       logout,
       withdraw,
+      deleteOrganization,
       verifyEmail,
       resendEmailVerification,
       requestPasswordReset,

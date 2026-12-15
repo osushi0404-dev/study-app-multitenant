@@ -428,12 +428,21 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description 組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）。指すのはログイン中の人の組織だけ（URL・本文で組織を指さない） */
+        /**
+         * @description 組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）と、組織の解約（DELETE・I760）
+         *
+         *     指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）
+         */
         get: operations["organization_retrieve"];
-        /** @description 組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）。指すのはログイン中の人の組織だけ（URL・本文で組織を指さない） */
+        /**
+         * @description 組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）と、組織の解約（DELETE・I760）
+         *
+         *     指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）
+         */
         put: operations["organization_update"];
         post?: never;
-        delete?: never;
+        /** @description 組織の解約（I760）。処理は account_deletion.delete_organization（運営のいる組織は 400） */
+        delete: operations["organization_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1577,6 +1586,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OrganizationSettings"];
                 };
+            };
+        };
+    };
+    organization_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
