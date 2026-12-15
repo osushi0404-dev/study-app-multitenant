@@ -14,6 +14,7 @@ def lock_manageable_target(*, actor: User, target: User) -> User:
 
     同時にお互いを外す・メンバーに戻すとき、後の方は actor が消えているか管理者でなくなっているので
     404 になり、管理者が 0 人にならない。受け付けの後に無効にされた actor の操作も 404 で止める。
+    受け付けの後に運営（is_staff・is_superuser）になった target も 404（範囲の外と同じ・I759）。
     確かめ直した target（ロックした行）を返す
     """
     locked = {user.pk: user for user in User.objects.select_for_update()
@@ -21,7 +22,8 @@ def lock_manageable_target(*, actor: User, target: User) -> User:
     actor_now, target_now = locked.get(actor.pk), locked.get(target.pk)
     if (actor_now is None or target_now is None or not actor_now.is_active
             or not actor_now.can_manage_members
-            or actor_now.organization_id != target_now.organization_id):
+            or actor_now.organization_id != target_now.organization_id
+            or target_now.is_operator):
         raise Http404
     return target_now
 

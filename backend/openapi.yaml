@@ -1749,6 +1749,12 @@ components:
         is_individual_user:
           type: boolean
           readOnly: true
+        withdrawal_block:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/WithdrawalBlockEnum'
+          - $ref: '#/components/schemas/NullEnum'
       required:
       - can_manage_members
       - can_view_members
@@ -1761,6 +1767,7 @@ components:
       - organization_name
       - role
       - user_id
+      - withdrawal_block
     UserSettings:
       type: object
       properties:
@@ -1833,6 +1840,14 @@ components:
       required:
       - challenge_id
       - options
+    WithdrawalBlockEnum:
+      enum:
+      - staff
+      - last_admin
+      type: string
+      description: |-
+        * `staff` - staff
+        * `last_admin` - last_admin
   securitySchemes:
     jwtAuth:
       type: http

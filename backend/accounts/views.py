@@ -26,7 +26,9 @@ from .models import (
     Passkey, RegistrationLink,
 )
 from .services import selectable_categories, update_organization_settings
-from .permissions import HasRecentReauth, IsOrgMemberManager, IsOrgMemberViewer, IsOrgSettingsManager
+from .permissions import (
+    HasRecentReauth, IsOrgMemberManager, IsOrgMemberViewer, IsOrgSettingsManager, IsWithdrawableAccount,
+)
 from .serializers import (
     UserRegistrationSerializer,
     UserLoginSerializer,
@@ -533,12 +535,25 @@ class PasswordResetConfirmView(APIView):
             }, status=status.HTTP_400_BAD_REQUEST)
 
 
-class UserProfileView(generics.RetrieveUpdateAPIView):
+class UserProfileView(generics.RetrieveUpdateDestroyAPIView):
+    """本人の情報の参照・更新と、本人の退会（DELETE・I759）。指すのはログイン中の本人だけ"""
     serializer_class = UserSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def get_permissions(self):
+        """退会（DELETE）だけ、運営を断り・直前の本人確認を求める（I759）。参照・更新は今のまま"""
+        if self.request.method == 'DELETE':
+            return [permissions.IsAuthenticated(), IsWithdrawableAccount(), HasRecentReauth()]
+        return [permissions.IsAuthenticated()]
+
     def get_object(self):
         return self.request.user
+
+    @extend_schema(request=None, responses={204: None})
+    def destroy(self, request, *args, **kwargs):
+        """本人の退会（I759）。最後の管理者は 400（account_deletion.withdraw）"""
+        account_deletion.withdraw(user=request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @extend_schema(tags=['organization'])

@@ -926,6 +926,7 @@ export interface components {
             readonly can_manage_members: boolean;
             readonly can_view_members: boolean;
             readonly is_individual_user: boolean;
+            readonly withdrawal_block: (components["schemas"]["WithdrawalBlockEnum"] | components["schemas"]["NullEnum"]) | null;
         };
         UserSettings: {
             daily_study_goal_minutes?: number;
@@ -962,6 +963,12 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * @description * `staff` - staff
+         *     * `last_admin` - last_admin
+         * @enum {string}
+         */
+        WithdrawalBlockEnum: "staff" | "last_admin";
     };
     responses: never;
     parameters: never;

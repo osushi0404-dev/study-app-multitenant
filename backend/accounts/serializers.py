@@ -6,7 +6,10 @@ from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.validators import RegexValidator
 from django.db import transaction
 from problems.serializers import MAX_SELECTABLE_SUBJECTS, TOO_MANY_SUBJECTS, AvailableSubjectSerializer
-from .models import Organization, OrganizationCategory, Passkey, User, UserSettings, StudyStreak
+from .models import (
+    WITHDRAWAL_BLOCK_LAST_ADMIN, WITHDRAWAL_BLOCK_STAFF,
+    Organization, OrganizationCategory, Passkey, User, UserSettings, StudyStreak,
+)
 from .services import (
     SIGNUP_DUPLICATE_EMAIL,
     SIGNUP_DUPLICATE_USER_ID,
@@ -194,6 +197,9 @@ class UserSerializer(serializers.ModelSerializer):
     can_view_members = serializers.BooleanField(read_only=True)
     # ひとりで使う人か（「公式」の組織の一般のメンバー。画面が、公式の科目が無いときの文を出し分ける・I734）
     is_individual_user = serializers.BooleanField(read_only=True)
+    # 退会できない理由（画面が退会の欄を出し分ける。API の判定と同じ・I759）
+    withdrawal_block = serializers.ChoiceField(
+        choices=[WITHDRAWAL_BLOCK_STAFF, WITHDRAWAL_BLOCK_LAST_ADMIN], allow_null=True, read_only=True)
 
     class Meta:
         model = User
@@ -202,11 +208,12 @@ class UserSerializer(serializers.ModelSerializer):
             'is_email_verified', 'is_staff', 'is_superuser',
             'last_login', 'created_at',
             'organization_name', 'can_manage_members', 'can_view_members', 'is_individual_user',
+            'withdrawal_block',
         )
         read_only_fields = (
             'id', 'user_id', 'role', 'is_staff', 'is_superuser',
             'last_login', 'created_at', 'organization_name', 'can_manage_members',
-            'can_view_members', 'is_individual_user',
+            'can_view_members', 'is_individual_user', 'withdrawal_block',
         )
 
 
