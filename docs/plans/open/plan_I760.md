@@ -220,7 +220,7 @@ export function useSessionEndingAction({ run, successMessage, failedMessage }: O
 - 処理は F3 のフックに置き換える
 
 ### F6. 設定の画面（`frontend/src/pages/Settings.tsx`）
-- 「退会」の `Grid item` の直前に `{user?.can_manage_members && <Grid item xs={12}><OrganizationDeletionCard /></Grid>}` を足す（組織を管理できない人には空の行を作らない）。コメント「組織の解約（I760）。元に戻せない操作として、いちばん下の退会のすぐ上」。欄（`OrganizationDeletionCard`）の `Card` は枠を赤（`variant="outlined"`・`borderColor: 'error.main'`）にする（計画変更記録 2026-12-15 close の後）
+- 「退会」の `Grid item` の直前に `{user?.can_manage_members && <Grid item xs={12}><OrganizationDeletionCard /></Grid>}` を足す（組織を管理できない人には空の行を作らない）。コメント「組織の解約（I760）。元に戻せない操作として、いちばん下の退会のすぐ上」。欄（`OrganizationDeletionCard`）と退会の欄（`WithdrawalCard`）の `Card` は枠を赤（`variant="outlined"`・`borderColor: 'error.main'`。共通の値 `components/settings/dangerCard.ts` の `dangerCardProps`）にする（計画変更記録 2026-12-15 close の後・2 回目）
 
 ## 5. 実装手順（ステップ）
 1. 消す処理・失効・API（B1・B2・B4）と、テスト（`test_I760_delete_organization.py`）→ TC-01〜TC-08（垂直スライスの裏側。ステップ 3 より先）
@@ -321,12 +321,14 @@ Danger Ops（有無。有りのときは 影響範囲・代替案・ロールバ
 
 ## 計画変更記録
 
+- 2026-12-15 close の後・2 回目（ユーザーの依頼）: 計画書の記載: [赤い枠は解約の欄だけ] → 採った方法: 退会の欄（WithdrawalCard）の枠も赤にし、2 つの欄の枠の書き方を共通の値（`components/settings/dangerCard.ts` の `dangerCardProps`）にまとめる — 理由: 「退会も元に戻せない操作なので見た目をそろえるのが一般的」と報告し、ユーザーが「UI/UX的に揃えたほうがいいなら揃えて」「はい、1周延長して退会の欄も赤くして」と決めた。敵対的レビューは通算 2 周を使い切っているので、ユーザーの承認で 1 周だけ延長する（--round-limit 3）。受け入れ条件・方式・範囲は変えないので計画レビューはやり直さない
+
 - 2026-12-15 close の後（ユーザーの依頼）: 計画書の記載: [解約の欄は「組織の情報」のすぐ下] → 採った方法: 解約の欄を設定の画面のいちばん下（「退会」の欄のすぐ上）に移し、欄の枠を赤にする — 理由: マージ前の BP の確認で「元に戻せない操作は画面の下にまとめて置くのが一般的・退会の欄の『組織を解約してください』の案内と解約の欄が離れている」と報告し、ユーザーが「いちばん下に移して枠も赤くして」と決めた（UI の判断はユーザー）。受け入れ条件・方式・範囲は変えないので計画レビューはやり直さない。TC-18 の置き場所の期待（「組織の情報」の下 → 「通知設定」より下・「退会」のすぐ前）と手動 No.1・No.5 の期待を直す
 <!-- 形は docs/runbooks/plan-writing-rules.md「計画変更記録の形」 -->
 - 2026-12-15 plan-review: 計画書の記載: [R7 は解約のボタンの表示だけ・TC-01 のログインの期待は「200 でない」] → 採った方法: R7 と後に回す項目の行に、運営のいる組織の最後の管理者の退会の案内の文を足した。TC-01 のログインの期待を 400 と本文の文にし、解約の前に同じ呼び出しが 200 であることを確かめる — 理由: 計画レビューの Warning 2 件への対応（方式・範囲・受け入れ条件は変えない）。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 
 ## レビュー結果
-- [20261215_1246 判定: ✅ 完了](../../reviews/closed/I760_plan_review_20261215_1246.md)
+- [20261215_1246 判定: ✅ 完了](../../reviews/I760_plan_review_20261215_1246.md)
 
 ## セキュリティレビュー結果
 
