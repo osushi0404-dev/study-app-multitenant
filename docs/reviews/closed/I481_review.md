@@ -5,7 +5,9 @@
 - ruff の `DTZ` を有効にし、ruff が見ない `.now(...).date()` を構文木のテストで止める。規約 §9・§15・§16 を直す
 
 ## 変更点
-- （実装の後に書く）
+- 学習の分析・連続日数・復習の予定・監視の「今日」を `timezone.localdate()` に。2 時の集計は前の日を明示で渡す
+- ログの時刻を時間帯つきに・ログを読む管理コマンドを時間帯のある比べに
+- ruff の `DTZ`・`.now(...).date()` を止める構文木のテスト・規約 §9・§15・§16
 
 ## 影響範囲
 - Backend/Frontend/DB/Config: Backend（`studylogs`・`accounts`・`core`）・Config（`backend/pyproject.toml`）。Frontend・DB の変更なし
@@ -15,7 +17,7 @@
 - 手動: 人の分は無し。Claude の分（CI の結果の確かめ）は OK
 
 ## 計画との差分
-- なし
+- あり（計画変更記録の 2 件。`test_I492` の差し替え役の引数の追随と、/simplify の整理〔ログの時刻を記録の時刻に・`parse_timestamp` を 1 つの読み方に〕。方式・範囲は変えていない）
 
 ## ロールバック
 - PR を戻す（revert）。スキーマ・データの変更なし
@@ -78,6 +80,7 @@
 - [retro] 台帳の残り: F1 → #479（コメントで同梱・入力の検証をそろえるイシュー）。一覧（backlog）に回る行は 0 件
 - [retro] 計画の後に回した項目: F5（画面の端末の日付）→ #508・#563 へのお知らせ → #563
 - [retro] 改善案: P1（時刻の差し替えの値を UTC に・規約 §13）→ #563 に同梱。イシューの本文の古さ・config.lock・メモの DIRTY は見送り（理由は「## 振り返り」）
+- [close] develop への追従は不要（BLOCKED＝承認待ち）。gate-check はユーザーのメモを脇に移して確かめ、元に戻した
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
@@ -89,3 +92,4 @@ STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
