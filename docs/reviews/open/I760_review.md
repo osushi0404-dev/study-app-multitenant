@@ -86,6 +86,7 @@
 - [close（2 回目）] develop への追従は要らなかった・gate-check OK。PR の説明の置き場所の行を直した
 - [close の後・2 回目] ユーザーの依頼（「UI/UX的に揃えたほうがいいなら揃えて」→ 揃えるのがよいと判断して報告 →「はい、1周延長して退会の欄も赤くして」）で、退会の欄の枠も赤にする。敵対的レビューはユーザーの承認で 1 周延長する（--round-limit 3）。記録を open に戻し、implement からやり直す
 - [implement（退会の欄の赤い枠）] /simplify: 4 観点とも指摘なし。枠の色は単体テストで固定せず、画面の確かめで見た（MUI の見た目の値で、Testing Library の決まりでは直接のノードの操作になるため）
+- [review-gate（延長の周）] 1 回目（I760_adversarial_review_20261215_1456.md）は exit 3: 観点 1 の報告の判定の行が引用の記号（> ）付きで書かれ、機械が読めなかった（終わり方「報告なし」・14 秒・最後のツール呼び出しは Grep）。本文は「反証失敗（新規指摘なし）」だが合格に数えず、決まりどおり 1 回だけやり直す（ROUNDS: 0 で周に数えない）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
