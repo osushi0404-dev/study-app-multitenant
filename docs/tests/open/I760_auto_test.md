@@ -52,3 +52,10 @@
 
 ## 実行記録（test-gate）
 -
+
+## 再発防止記録（fix-loop・2026-12-15・コードレビュー F1）
+- なぜ失敗したか: 登録用リンクでの登録の完了は「リンクの行 → 利用者の行」、組織の解約は「組織の行 → 利用者の行 → CASCADE でリンクの行」の順にロックしていた。順番が逆なので、同時に走ると行き詰まり、片方が 500 になりえた。計画のロックの順番の検討が、利用者の行どうしの順番しか見ていなかった
+- 何を変えたか: `complete_link_registration` の atomic の最初で、リンクの行より先に利用者の行を `_lock_user_row` でロックする（消えていれば使えないリンクとして 400）。順番は全部「利用者の行 → リンクの行」にそろった（発行・退会・外す・解約と同じ）。`account_deletion.py` の docstring のロックの順番を直した
+- セキュリティ上の考慮点: 認証・認可・テナントの境界は変わらない。リンクの確かめ直しはロックの中のまま
+- 次回どう防ぐか: 新しくロックを取る処理を足すときは、利用者の行だけでなく、CASCADE で消える行（リンク・パスキー）をロックするほかの処理との順番も確かめる（診断メモ docs/reviews/I760_fix_diagnosis_20261215_1310.md）
+- 確かめた結果: 新しい `test_i760_complete_locks_user_before_link`（complete の中で users の FOR UPDATE が registration_links の FOR UPDATE より先に出る）を足した。`_lock_user_row` の鍵を外す失敗の注入で落ちる（StopIteration）ことを確かめた。既存の `test_i636_concurrent_without_row_lock_both_succeed` の失敗の注入は、新しい利用者の行の鍵も一緒に外す形に直した。`test_I620_registration_links.py`・`test_I744_link_subjects.py`・`test_I760_delete_organization.py` で 101 passed。ruff・bandit は指摘なし
