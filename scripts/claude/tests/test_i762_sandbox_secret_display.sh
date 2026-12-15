@@ -118,7 +118,8 @@ ck 04g ASK "$(why 'python manage.py sendtestemail a@example.com' 'メール送�
 # （(l)〜(p) は危ない語を含まず、コンテナの中の危ない語の層〔_container_risky〕では確認にならない形。.env・printenv・
 #   secret などの語を含む形はその層でも確認になるので、境目の FG に使わない。素の docker exec は I710 が先に止める）
 if patch "$TMP/g_fg1.py" 'def _in_sandbox(c: dict) -> bool:' $'def _in_sandbox(c: dict) -> bool:\n    return True'; then
-  for k in 12 13 14 15 16; do
+  # I766: (o) の x.pem はコンテナの中の秘密のファイルの引数として別の層でも確認になるので、境目の FG から外した
+  for k in 12 13 14 16; do
     got=$(b "${T02[$((k-1))]}" "$TMP/g_fg1.py"); ck "FG1-02-$k" 0 "$got"
   done
   ck FG1-02-8 ASK "$(b "${T02[7]}" "$TMP/g_fg1.py")"
