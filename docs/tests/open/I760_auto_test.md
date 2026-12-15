@@ -53,6 +53,9 @@
 ## 実行記録（close の後の置き場所の変更・implement・2026-12-15）
 - TC-18 を「いちばん下の退会のすぐ上」の期待に直し、元の置き場所のままで落ちる（Red）ことを確かめた。直した後 `Settings.test.tsx`・`src/components/settings` で 7 files・61 passed。Settings.tsx を元に戻す失敗の注入で TC-18 が落ちることを確かめた。ESLint 指摘なし・`npm run build` 成功
 
+## 実行記録（test-gate・置き場所の変更の後）
+- 2026-12-15 14:26 `bash scripts/claude/gate-check.sh I760` exit 0。CI（b6f45174）は全部成功（review-gate で確認）。test-gate に回された重いテストなし
+
 ## 実行記録（test-gate）
 - 2026-12-15 13:21 `bash scripts/claude/gate-check.sh I760` exit 0（GATE_CHECK: OK）。決定論ゲートの宣言なし・test-gate に回された重いテストなし。pytest・Vitest・E2E は CI（590467e9）が全部成功（review-gate で確認）
 -
