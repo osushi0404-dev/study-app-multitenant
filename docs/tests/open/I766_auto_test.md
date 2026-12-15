@@ -82,3 +82,4 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - セキュリティ上の考慮点: 3 件とも、変更前は確認だった形が I766 の変更で通るようになっていた（後退）。直した後は変更前と同じ確認になる
 - 次回どう防ぐか: 確認を外す判定の表に道具を入れるときは、道具ごとに「どの書き方でも外部のコマンド・コードを動かさないか」を確かめ、確かめた表を計画書に書く（#774 に同梱した予防策 P1 と同じ）
 - 確かめた結果: test_i766_container_ask_narrowing.sh pass=91・test_pretooluse_container_guard.sh pass=784・test_i444_guard_gaps.sh pass=64・test_i725_dev_db_ops.sh・test_i200_guard_narrowing.sh・test_guard_must_stop_cases.sh・test_i762_sandbox_secret_display.sh・test_i454_guard_env_writes.sh・test_i710_guard_allowlist.sh・test_i600_git_docker_configs.sh すべて exit 0。過去 1 か月の流し直し（26,034 件）でコンテナの中の確認は 11 件→16 件（診断メモの基準 5 件以下の増え）
+- test-gate（fix-loop 4 回目の後・2026-12-15 20:21・HEAD 1abed7cb）: `bash scripts/claude/gate-check.sh I766` exit 0。重いテストの委譲なし（見張りのテストは CI の harness の分割で通過）
