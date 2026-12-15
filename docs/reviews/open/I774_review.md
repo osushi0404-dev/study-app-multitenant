@@ -30,3 +30,4 @@
 - [plan-review] Blocker 1 はユーザーに確かめ、2 つを例外として通す・8 つの変更全部で進めると決まった（2026-12-16・委任の返答）
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: design-security-review
