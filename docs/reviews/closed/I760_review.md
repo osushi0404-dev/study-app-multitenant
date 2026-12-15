@@ -89,6 +89,7 @@
 - [review-gate（延長の周）] 1 回目（I760_adversarial_review_20261215_1456.md）は exit 3: 観点 1 の報告の判定の行が引用の記号（> ）付きで書かれ、機械が読めなかった（終わり方「報告なし」・14 秒・最後のツール呼び出しは Grep）。本文は「反証失敗（新規指摘なし）」だが合格に数えず、決まりどおり 1 回だけやり直す（ROUNDS: 0 で周に数えない）
 - [test-gate（退会の欄の赤い枠の後）] 画面の確かめは implement の時点の結果を使った — 確かめたコードと レビュー済みの HEAD で frontend・backend の差分が無いため
 - [retro（退会の欄の赤い枠の後）] 台帳の残り 0 件。改善案: 敵対的レビューのレビュー役が判定の行を引用の記号つきで書き、読み取れなかった件は見送り — 決まり（報告の無い観点を合格に数えない）がその場で止め、1 回のやり直しで通った。続くようならレビュー役の出力の形の見直しとして起票する
+- [close（3 回目）] develop への追従は要らなかった・gate-check OK。PR の説明に退会の欄の赤い枠を足した
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -113,3 +114,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
