@@ -25,4 +25,8 @@
 - [plan] 試作（スクラッチパッドの写しの見張りとリポジトリの写し 2 つ）で、計画の形を先に確かめた — 見張りの変更は止めすぎ・外しすぎのどちらも取り返しが重いので、計画の前に既存のテスト 22 本と過去の作業コマンドで差を全部洗い出した（計画書の調査結果 5）
 - [plan] 控え: `backup_I766_before_20261215_145053.sql`（close で消す）
 
+- [plan-review] 1 回目の Warning 3 件（.env の上書き・TC-04g/h の経路・手動テスト No.2 の false-green）を直し、AC2 の範囲が広がるので計画レビューをやり直した。2 回目の Warning 3 件（2b の失敗の注入・パスの正規化・手動テスト No.1）は確かめの追加と書き方の明記だけなので、直して計画変更記録に書き、やり直さない — plan-review のスキルの決まり（方式・範囲・受け入れ条件を変えない直しは再レビューしない）
+- [plan-review] 安全装置（見張り）の変更なので、design-security-review の後、実装の前にユーザーの承認を取る — CLAUDE.md・workflow.md「止めて聞く条件」2・イシューの制約
+
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: design-security-review
