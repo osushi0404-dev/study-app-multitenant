@@ -28,6 +28,7 @@
 - [plan-review] 1 回目の Warning 3 件（.env の上書き・TC-04g/h の経路・手動テスト No.2 の false-green）を直し、AC2 の範囲が広がるので計画レビューをやり直した。2 回目の Warning 3 件（2b の失敗の注入・パスの正規化・手動テスト No.1）は確かめの追加と書き方の明記だけなので、直して計画変更記録に書き、やり直さない — plan-review のスキルの決まり（方式・範囲・受け入れ条件を変えない直しは再レビューしない）
 - [plan-review] 安全装置（見張り）の変更なので、design-security-review の後、実装の前にユーザーの承認を取る — CLAUDE.md・workflow.md「止めて聞く条件」2・イシューの制約
 - [design-security-review] Blocker 0 件・High 0 件。Medium は計画の必須防御条件（4-1・4-2 と TC）で覆うか、設計確認メモで受け入れ済み（R2〜R4）— 計画の変更は要らない
+- [design-security-review] 安全装置の変更の承認: 2026-12-15 にユーザーが「BP の観点、開発効率の観点でベストなやり方で進めて」と回答し、計画（plan_I766.md）での実装を承認した
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
