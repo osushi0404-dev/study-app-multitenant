@@ -84,6 +84,9 @@ STAGE_DONE: design-security-review NEXT: implement
 - [fix-loop] 4 回目（F2・F9）は診断メモ 20261215_2000 の推奨案（名前の語を中身の見えないコードでは除かない・git は読むだけの許す形の一覧・rg と sort を表から外す）で直した — 1 回目の診断は同型の洗い出し不足で差し戻され、全部の道具を洗い直した
 - [fix-loop] AC1 を狭めたので計画レビューをやり直した（HIGHRISK はパスの判定で前と同じ）。Warning 2 件（計画書 4-1 の 6 と自動テストの記述の古さ）は直した。実装前のセキュリティ設計レビューは、変更が確認を増やす向きだけなので、計画書に短い追記で済ませた — 新しく通す形が無く、攻撃の入口が増えない
 
+- [retro] fix-loop 4 回目の後の台帳の残り（記録 I766_code_review_20261215_2011.md）: F5・F6 → #774（前のコメントのとおり最優先・続きのコメントを付けた）。F3・F7・F10・F11 → docs/reviews/backlog/I766.md。F2・F9 はこのイシューで直した
+- [retro] 4 回目の振り返り: 確認を外す表の同じ種類の穴（表に道具をまるごと入れて、危ない書き方を列挙で除く）が、close の後のユーザーの確認まで残った。予防策は #774 に同梱した P1（確認を緩める表は許す形の一覧にし、道具ごとに確かめた表を計画書に書く）と同じなので、新しい起票はしない
+
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
