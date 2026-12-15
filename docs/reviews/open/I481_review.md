@@ -25,6 +25,9 @@
 - [plan] `git push -u` の上流の設定が `.git/config` のロック（`config.lock` が残っている）で書けなかった。push はできたので、以後の push はブランチ名を明示する — ロックのファイルは別の作業のもので、消すかはユーザーの返事待ち（記憶の I734 の項）。手を出さない
 - [plan] DB の控えを取った（`backup_I481_before_20261216_021250.sql`）— イシューの初めの保険（I725）。close で消す
 - [plan-review] Info 3 件は直さない（TC-14 は常設にしない〔設定の写しのテストを作らない決まり〕・TC-05 の相対の時刻は実装で守る・後に回す表の行き先は retro が埋める）— 方式・範囲を変えない
+- [implement] 再発防止のテストで、差し替えの時刻を本物と同じ UTC の時刻にした — 日本時間の時刻を返すと直す前のコードでも通ってしまう（false-green）と Red で分かったため
+- [implement] `test_I492` の差し替え役に `target_date` の引数を足した — 2 時の集計が前の日を渡すようになったことに伴う自明な追随（計画変更記録）
+- [implement] /simplify の指摘のうち、ログの時刻を記録の時刻に・`parse_timestamp` を 1 つの読み方に・監視の今日を 1 回だけ・既存の `make_problem` を使う、の 4 つを直した。サービスの `now=None` を外す案は見送った（計画で I452 の書き方に合わせると決めた）。`frozen()`・`MORNING` を共通にする案は見送った（3 ファイルの数行の重複で、アプリをまたぐ共通の部品を足すほどでない）。`views.py` の `except`／`if` をまとめる案は見送った（細かい好み）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement

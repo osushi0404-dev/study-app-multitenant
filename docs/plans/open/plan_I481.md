@@ -167,7 +167,8 @@ Danger Ops（有無）:
 | #563 に、`DTZ` は I481 で入れたこと（#563 の範囲から外れる）を知らせる |  | 範囲の重なりの整理。#563 の本文は #563 の計画で直す |
 
 ## 計画変更記録
--
+- 2026-12-16 implement: 計画書の記載: [4-2 で 2 時の集計に前の日を渡す] → 採った方法: あわせて `backend/studylogs/tests/test_I492_remove_legacy_study_logs.py:127` の差し替え役 `RecordingService.update_daily_analytics` に `target_date=None` の引数を足す — 理由: 差し替え役が本物と同じ呼び方を受け付けないと既存のテストが落ちる（呼び出しの形を変えたことに伴う自明な追随）。テストの中身・期待値は変えない。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件を変えない）
 
 ## レビュー結果
 - [20261216_0220 判定: ✅ 完了](../../reviews/I481_plan_review_20261216_0220.md)
+- 2026-12-16 implement（/simplify）: 計画書の記載: [4-7 `DetailedFormatter.format` は `timezone.localtime().isoformat()`・`parse_timestamp` は ISO の形と `strptime` の形で分ける] → 採った方法: ログの時刻は `datetime.fromtimestamp(record.created, tz=timezone.get_current_timezone()).isoformat()`（記録が作られた時刻・時間帯つき）。`parse_timestamp` は `datetime.fromisoformat` 1 つで両方の形を読み、時間帯が無ければ `make_aware` — 理由: 整形の時刻でなく出来事の時刻になり、時計を読み直さない。読み方の分かれ道が 1 つ減る（`fromisoformat` は `YYYY-MM-DD HH:MM:SS` も読む）。あわせて監視の `get_error_summary` の今日をくり返しの前に 1 回だけ決め、テストの問題作りは `problems/tests/i466_data.py` の `make_problem` を使う。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件を変えない）

@@ -3,8 +3,11 @@
 実行コマンド（例）: `docker compose exec -T backend python -m pytest studylogs/tests/test_I481_local_date.py accounts/tests/test_I481_streak_local_date.py core/tests/test_I481_local_date.py --tb=short`（正は CI の Backend Tests）
 
 結果:
-- backend: 実装前のため未実行（TC-01〜TC-13）
-- TC-14 の「`DTZ` を足す前」の半分: 2026-12-16 に実行。ruff 0.15.12・今の `backend/pyproject.toml` で `datetime.date.today()` の入力が exit 0（`All checks passed!`）。足した後の半分は実装前のため未実行
+- backend（Red・2026-12-16・直す前）: 15 件落ち・11 件通る。通ったのは TC-06・TC-07 の 400 の 2 つ（今の働きを保つ確かめ）と TC-12 の探し方のテスト 8 つ。TC-12 の `backend/` 全体のテストは `accounts/models.py:452`・`core/monitoring.py:188・216・262・394`・`studylogs/spaced_repetition.py:105`・`studylogs/views.py:168` で落ちた
+  - 最初は差し替えの時刻を日本時間のまま返したため、TC-07 の GET・TC-09・TC-10 が直す前でも通った（日本時間の時刻の `.date()` は日本時間の日付になる）。本物の `timezone.now()` と同じく UTC の時刻を返すように直して、落ちることを確かめ直した
+- backend（Green・2026-12-16）: 新しい 3 ファイルの 26 件が合格。関係する既存のテスト（`studylogs/tests`・`core/tests/test_I437_no_pii_in_logs.py`・`core/tests/test_I466_celery_schedule.py`・`dashboard`・`accounts/tests/test_I759_withdraw.py`）も合格（`test_I492` の差し替え役の引数を直した後・計画変更記録）
+- TC-13: 手元で ruff 0.15.12（CI と同じ版）を `backend/` に流して `All checks passed!`。CI の結果は review-gate で見る
+- TC-14（2026-12-16）: `DTZ` を足す前の設定では `datetime.date.today()` の入力が exit 0。足した後は `datetime.date.today()` が exit 1（`DTZ011`）・`datetime.datetime.now()` が exit 1（`DTZ005`）
 - frontend: 変更なし
 
 ## 共通の前提
@@ -35,7 +38,7 @@
 | TC | 内容 | 期待値 |
 |---|---|---|
 | TC-10 | `timezone.now` を `MORNING` に、`core.monitoring.cache` を `mock.MagicMock`（`get` は 0 を返す）に差し替え、`ErrorTracker._update_error_stats({"error_type": "ValueError"})`・`RequestMonitor._update_slow_request_stats({})`・`UserActivityMonitor._update_activity_stats("1", "login")`・`ErrorTracker.get_error_summary(days=2)` | `cache.set` の鍵に `error_count_2026-03-10`・`error_type_ValueError_2026-03-10`・`slow_requests_2026-03-10`・`user_activity_1_2026-03-10` がある。`get_error_summary` の `daily_counts` の鍵が `["2026-03-10", "2026-03-09"]` |
-| TC-11 | `DetailedFormatter().format(record)` の JSON の `timestamp`（`timezone.now` を `MORNING` に差し替え）。`analyze_logs.Command().parse_timestamp` に `"2026-03-10T08:00:00"`（時間帯なし・今までのログ）・`"2026-03-10T08:00:00+09:00"`・`"2026-03-10 08:00:00"`・`"bad"` を渡し、それぞれを `parse_time_range("1h")` の戻り値と `>=` で比べる | `timestamp == "2026-03-10T08:00:00+09:00"`。前の 3 つは `MORNING` と等しく、`"bad"` は `datetime.min.replace(tzinfo=UTC)`。4 つとも比べで `TypeError` が出ない |
+| TC-11 | `DetailedFormatter().format(record)` の JSON の `timestamp`（`record.created` を `MORNING` にする）。`analyze_logs.Command().parse_timestamp` に `"2026-03-10T08:00:00"`（時間帯なし・今までのログ）・`"2026-03-10T08:00:00+09:00"`・`"2026-03-10 08:00:00"`・`"bad"` を渡し、それぞれを `parse_time_range("1h")` の戻り値と `>=` で比べる | `timestamp == "2026-03-10T08:00:00+09:00"`。前の 3 つは `MORNING` と等しく、`"bad"` は `datetime.min.replace(tzinfo=UTC)`。4 つとも比べで `TypeError` が出ない |
 | TC-12 | 構文木のチェック（同じファイルの関数 `find_now_date_calls(source)`）: 当たるべき書き方 `timezone.now().date()`・`datetime.now(tz=UTC).date()`・`now().date()`・`x = timezone.now().date().isoformat()` と、当たらない書き方 `timezone.localdate()`・`timezone.localtime().date()`・`timezone.localdate(timezone.now())`・`s = "timezone.now().date()"` を渡す。続けて `backend/` の `.py`（`migrations` を除く）を全部読む | 当たるべき 4 つは 1 件ずつ当たる・当たらない 4 つは 0 件（失敗の注入をテストの中で毎回行う）。`backend/` 全体は 0 件（落ちたときは `ファイル:行` を並べる。直す前は `accounts/models.py:452`・`core/monitoring.py` の 4 件・`studylogs/spaced_repetition.py:105`・`studylogs/views.py:168` で落ちる） |
 
 ### ruff（CI の backend-lint と、実装の段階での失敗の注入）
