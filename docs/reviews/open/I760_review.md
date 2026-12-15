@@ -78,6 +78,7 @@
 - 敵対的レビューの前にユーザーのメモを移して戻す手間 — 既に知られた扱いで、手間は小さい
 - implement 段階で write() が使えない — Edit で代わりにでき、実害なし
 - [close] develop への追従は要らなかった（BLOCKED＝承認待ち）。gate-check OK。fix-loop の診断メモ（I760_fix_diagnosis_20261215_1310.md）は移す仕組みの対象外で、これまでのイシューと同じく docs/reviews/ に残した
+- [close の後] ユーザーの依頼（「はい、いちばん下に移して枠も赤くして」）で、解約の欄を退会の欄のすぐ上に移し、枠を赤にする。記録を open に戻し、計画変更記録を書いて implement からやり直す — マージ前の BP の確認で Claude が勧め、ユーザーが UI を決めた。受け入れ条件・方式・範囲は変えないので計画レビューはやり直さない
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -89,3 +90,4 @@ STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
 STAGE_DONE: close NEXT: merge
+STAGE_DONE: close NEXT: implement

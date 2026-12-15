@@ -45,7 +45,7 @@
 |---|---|---|
 | TC-16 | （`frontend/src/contexts/__tests__/AuthContext.withdraw.test.tsx` に足す）ログイン済みの状態で `deleteOrganization('reauth-1')` を呼ぶ。`organizationService.delete` は成功する / 失敗する | 成功: `organizationService.delete` が `'reauth-1'` で 1 回呼ばれ、`authService.logout` は呼ばれない。localStorage の `accessToken`・`refreshToken`・`user` が消え、`user` が `null`。失敗: localStorage も `user` もそのまま。今の `withdraw` の TC はそのまま通る |
 | TC-17 | （`WithdrawalCard.test.tsx` を直す）`withdrawal_block: 'last_admin'` で (a) `can_manage_members: true` (b) `can_manage_members: false` で描く | (a) 文「ほかに管理者がいないため退会できません。ほかの人を管理者にするか、組織を解約してください。」(b) 文「ほかに管理者がいないため退会できません。」。どちらもボタンは `disabled` で `aria-describedby` がその文を指す。直す前のコードでは (a)(b) とも前の文なので落ちる。ほかの TC（TC-16〜TC-20 of I759）は、フックへの置き換えの後もそのまま通る |
-| TC-18 | （`frontend/src/pages/__tests__/Settings.test.tsx` に足す。`OrganizationDeletionCard` は差し替えて「組織の解約の欄」の文字を出す）(a) `can_manage_members: true` (b) `false` で設定の画面を描く | (a) 「組織の解約の欄」が出て、「組織の情報」の差し替えの文字より後ろ・「退会の欄」より前にある（`compareDocumentPosition`）(b) 「組織の解約の欄」が無い |
+| TC-18 | （`frontend/src/pages/__tests__/Settings.test.tsx` に足す。`OrganizationDeletionCard` は差し替えて「組織の解約の欄」の文字を出す）(a) `can_manage_members: true` (b) `false` で設定の画面を描く | (a) 「組織の解約の欄」が出て、見出し「通知設定」より後ろにあり、欄を包む行のすぐ次の行が「退会の欄」を包む行（いちばん下の退会のすぐ上・計画変更記録 2026-12-15 close の後）(b) 「組織の解約の欄」が無い |
 
 ## 決定論ゲート（自動実走）
 <!-- この計画の確かめは pytest・Vitest（CI が PR ごとに流す）だけで、1 回流すゲートは置かない -->
