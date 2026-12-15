@@ -83,6 +83,7 @@
 - [fix-loop] F2（TC-18 が見出しの無い欄の割り込みを見逃す）は案 A（差し替えの欄の印を文書の順に並べ、最後の 2 つを確かめる）で直した — 隣の要素を直接見る案はテストの ESLint の決まり（no-node-access）に反するため採らなかった（診断レビュー PASS）
 - [test-gate（置き場所の変更の後）] 画面の確かめは implement の時点の結果を使った — その後の差分は TC-18 のテストとコメントだけで、画面の描画は変わらないため
 - [retro（置き場所の変更の後）] 台帳の残り: F2 は fix-loop で直した（ほかに open なし）。新しい改善案: なし — 置き場所の見直しはマージ前の BP の確認で見つかり、その場で直せた。退会の欄も赤い枠にするかは見た目の判断なので、マージ依頼でユーザーに伝える（起票しない）
+- [close（2 回目）] develop への追従は要らなかった・gate-check OK。PR の説明の置き場所の行を直した
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -101,3 +102,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
