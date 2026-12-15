@@ -261,13 +261,17 @@ describe('Settings', () => {
     expect(screen.queryByRole('heading', { name: '組織の情報' })).not.toBeInTheDocument();
   });
 
-  it('I760 TC-18: 「組織の解約」は組織を管理できる人にだけ、「組織の情報」の下・「退会」の上に出る', async () => {
+  it('I760 TC-18: 「組織の解約」は組織を管理できる人にだけ、いちばん下の「退会」のすぐ上に出る', async () => {
     mockUser = { ...DEFAULT_USER, role: 'admin', can_manage_members: true };
     const { unmount } = renderSettings();
-    const info = await screen.findByTestId('organization-card');
-    const deletion = screen.getByTestId('organization-deletion-card');
+    const deletion = await screen.findByTestId('organization-deletion-card');
     const withdrawal = screen.getByTestId('withdrawal-card');
-    expect(info.compareDocumentPosition(deletion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // ほかの欄の見出しは全部「組織の解約」より前（間にほかの欄が無い）・「退会」は「組織の解約」の後
+    const headings = screen.getAllByRole('heading', { level: 2 });
+    expect(headings.map((h) => h.textContent)).toContain('通知設定');
+    for (const heading of headings) {
+      expect(heading.compareDocumentPosition(deletion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
     expect(deletion.compareDocumentPosition(withdrawal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     unmount();
 

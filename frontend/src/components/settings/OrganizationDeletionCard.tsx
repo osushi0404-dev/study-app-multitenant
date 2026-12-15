@@ -1,6 +1,7 @@
 /**
  * 設定の画面の「組織の解約」の欄（I760）
  *
+ * - 枠を赤にする（元に戻せない操作）。置き場所は Settings.tsx が決める
  * - 組織を管理できる人（can_manage_members。公式の組織・共有の personal 組織の管理者と一般のメンバーは偽）にだけ出す
  * - ［組織を解約する］→ 確認のダイアログ → 本人確認 → 解約 → キャッシュを捨ててログインの画面へ（流れは useSessionEndingAction）
  * - 運営のアカウントが属する組織は API が 400 で断り、その文を知らせる
@@ -24,7 +25,7 @@ function OrganizationDeletionCard() {
   if (!user?.can_manage_members) return null;
 
   return (
-    <Card>
+    <Card variant="outlined" sx={{ borderColor: 'error.main' }}>
       <CardContent>
         <Typography variant="h6" component="h2" gutterBottom>
           組織の解約
