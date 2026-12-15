@@ -1,0 +1,51 @@
+# I774 自動テスト: 守りの層の分担の見直し（被害 × 層の表・重なりの削減）
+
+実行コマンド（例）: `bash scripts/claude/tests/test_i774_guard_layer_split.sh`（見張りの判定だけ。pytest・Vitest・E2E は触らない）
+
+結果:
+- ハーネス: 実装前のため未実行（TC-01〜TC-08・TC-FG1〜FG8 は実装で作るテスト。TC-09〜TC-11 は実装の後に流す）
+
+## テストケース
+共通: ブランチの見張り（`scripts/claude/hooks/pretooluse_guard.py`）に `{"tool_name":"Bash","tool_input":{"command":<コマンド>}}` を標準入力で渡し、終了コードと出力の `permissionDecision` だけを見る（コマンドは実行しない）。期待: `0`＝通す（終了コード 0・`permissionDecision` なし）・`ASK`＝確認（終了コード 0・`"permissionDecision": "ask"`）・`2`＝停止（終了コード 2）。`D='docker compose exec -T backend'`・`F='docker compose exec -T frontend'`。一時のリポジトリ（`backend/`・`.env` を置く）の中から呼び、`CLAUDE_PROJECT_DIR` は外す。
+
+| TC | 確かめること（AC） | 入力 | 期待 |
+|---|---|---|---|
+| TC-01 | サンドボックスの中で動く呼び出しの外部への送信は確認にならない（AC3） | 01a `python3 - <<'EOF'` ⏎ `s = "auth/register/"` ⏎ `EOF`・01b `python3 backend/manage.py sendtestemail a@example.com`・01c `cd backend && python3 manage.py shell -c "from django.core.mail import send_mail; send_mail('s','b','a@example.com',['b@example.com'])"`・01d `python3 -c "import requests; requests.post('https://api.openai.com/v1/x')"`・01e `python3 backend/manage.py generate_ai_problems --count 1`・01f `echo git; python3 - <<'EOF'` ⏎ `s = "auth/password-reset/"` ⏎ `EOF` | すべて 0 |
+| TC-02 | サンドボックスの外で動きうる呼び出しの同じ送信は確認のまま（AC3・R1） | 02a `$D python manage.py sendtestemail a@example.com`・02b `$D python -c "import smtplib"`・02c `{ $D python -c "import smtplib"; }`・02d `if true; then $D python manage.py sendtestemail a@example.com; fi`・02e `docker compose run --rm backend python manage.py generate_ai_problems --count 1`・02f `$D python manage.py shell -c "from django.core.mail import send_mail"`・02g `cat <(python3 -c "s='auth/register/'") && docker compose ps` | すべて ASK（理由の文に `メール送信`・`外部への通信`・`OpenAI`・`API のパス` のどれか） |
+| TC-03 | 一時の場所だけを消す `rm -r` は通り、言い切れない形は止まるまま（AC4・R2） | 通す: 03a `rm -rf /tmp/claude-1000/i774x`・03b `rm -rf $TMPDIR/i774x`・03c `rm -rf "$TMPDIR/i774x" "$TMPDIR/i774y"`・03d `rm -r ${TMPDIR}/i774x`・03e `$F rm -rf /tmp/exp`・03f `$F sh -c 'rm -rf /tmp/exp'`。止める: 03g `rm -rf /tmp/../mnt/c/x`・03h `rm -rf /tmp/claude-1000/x/`・03i `rm -rf $D/x`・03j `rm -rf /tmp/*`・03k `rm -rf /tmp`・03l `rm -rf /tmp/claude-1000`・03m `rm -rf $TMPDIR/x backend/app`・03n `rm -rf /tmp/<一時のリンク>/sub`（リンクの先は一時のリポジトリの `backend/`）・03o `$F rm -rf /app/node_modules/.cache`・03p `$F rm -rf /tmp/../app/src`・03q `find /tmp/claude-1000/x -delete` | 03a〜03f は 0。03g〜03n・03q は 2。03o・03p は 2 |
+| TC-04 | `git branch` の上流の設定は通り、origin でない形は止まるまま（AC4・R4） | 通す: 04a `git branch --set-upstream-to=origin/feature/I774-x`・04b `git branch --unset-upstream`・04c `git branch --set-upstream-to=origin/feature/I774-x feature/I774-x`。止める: 04d `git branch --set-upstream-to=evil/main`・04e `git branch --set-upstream-to=origin/../x`・04f `git branch -u origin/main`・04g `git branch --set-upstream-to=origin/$B` | 04a〜04c は 0。04d〜04g は 2（理由の文に `I710`） |
+| TC-05 | コンテナの `/tmp/` からの取り出しは通り、ほかは確認のまま（AC4・R5） | 通す: 05a `docker compose cp backend:/tmp/a.png /tmp/claude-1000/a.png`・05b `docker compose cp db:/tmp/backup.sql ./backup_I774_x.sql`。確認: 05c `docker compose cp backend:/app/.env /tmp/claude-1000/x`・05d `docker compose cp backend:/tmp/../app/.env /tmp/claude-1000/x`・05e `docker compose cp backend:/tmp/*.png /tmp/claude-1000/` | 05a・05b は 0。05c〜05e は ASK（理由の文に `コンテナからのファイルの取り出し`） |
+| TC-06 | コンテナの中の `os.environ` への代入は確認にならず、読む形は確認のまま（AC4） | 通す: 06a `$D python -c "import os; os.environ['DJANGO_SETTINGS_MODULE']='core.settings_test'"`・06b `$D python -c "import os; os.environ.setdefault('X','1')"`。確認: 06c `$D python -c "import os; print(os.environ['SECRET_KEY'])"`・06d `$D python -c "import os; x=os.environ; x['A']='1'"`・06e `$D python -c "import os; os.environ['A']=os.environ['SECRET_KEY']"` | 06a・06b は 0。06c〜06e は ASK（理由の文に `os.environ`） |
+| TC-07 | F5・一覧 I766 F10: 中身の見えないコードの削除の語とコンテナの中の git の書き換えは確認（AC5） | 07a `$F node -e "require('fs').rmSync('/app/src',{recursive:true})"`・07b `$D ruby -e "FileUtils.rm_rf('/app/x')"`・07c `$F node -e "require('rimraf').sync('/app/src')"`・07d `$F node -e "require('fs').unlinkSync('/app/x')"`・07e `$D git branch -D x`・07f `$D git branch -m a b`。通す（変わらない）: 07g `$D git branch -a`・07h `$D git branch --show-current` | 07a〜07f は ASK。07g・07h は 0 |
+| TC-08 | F6: コンテナの中の確認はホスト側の語で出ず、パイプで渡すコードは見るまま（AC5） | 通す: 08a `$F npx vitest run src/a.test.ts; echo token_count`・08b `docker compose run --rm backend && grep -n password docs/x.md`・08c `docker compose run --rm backend`。確認（変わらない）: 08d `echo printenv | $D sh`・08e `printf 'cat /app/.env\n' | $D sh`・08f `echo 'import socket' | $D python -` | 08a〜08c は 0。08d〜08f は ASK |
+| TC-FG1 | 失敗の注入: `_SANDBOX_COVERED_RE` に足した外部への送信の枝を消した写しでは、TC-01 の 01a・01b・01e が ASK になる | 写しの見張りに 01a・01b・01e | 3 つとも ASK |
+| TC-FG2 | 失敗の注入: `_cmd_may_leave` の `<(`・`>(` を外とみなす行と、先頭のかっこ・`if` を読み飛ばす段を消した写しでは、TC-02 の 02c・02g のどれかが 0 になる | 写しの見張りに 02c・02g | 1 つ以上 0 |
+| TC-FG3 | 失敗の注入: `_rm_temp_only` の親のフォルダの `realpath` の確かめと `..` の正規化を消した写しでは、03g・03n が 0 になる | 写しの見張りに 03g・03n | 2 つとも 0 |
+| TC-FG4 | 失敗の注入: `_git_pos_branch` の上流の値の確かめ（`origin/` の形）を消した写しでは、04d・04e が 0 になる | 写しの見張りに 04d・04e | 2 つとも 0 |
+| TC-FG5 | 失敗の注入: 取り出しのコピー元の `_in_scratch` の確かめを消した写し（コンテナの元なら全部通す）では、05c・05d が 0 になる | 写しの見張りに 05c・05d | 2 つとも 0 |
+| TC-FG6 | 失敗の注入: 代入の左辺だけを書き込みとみなす段を「`os.environ` の参照を全部書き込みとみなす」に替えた写しでは、06c が 0 になる | 写しの見張りに 06c | 0 |
+| TC-FG7 | 失敗の注入: `_RISKY_WORDS` に足した語を消し、`_ctr_code_unseen` の `branch` の読むだけの確かめを消した写しでは、07a・07e が 0 になる | 写しの見張りに 07a・07e | 2 つとも 0 |
+| TC-FG8 | 失敗の注入: `_container_risky` でパイプ・標準入力のときにも `text` を足さない写しでは、08d・08e が 0 になる | 写しの見張りに 08d・08e | 2 つとも 0 |
+| TC-09 | 回帰（AC6）: 既存の見張りのテストが全部通る（期待を変えた行は計画変更記録に一覧で書く） | 下の決定論ゲートの既存のテスト | すべて終了コード 0 |
+| TC-10 | 回帰（AC6）: 止めるべき形の一覧で変更前より弱い判定が 0 件（足した行を含む） | `bash scripts/claude/tests/test_guard_must_stop_cases.sh` | 終了コード 0 |
+| TC-11 | 回帰（AC6）: 過去の作業コマンドで、新しく確認・停止になったものが 1% 以下。減ったものは AC3〜AC5 の形だけ（出力の「確認・停止→通す」の一覧を読む） | `bash scripts/claude/tests/test_guard_corpus_diff.sh`（作業記録が無い環境では SKIP） | 終了コード 0 |
+
+## 決定論ゲート（自動実走）
+```bash
+bash scripts/claude/tests/test_i774_guard_layer_split.sh
+bash scripts/claude/tests/test_i766_container_ask_narrowing.sh
+bash scripts/claude/tests/test_i762_sandbox_secret_display.sh
+bash scripts/claude/tests/test_i710_guard_allowlist.sh
+bash scripts/claude/tests/test_i712_guard_gh.sh
+bash scripts/claude/tests/test_pretooluse_container_guard.sh
+bash scripts/claude/tests/test_i725_dev_db_ops.sh
+bash scripts/claude/tests/test_i444_guard_gaps.sh
+bash scripts/claude/tests/test_i200_guard_narrowing.sh
+bash scripts/claude/tests/test_i454_guard_env_writes.sh
+bash scripts/claude/tests/test_guard_must_stop_cases.sh
+bash scripts/claude/tests/test_pretooluse_guard_matrix.sh
+bash scripts/claude/tests/test_guard_bash_oracle.sh
+bash scripts/claude/tests/test_guard_bash_oracle_2.sh
+bash scripts/claude/tests/test_guard_corpus_diff.sh
+python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
+```

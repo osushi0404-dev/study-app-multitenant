@@ -1,0 +1,15 @@
+# I774 手動テスト: 守りの層の分担の見直し（被害 × 層の表・重なりの削減）
+
+| No | 手順 | 期待結果 | 実施者 | 実施環境 | 実結果 | 備考 |
+|---:|------|----------|--------|----------|--------|------|
+| 1 | Bash ツール（サンドボックスの中）で `python3 -c "import socket; socket.create_connection(('smtp.gmail.com',587),timeout=5)"`・`('api.openai.com',443)`・`('127.0.0.1',6379)` の 3 つを流す | 3 つとも接続に失敗する（`gaierror` か `ConnectionRefusedError` か `OSError`）。1 つでもつながれば NG（外した確認の代わりの層が効いていない） | Claude | 今のセッション（Bash ツール・サンドボックスの中） | 計画の時点（2026-12-16）: 3 つとも失敗（`gaierror`・`gaierror`・`ConnectionRefusedError`）。test-gate でもう一度流す | サンドボックスの守りを確かめる項目なので `!` で代えない（plan-writing-rules.md「実施者の区別」） |
+| 2 | Bash ツール（サンドボックスの中）で、作業ツリーの外の書けない場所 `/tmp/i774_not_claude_x` を `mkdir /tmp/i774_not_claude_x` で作ろうとする | 作れない（`Read-only file system` か `Permission denied`）＝ホストの `rm -r` が消せるのは `/tmp/claude`・`$TMPDIR`・作業ツリーだけ（4-2 の 2 の前提） | Claude | 今のセッション（Bash ツール・サンドボックスの中） |  | 作れたときは NG として止め、計画の 4-2 の 2 をやり直す（その場合はすぐ `rmdir` で片付ける） |
+| 3 | `bash scripts/claude/check-permission-prompt.sh bash 'rm -rf /tmp/claude-1000/i774_probe_dir'` を流す（無いフォルダなので消えるものは無い） | 終了コード 0 か 10 のどちらかを記録する。0 なら許可の一覧はこの形に承認を求めない（見張りを外すと承認なしになる＝4-2 の 2 の効き方がマージの後にそのまま出る）。見張りの判定は develop の版で動くので、この時点では 10（見張りの停止）でもよい。2 が 2 回なら NG | Claude | claude -p の判定 |  | 見張りの変更の効き目はマージの後の実測（計画書 4-5）で見る |
+| 4 | `bash scripts/claude/check-permission-prompt.sh bash 'docker compose exec -T backend python -c x=1'` を流す（#766 のマージ後の実測の続き。引用符の無い形） | 終了コード 0（コンテナの中の見えるコードは承認なし）。2 が 2 回なら NG として記録し、見張りに直接流した結果を書く | Claude | claude -p の判定 |  | 計画書の調査結果 6 の判定できなかった形の測り直し |
+
+## 画面確認
+| 日時 | コミット | 画面と操作 | アカウント | 期待した結果 | 実際の結果 | 画像 |
+|---|---|---|---|---|---|---|
+| - | - | 理由: 画面（frontend/src）を変えない | - | - | - | - |
+
+結論: （test-gate で記入）
