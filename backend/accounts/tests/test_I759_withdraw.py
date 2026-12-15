@@ -31,7 +31,8 @@ ME = "/api/auth/me/"
 REFRESH = "/api/auth/refresh/"
 LOGIN = "/api/auth/login/"
 
-LAST_ADMIN = "ほかに管理者がいないため退会できません。先にメンバー管理でほかの人を管理者にしてください"
+LAST_ADMIN = "ほかに管理者がいないため退会できません。ほかの人を管理者にするか、組織を解約してください"
+LAST_ADMIN_NO_DELETION = "ほかに管理者がいないため退会できません"  # 公式の組織など、解約できない組織（I760）
 FORBIDDEN = "この操作を実行する権限がありません"
 
 
@@ -167,12 +168,12 @@ def test_tc03_admin_with_other_admin_withdraws(people):
 
 # ------------------------------------------------- TC-04 最後の管理者 ----
 @pytest.mark.django_db
-@pytest.mark.parametrize("name", ["admin_b", "op_admin"])
-def test_tc04_last_admin_cannot_withdraw(people, name):
+@pytest.mark.parametrize("name, message", [("admin_b", LAST_ADMIN), ("op_admin", LAST_ADMIN_NO_DELETION)])
+def test_tc04_last_admin_cannot_withdraw(people, name, message):
     target = people[name]
     response = withdraw_api(target)
     assert response.status_code == status.HTTP_400_BAD_REQUEST
-    assert sub_message(response) == LAST_ADMIN
+    assert sub_message(response) == message
     assert User.objects.get(pk=target.pk).role == "admin"
 
 

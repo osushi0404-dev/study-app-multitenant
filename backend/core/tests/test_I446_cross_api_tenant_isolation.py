@@ -280,6 +280,9 @@ OUT_OF_SCOPE = {
     # 番号を受け取らない）。他の組織が変わらないこと・送った組織の指定を使わないことは
     # accounts/tests/test_I678_organization_settings.py
     "PUT api/organization/": "呼んだ人の組織だけを書き換える（境界は test_I678_organization_settings.py）",
+    # I760: 解約するのは呼んだ人の組織だけ。番号を受け取らない
+    "DELETE api/organization/": ("呼んだ人の組織だけを解約する。番号を受け取らない"
+                                 "（境界は accounts/tests/test_I760_delete_organization.py）"),
     **{f"POST {p}": "番号を受け取らない。組織は利用者の組織に固定（SubjectViewSet.perform_create）"
        for p in ("api/subjects/", "api/organizations/subjects/")},
 }

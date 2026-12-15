@@ -34,9 +34,13 @@ const service = passkeyService as Mocked<typeof passkeyService>;
 const mockUseAuth = useAuth as Mock;
 const withdraw = vi.fn();
 
-const LAST_ADMIN = 'ほかに管理者がいないため退会できません。先にメンバー管理でほかの人を管理者にしてください。';
-const authWith = (block: 'staff' | 'last_admin' | null, user: object | null = { id: 'u-1', user_id: 'alice' }) =>
-  mockUseAuth.mockReturnValue({ user: user && { ...user, withdrawal_block: block }, withdraw });
+// 解約できる組織の管理者（can_manage_members）と、できない組織（公式・共有の personal）の管理者で文を分ける（I760）
+const LAST_ADMIN = 'ほかに管理者がいないため退会できません。ほかの人を管理者にするか、組織を解約してください。';
+const LAST_ADMIN_NO_DELETION = 'ほかに管理者がいないため退会できません。';
+const authWith = (
+  block: 'staff' | 'last_admin' | null,
+  user: object | null = { id: 'u-1', user_id: 'alice', can_manage_members: true },
+) => mockUseAuth.mockReturnValue({ user: user && { ...user, withdrawal_block: block }, withdraw });
 
 const axiosError = (status: number, data: unknown = {}) =>
   new AxiosError('failed', String(status), undefined, undefined, {
@@ -103,6 +107,17 @@ describe('WithdrawalCard', () => {
     expect(button).toBeDisabled();
     expect(screen.getByText(LAST_ADMIN)).toBeInTheDocument();
     expect(button).toHaveAccessibleDescription(LAST_ADMIN);
+  });
+
+  it('I760 TC-17: 解約できない組織（公式など）の最後の管理者には、解約を案内しない文が出る', () => {
+    authWith('last_admin', { id: 'u-1', user_id: 'op_admin', can_manage_members: false });
+    mountCard();
+
+    const button = screen.getByRole('button', { name: '退会する' });
+    expect(button).toBeDisabled();
+    expect(screen.getByText(LAST_ADMIN_NO_DELETION)).toBeInTheDocument();
+    expect(button).toHaveAccessibleDescription(LAST_ADMIN_NO_DELETION);
+    expect(screen.queryByText(LAST_ADMIN)).not.toBeInTheDocument();
   });
 
   it('TC-18: 運営のアカウントには退会の欄を出さない', () => {

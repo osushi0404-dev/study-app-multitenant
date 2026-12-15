@@ -602,7 +602,10 @@ paths:
   /api/organization/:
     get:
       operationId: organization_retrieve
-      description: 組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）。指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）
+      description: |-
+        組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）と、組織の解約（DELETE・I760）
+
+        指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）
       tags:
       - organization
       security:
@@ -616,7 +619,10 @@ paths:
           description: ''
     put:
       operationId: organization_update
-      description: 組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）。指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）
+      description: |-
+        組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）と、組織の解約（DELETE・I760）
+
+        指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）
       tags:
       - organization
       requestBody:
@@ -637,6 +643,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/OrganizationSettings'
           description: ''
+    delete:
+      operationId: organization_destroy
+      description: 組織の解約（I760）。処理は account_deletion.delete_organization（運営のいる組織は 400）
+      tags:
+      - organization
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/settings/:
     get:
       operationId: settings_retrieve

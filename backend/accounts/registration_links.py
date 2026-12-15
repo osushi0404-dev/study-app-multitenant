@@ -65,13 +65,18 @@ def ensure_target(*, actor: User, target: User, scope: Scope, for_issue: bool) -
 
 
 # ---------------------------------------------------------------- 発行・失効 ----
-def revoke_sessions(*, user: User) -> int:
-    """その利用者の期限内の refresh トークンをすべて失効の表に入れる（simplejwt の公式の表）"""
+def revoke_sessions_of(*, users) -> int:
+    """その利用者たちの期限内の refresh トークンをすべて失効の表に入れる（1 回の問い合わせで集める・I760）"""
     tokens = (OutstandingToken.objects
-              .filter(user=user, expires_at__gt=timezone.now(), blacklistedtoken__isnull=True))
+              .filter(user__in=users, expires_at__gt=timezone.now(), blacklistedtoken__isnull=True))
     created = BlacklistedToken.objects.bulk_create(
         [BlacklistedToken(token=token) for token in tokens], ignore_conflicts=True)
     return len(created)
+
+
+def revoke_sessions(*, user: User) -> int:
+    """その利用者の期限内の refresh トークンをすべて失効の表に入れる（simplejwt の公式の表）"""
+    return revoke_sessions_of(users=[user])
 
 
 def _close_open_links(*, user: User, now) -> int:
@@ -133,6 +138,11 @@ def _usable_link(token: str, *, lock: bool) -> RegistrationLink:
     return link
 
 
+def _lock_user_row(user: User) -> User | None:
+    """登録の完了で、リンクの行より先に利用者の行をロックする（I760 F1）。消えていれば None"""
+    return User.objects.select_for_update().filter(pk=user.pk).first()
+
+
 def is_first_registration(user: User) -> bool:
     """初めての登録か（I744）。パスキーでのログイン（リンクでの登録を含む）で last_login が入るので、
     作り直しのリンクの人は偽になる。options と complete で同じ判定を使う"""
@@ -181,6 +191,9 @@ def complete_link_registration(*, token: str, challenge_id: uuid.UUID, credentia
     challenge = passkeys.consume_challenge(
         challenge_id=challenge_id, purpose=WebAuthnChallenge.Purpose.LINK_REGISTER, user=user)
     with transaction.atomic():
+        # 利用者の行 → リンクの行の順に取る（発行・退会・外す・組織の解約と同じ順番。逆だと解約と行き詰まる・I760 F1）
+        if _lock_user_row(user) is None:
+            raise _unusable('user_deleted')
         link = _usable_link(token, lock=True)
         if link.user_id != user.pk:  # 値のハッシュは一意なので起きないが、念のため
             raise _unusable('user_changed', link)
