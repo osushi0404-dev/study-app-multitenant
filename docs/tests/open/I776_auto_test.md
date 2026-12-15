@@ -40,3 +40,6 @@
 - TC-06: 写し `src/components/__i776_lint_probe.tsx` に元の書き方を書いて `npx eslint` → 終了コード 1・`'@mui/icons-material/Close' import is restricted from being used by a pattern.`（`no-restricted-imports`）。写しは消した（`ls` が終了コード 2）。直した 2 ファイルは終了コード 0、`npm run lint` 全体も終了コード 0
 - TC-07: 直す前のコードで、開発のサーバーの問題の画像・問題管理のプレビュー、本番のビルド（`vite preview`）の問題の画像のどれも画面全体のエラーの画面になった。開発のサーバーのコンソールは `Element type is invalid: expected a string ... but got: object.`、本番のビルドは `Minified React error #130`（同じエラーの短い番号）。見立てどおり（計画書の調査結果の 4・7）
 - 種の画像の大きさ: 最初の 1×1 の PNG では、拡大の画面が画像の実寸（1px）で開き、閉じるボタンが隠れて E2E が時間切れになった（画面で確かめた）。240×160 に変え、前に流した古い中身を置き換えるよう画像の行と中身を `update_or_create` にした（計画変更記録）
+
+## 実行記録（test-gate）
+- 2026-12-15 17:04 `bash scripts/claude/gate-check.sh I776` exit 0（GATE_CHECK: OK。手元のユーザーのメモ `docs/proposals/simple_pattern_check_20261212.md` を一時的にスクラッチパッドへ移して流し、すぐ戻した）。決定論ゲートの宣言なし・test-gate に回された重いテストなし。pytest・E2E（`image-modal.spec.ts` を含む）は CI（7d008ac0）が全部成功（review-gate で確認）

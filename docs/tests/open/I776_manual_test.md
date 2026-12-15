@@ -23,3 +23,6 @@
 | 2026-12-15 16:28 | 作業ツリー（直す前・implement の手順 1） | 開発のサーバーでクイズの問題の画像を押す → 問題管理のプレビュー → 本番のビルド（`vite preview`・4174）で問題の画像を押す | e2e_user_a | 手動 No.5（直す前は落ちる） | 3 つとも「画面を表示できませんでした。再読み込みしてください。」。コンソールは `Element type is invalid`（開発）・`Minified React error #130`（本番のビルド） | before-fix-dev-quiz.png,before-fix-build-quiz.png |
 | 2026-12-15 16:50 | 作業ツリー（直した後・implement） | 開発のサーバーで問題の画像 → ×→ 答える → 解説の画像 → ×、問題管理のプレビュー → 正解の印 → 画像 → ×→［閉じる］ | e2e_user_a | 手動 No.1〜No.3 | 期待どおり。新しいコンソールのエラー 0 | dev-quiz-question-modal.png,dev-quiz-explanation-modal.png,dev-preview-correct-icon.png,dev-preview-modal.png |
 | 2026-12-15 16:54 | 作業ツリー（直した後・implement） | 本番のビルド（`vite preview`・4175）で問題の画像 → ×→ 答える → 解説の画像 → × | e2e_user_a | 手動 No.4 | 期待どおり。コンソールのエラーはログイン前の 401（既知）だけ | build-quiz-question-modal.png,build-quiz-explanation-modal.png |
+| 2026-12-15 17:04 | 7d008ac0（レビュー済みの HEAD・test-gate） | 開発のサーバーで問題の画像 → ×→ 答える → 解説の画像 → × | e2e_user_a | 手動 No.1・No.2 | 期待どおり（エラーの画面なし・「正解です！」）。コンソールに `Element type is invalid` は無い。ログイン前に、E2E の種の作り直しで消えた利用者の古いトークンの延長 `POST /api/auth/refresh/` が 500（`User.DoesNotExist`）。このイシューの変更と関係しない前からの不具合（自律判断の記録・retro で起票） | head-quiz-question-modal.png |
+
+結論: OK（No.1〜No.5 すべて Claude・確かめたコードはレビュー済みの HEAD と同じ。7d008ac0 の後に frontend・backend・e2e の差分は無い・test-gate）
