@@ -13,6 +13,7 @@ import { usePasskeys } from '../../hooks/usePasskeys';
 import { useSessionEndingAction } from '../../hooks/useSessionEndingAction';
 import ConfirmActionDialog from '../members/ConfirmActionDialog';
 import PasskeyReauthDialog from './PasskeyReauthDialog';
+import { dangerCardProps } from './dangerCard';
 
 const LAST_ADMIN_REASON = 'ほかに管理者がいないため退会できません。ほかの人を管理者にするか、組織を解約してください。';
 const LAST_ADMIN_NO_DELETION_REASON = 'ほかに管理者がいないため退会できません。';
@@ -31,7 +32,7 @@ function WithdrawalCard() {
   const reason = user.can_manage_members ? LAST_ADMIN_REASON : LAST_ADMIN_NO_DELETION_REASON;
 
   return (
-    <Card>
+    <Card {...dangerCardProps}>
       <CardContent>
         <Typography variant="h6" component="h2" gutterBottom>
           退会

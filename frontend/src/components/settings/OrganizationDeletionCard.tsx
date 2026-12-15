@@ -12,6 +12,7 @@ import { usePasskeys } from '../../hooks/usePasskeys';
 import { useSessionEndingAction } from '../../hooks/useSessionEndingAction';
 import ConfirmActionDialog from '../members/ConfirmActionDialog';
 import PasskeyReauthDialog from './PasskeyReauthDialog';
+import { dangerCardProps } from './dangerCard';
 
 const DELETE_FAILED = '解約できませんでした。もう一度お試しください';
 
@@ -25,7 +26,7 @@ function OrganizationDeletionCard() {
   if (!user?.can_manage_members) return null;
 
   return (
-    <Card variant="outlined" sx={{ borderColor: 'error.main' }}>
+    <Card {...dangerCardProps}>
       <CardContent>
         <Typography variant="h6" component="h2" gutterBottom>
           組織の解約

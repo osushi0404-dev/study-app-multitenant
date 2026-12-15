@@ -85,6 +85,7 @@
 - [retro（置き場所の変更の後）] 台帳の残り: F2 は fix-loop で直した（ほかに open なし）。新しい改善案: なし — 置き場所の見直しはマージ前の BP の確認で見つかり、その場で直せた。退会の欄も赤い枠にするかは見た目の判断なので、マージ依頼でユーザーに伝える（起票しない）
 - [close（2 回目）] develop への追従は要らなかった・gate-check OK。PR の説明の置き場所の行を直した
 - [close の後・2 回目] ユーザーの依頼（「UI/UX的に揃えたほうがいいなら揃えて」→ 揃えるのがよいと判断して報告 →「はい、1周延長して退会の欄も赤くして」）で、退会の欄の枠も赤にする。敵対的レビューはユーザーの承認で 1 周延長する（--round-limit 3）。記録を open に戻し、implement からやり直す
+- [implement（退会の欄の赤い枠）] /simplify: 4 観点とも指摘なし。枠の色は単体テストで固定せず、画面の確かめで見た（MUI の見た目の値で、Testing Library の決まりでは直接のノードの操作になるため）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
