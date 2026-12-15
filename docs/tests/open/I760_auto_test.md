@@ -56,6 +56,9 @@
 ## 実行記録（close の後・2 回目・退会の欄の赤い枠・implement・2026-12-15）
 - 枠の書き方を `components/settings/dangerCard.ts` の `dangerCardProps` にまとめ、解約の欄と退会の欄で使う。枠の色は単体テストで固定しない（MUI の見た目の値で、Testing Library の決まりでは直接のノードの操作になる。画面の確かめで見る）。`src/components/settings`・`Settings.test.tsx` で 61 passed・ESLint 指摘なし・`npm run build` 成功
 
+## 実行記録（test-gate・退会の欄の赤い枠の後）
+- 2026-12-15 14:58 `bash scripts/claude/gate-check.sh I760` exit 0。CI（f078f328）は全部成功（review-gate で確認）。重いテストなし
+
 ## 実行記録（test-gate・置き場所の変更の後）
 - 2026-12-15 14:26 `bash scripts/claude/gate-check.sh I760` exit 0。CI（b6f45174）は全部成功（review-gate で確認）。test-gate に回された重いテストなし
 
