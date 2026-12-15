@@ -27,5 +27,6 @@
 - [plan] git push -u の上流の設定が .git/config.lock で失敗した（push は成功）— 上流が無くても PR・push に支障は無い。lock は別のワークツリーの作業の残りとみられ、消すのは承認制（ファイルの削除）なので触らない
 - [plan-review] 計画レビュー 1 回目の Blocker 2（中のコードから docker に届くか）は流して確かめた（届かない）ので、調査結果 10・TC-01 の 01g・手動 No.5 を足した。Warning は直した（手動 No.3 をマージの後の実測へ・V2 の分割・AC1 の時点）— 指摘のとおり
 - [plan-review] Blocker 1（rm -r の一時の場所・上流の設定が設計確認メモの条件の例外になる）は、止めて聞く条件 1 に当たるのでユーザーに確かめる
+- [plan-review] Blocker 1 はユーザーに確かめ、2 つを例外として通す・8 つの変更全部で進めると決まった（2026-12-16・委任の返答）
 
 STAGE_DONE: plan NEXT: plan-review
