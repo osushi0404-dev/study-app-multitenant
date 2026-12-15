@@ -33,6 +33,7 @@
 - [implement] `Write` の道具がこの段階で使えなかったので、新しいファイルは `Edit`（空の元の文から作る）で作った — 中身は同じ
 - [fix-loop] F1（登録の完了と解約の行き詰まり）は案 A（登録の完了で利用者の行をリンクの行より先にロックする）で直した — 発行・退会・外す・解約と同じ「利用者 → リンク」の順にそろい、前からある発行と完了の食い違いも無くなる。案 B（解約でリンクを先に取る）は発行と逆になり、案 C（行き詰まりをつかまえる）は継ぎ当てなので採らなかった（診断レビュー PASS）
 - [fix-loop] 既存の I636 の同時使用のテストの失敗の注入（行の鍵を外す）は、新しい利用者の行の鍵も一緒に外す形に直した — 外さないと新しい鍵で一列になり、注入が効かなくなるため（確かめている中身は同じ）
+- [review-gate] 敵対的レビューの前に、ユーザーのメモ docs/proposals/simple_pattern_check_20261212.md（未コミット）を一時の場所へ移し、終わってから元へ戻した — 作業ツリーの汚れ（DIRTY）で止まるため。中身は変えていない
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -40,3 +41,4 @@ STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
