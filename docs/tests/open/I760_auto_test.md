@@ -51,6 +51,7 @@
 <!-- この計画の確かめは pytest・Vitest（CI が PR ごとに流す）だけで、1 回流すゲートは置かない -->
 
 ## 実行記録（test-gate）
+- 2026-12-15 13:21 `bash scripts/claude/gate-check.sh I760` exit 0（GATE_CHECK: OK）。決定論ゲートの宣言なし・test-gate に回された重いテストなし。pytest・Vitest・E2E は CI（590467e9）が全部成功（review-gate で確認）
 -
 
 ## 再発防止記録（fix-loop・2026-12-15・コードレビュー F1）

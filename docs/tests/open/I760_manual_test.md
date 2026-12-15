@@ -23,5 +23,6 @@
 | 日時 | コミット | 画面と操作 | アカウント | 期待した結果 | 実際の結果 | 画像 |
 |---|---|---|---|---|---|---|
 | 2026-12-15 13:00 | 5e122799 の上の作業ツリー（implement・/simplify の前） | `/settings` の解約の欄 → ［やめる］→ 確定 → 本人確認 → `/login` → 消えたメンバーでログイン → e2e_user_a で欄と退会の文・幅 375 → 公式の組織のメンバーで欄が無い | i760_admin・i760_member・i760_solo（確かめ用に作って消した）・e2e_user_a | 手動 No.1〜No.7 の期待結果 | 期待どおり（コンソールのエラー 0・確かめ用の組織と人は DB に残っていない） | settings-org-deletion.png,confirm-dialog.png,login-after-deletion.png,login-fails-after-deletion.png,settings-375.png,settings-official-member.png |
+| 2026-12-15 13:39 | 590467e9（レビュー済みの HEAD・test-gate） | i760_admin で `/settings` → 解約の欄・退会の理由の文 → ［組織を解約する］→ ダイアログ →［解約する］→ 本人確認 → `/login` | i760_admin・i760_member（作って解約で消した） | 手動 No.1〜No.3 の期待結果（fix-loop の差分は登録用リンクの完了のロックの順番とログの引数だけで、No.4〜No.7 の画面と処理には触れない） | 期待どおり。本人確認 200 → `DELETE /api/organization/` 204 → `/login` に「組織を解約しました」。コンソールのエラー 0。DB の組織・2 人・科目はどれも残っていない（False False False） | login-after-deletion-head.png |
 
-結論: OK（implement の時点。test-gate でレビュー済みの HEAD を確かめ直す）
+結論: OK（レビュー済みの HEAD 590467e9 で確かめ直した）

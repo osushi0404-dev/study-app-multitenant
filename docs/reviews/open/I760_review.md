@@ -11,8 +11,8 @@
 - Backend/Frontend/DB/Config: Backend は accounts（views・account_deletion・registration_links）とスキーマ。Frontend は設定の画面・AuthContext・organization.service・新しいフック。DB・Config の変更なし
 
 ## テスト結果
-- 自動: （test-gate で書く）
-- 手動: （test-gate で書く）
+- 自動: CI（590467e9）で Backend・Frontend・E2E・ハーネスのテストが全部成功。手元では I760・I759・I757・I758・I678・I620・I446・I744 のテストと OpenAPI の契約のテストが通った（fix-loop の後 101 passed）。gate-check OK
+- 手動: No.1〜No.7 を Claude が Playwright で確かめて全部 OK（implement の時点）。レビュー済みの HEAD でも No.1〜No.3（解約の流れ）を確かめ直して OK。人の手動テストは無い
 
 ## 計画との差分
 - なし
@@ -34,6 +34,7 @@
 - [fix-loop] F1（登録の完了と解約の行き詰まり）は案 A（登録の完了で利用者の行をリンクの行より先にロックする）で直した — 発行・退会・外す・解約と同じ「利用者 → リンク」の順にそろい、前からある発行と完了の食い違いも無くなる。案 B（解約でリンクを先に取る）は発行と逆になり、案 C（行き詰まりをつかまえる）は継ぎ当てなので採らなかった（診断レビュー PASS）
 - [fix-loop] 既存の I636 の同時使用のテストの失敗の注入（行の鍵を外す）は、新しい利用者の行の鍵も一緒に外す形に直した — 外さないと新しい鍵で一列になり、注入が効かなくなるため（確かめている中身は同じ）
 - [review-gate] 敵対的レビューの前に、ユーザーのメモ docs/proposals/simple_pattern_check_20261212.md（未コミット）を一時の場所へ移し、終わってから元へ戻した — 作業ツリーの汚れ（DIRTY）で止まるため。中身は変えていない
+- [test-gate] レビュー済みの HEAD では手動 No.1〜No.3 だけを確かめ直し、No.4〜No.7 は implement の時点の結果を使った — fix-loop と /simplify の差分は登録用リンクの完了のロックの順番と解約のログの引数だけで、No.4〜No.7 の画面と処理には触れないため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
