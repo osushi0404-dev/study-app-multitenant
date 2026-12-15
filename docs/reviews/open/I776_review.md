@@ -24,3 +24,5 @@
 - [plan-issue] テストは開発のサーバーで動く E2E にし、Vitest の単体テストは作らない — Vitest は依存の既定の読み込みで default を取り出すので再現しない（計画書の調査結果の 5）
 - [plan-issue] 種の画像は今の E2E Quiz Subject の問題に足す — 新しい科目を足すと利用者 A の「すべて」で科目を選ぶダイアログが出て、今の quiz-session.spec.ts の前提が崩れる
 - [plan-issue] `git push -u` の上流の設定が `.git/config` のロック（`config.lock` が残っている）で書けなかった。push は済んでいる。上流の設定は後の push で `--set-upstream` を付けずに `origin <ブランチ>` で渡す — ロックのファイルは別のワークツリーの作業のものかもしれず、消さない（ユーザーへの確認待ちのまま・記憶の I734）
+
+STAGE_DONE: plan NEXT: plan-review
