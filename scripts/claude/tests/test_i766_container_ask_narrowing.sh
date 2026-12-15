@@ -63,7 +63,7 @@ T01=(
   'docker compose run --rm --no-deps e2e-init'
   'docker compose run --rm --entrypoint ls backend -la'
   "$D rm -f /tmp/x"
-  "$D ls -la /app"
+  "$D git status"
   "$D kill 1"
   "docker compose cp $TMP/src.py backend:/tmp/x.py"
   "$DB psql -U postgres -c '\\dt'"
@@ -105,7 +105,7 @@ ck 02v ASK "$(why "docker compose exec frontend ash -c 'rm -rf /app/src'" "$W_WO
 ck 02w ASK "$(why "docker compose exec -T frontend nodejs -e \"require('fs').unlinkSync('/app/x')\"" "$W_WORD")"
 T02x="$D lua -e \"os.remove('/app/x')\""
 ck 02x ASK "$(why "$T02x" "$W_WORD")"
-# git は設定・フックでコードを動かせるので、引数をコードとして動かさない道具の表に入れない（取り消せない git の形は止まるまま）
+# git は表に入れる（AC1 の git status は通す）。取り消せない git の形は止まるまま、設定でコードを動かせる書き方（-c）は確認
 ck 02y 2 "$(b "$D git clean -fdx")"
 ck 02z 2 "$(b "$D git reset --hard")"
 ck 02za ASK "$(why "$D git -c core.pager=x log" "$W_WORD")"
@@ -189,6 +189,13 @@ if patch "$TMP/g_fg8.py" '    if not (_PYTHON_RE.match(head) or head == "psql"):
   ck FG8-02r 0 "$(b "$T02r" "$TMP/g_fg8.py")"
   ck FG8-02x 0 "$(b "$T02x" "$TMP/g_fg8.py")"
 else ck "FG8 置き換え" ok NOPATCH; fi
+
+# ---- TC-FG9 git の設定でコードを動かす書き方を中身の見えないコードに数える段を消す: 02za が通る ----
+if patch "$TMP/g_fg9.py" '    if head == "git" and any(t in _CTR_GIT_CODE_OPTS or t.startswith(_CTR_GIT_CODE_OPTS) for t in toks[1:]):
+        return True
+' ''; then
+  ck FG9-02za 0 "$(b "$D git -c core.pager=x log" "$TMP/g_fg9.py")"
+else ck "FG9 置き換え" ok NOPATCH; fi
 
 echo "pass=$pass fail=$fail"
 [ "$fail" = 0 ]

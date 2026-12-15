@@ -3826,14 +3826,16 @@ _CTR_DELETE_HEADS = ("rm", "rmdir", "unlink", "truncate")
 _CTR_NET_HEADS = ("curl", "wget", "nc", "ncat", "netcat", "socat", "ssh", "scp", "sftp", "rsync", "ftp", "telnet")
 # I766 F4: 引数をコードとして動かさない道具（引数は見えるので、書き込み・削除・秘密のファイル・通信の形で判定する）。
 # ここに無い先頭の語（node・perl・ash・lua・sed・awk・find・npx など）は、中身の見えないコードとして語の判定を残す
-# （表に足し忘れても確認が増える側に倒れる）。git は設定・フックでコードを動かせるので入れない。chmod・chown・mkdir・touch・
+# （表に足し忘れても確認が増える側に倒れる）。git は入れる（取り消せない git の形は git の層が止める）が、設定でコードを動かせる
+# 書き方（-c・--config-env・--exec-path）は中身の見えないコードに数える（_CTR_GIT_CODE_OPTS）。chmod・chown・mkdir・touch・
 # sort は変更前も語に当たらず通っていた形（計画書 R5）。pip は入れる: 動かすのはパッケージの中のコード（引数の語では読めない）で、
 # 語の判定はパッケージの名前（requests・urllib3）に当たるだけだった（設計確認メモ・計画書 R4）
 _CTR_PLAIN_HEADS = frozenset({
     "ls", "cat", "head", "tail", "wc", "grep", "egrep", "fgrep", "rg", "echo", "printf", "true", "false", "test",
     "stat", "file", "du", "df", "ps", "id", "whoami", "which", "kill", "sleep", "date", "mkdir", "touch", "cp", "mv",
     "ln", "chmod", "chown", "sort", "uniq", "cut", "tr", "diff", "cmp", "tee", "basename", "dirname", "realpath",
-    "readlink", "pip", "pip3", "redis-cli", "pg_dump", *_CTR_DELETE_HEADS, *_CTR_NET_HEADS})
+    "readlink", "pip", "pip3", "redis-cli", "pg_dump", "git", *_CTR_DELETE_HEADS, *_CTR_NET_HEADS})
+_CTR_GIT_CODE_OPTS = ("-c", "--config-env", "--exec-path")
 _CTR_NAME_WORDS = (".env", "environ", "printenv", "secret", "password", "token", "api_key", "dumpdata", "pg_dump")
 _PG_READ_RE = re.compile(r"\bpg_read_(?:binary_)?file\b", re.I)
 
@@ -3850,6 +3852,8 @@ def _ctr_code_unseen(c: dict, head: str, visible: str, text: str) -> bool:
             and _PSQL_SHELL_RE.search(visible + ("\n" + text if fed else "")):
         return True
     if c["note"] not in (None, "コンテナ内のコマンドが無い"):
+        return True
+    if head == "git" and any(t in _CTR_GIT_CODE_OPTS or t.startswith(_CTR_GIT_CODE_OPTS) for t in toks[1:]):
         return True
     if head in _CTR_PLAIN_HEADS:
         return False

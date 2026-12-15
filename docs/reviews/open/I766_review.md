@@ -35,11 +35,14 @@
 - [fix-loop] review-gate の F1（引数でコードを渡す node・perl・ruby などが確認なしで通る）は、診断レビューを通った案A（見張りの読まない処理系は書き方によらず中身の見えないコードに数える）で直した — オプションの列挙（案B）は漏れがそのまま素通しになる。F2・F3 は止める指摘でないので直さず retro へ
 - [fix-loop] review-gate の F4（処理系の表の外が素通し）は、引数をコードとして動かさない道具の表（表の外は語の判定を残す・default deny）で直した。診断レビュー役が勧めた「Python・psql 以外を全部見えないとする」案はテストで AC1 を壊したので採らず、診断し直した（1 回差し戻し: 表に git・pip が入っていた・照合が無い → git を外し、道具ごとの照合の表を診断メモに書いて通った）。診断レビューが 2 回 SKIP になったのは、起動の形にディレクトリの指定（cd）を付けてサンドボックスの中で動いたため（設定ファイルが読めなかった）。付けずに流し直して PASS。SKIP の記録 1715 は残した — 流れの記録を消さない
 - [fix-loop] F5（`fs.rmSync` などが `rm` の語境界に当たらない・変更前からの穴）は止める指摘でないので直さず retro へ
+- [fix-loop] review-gate の F8（AC1 の git status が確認になる）は、git を道具の表に戻し、設定でコードを動かす書き方（-c・--config-env・--exec-path）だけを中身の見えないコードに数えて直した。前の fix-loop でテストの 01n を差し替えたのは誤りだったので元に戻した — 受け入れ条件の形をテストから外さない
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+STAGE_DONE: review-gate NEXT: fix-loop
+STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
