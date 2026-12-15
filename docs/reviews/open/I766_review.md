@@ -76,6 +76,8 @@
 - [retro] 見送り 3 件（テストの差し替え・診断レビューの起動の誤り・試作の見落とし）— どれもレビューがその場で捕まえた／既存の手順書にある
 - [close] develop を取り込んだ（pr-base-sync sync・食い違いなし）。取り込んだ後も gate-check OK（取り込んだ変更はブランチの変えたファイルに触れていない）
 
+- [close] マージ依頼の後、ユーザーの確認（BP・開発効率の観点）で、レビューの残りのうち今回の変更で後退した 2 件（F2: 標準入力のシェルに流す printenv・environ・.env の語を見ない／F9: コードを動かせる git の書き方が通る）をマージの前に直すと決めた（ユーザー承認「OK、直してレビューを通し直して」・2026-12-15）。記録を open に戻して fix-loop から入り直す — 目的（秘密が外に出る・開発環境を壊す確認は残す）に沿う直しで、今回の変更で生じた後退なので後続に回さない
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
@@ -90,3 +92,4 @@ STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
 STAGE_DONE: close NEXT: merge
+STAGE_DONE: close NEXT: fix-loop
