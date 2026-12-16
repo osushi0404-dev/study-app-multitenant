@@ -27,3 +27,5 @@
 - [plan] 作業の前の DB の控え backup_I783_before_20261216_091108.sql を取った — I725 の決まり（close で消す）
 - [plan] `git push -u` の追跡先の登録が `.git/config` のロック（前から残る `.git/config.lock`）で失敗したが、push はできた。追跡先が無くても後の段階は `origin feature/I783-unify-ruff-version` を明示して進める — ロックのファイルは別の作業のもので、消すのは承認が要る
 STAGE_DONE: plan NEXT: plan-review
+- [plan-review] Warning 2 件（後に回す項目の表・作り直しの実施環境）を計画書に直し、再レビューはしない — 方式・範囲・受け入れ条件を変えない
+STAGE_DONE: plan-review NEXT: design-security-review
