@@ -92,7 +92,7 @@ backend の依存は、間接の依存まで全部の版とハッシュを固定
 - 気づく場面: 作業の始めの表示（`scripts/claude/hooks/sessionstart_context.py`）の `開いている Dependabot の PR: N 本（#…）` の行。番号だけを出す（題名は出さない）
 - 1 本以上出たら、Claude はその会話で最初にユーザーへ報告して止まるとき（マージ依頼・人の手動テストの依頼・相談の答え）までに、まだ仕分けていない PR を上の表のとおり仕分ける
 - マージを頼んだ PR が開いたまま残っていたら、報告の最後に `マージ待ちの Dependabot の PR: #a #b` の 1 行を添えて頼み直す（ほかの依頼と混ぜず、1 行だけ）
-- CI の結果が古い PR（最後のコミットが develop の大きな変更より前・30 日を超えたもの）は、マージを頼む前に今の develop で CI を流し直す: 30 日以内は `@dependabot rebase`、30 日を超えたものは `@dependabot recreate` を PR にコメントする
+- マージを頼む前に、今の develop で CI を流し直す: `gh pr update-branch <番号>`（develop を PR のブランチに取り込む。以後 Dependabot はその PR を取り込み直さないが、マージまでの間だけなので困らない）。Claude（GitHub App）の名義で `@dependabot rebase`・`@dependabot recreate` をコメントしても、Dependabot は返事をせず動かない（I784 で 10 分待って確かめた）。作り直しが要るとき（食い違いで取り込めない・中身を新しくしたい）は、ユーザーに PR へ `@dependabot recreate` のコメントを頼む
 - 溜まったとき: 上の表で 1 本ずつ仕分け、結果の表（PR・中身・区分・CI・行き先）をそのイシューの記録に残す。GitHub への書き込み（コメント・閉じ・起票）は 1 件ずつ順に流し、まとめて並べて流さない（短時間の大量の書き込みで App が止められないように・I223 の前例）
 
 - CI が緑の Dependabot の PR は、`CLAUDE.md` 絶対ルール 5（記録が残る形で進める）の例外とする。記録は PR そのもの（差分・CI の結果・Dependabot の説明）で足りる（I213 F7）

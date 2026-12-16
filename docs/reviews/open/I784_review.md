@@ -20,13 +20,48 @@
 -
 
 ## 仕分けの表
-<!-- 実装ステップ 4 で埋める。1 行 1 PR・24 行 -->
+2026-12-17 の仕分け（I784 の始めに開いていた 24 本・#384 を除く）。CI は `gh pr update-branch` で今の develop を取り込んで流し直した結果（マージ依頼の行）。
+
+| # | PR | 中身 | 区分 | CI | 行き先 |
+|---:|---|---|---|---|---|
+| 1 | #741 | backend pip minor・patch（openai 3.66.0） | minor | 緑 | マージ依頼 |
+| 2 | #740 | e2e npm minor・patch（@playwright/test 1.65.2） | patch | 緑（流し直し） | マージ依頼（#685 と一緒に・I432 F2） |
+| 3 | #685 | docker-compose の playwright イメージ 1.65.2 | patch | 緑（流し直し） | マージ依頼（#740 と一緒に） |
+| 4 | #687 | docker-compose の nginx 指紋 | 指紋 | 緑（流し直し） | マージ依頼 |
+| 5 | #686 | frontend/Dockerfile の nginx 指紋 | 指紋 | 赤（E2E の TC-30 だけ） | マージ依頼（先に落ちた段の流し直しを頼む。E2E は `frontend/Dockerfile.dev` で動き、この PR が変えた nginx を使わないので、変更と関係しない不安定さ。Bot には流し直しの権限が無い） |
+| 6 | #628 | docker-compose の redis 指紋 | 指紋 | 緑（流し直し） | マージ依頼 |
+| 7 | #627 | GitHub Actions minor・patch（setup-uv 10.4.2） | minor | 緑（流し直し） | マージ依頼 |
+| 8 | #584 | backend/Dockerfile の python 指紋 | 指紋 | 緑（流し直し） | マージ依頼 |
+| 9 | #406 | frontend npm minor・patch 4 件 | minor | 緑（流し直し） | マージ依頼 |
+| 10 | #405 | pre-commit minor・patch（bandit・check-jsonschema） | minor | 赤（Backend Lint & Security。流し直しても赤。新しい bandit が `backend/accounts/serializers.py:76` の文言を B105 と見なす） | #790 に同梱のコメントを付けて閉じた（同じ pre-commit の系統） |
+| 11 | #380 | actions/checkout 4→7 | major | 緑 | #789 に置き換えて閉じた |
+| 12 | #383 | actions/setup-python 5→7 | major | 緑 | #789 に置き換えて閉じた |
+| 13 | #385 | actions/setup-node 4→7 | major | 緑 | #789 に置き換えて閉じた |
+| 14 | #386 | actions/upload-artifact 4→7 | major | 緑 | #789 に置き換えて閉じた |
+| 15 | #381 | pre-commit-hooks 4→6 | major | 緑 | #790 に置き換えて閉じた |
+| 16 | #382 | shellcheck-py 0.10→0.11 | major（0.x の minor） | 赤 | #790 に置き換えて閉じた |
+| 17 | #365 | @mui/material 5→9 | major | 赤 | #791 に置き換えて閉じた |
+| 18 | #389 | @mui/icons-material 5→9 | major | 赤 | #791 に置き換えて閉じた |
+| 19 | #743 | gunicorn 22→27 | major | 緑 | #792 に置き換えて閉じた |
+| 20 | #408 | psutil 5→7 | major | 緑 | #792 に置き換えて閉じた |
+| 21 | #503 | tools/api-types の typescript 5→7 | major | 赤 | #793 に置き換えて閉じた |
+| 22 | #626 | e2e の dotenv 16→18 | major | 緑 | #794 に置き換えて閉じた |
+| 23 | #372 | @testing-library/user-event 13→14 | major | 赤 | 理由をコメントして閉じた（develop はすでに ^14.6.14・古い設定で作られた PR） |
+| 24 | #373 | @types/node 16→26 | major | 赤 | 理由をコメントして閉じた（develop はすでに ^24.19.4 で元の版と食い違う・古い設定で作られた PR） |
+
+- 数: マージ依頼 9 本（#741・#740・#685・#687・#686・#628・#627・#584・#406）／イシューに置き換えて閉じた 13 本（#789〜#794・#790 には #405 を同梱）／理由をコメントして閉じた 2 本（#372・#373）。計 24 本
+- セキュリティの修正: 題・本文・ラベルにセキュリティの印のある PR は無かった。脆弱性の通知の API は App の権限で読めない（403）ので、毎日の依存監査の最新 3 回（12-14〜12-16）が緑なことで、pip・npm に既知の穴が無いとみなした（手順書の見分け方のとおり）
 
 ## 自律判断の記録
 - [plan-issue] `.git/config.lock` が残っていて `git push -u` の上流の設定だけ書けなかった。push は成功したので、以後は上流を付けず `git push origin feature/I784-triage-dependabot-prs` で送る — `.git/config.lock` は前からある返事待ちのもので触らない
 - [plan-issue] `.github/dependabot.yml`・`.pre-commit-config.yaml` を変えない計画にした — 変えずに受け入れ条件を満たせる（計画書 9）。安全装置を変えないので止めて聞く条件 2 に当たらない
 
 STAGE_DONE: plan NEXT: plan-review
+- [implement] GitHub App の名義の `@dependabot rebase`・`recreate` は Dependabot が受け付けなかったので、`gh pr update-branch` で今の develop を取り込んで CI を流し直した — 計画のステップ 1 の分岐のとおり（TC-M1）
+- [implement] `gh pr update-branch` を 8 本、1 回の応答で並べて出してしまった（計画は「1 件ずつ順に」）。以後の閉じ・起票は 1 件ずつ流した — 害は出ていない（App は止められていない）。振り返りの材料にする
+- [implement] major のイシューは 6 本（#789〜#794）。#372・#373 は develop で済んでいる古い PR なので理由をコメントして閉じ、gunicorn と psutil は 1 本にまとめた — 計画変更記録
+- [implement] #686 は E2E が赤だが変更と関係しないので、流し直しの後のマージを頼む — 計画変更記録
+- [implement] `/simplify` は差分のコード 40 行のため、4 体の整理役を起こさず 4 観点を自分で見た。直すところなし（gh を順に流す遅さは計画の R1 で受け入れ済み）
 - [plan-review] Warning 4 件は計画書に反映し、再レビューはしない — 方式・範囲・受け入れ条件を変えない追記だけ（計画変更記録）
 
 STAGE_DONE: plan-review NEXT: implement
