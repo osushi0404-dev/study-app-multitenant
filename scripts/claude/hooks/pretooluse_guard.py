@@ -3408,8 +3408,10 @@ _DB_RISKY_WORDS = ("truncate", "drop", "delete", "flush", ".update(", "bulk_upda
 
 
 # I774: 同じ呼び出しでリンクを作る・動かす形（セキュリティ設計レビューの D1）。判定の時点に無いリンクを作ってから消す形を外す
-# fix-loop 1 回目（F1）: 前置きのパスつき（/bin/ln）も当てる。写す・動かすコマンドも、並べた形は一律に外す（単純な規則）
-_I774_LINK_RE = re.compile(r"(?<![\w.-])(?:ln|mv|link|symlink|cp|install|rsync)(?![\w.-])")
+# fix-loop 2 回目: 呼び出し全体が rm の単純コマンド 1 つだけか（$TMPDIR・${TMPDIR} を除いた残りが rm で始まり、並べる・包む・
+# 展開の文字が無い。前置きの TMPDIR=… も rm で始まらないので外れる）。rm の前に何も動かないので、同じ呼び出しでリンクを作る・TMPDIR を変える形がまとめて外れる（語の一覧で外さない）
+_I774_TMPDIR_REF_RE = re.compile(r"\$\{TMPDIR\}|\$TMPDIR(?![A-Za-z0-9_])")
+_I774_ONLY_RM_RE = re.compile(r"\s*rm\s[^;&|<>`$(){}\n]*")
 _I774_TMPDIR_RE = re.compile(r"^\$(?:TMPDIR|\{TMPDIR\})(/.+)$")
 _I774_UNSURE_CHARS_RE = re.compile(r"[$`*?\[\]{}~\\]")
 
@@ -3428,12 +3430,12 @@ def _rm_temp_only(c: dict) -> bool:
     """I774（plan_I774.md 4-2 の 2）: rm -r の消す先が全部、一時の場所を決まった書き方で指すなら True（危険操作にしない）。
     表に挙げた形だけを通す: ホストの /tmp/ の下の 2 段より深いパスか $TMPDIR/…・${TMPDIR}/…（rm はいつもサンドボックスの中で
     動き、/tmp で書けるのは /tmp/claude と $TMPDIR だけ）。親のフォルダの行き先（realpath）も /tmp/ の下。変数（$TMPDIR のほか）・
-    ワイルドカード・~・.. の部分・末尾の /・find・xargs の形、同じ呼び出しに TMPDIR= かリンク・動かす・写すコマンドがある形、
+    ワイルドカード・~・.. の部分・末尾の /・find・xargs の形、呼び出し全体が rm 1 つだけでない形、
     コンテナの中（前の呼び出しで作ったリンクを確かめられない・fix-loop 1 回目の F7）は今までどおり危険操作。"""
     if c["ctr"] or c.get("via_find") or c.get("via_xargs"):
         return False
-    cmd = _input_command()
-    if _I774_LINK_RE.search(cmd) or "TMPDIR=" in cmd:
+    rest = _I774_TMPDIR_REF_RE.sub("", _input_command())
+    if not _I774_ONLY_RM_RE.fullmatch(rest):
         return False
     args = c["toks"][1:]
     dd = args.index("--") if "--" in args else len(args)          # -- の後ろは全部ファイル名（F8）

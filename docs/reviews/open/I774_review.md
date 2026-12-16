@@ -44,3 +44,5 @@ STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] 2 回目（差分のレビュー）: CI OK・止める指摘 F2（TMPDIR の付け替えの別の書き方）・F10（リンクを作る別の書き方）で HIGH
 STAGE_DONE: review-gate NEXT: fix-loop
+- [fix-loop] 2 回目: 案 A（呼び出し全体が rm 1 つだけのときだけ通す・語の一覧をやめる）で直した — 同じ種類の穴（同じ呼び出しで状態を変える書き方の列挙漏れ）が 2 周続いたので、列挙をやめて形を狭めた。診断レビュー PASS（docs/reviews/I774_fix_diagnosis_review_20261216_1027.md）。計画レビューを流し直した（HIGHRISK・Blocker なし）
+STAGE_DONE: fix-loop NEXT: review-gate

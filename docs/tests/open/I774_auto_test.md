@@ -20,7 +20,7 @@
 | TC-08 | F6: コンテナの中の確認はホスト側の語で出ず、パイプで渡すコードは見るまま（AC5） | 通す: 08a `$F npx vitest run src/a.test.ts; echo token_count`・08b `docker compose run --rm backend && grep -n password docs/x.md`・08c `docker compose run --rm backend`。確認（変わらない）: 08d `echo printenv | $D sh`・08e `printf 'cat /app/.env\n' | $D sh`・08f `echo 'import socket' | $D python -` | 08a〜08c は 0。08d〜08f は ASK |
 | TC-FG1 | 失敗の注入: `_SANDBOX_COVERED_RE` に足した外部への送信の枝を消した写しでは、TC-01 の 01a・01b・01e が ASK になる | 写しの見張りに 01a・01b・01e | 3 つとも ASK |
 | TC-FG2 | 失敗の注入: `_cmd_may_leave` の `<(`・`>(` を外とみなす行と、先頭のかっこ・`if` を読み飛ばす段を消した写しでは、TC-02 の 02c・02g のどれかが 0 になる | 写しの見張りに 02c・02g | 1 つ以上 0 |
-| TC-FG3 | 失敗の注入: `_rm_temp_only` の親のフォルダの `realpath` の確かめと `..` の部分の確かめを消した写しでは 03n・03r・03x が 0、リンクのコマンドの語の確かめを消した写しでは 03u が 0、`TMPDIR=` の確かめを消した写しでは 03v が 0、`--` の後ろを全部対象にする段を消した写しでは 03w が 0、コンテナを外す段を消した写しでは 03y が 0 になる | 写しの見張りに 03n・03r・03x・03u・03v・03w・03y | どれも 0 |
+| TC-FG3 | 失敗の注入: `_rm_temp_only` の親のフォルダの `realpath` の確かめと `..` の部分の確かめを消した写しでは 03n・03r・03x が 0、「呼び出し全体が `rm` 1 つだけ」の確かめを消した写しでは 03u・03v・03z1〜03z3 が 0、`--` の後ろを全部対象にする段を消した写しでは 03w が 0、コンテナを外す段と「`rm` 1 つだけ」の確かめを消した写しでは 03y が 0 になる | 写しの見張りに 03n・03r・03x・03u・03v・03w・03y・03z1〜03z3 | どれも 0 |
 | TC-FG4 | 失敗の注入: `_git_pos_branch` の上流の値の確かめ（`origin/` の形）を消した写しでは、04d・04e が 0 になる | 写しの見張りに 04d・04e | 2 つとも 0 |
 | TC-FG5 | 失敗の注入: 取り出しのコピー元の `_in_scratch` の確かめを消した写し（コンテナの元なら全部通す）では、05c・05d が 0 になる | 写しの見張りに 05c・05d | 2 つとも 0 |
 | TC-FG6 | 失敗の注入: 代入の左辺だけを書き込みとみなす段を「`os.environ` の参照を全部書き込みとみなす」に替えた写しでは、06f が 0 になる（06c はキーの文字 `SECRET_KEY` でも確認になるので、キーが秘密の名前でない 06f で見る） | 写しの見張りに 06f | 0 |
@@ -56,3 +56,10 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - セキュリティ上の考慮点: 守る対象は作業ツリー（未コミットの変更は GitHub から戻せない）。通す範囲を狭める側だけの変更
 - 次回どう防ぐか: 承認を外す判定は、読み方を足して精密にするより、通す形を狭くして単純な規則で書く（I179 retro P1 と同じ）。前の呼び出しの状態に頼る形（リンク）は、見張りから確かめられる場所（ホストの realpath）だけで通す
 - 確かめた結果: `test_i774_guard_layer_split.sh` PASS=91 FAIL=0・`test_pretooluse_container_guard.sh` pass=784・`test_guard_must_stop_cases.sh` pass=3・`test_i766_container_ask_narrowing.sh` pass=91・`test_pretooluse_guard_matrix.sh` pass=391・`test_i725_dev_db_ops.sh` 37/37・`test_guard_corpus_diff.sh` 「OK: 新しく確認・停止 2 件・差し引き +2 件（上限 235 件）」
+
+## 再発防止記録（fix-loop 2 回目・2026-12-16）
+- なぜ失敗したか: 1 回目の直しも、同じ呼び出しの中で状態を変える書き方を語の一覧で外す形だった。`unset TMPDIR`・`read TMPDIR` などの付け替えと、`os.symlink(`・`tar x` などのリンクの作り方が一覧に無く、穴になった（コードレビュー 20261216_1020 の F2・F10。同じ種類が 2 周続いた）
+- 何を変えたか: 語の一覧（`_I774_LINK_RE`・`TMPDIR=`）をやめた。呼び出し全体が `rm` の単純コマンド 1 つだけのときだけ通す（`$TMPDIR` を除いた残りが `rm ` で始まり、並べる・包む・展開の文字が無い）。TC-03z1〜03z3 と TC-FG3 の注入を足した
+- セキュリティ上の考慮点: 通す範囲を狭める側だけ。`rm` の前に何も動かないので、判定の時点の realpath と実行の時点の状態が同じ呼び出しの中で食い違わない
+- 次回どう防ぐか: 承認を外す判定で「同じ呼び出しの中の別のコマンド」の影響を外すときは、語を並べず、別のコマンドが無い形だけを通す
+- 確かめた結果: `test_i774_guard_layer_split.sh` PASS=97 FAIL=0・`test_pretooluse_container_guard.sh` pass=784・`test_guard_must_stop_cases.sh` pass=3・`test_pretooluse_guard_matrix.sh` pass=391・`test_i766_container_ask_narrowing.sh` pass=91・`test_guard_bash_oracle.sh`／`_2.sh` 見逃し 0・余計な停止 0・`test_guard_corpus_diff.sh`「OK: 新しく確認・停止 1 件・差し引き +1 件（上限 236 件）」

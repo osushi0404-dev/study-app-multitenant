@@ -121,6 +121,13 @@ C03v='TMPDIR=/mnt/c/app; rm -rf $TMPDIR/a/b/c'
 C03w="rm -rf -- -old $T1/x/y"
 C03x="rm -rf $TMP/lnk/../frontend"
 C03y="$D rm -rf /tmp/x/problems"
+# fix-loop 2 回目の F2・F10・並べた形
+C03z1='unset TMPDIR; rm -rf $TMPDIR/x'
+C03z2="python3 -c \"import os; os.symlink('backend','$T1/i774l3')\"; rm -rf $T1/i774l3/sub"
+C03z3="cd backend && rm -rf $T1/x"
+ck 03z1 2 "$(b "$C03z1")"
+ck 03z2 2 "$(b "$C03z2")"
+ck 03z3 2 "$(b "$C03z3")"
 ck 03u 2 "$(b "$C03u")"
 ck 03v 2 "$(b "$C03v")"
 ck 03w 2 "$(b "$C03w")"
@@ -200,16 +207,19 @@ if patch "$TMP/g3.py" ' or ".." in p.split("/"):' ':' '        if not (os.path.r
   ck FG3-03r 0 "$(b "$C03r" "$TMP/g3.py")"
   ck FG3-03x 0 "$(b "$C03x" "$TMP/g3.py")"
 else ck "FG3 置き換え" ok NOPATCH; fi
-if patch "$TMP/g3u.py" '    if _I774_LINK_RE.search(cmd) or "TMPDIR=" in cmd:' '    if "TMPDIR=" in cmd:'; then
+# 「rm 1 つだけ」の確かめを消すと、並べた形（03u・03v・03z1・03z2・03z3）が通る
+if patch "$TMP/g3u.py" '    if not _I774_ONLY_RM_RE.fullmatch(rest):' '    if False:'; then
   ck FG3-03u 0 "$(b "$C03u" "$TMP/g3u.py")"
+  ck FG3-03v 0 "$(b "$C03v" "$TMP/g3u.py")"
+  ck FG3-03z1 0 "$(b "$C03z1" "$TMP/g3u.py")"
+  ck FG3-03z2 0 "$(b "$C03z2" "$TMP/g3u.py")"
+  ck FG3-03z3 0 "$(b "$C03z3" "$TMP/g3u.py")"
 else ck "FG3u 置き換え" ok NOPATCH; fi
-if patch "$TMP/g3v.py" '    if _I774_LINK_RE.search(cmd) or "TMPDIR=" in cmd:' '    if _I774_LINK_RE.search(cmd):'; then
-  ck FG3-03v 0 "$(b "$C03v" "$TMP/g3v.py")"
-else ck "FG3v 置き換え" ok NOPATCH; fi
 if patch "$TMP/g3w.py" '    targets = [a for a in args[:dd] if not a.startswith("-")] + args[dd + 1:]' '    targets = [a for a in args if a != "--" and not a.startswith("-")]'; then
   ck FG3-03w 0 "$(b "$C03w" "$TMP/g3w.py")"
 else ck "FG3w 置き換え" ok NOPATCH; fi
-if patch "$TMP/g3y.py" '    if c["ctr"] or c.get("via_find") or c.get("via_xargs"):' '    if c.get("via_find") or c.get("via_xargs"):'; then
+# コンテナを外す段と「rm 1 つだけ」の確かめ（コンテナの呼び出しは rm で始まらないので、こちらでも外れる）を両方消すと 03y が通る
+if patch "$TMP/g3y.py" '    if c["ctr"] or c.get("via_find") or c.get("via_xargs"):' '    if c.get("via_find") or c.get("via_xargs"):' '    if not _I774_ONLY_RM_RE.fullmatch(rest):' '    if False:'; then
   ck FG3-03y 0 "$(b "$C03y" "$TMP/g3y.py")"
 else ck "FG3y 置き換え" ok NOPATCH; fi
 
