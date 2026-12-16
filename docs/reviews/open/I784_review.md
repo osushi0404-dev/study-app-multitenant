@@ -134,3 +134,5 @@ STAGE_DONE: close NEXT: fix-loop
 - [fix-loop] F1 は案 A（gh の 3 本を同時に流す）で直した — 診断レビュー PASS。根本の「順に流す」を直し、粗く確実。診断レビューの Info を受けて、同時に流した 1 本の想定外の例外でほかの行を失わないようにした
 
 STAGE_DONE: fix-loop NEXT: review-gate
+
+STAGE_DONE: review-gate NEXT: test-gate
