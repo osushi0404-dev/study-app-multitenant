@@ -26,3 +26,4 @@
 - [plan] #384 は close の段階で理由をつけて閉じる — 0.17.4 でこの PR の v0.17.6 より古い
 - [plan] 作業の前の DB の控え backup_I783_before_20261216_091108.sql を取った — I725 の決まり（close で消す）
 - [plan] `git push -u` の追跡先の登録が `.git/config` のロック（前から残る `.git/config.lock`）で失敗したが、push はできた。追跡先が無くても後の段階は `origin feature/I783-unify-ruff-version` を明示して進める — ロックのファイルは別の作業のもので、消すのは承認が要る
+STAGE_DONE: plan NEXT: plan-review
