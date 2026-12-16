@@ -30,4 +30,5 @@ STAGE_DONE: plan NEXT: plan-review
 - [plan-review] Warning 2 件（後に回す項目の表・作り直しの実施環境）を計画書に直し、再レビューはしない — 方式・範囲・受け入れ条件を変えない
 STAGE_DONE: plan-review NEXT: design-security-review
 - [design-security-review] Blocker・High は無し（Low 4 件）。ほかのフックを変えないことを禁止事項として計画書に書いた — 高リスクの理由が `.pre-commit-config.yaml` の変更で、秘密の検査のフックを弱めないことが要
+- [design-security-review] `.pre-commit-config.yaml`・`requirements-dev.*` の変更はユーザーが承認した（2026-12-16「BP の観点、開発効率の観点でベストなやり方で進めて」）— 計画書 9 の承認が要る変更
 STAGE_DONE: design-security-review NEXT: implement
