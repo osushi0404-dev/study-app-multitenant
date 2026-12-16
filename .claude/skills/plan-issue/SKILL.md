@@ -26,7 +26,7 @@ git checkout --no-track -b feature/I${ISSUE_NUM}-[概要を英語化したもの
 - `--no-track` は上流が `origin/develop` に設定されるのを防ぐ（上流は step 2 の `git push -u` で付く）。
 
 **ブランチ命名規則**:
-- フォーマット: `feature/I{イシュー番号3桁}-{概要を英語化してケバブケース}`
+- フォーマット: `feature/I{イシュー番号（I＋GitHub の番号・3 桁以上）}-{概要を英語化してケバブケース}`
 - 例: `feature/I030-media-asset-models`
 
 **概要の英語化ルール**:
@@ -38,10 +38,9 @@ git checkout --no-track -b feature/I${ISSUE_NUM}-[概要を英語化したもの
 
 まず、コミットするイシューファイルを決める。新しいイシュー（I427 以上で手元にファイルが無いもの）は、ここで GitHub の本文を `docs/issues/open/I${ISSUE_NUM}.md` に 1 回だけ写す（同期しない・正は GitHub・I221）。今までのイシュー（手元にファイルがあるもの）は、そのファイルのパスがそのまま出る:
 ```bash
-ISSUE_FILE=$(bash scripts/claude/issue-source.sh snapshot "I${ISSUE_NUM}") || { echo "写し・イシューファイルを用意できません（上の理由を見る）"; exit 1; }
-echo "$ISSUE_FILE"
+bash scripts/claude/issue-source.sh snapshot I${ISSUE_NUM}
 ```
-終了コードが 0 でなければ止まり、出力の理由をユーザーに伝える（番号に当たるファイルが無い・PR の番号・今までの流れのイシューなど）。
+この 1 行を単体で流す（`$(…)` で包むとサンドボックスの中で動いて gh が失敗する・I599）。出たパスを、下の `git add` の `<イシューファイル>` にそのまま書く。終了コードが 0 でなければ止まり、出力の理由をユーザーに伝える（番号に当たるファイルが無い・PR の番号・今までの流れのイシューなど）。
 
 **前提（invariant）**: イシューファイルは **plan-issue が feature ブランチで初コミットする**のが原則。新しいイシューは手元に未コミットのファイルを持たない（写しはこの手順で作ってすぐコミットする）。今までのイシューファイル（I427 未満）は、`/issue-bootstrap` で作ったローカル（未コミット）のまま develop 等のベースブランチへ事前コミットしない（retro/close のハンドオフでも同様）。同一ファイルシステム上の untracked ファイルは context clear をまたいでも残り、別コンテキストの plan-issue が拾える（develop 事前コミットもハンドオフ PR も不要）。
 
@@ -56,7 +55,7 @@ fi
 
 - **未コミット（通常）**:
   ```bash
-  git add "$ISSUE_FILE"
+  git add <イシューファイル>
   git commit -m "docs: create issue I${ISSUE_NUM}"   # 新しいイシューは "docs: create issue I${ISSUE_NUM}（GitHub #${ISSUE_NUM} の本文の写し）"
   git push -u origin feature/I${ISSUE_NUM}-[概要]
   ```
@@ -90,6 +89,17 @@ Draft PR 番号をイシューファイルの「## 関連資料」セクショ�
 ```
 - Draft PR: #XX
 ```
+
+#### 4. DB の控え（保険・I725）
+DB・Redis のデータの操作は承認なしで流すので、イシューの初めに今いるワークツリーの DB の控えを取る（close で消す・`docs/runbooks/danger-ops.md`「控え（I597・I725）」）。まず DB のコンテナが動いているかを見る:
+```bash
+docker compose ps --status running --services
+```
+出力に `db` の行があれば、次を単体で流す（`<番号>` は値をそのまま書く）。無ければ控えを取らずに進む（データが無いか、作り直せる状態）:
+```bash
+bash scripts/claude/db-backup.sh I<番号>_before
+```
+控えが取れなかった（非 0）ときは、理由を「## 自律判断の記録」に書いて進む（DB を消す操作の前に取り直す）。
 
 生成物:
 - docs/plans/open/plan_$ARGUMENTS.md
@@ -187,7 +197,7 @@ grep -rnF -e "FILE=<実装対象のパス1> |" -e "FILE=<実装対象のパス2>
 - [ ] 自動テストの期待値（status_code・body の具体的な値）が記載されているか
 - [ ] 手動テストの期待結果が「〜できる」ではなく、具体的な画面表示・動作で記載されているか
 - [ ] 計画書の各実装ステップ本文内に検証コマンドが残っていないか（ある場合は自動テスト文書のTCに昇格する）
-- [ ] 否定・不在・回帰・無改変を検証する決定論テスト（grep 等の合否判定 TC・lint / 静的解析ツールの異常系を含む）は、失敗条件を注入して実際に不合格（NG / 非ゼロ終了）になることを確認済みか（正常系で合格するだけの false-green でないか）
+- [ ] 作ると決めた（`docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」に照らした。作らないテストは消し、FG を付けない）否定・不在・回帰・無改変を検証する決定論テスト（grep 等の合否判定 TC・lint / 静的解析ツールの異常系を含む）は、失敗条件を注入して実際に不合格（NG / 非ゼロ終了）になることを確認済みか（正常系で合格するだけの false-green でないか）
 - [ ] 決定論 TC の合否判定インターフェースが exit code に統一されているか（合格=exit 0・不合格=非ゼロ終了。出力値の目視比較を合否基準にせず、不在判定は `! grep -q` 等の合格=exit 0 形で書かれているか）
 - [ ] 新しいテストケース（auto_test.md の TC）を追加したステップがある場合、今の時点で実行できる TC はすべて実行・記録しているか（実装の後でないと動かない TC は「実装前のため未実行」と記録する）
 

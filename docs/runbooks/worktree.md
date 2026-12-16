@@ -115,7 +115,8 @@ KEEP_DATA=1 bash scripts/claude/wt-remove.sh <primary>/.claude/worktrees/<name>
 # 1. 持ち主を確かめる（コンテナごとの作業フォルダ・名前）
 docker ps -a --filter label=com.docker.compose.project=<名前> --format '{{.Names}} {{.Label "com.docker.compose.project.working_dir"}}'
 # 2. 撤去対象のデータだと確認できたら、必要ならバックアップ（wt-remove.sh の停止メッセージに出る 3 手順）
-# 3. 承認を得て、primary から手で消す（-p で相手を固定）
+# 3. 承認を得て、primary から消す（-p で相手を固定）。Claude が流すと見張りが承認の画面を出し、人が「はい」を押すと
+#    DANGER_OK=1 を外した形でサンドボックスの外で動く（人がコマンドを打たない・I725）
 DANGER_OK=1 docker compose -p <名前> down -v
 # 4. データが無くなったので、wt-remove.sh を再実行する（今度は「データ無し」で撤去まで進む）
 bash scripts/claude/wt-remove.sh <ワークツリーのパス>
@@ -133,7 +134,7 @@ git worktree list                    # いまあるワークツリー
 docker volume ls -f dangling=true    # どのコンテナにも使われていない volume（ラベルの無い匿名 volume を含む）
 ```
 
-- `docker compose ls -a` にあって、対応するワークツリーが無いプロジェクトは取り残し。`docker compose -p <名前> down -v` で消す。**破壊的操作**（Postgres 開発データの削除）なので `docs/runbooks/danger-ops.md` に従い、承認を得てから `DANGER_OK=1 docker compose -p <名前> down -v` の形で実行する（ガードが `DANGER_OK=1` の無い形を止める）。`<名前>` は、上の「止まったときの片付け」の手順 1 で持ち主を確かめたものだけを指定する（確かめずに primary の `study-app-multitenant` などを指定すると、そのワークツリーのデータが消える）。dangling volume の削除（`docker volume rm`・`docker volume prune`）も同じ扱い。
+- `docker compose ls -a` にあって、対応するワークツリーが無いプロジェクトは取り残し。`docker compose -p <名前> down -v` で消す（DB のデータの操作なので承認なし・`docs/runbooks/danger-ops.md`「DB・Redis のデータの操作」・I725）。`<名前>` は、上の「止まったときの片付け」の手順 1 で持ち主を確かめたものだけを指定する（確かめずに primary の `study-app-multitenant` などを指定すると、そのワークツリーのデータが消える）。dangling volume の削除（`docker volume rm`・`docker volume prune`）も同じ扱い。
 
 ---
 
@@ -235,7 +236,7 @@ docker compose port backend 8000
 - 引き継ぎは**イシュー / 計画 / レビューのファイルに自己完結で記述**する。**文脈ゼロの新規セッションが、そのファイルだけを読んで同じ結論に到達し作業を続行できる状態**を必須とする。
 - ワークツリーをまたぐ依頼も同様。現セッションから他のワークツリーを直接編集せず、引き継ぎはファイル経由で行う。読み取り（参照・調査）はしてよい。
 - **例外: primary の早送り（I200・I219）**: 開始時のフック（`scripts/claude/hooks/sessionstart_context.py` の `--sync-primary`）が、どのワークツリーのセッションでも裏で primary を `origin/develop` へ早送りする（許可の判定の一部は primary の `.claude/settings.json` で行われるため）。動くのは primary が develop にいて追跡済みファイルがきれいで早送りで済むときだけで、何も消さない。結果は次の開始時の文脈の「primary: 前回（日時）: …」の 1 行に出る（合わないときはその行に理由と手で行うコマンドが出る）。
-- **技術強制**: 公式のワークツリーの分離は、ワークツリーのセッションから primary（main checkout）への Edit と git の向け直しを止める。primary から入れ子・兄弟の間は、Bash の書き込みをサンドボックス、Edit 系の書き込みを見張りが止める（仕組みの正は `docs/runbooks/danger-ops.md`「サンドボックス（第 1 層・I430）」「見張り（pretooluse_guard.py）の扱い（I174）」1.）。外に出したコマンド（`docker`・`gh`・`git`・`bash scripts/claude/*`）の中の書き込みは止めない
+- **技術強制**: 公式のワークツリーの分離は、ワークツリーのセッションから primary（main checkout）への Edit と git の向け直しを止める。primary から入れ子・兄弟の間は、Bash の書き込みをサンドボックス、Edit 系の書き込みを見張りが止める（仕組みの正は `docs/runbooks/danger-ops.md`「サンドボックス（第 1 層・I430）」「見張り（pretooluse_guard.py）の扱い（I174）」1.）。外に出したコマンド（`docker`・`gh`・`git`・スクリプトの起動役 `python3 .claude/hooks/unreviewed.py run`）の中の書き込みは止めない
 - **削除・破棄は文字列の判定では止めない**（I179 で、コマンドの文字列から読み取る方式は抜け道と止めすぎが出続けた）。ローカルが壊れても GitHub から復旧できる（例外は `docs/runbooks/danger-ops.md`「GitHub から復旧できる範囲」）ので、次を守る:
   - **こまめに commit する**（push は `docs/runbooks/workflow.md`「GitHub への書き込みの時点」の時点だけ）
   - **別のワークツリーの中身を消さない**: primary のセッションで `.claude/worktrees/` 配下を `rm`・`mv`・`git -C <入れ子> reset/checkout/clean/stash` しない。撤去は `bash scripts/claude/wt-remove.sh <パス>`（`git worktree remove` は使わない）
@@ -249,3 +250,27 @@ docker compose port backend 8000
 現在のワークツリーは `git worktree list` で確認する（手書きの一覧は古くなるため置かない）。
 
 トラックは GitHub のラベル `track:harness`（ハーネス改善）／`track:app`（アプリ開発）で区別する（付け方の決まりは docs/runbooks/issue-flow.md「起票」）。ワークツリーはトラックに固定しない。どのワークツリーでどのトラックのイシューを扱ってもよい（同時に扱うのは 1 ワークツリー 1 イシュー）。
+
+---
+
+## 11. 勉強用のワークツリー（I586）
+
+開発とは別に、本物の利用者としてアプリで勉強するためのワークツリー（`study`）。勉強の記録を長く残すため、開発の作業には使わない。
+
+- **作り方**: primary で `claude --worktree study`（§2）→ そのワークツリーで `wt-ports.sh`・起動（§5）→ ユーザーが画面（`http://localhost:<FRONTEND_PORT>/signup`）の「組織で使う」で登録する（組織ができ、本人がその管理者になる。自分の科目・問題を作れる。「ひとりで使う」は公式の科目・問題を読むだけで、科目・問題を作れない・I665。`/register` は I668 で撤去）
+- **使い方の決まり**:
+  - このワークツリーでほかのイシューの作業をしない（ブランチの切り替え・作業中のマイグレーション・E2E で DB が変わる）。`seed_e2e --flush` など DB を消す操作をしない
+  - 起動のたびに確かめ用のデータ（`verify_i487`）が作り直されるが、本人の利用者・組織には触れない（`frontend-verify.md` §11）
+  - アプリの更新は、PR がマージされた後に `git fetch origin` → `git switch --detach origin/develop` → 起動し直す（develop は primary が使っているので切り替えられない）
+  - 控えは `bash scripts/claude/db-backup.sh`（勉強の記録を消す前・アプリを更新する前に取る）
+- **Claude が本人の利用者で画面を操作するとき**: ユーザーがこのワークツリーの `e2e/.env.e2e` に `STUDY_USER_PASSWORD=<パスワード>` の行を足し、`/mcp` で playwright をつなぎ直す。Claude はパスワード欄に名前 `STUDY_USER_PASSWORD` を入れる（値は会話・出力に出ない・`frontend-verify.md` の `--secrets`）。値は `'` で囲む（`STUDY_USER_PASSWORD='<パスワード>'`。囲まないと `#` から後ろが消える。値が空と読まれた名前は置き換わらず、名前のまま入力される）。行を足す・直すたびに `/mcp` でつなぎ直す（起動したときしか読まない）。置き換わったかは、パスワード欄の値が名前と同じでないこと・8 文字以上であることだけを `browser_evaluate` で真偽で確かめる（値そのものは出さない）
+- **過去問の扱いの決まり**（IPA の使用条件: https://www.ipa.go.jp/shiken/faq.html ）:
+  - 問題・選択肢・正解は IPA の公開 PDF（問題冊子・解答例）からだけ取る。PDF はユーザーが保存する（Claude の `curl` は止められる）
+  - 出典の欄に「<年度> <期> <試験区分> <時間区分> 問N」（例: 令和6年度 秋期 データベーススペシャリスト試験 午前Ⅱ 問3）。改行・字下げ以外で表記を変えたら（下線が消える・枠の空欄を文字にする など）「（一部改変）」を付ける。上付き・下付きは Unicode の文字（B⁺・T₁）で書けば改変にならない。図・表を画像のまま付けるのは改変にならない
+  - 解説は Claude が書き、先頭に「（Claude 作成の解説。IPA の公式の解説ではありません）」を付ける。過去問サイト・参考書の解説は見ない・写さない。書いたら、別の点検役（Agent）に問題冊子・解答例だけを材料に全問を見てもらう。誤りに気づいたら問題管理の画面で直す（DB を `manage.py shell` で直すと問題一覧の一時保存が古いまま残る。そのときは `from core.cache_service import cache_service; cache_service.invalidate_problems_cache()` で消す）。Linux の確かめ用のブラウザでは `⇄` が別の記号で出るので使わない（`→`・`⁺`・`₁`・`¹⁶`・`ⁿ` は出る）
+  - 解説は選択肢ごとの行に分ける（1 行目: 注記／2 行目: 要点と「正解は〇です。」／3 行目から: `ア：…`・正解の行は `エ（正解）：…`）。`import_problems` は「**解説**：」の 1 行しか読まないので、改行入りの解説は取り込みの後に `manage.py shell` で入れる。入れた後は、上の `invalidate_problems_cache()` で問題一覧の一時保存を消す。複数の問題を画面を通さずに書き換えるのは `docs/runbooks/danger-ops.md` の「大量更新」に当たるので、先に `bash scripts/claude/db-backup.sh` で控えを取り、承認を得てから行う。画面は解説の改行をそのまま改行として出す（#652）
+  - 問題の Markdown・画像・PDF はリポジトリに入れない（`.evidence/I###/` に置く。git の対象外）
+- **道具の注意**:
+  - `import_problems` は欄を 1 行だけ読み（改行は捨てられる）、難易度はファイルごと（`--difficulty`）。難易度ごとにファイルを分けて流す。ファイルは `docker compose cp <ファイル> backend:/tmp/` で渡す。選択肢の本文に記号を書かない（画面が並び順から ア・イ・ウ・エ を付ける・I645。画像の選択肢の本文は `画像のア` のように書く）。問題文の先頭に問番号は書かない（出典の欄に出る）
+  - 画像は `import_problems` では付かない。問題管理の画面の「問題用画像」で付ける
+  - PDF を画像にするのは使い捨てのコンテナの `pdftoppm`（`docker run --rm -v <PDF のフォルダ>:/in:ro -v <置き場所>:/out python:3.11-slim sh -c "apt-get update -qq && apt-get install -y -qq poppler-utils && pdftoppm …"`。範囲は `-x -y -W -H`、150dpi で A4 は 1240×1754px）

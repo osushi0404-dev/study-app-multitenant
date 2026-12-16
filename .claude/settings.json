@@ -43,6 +43,7 @@
       "Bash(git push *)",
       "Bash(python3 scripts/*)",
       "Bash(bash scripts/claude/*)",
+      "Bash(python3 .claude/hooks/unreviewed.py run *)",
       "Bash(python3 -m py_compile *)",
       "Bash(python3 -m json.tool *)",
       "Bash(gh pr create *)",
@@ -74,12 +75,8 @@
       "Bash(psql *)",
       "Edit(.github/workflows/**)",
       "Edit(.github/dependabot.yml)",
-      "Edit(.pre-commit-config.yaml)",
-      "Edit(docker-compose.yml)",
       "Bash(docker compose --profile e2e run --rm e2e)",
       "Bash(docker compose --profile e2e run --rm e2e npx playwright test *)",
-      "Bash(RATELIMIT_ENABLE=false docker compose --profile e2e run --rm e2e)",
-      "Bash(RATELIMIT_ENABLE=false docker compose --profile e2e run --rm e2e npx playwright test *)",
       "mcp__playwright__browser_navigate",
       "mcp__playwright__browser_navigate_back",
       "mcp__playwright__browser_snapshot",
@@ -102,7 +99,9 @@
       "mcp__playwright__browser_network_requests"
     ],
     "ask": [
-      "Edit(.secrets.baseline)"
+      "Edit(.secrets.baseline)",
+      "Edit(.pre-commit-config.yaml)",
+      "Edit(docker-compose.yml)"
     ],
     "deny": [
       "Bash(curl *)",
@@ -145,7 +144,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/scripts/claude/hooks/sessionstart_context.py",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/reviewed-hook.sh scripts/claude/hooks/sessionstart_context.py",
             "timeout": 30
           }
         ]
@@ -157,7 +156,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/scripts/claude/hooks/posttooluse_check.py"
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/reviewed-hook.sh scripts/claude/hooks/posttooluse_check.py"
           }
         ]
       }
@@ -168,7 +167,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/scripts/claude/hooks/pretooluse_guard.py",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/reviewed-hook.sh scripts/claude/hooks/pretooluse_guard.py",
             "timeout": 20,
             "onFailure": "block"
           }
@@ -179,7 +178,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/scripts/claude/hooks/pretooluse_guard.py",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/reviewed-hook.sh scripts/claude/hooks/pretooluse_guard.py",
             "timeout": 20,
             "onFailure": "block"
           }
@@ -190,7 +189,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/scripts/claude/hooks/pretooluse_guard.py",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/reviewed-hook.sh scripts/claude/hooks/pretooluse_guard.py",
             "timeout": 20,
             "onFailure": "block"
           }
@@ -208,10 +207,12 @@
       "docker-compose *",
       "gh *",
       "git *",
-      "bash scripts/claude/*"
+      "python3 .claude/hooks/unreviewed.py run *"
     ],
     "filesystem": {
-      "denyWrite": [".claude/worktrees"],
+      "denyWrite": [".claude/worktrees", ".pre-commit-config.yaml", "docker-compose.yml", "./.env",
+                    ".git/refs/remotes", ".git/packed-refs",
+                    "../../../.git/refs/remotes", "../../../.git/packed-refs"],
       "denyRead": ["~/.config/github-app", "~/.cache/github-app"]
     },
     "network": {

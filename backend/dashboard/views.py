@@ -2,11 +2,13 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status, views
 from rest_framework.response import Response
 
+from accounts.permissions import IsOrgSettingsManager
 from core.exceptions import create_error_response
 
-from .selectors import build_analytics, build_overview
+from .selectors import build_analytics, build_getting_started, build_overview
 from .serializers import (
-    ANALYTICS_MAX_DAYS, AnalyticsQuerySerializer, AnalyticsSerializer, OverviewQuerySerializer,
+    ANALYTICS_MAX_DAYS, AnalyticsQuerySerializer, AnalyticsSerializer, GettingStartedSerializer,
+    OverviewQuerySerializer,
     OverviewSerializer,
 )
 
@@ -54,3 +56,12 @@ class DashboardAnalyticsView(views.APIView):
         analytics = build_analytics(
             request.user, query.validated_data['days'], query.validated_data.get('subject_id'))
         return Response(AnalyticsSerializer(analytics).data)
+
+
+class GettingStartedView(views.APIView):
+    """組織の管理者の「はじめにすること」の済みの判定（I678）。組織の情報の編集と同じ人だけ"""
+    permission_classes = [permissions.IsAuthenticated, IsOrgSettingsManager]
+
+    @extend_schema(responses={200: GettingStartedSerializer})
+    def get(self, request):
+        return Response(GettingStartedSerializer(build_getting_started(request.user)).data)

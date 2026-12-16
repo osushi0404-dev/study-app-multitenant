@@ -15,10 +15,11 @@ repos:
         args: ['--baseline', '.secrets.baseline']
         exclude: package-lock\.json
 
+  # ruff の版はこの rev だけで決める（requirements-dev には入れない・I783）
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.12
+    rev: v0.17.6
     hooks:
-      - id: ruff
+      - id: ruff-check
         args: [--fix]
         files: ^backend/
         exclude: ^backend/.*/migrations/
@@ -44,10 +45,11 @@ repos:
 
   - repo: local
     hooks:
-      # ワークツリーのホストには node_modules が無いので、コンテナで流す（I468・scripts/claude/lint-frontend.sh）
+      # ワークツリーのホストには node_modules が無いので、コンテナで流す（I468・scripts/claude/lint-frontend.sh）。
+      # git commit から外で動くので、起動役が develop から分かれた時点の写しの版で流す（書き換えた入口は外で動かない・I600）
       - id: eslint
         name: ESLint
         language: system
-        entry: bash scripts/claude/lint-frontend.sh
+        entry: python3 -I .claude/hooks/unreviewed.py run lint-frontend.sh
         pass_filenames: false
         files: ^frontend/src/

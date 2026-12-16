@@ -34,6 +34,8 @@ DJANGO_APPS = [
 THIRD_PARTY_APPS = [
     'rest_framework',
     'rest_framework_simplejwt',
+    # refresh トークンの失効の表（I620 で #501 から同梱。登録用リンクの発行でログイン中の状態を切る）
+    'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
     'django_filters',
     'drf_spectacular',
@@ -125,11 +127,25 @@ USE_TZ = True
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+# 画像の中身は DB に保存する（I587）。MEDIA_URL・MEDIA_ROOT は使わない
 
 # Frontend URL
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:3000')
+
+# パスキー（WebAuthn・I619）。RP ID を後で変えると登録済みのパスキーが全部使えなくなる
+WEBAUTHN_RP_ID = os.getenv('WEBAUTHN_RP_ID', 'localhost')
+WEBAUTHN_RP_NAME = os.getenv('WEBAUTHN_RP_NAME', '学習アプリ')
+WEBAUTHN_ALLOWED_ORIGINS = [
+    origin.strip() for origin in os.getenv('WEBAUTHN_ALLOWED_ORIGINS', FRONTEND_URL).split(',') if origin.strip()
+]
+WEBAUTHN_CHALLENGE_TTL_SECONDS = 300  # challenge の期限。options の timeout も同じ値（ミリ秒）にする
+PASSKEY_REAUTH_MAX_AGE_SECONDS = 300  # 本人確認の有効時間（設計確認メモ: 5 分）
+PASSKEY_MAX_PER_USER = 20  # 1 人のパスキーの上限（一覧の 1 ページ＝20 件に収める）
+REGISTRATION_LINK_TTL_SECONDS = 3600  # 登録用リンクの期限（I620 の設計確認メモ: 1 時間）
+REGISTRATION_LINK_PATH = '/passkey-setup'  # 登録用リンクで開く画面の道筋（値は # の後ろに付ける）
+# 登録用リンクの土台。パスキーは origin が一致しないと登録できないので、既定はパスキーを許す最初の画面の origin
+# 一覧が空でも読み込みで落とさない（空の一覧は accounts.checks の E001 が報告する・I620 F3）
+REGISTRATION_LINK_BASE_URL = os.getenv('REGISTRATION_LINK_BASE_URL', (WEBAUTHN_ALLOWED_ORIGINS or [FRONTEND_URL])[0])
 
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
@@ -172,6 +188,8 @@ SPECTACULAR_SETTINGS = {
     'ENUM_NAME_OVERRIDES': {
         'DashboardRecommendationKindEnum': 'dashboard.serializers.RECOMMENDATION_KIND_CHOICES',
         'DashboardAnalyticsGranularityEnum': 'dashboard.serializers.GRANULARITY_CHOICES',
+        # /signup の organization_type と組織の情報の type が同じ選択肢（I678）
+        'OrganizationTypeEnum': 'accounts.serializers.ORGANIZATION_TYPE_CHOICES',
     },
 }
 
@@ -218,10 +236,14 @@ CORS_ALLOW_HEADERS = [
     'x-requested-with',
     'x-user-actions',  # カスタムヘッダーを追加
     'idempotency-key',  # クイズ開始の重複送信防止（I158）
+    'x-reauth-token',  # パスキーの登録・削除の前の本人確認の印（I619）
 ]
 
 # Redis Configuration
 REDIS_URL = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
+# I698・I703: Redis が接続したまま返事をしないとき、どの接続も永遠に待たないよう付ける上限（秒）。
+# ブローカー・Celery の結果の保存先・キャッシュの全部で同じ値を使う（規約 §14）
+REDIS_SOCKET_TIMEOUT_SECONDS = 5
 
 # Celery Configuration
 CELERY_BROKER_URL = REDIS_URL
@@ -230,13 +252,36 @@ CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 CELERY_RESULT_SERIALIZER = 'json'
 CELERY_TIMEZONE = TIME_ZONE
+# I698: ブローカー（送る側・ワーカー・テスト）の上限
+# （kombu の Redis の転送は既定で上限なし。ワーカーの BRPOP の待ち〔1 秒〕より長くする）
+CELERY_BROKER_TRANSPORT_OPTIONS = {
+    'socket_timeout': REDIS_SOCKET_TIMEOUT_SECONDS,
+    'socket_connect_timeout': REDIS_SOCKET_TIMEOUT_SECONDS,
+}
+# I703: 結果の保存先の上限（celery の既定は読み書き 120 秒・接続は上限なし）
+CELERY_REDIS_SOCKET_TIMEOUT = REDIS_SOCKET_TIMEOUT_SECONDS
+CELERY_REDIS_SOCKET_CONNECT_TIMEOUT = REDIS_SOCKET_TIMEOUT_SECONDS
 
 # Cache Configuration
+# I703: どのキャッシュも上限（REDIS_CACHE_SOCKET_TIMEOUT_SECONDS）で失敗に変える（部品の既定に頼らない）。
+# キャッシュは 1 回の要求で何度も呼ぶ（問題の一覧・監視の記録・スロットリングで 8〜10 回）ので、
+# 1 回で済むブローカー・結果の保存先（5 秒）より短くし、障害の間も画面の通信の打ち切り（10 秒）の中で返す。
+# ふだんの Redis は同じネットワークの中で数ミリ秒で返る
+REDIS_CACHE_SOCKET_TIMEOUT_SECONDS = 0.5
+# default・problems・analytics は失敗を無視してキャッシュ無しで続ける（IGNORE_EXCEPTIONS）。
+# sessions（管理画面のログイン）は無視しない: 無視すると、ログインしたのにすぐ外れる分かりにくい壊れ方になる
+_REDIS_CACHE_TIMEOUT_OPTIONS = {
+    'SOCKET_TIMEOUT': REDIS_CACHE_SOCKET_TIMEOUT_SECONDS,
+    'SOCKET_CONNECT_TIMEOUT': REDIS_CACHE_SOCKET_TIMEOUT_SECONDS,
+}
+# I703: 無視した失敗を django-redis のロガーに例外として残す（握りつぶさない・規約 §14）
+DJANGO_REDIS_LOG_IGNORED_EXCEPTIONS = True
 CACHES = {
     'default': {
         'BACKEND': 'django_redis.cache.RedisCache',
         'LOCATION': REDIS_URL,
         'OPTIONS': {
+            **_REDIS_CACHE_TIMEOUT_OPTIONS,
             'CLIENT_CLASS': 'django_redis.client.DefaultClient',
             'CONNECTION_POOL_KWARGS': {
                 'max_connections': 50,
@@ -253,6 +298,7 @@ CACHES = {
         'BACKEND': 'django_redis.cache.RedisCache',
         'LOCATION': REDIS_URL,
         'OPTIONS': {
+            **_REDIS_CACHE_TIMEOUT_OPTIONS,
             'CLIENT_CLASS': 'django_redis.client.DefaultClient',
         },
         'KEY_PREFIX': 'learning_app_sessions',
@@ -262,7 +308,9 @@ CACHES = {
         'BACKEND': 'django_redis.cache.RedisCache',
         'LOCATION': REDIS_URL,
         'OPTIONS': {
+            **_REDIS_CACHE_TIMEOUT_OPTIONS,
             'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+            'IGNORE_EXCEPTIONS': True,
         },
         'KEY_PREFIX': 'learning_app_problems',
         'TIMEOUT': 3600,  # 1時間
@@ -271,7 +319,9 @@ CACHES = {
         'BACKEND': 'django_redis.cache.RedisCache',
         'LOCATION': REDIS_URL,
         'OPTIONS': {
+            **_REDIS_CACHE_TIMEOUT_OPTIONS,
             'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+            'IGNORE_EXCEPTIONS': True,
         },
         'KEY_PREFIX': 'learning_app_analytics',
         'TIMEOUT': 1800,  # 30分
@@ -316,6 +366,17 @@ REST_FRAMEWORK['DEFAULT_THROTTLE_CLASSES'] = [
 REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {
     'anon': '60/min',   # 未認証: IP ごと（登録画面の科目取得等は数 req/min で余裕）
     'user': '300/min',  # 認証済み: ユーザーごと（1 問/秒のクイズ回答=60 req/min でも 300/min に余裕で抵触しない）
+    # パスキー（I619）。DRF のレートは単位が 1 つ（1 分）しか書けない。options と検証は別の scope
+    # にし、学校・会社の NAT（同じ IP）でも 1 分に 10 回のログインを通す
+    'passkey_login_options': '20/min',
+    'passkey_login': '10/min',
+    'passkey_reauth': '5/min',
+    # 登録用リンク（I620）。ログインと同じ考え方で、認証なしで challenge の行を増やされないようにする
+    'registration_link_options': '20/min',
+    'registration_link': '10/min',
+    # /signup（I666）。登録用リンクと同じ考え方で、認証なしで challenge の行・利用者を増やされないようにする
+    'signup_options': '20/min',
+    'signup': '10/min',
 }
 # 本番は nginx 1 段（X-Forwarded-For 付与・nginx/default.conf）。XFF が無い直アクセスは
 # REMOTE_ADDR に自動フォールバックするため開発環境でもこの値のままでよい。

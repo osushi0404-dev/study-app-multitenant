@@ -26,6 +26,10 @@ export interface User {
   created_at: string;
   last_login: string;
   organization_name?: string;
+  can_manage_members?: boolean;  // メンバー管理を使えるか（API の権限と同じ判定・I636）
+  can_view_members?: boolean;  // メンバーの一覧を見られるか（公式の組織の管理者は見るだけ・API の権限と同じ判定・I734）
+  is_individual_user?: boolean;  // ひとりで使う人か（公式の組織の一般のメンバー。公式の科目が 0 件のときの文を分ける・I734）
+  withdrawal_block?: 'staff' | 'last_admin' | null;  // 退会できない理由（API の判定と同じ・I759）
 }
 
 export interface LoginRequest {
@@ -39,22 +43,14 @@ export interface LoginResponse {
   user: User;
 }
 
-export interface RegisterRequest {
-  email: string;
-  user_id: string;
-  password: string;
-  password_confirm: string;
-  first_name?: string;
-  last_name?: string;
-  subject_ids?: number[];
-}
-
 export interface TokenRefreshRequest {
   refresh: string;
 }
 
 export interface TokenRefreshResponse {
   access: string;
+  /** サーバーが ROTATE_REFRESH_TOKENS=True のときだけ返す新しい refresh（I502） */
+  refresh?: string;
 }
 
 // Problem Types
@@ -92,11 +88,11 @@ export interface Problem {
   problem_type: 'single_choice' | 'multiple_choice' | 'text';
   choices: Choice[];
   explanation?: string;
+  /** 出典（無ければ空の文字・I609） */
+  source?: string;
   created_at: string;
   updated_at: string;
-  // 画像フィールド - イシュー#033対応
-  question_image?: string;
-  explanation_image?: string;
+  // 画像（MediaAsset の配列。古い形の question_image・explanation_image は I587 で外した）
   question_images?: MediaAsset[];
   explanation_images?: MediaAsset[];
 }
@@ -117,6 +113,7 @@ export interface CreateProblemRequest {
   problem_type: 'single_choice' | 'multiple_choice' | 'text';
   choices: Omit<Choice, 'id'>[];
   explanation?: string;
+  source?: string;
 }
 
 // Quiz Types

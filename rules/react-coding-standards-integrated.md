@@ -190,6 +190,7 @@
 - 4 つの状態（§7）と、入力の誤り・サーバーのエラーの出し方をテストする
 - 画面を通す流れ（ログイン・クイズ・記録）は Playwright の E2E（`e2e/tests/`）で確かめる
 - バグを直すときは、そのバグを再現するテストを先に書く
+- 作らないテスト（部品に書いた設定値の写し・フレームワークが既定で守ることだけの確かめ）の基準は `docs/runbooks/plan-writing-rules.md`「決定論テストの対象の選び方」
 - 参照: https://testing-library.com/docs/queries/about#priority ・ https://testing-library.com/docs/user-event/intro
 
 ## 15. 自動で止める範囲／レビューで見る範囲
@@ -204,10 +205,9 @@
 
 | 差 | イシュー |
 |---|---|
-| Node.js 18（画面〔`frontend/`〕のビルド・テスト・監査。E2E のジョブ〔`e2e/`・画面と別に動く〕は Playwright の要求に合わせて先に 26 にした・#432）・Create React App・Jest・user-event 13（§0・§1・§14） | #551 |
 | React 18・TypeScript 4.9（§0・§4） | #560 |
 | MUI 5（§0・§9） | #561 |
-| React Router 6・`react-router-dom`（§0・§1） | #562 |
+| React Router 7・`react-router-dom`（§0・§1） | #562 |
 | yup（§1・§8） | #552 |
 | トークンを localStorage に置いている（§11） | #553・#502 |
 | テストの API の差し替えが axios-mock-adapter（§1・§14） | #511 |

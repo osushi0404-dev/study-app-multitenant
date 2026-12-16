@@ -39,6 +39,10 @@ import dashboardService from '../services/dashboard.service';
 import { USER_SETTINGS_KEY_ROOT, userSettingsKey } from '../hooks/useDailyStudyGoal';
 import { PatchedUserSettings, UserSettings } from '../types/api';
 import LearningSubjectsCard from '../components/settings/LearningSubjectsCard';
+import PasskeysCard from '../components/settings/PasskeysCard';
+import OrganizationInfoCard from '../components/settings/OrganizationInfoCard';
+import WithdrawalCard from '../components/settings/WithdrawalCard';
+import OrganizationDeletionCard from '../components/settings/OrganizationDeletionCard';
 
 interface UserSettingsData {
   dailyStudyGoalMinutes: number;
@@ -156,22 +160,30 @@ const Settings: React.FC = () => {
   });
 
   useEffect(() => {
+    // 後片付けの後に届いた古い応答は捨てる（開発の StrictMode では読み込みが 2 回走り、遅れた 1 回目の応答が
+    // 入力した値をフォームの reset で保存済みの値に戻していた・I636。React の公式の「効果でのデータ取得」の形）
+    let ignore = false;
     const loadSettings = async () => {
       try {
         const userSettings = await dashboardService.getUserSettings();
+        if (ignore) return;
 
         const settingsData = toFormData(userSettings);
 
         setSettings(settingsData);
         resetSettingsForm(settingsData);
       } catch (error) {
+        if (ignore) return;
         console.error('Error loading settings:', error);
         toast.error('設定の読み込みに失敗しました');
       } finally {
-        setLoading(false);
+        if (!ignore) setLoading(false);
       }
     };
     loadSettings();
+    return () => {
+      ignore = true;
+    };
   }, [resetSettingsForm]);
 
   const onSettingsSubmit = async (data: UserSettingsData) => {
@@ -337,6 +349,18 @@ const Settings: React.FC = () => {
                 </Box>
               </CardContent>
             </Card>
+          </Grid>
+
+          {/* 組織の情報（I678）。組織の情報を直せる管理者だけ（API の権限と同じ判定） */}
+          {user?.can_manage_members && (
+            <Grid item xs={12}>
+              <OrganizationInfoCard />
+            </Grid>
+          )}
+
+          {/* パスキー（I619）。「アカウント情報」「学習設定」の行（と組織の情報）の下・「学ぶ科目」の上 */}
+          <Grid item xs={12}>
+            <PasskeysCard />
           </Grid>
 
           {/* 学ぶ科目（I494）。ダッシュボードの科目 0 件の案内から #learning-subjects で来る */}
@@ -527,6 +551,19 @@ const Settings: React.FC = () => {
                 />
               </CardContent>
             </Card>
+          </Grid>
+
+          {/* 組織の解約（I760）。元に戻せない操作として、いちばん下の退会のすぐ上。
+              組織を管理できる人だけ（欄の中でも同じ判定で何も描かないが、ここでも見て中身の無い行の余白を作らない） */}
+          {user?.can_manage_members && (
+            <Grid item xs={12}>
+              <OrganizationDeletionCard />
+            </Grid>
+          )}
+
+          {/* 退会（I759）。ほかの欄と分けていちばん下 */}
+          <Grid item xs={12}>
+            <WithdrawalCard />
           </Grid>
         </Grid>
 

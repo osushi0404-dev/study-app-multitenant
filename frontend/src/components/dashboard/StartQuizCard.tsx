@@ -36,10 +36,13 @@ import {
   SUBJECT_MANAGEMENT_PATH,
   quizPath,
 } from '../../constants/routes';
+import { NO_OFFICIAL_SUBJECTS } from '../../constants/subjects';
 
 interface StartQuizCardProps {
   /** 組織の管理者か（組織の科目が 0 件のときの案内を分ける・I539） */
   isOrgAdmin: boolean;
+  /** ひとりの利用者（本人だけの組織）か。公式の科目が 0 件のときの文を分ける（I665） */
+  isIndividual: boolean;
   subjects: UserSubjectsState;
   onRetrySubjects: () => void;
   /** 組織の科目（選んだ科目が 0 件のときだけ読む・I494） */
@@ -85,6 +88,7 @@ const WaitGuide = ({ message }: { message: string }) => (
 
 interface NoSubjectsGuideProps {
   isOrgAdmin: boolean;
+  isIndividual: boolean;
   availableSubjects: AvailableSubjectsState;
   onRetry: () => void;
 }
@@ -92,13 +96,17 @@ interface NoSubjectsGuideProps {
 /**
  * 選んだ科目が 0 件のときの案内（I494）。組織に科目があれば設定画面の「学ぶ科目」のカードへ。
  * 1 つも無ければ、管理者には科目を作る行き先、管理者でない人には待つ案内（I539）。
+ * ひとりの利用者は公式の科目を読むだけなので、頼む相手の「管理者」を出さない（I665）。
  * 組織の科目を読み込み中は何も出さない
  */
-const NoSubjectsGuide = ({ isOrgAdmin, availableSubjects, onRetry }: NoSubjectsGuideProps) => {
+const NoSubjectsGuide = ({ isOrgAdmin, isIndividual, availableSubjects, onRetry }: NoSubjectsGuideProps) => {
   if (availableSubjects.status === 'error') {
     return <SubjectsRetryRow onRetry={onRetry} sx={{ mb: 2 }} />;
   }
   if (availableSubjects.status === 'loading') return null;
+  if (availableSubjects.data.length === 0 && isIndividual) {
+    return <WaitGuide message={NO_OFFICIAL_SUBJECTS} />;
+  }
   if (availableSubjects.data.length === 0 && isOrgAdmin) {
     return (
       <CreateGuide
@@ -150,6 +158,7 @@ const NoProblemsGuide = ({ isOrgAdmin, isAllSubjects }: NoProblemsGuideProps) =>
 
 const StartQuizCard: React.FC<StartQuizCardProps> = ({
   isOrgAdmin,
+  isIndividual,
   subjects,
   onRetrySubjects,
   availableSubjects,
@@ -198,6 +207,7 @@ const StartQuizCard: React.FC<StartQuizCardProps> = ({
       {subjects.status === 'success' && !hasSubjects && (
         <NoSubjectsGuide
           isOrgAdmin={isOrgAdmin}
+          isIndividual={isIndividual}
           availableSubjects={availableSubjects}
           onRetry={onRetryAvailable}
         />

@@ -71,7 +71,7 @@ r7() { local f bad=0
        for f in "$@"; do
          while IFS= read -r l; do
            case "$l" in *timeout*) ;; *) bad=1 ;; esac
-         done < <(grep -E 'claude -p( --|[[:space:]]*\\$)' "$f" | grep -vE '^[[:space:]]*#')
+         done < <(grep -E 'claude(\}")? -p( --| "\$\{REVIEWER_ARGS|[[:space:]]*\\$)' "$f" | grep -vE '^[[:space:]]*#')   # I593: 定義は "${REVIEWER_ARGS[@]}" で渡す
          grep -qE -- '--system-prompt|claude-sonnet-4-6' "$f" && bad=1
        done
        [ "$bad" -eq 0 ]; }
@@ -105,7 +105,7 @@ ck "FG-R6 workflow.md に /test I123 を足すと R6 不合格" 1 "$(rc r6 "$TMP
 cp -r "$R6TMP" "$TMP/r6b"; printf '\n.claude/review-agents/code-reviewer.md\n' >> "$TMP/r6b/.claude/skills/close/SKILL.md"
 ck "FG-R6 close に review-agents を足すと R6 不合格" 1 "$(rc r6 "$TMP/r6b")"
 ck "FG-R6 写しの元のままなら合格（写し方の確認）" 0 "$(rc r6 "$R6TMP")"
-sed 's/timeout "${REVIEW_TIMEOUT:-900}" claude -p --agent/claude -p --agent/' scripts/claude/plan-issue-review.sh > "$TMP/r7.sh"
+sed 's/timeout "${REVIEW_TIMEOUT:-900}" claude -p "\${REVIEWER_ARGS/claude -p "${REVIEWER_ARGS/' scripts/claude/plan-issue-review.sh > "$TMP/r7.sh"
 ck "FG-R7 plan-issue-review.sh の timeout を外すと R7 不合格" 1 "$(rc r7 "$TMP/r7.sh")"
 
 # ---------------- F: flow-stage.sh ----------------
@@ -227,6 +227,23 @@ git -C "$TMP/g9" checkout -q -- scripts/a.sh; printf 'x\n' > "$TMP/g9/scripts/ne
 ck "G9 scripts に未追跡のファイルがある → 1" 1 "$(g_rc g9)"
 rm "$TMP/g9/scripts/new.sh"; printf 'x\n' > "$TMP/g9/docs/reviews/I998_issue_review_x.md"
 ck "G9 docs/reviews の未追跡ファイルだけなら → 0" 0 "$(g_rc g9)"
+# G9b: /dev/null を指す未追跡のシンボリックリンクは、ふさぎの印（bind mount の文字デバイス）ではないので汚れとして数える
+# （I610 F30・F31。-c はリンク先を見るので、リンクでないことも確かめる）。最上位と深い場所の両方
+ln -s /dev/null "$TMP/g9/.bashrc"
+ck "G9b 未追跡の /dev/null へのリンク（最上位）は汚れ → 1" 1 "$(g_rc g9)"
+rm "$TMP/g9/.bashrc"; mkdir -p "$TMP/g9/scripts/x"; ln -s /dev/null "$TMP/g9/scripts/x/.bashrc"
+ck "G9b 未追跡の /dev/null へのリンク（深い場所）は汚れ → 1" 1 "$(g_rc g9)"
+rm -r "$TMP/g9/scripts/x"
+# G9c: 本物のふさぎの印（リンクでない文字デバイス）を数えない道が残っている。CI では bind mount を作れないので、
+# 「リンクでない」の確かめを外した写し（リンクを印と見なす）で、印の道を通す（判定の差し替え）
+grep -qF '&& -c "$p" && ! -L "$p" ]] && continue' "$GC" || ck "G9c 置き換え元が gate-check.sh にある" 0 1
+sed 's/ && ! -L "\$p" \]\] && continue/ ]] \&\& continue/' "$GC" > "$TMP/gc_dev_as_mark.sh"
+ln -s /dev/null "$TMP/g9/.bashrc"
+# この写しは「リンクでない」の確かめを外したもの（FG-G9b を兼ねる: この写しでは G9b の最上位のリンクが 0 になる）
+ck "G9c・FG-G9b 印（文字デバイス）だけなら数えない → 0" 0 "$(GC=$TMP/gc_dev_as_mark.sh g_rc g9)"
+sed '/&& -c "\$p".*\]\] && continue/d' "$TMP/gc_dev_as_mark.sh" > "$TMP/gc_no_dev.sh"
+ck "FG-G9c 印を数えない行を消すと → 1（G9c が不合格になる）" 1 "$(GC=$TMP/gc_no_dev.sh g_rc g9)"
+rm "$TMP/g9/.bashrc"
 g_init g10; g_record g10 code_review 20260101_0000 OK NO
 printf 'x\n' > "$TMP/g10/scripts/日本語.sh"; g_commit g10 "jp"
 ck "G10 日本語のファイル名のスクリプトを足した → 1" 1 "$(g_rc g10)"
@@ -454,7 +471,7 @@ s21_rules_prompt() {
   awk '/Human.*承認画面|承認画面.*Human/ && !/check-permission-prompt\.sh/ { f = 1 } END { exit f }' "$@"
 }
 s21_rules_review() { s_has "$1" '試した手段:' && s_has "$1" '実施者の区別'; }
-# 止める条件 2 の安全装置の集合が path_risk_trigger の case 行と一致する
+# 止める条件 2 の安全装置の集合が guard_path_trigger の case 行と一致する（I593 で path_risk_trigger から分けた）
 s12() {
   python3 - "$1" "$2" <<'PY'
 import re, sys
@@ -464,7 +481,7 @@ if len(case) != 1: sys.exit(1)
 want = set(case[0].strip().split(")")[0].split("|"))
 rows = [l for l in open(wf, encoding="utf-8").read().split("\n") if l.startswith("2. **取り消せない操作・安全装置そのものを変える操作**")]
 if len(rows) != 1: sys.exit(1)
-got = set(re.findall(r"`([^`]+)`", rows[0].split("と同じ:")[1].split("（安全装置は")[0])) if "と同じ:" in rows[0] else set()
+got = set(re.findall(r"`([^`]+)`", rows[0].split("と同じ", 1)[1].split("（安全装置は")[0])) if "と同じ" in rows[0] else set()   # I593: 「と同じ（…）:」の形
 sys.exit(0 if got == want else 1)
 PY
 }
@@ -491,7 +508,7 @@ ck "S21 rules-test test-gate に tui-capture.sh・試した手段" 0 "$(rc s21_r
 ck "S21 rules-tpl テンプレートは参照と試した手段" 0 "$(rc s21_rules_tpl $TPL)"
 ck "S21 rules-prompt 承認画面を Human にする書き方が無い" 0 "$(rc s21_rules_prompt $SK/plan-issue/SKILL.md $PWR $TPL)"
 ck "S21 rules-review plan-reviewer に Human の行の観点" 0 "$(rc s21_rules_review .claude/agents/plan-reviewer.md)"
-ck "S12 止める条件 2 の集合が path_risk_trigger と一致" 0 "$(rc s12 scripts/claude/code-review.sh docs/runbooks/workflow.md)"
+ck "S12 止める条件 2 の集合が guard_path_trigger の case 行と一致（I593）" 0 "$(rc s12 scripts/claude/code-review.sh docs/runbooks/workflow.md)"
 
 sed 's#bash scripts/claude/gate-check.sh#bash scripts/claude/no-check.sh#' $SK/test-gate/SKILL.md > "$TMP/s3.md"
 ck "FG-S3 test-gate から gate-check を消すと S3 不合格" 1 "$(rc s3 "$TMP/s3.md")"

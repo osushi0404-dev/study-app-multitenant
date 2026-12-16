@@ -2,27 +2,31 @@
  * QuizSessionコンポーネントのテスト
  * イシュー#026: クイズ機能バグ修正のためのテスト
  */
-import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
+import type { Mock } from 'vitest';
+import { render, screen, waitFor, fireEvent, within, getDefaultNormalizer } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import QuizSessionPage from '../QuizSession';
 import apiClient from '../../services/api';
-import { getMediaUrl } from '../../utils/url';
+import { toast } from 'react-hot-toast';
 
 // APIクライアントのモック
-jest.mock('../../services/api');
+vi.mock('../../services/api');
+
+// 画像の取得はしない（フックを差し替え、渡された API の URL を src に出す・I587）
+vi.mock('../../hooks/useMediaImage');
 
 // react-hot-toastのモック
-jest.mock('react-hot-toast', () => ({
+vi.mock('react-hot-toast', () => ({
   toast: {
-    error: jest.fn(),
-    success: jest.fn(),
+    error: vi.fn(),
+    success: vi.fn(),
   },
 }));
 
 // react-router-domのモック
-const mockNavigate = jest.fn();
-jest.mock('react-router-dom', () => ({
-  ...jest.requireActual('react-router-dom'),
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', async () => ({
+  ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),
   useNavigate: () => mockNavigate,
   useParams: () => ({ id: 'test-session-id' }),
   // 既存セッションの URL（/quiz/<id>）には ?subject が付かない（アプリ内の遷移は /quiz?subject= だけ）
@@ -53,16 +57,13 @@ describe('QuizSession Component', () => {
     ],
   };
 
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
 
   it('問題文が正しく表示される（バグ修正の検証）', async () => {
     // モックAPIレスポンスの設定
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockSession,
     });
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockProblem,
     });
 
@@ -79,10 +80,10 @@ describe('QuizSession Component', () => {
   });
 
   it('問題番号が正しく表示される（バグ修正の検証）', async () => {
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockSession,
     });
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockProblem,
     });
 
@@ -102,13 +103,13 @@ describe('QuizSession Component', () => {
   });
 
   it('単一選択問題で選択肢をクリックすると即座に回答が送信される（UX改善の検証）', async () => {
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockSession,
     });
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockProblem,
     });
-    (apiClient.post as jest.Mock).mockResolvedValueOnce({
+    (apiClient.post as Mock).mockResolvedValueOnce({
       data: {
         is_correct: true,
         explanation: 'テスト解説',
@@ -127,7 +128,7 @@ describe('QuizSession Component', () => {
     });
 
     // 選択肢をクリック
-    const choice1 = screen.getByLabelText('選択肢1');
+    const choice1 = screen.getByLabelText('ア 選択肢1');
     fireEvent.click(choice1);
 
     // 即座に回答が送信されることを確認
@@ -137,16 +138,113 @@ describe('QuizSession Component', () => {
         expect.objectContaining({
           problem_id: 'problem-1',
           selected_choice_ids: ['choice-1'],
-        })
+        }),
+        { skipErrorToast: true }
       );
     });
   });
 
+  it('TC-F14: 次の問題の取得と答えの送信は共通の通知を止める（画面が失敗の知らせを必ず 1 つ出す・I753）', async () => {
+    (apiClient.get as Mock)
+      .mockResolvedValueOnce({ data: mockSession })
+      .mockResolvedValueOnce({ data: mockProblem });
+    (apiClient.post as Mock).mockResolvedValueOnce({
+      data: { is_correct: true, explanation: 'テスト解説' },
+    });
+
+    render(
+      <BrowserRouter>
+        <QuizSessionPage />
+      </BrowserRouter>
+    );
+    expect(await screen.findByText('テスト問題文')).toBeInTheDocument();
+    expect(apiClient.get).toHaveBeenCalledWith('/api/quiz/test-session-id/next_problem/', {
+      skipErrorToast: true,
+    });
+
+    fireEvent.click(screen.getByLabelText('ア 選択肢1'));
+    await waitFor(() =>
+      expect(apiClient.post).toHaveBeenCalledWith(
+        '/api/quiz/test-session-id/submit_answer/',
+        expect.objectContaining({ problem_id: 'problem-1' }),
+        { skipErrorToast: true },
+      ),
+    );
+  });
+
+  describe('I753: クイズの途中で科目が消されたとき', () => {
+    const notFound = () => Object.assign(new Error('Request failed with status code 404'), {
+      isAxiosError: true,
+      response: { status: 404, data: { error: { main_message: 'リソースが見つかりません' } } },
+    });
+
+    it('TC-F10: 回答の送信が 404 で、回の取り直しも 404 なら、削除の知らせを出してダッシュボードへ戻る', async () => {
+      (apiClient.get as Mock)
+        .mockResolvedValueOnce({ data: mockSession })
+        .mockResolvedValueOnce({ data: mockProblem })
+        .mockRejectedValueOnce(notFound());
+      (apiClient.post as Mock).mockRejectedValueOnce(notFound());
+
+      render(
+        <BrowserRouter>
+          <QuizSessionPage />
+        </BrowserRouter>
+      );
+      expect(await screen.findByText('テスト問題文')).toBeInTheDocument();
+      fireEvent.click(screen.getByLabelText('ア 選択肢1'));
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('この科目は削除されたため、クイズを続けられません'),
+      );
+      expect(toast.error).not.toHaveBeenCalledWith('回答の送信に失敗しました');
+      expect(apiClient.get).toHaveBeenLastCalledWith('/api/quiz/test-session-id/', { skipErrorToast: true });
+      expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
+    });
+
+    it('TC-F10: 次の問題の取得が 404 で、回の取り直しも 404 なら、削除の知らせを出してダッシュボードへ戻る', async () => {
+      (apiClient.get as Mock)
+        .mockResolvedValueOnce({ data: mockSession })
+        .mockRejectedValueOnce(notFound())
+        .mockRejectedValueOnce(notFound());
+
+      render(
+        <BrowserRouter>
+          <QuizSessionPage />
+        </BrowserRouter>
+      );
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('この科目は削除されたため、クイズを続けられません'),
+      );
+      expect(toast.error).not.toHaveBeenCalledWith('この科目には問題が登録されていません');
+      expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
+    });
+
+    it('TC-F11: 次の問題の取得が 404 でも、回が残っていれば「問題が登録されていません」のまま', async () => {
+      (apiClient.get as Mock)
+        .mockResolvedValueOnce({ data: mockSession })
+        .mockRejectedValueOnce(notFound())
+        .mockResolvedValueOnce({ data: mockSession });
+
+      render(
+        <BrowserRouter>
+          <QuizSessionPage />
+        </BrowserRouter>
+      );
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('この科目には問題が登録されていません'),
+      );
+      expect(toast.error).not.toHaveBeenCalledWith('この科目は削除されたため、クイズを続けられません');
+      expect(mockNavigate).toHaveBeenCalledWith('/dashboard');
+    });
+  });
+
   it('単一選択問題では「回答する」ボタンが表示されない（UX改善の検証）', async () => {
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockSession,
     });
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockProblem,
     });
 
@@ -175,10 +273,10 @@ describe('QuizSession Component', () => {
       problem_type: 'multiple_choice' as const,
     };
 
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockSession,
     });
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: multipleChoiceProblem,
     });
 
@@ -198,13 +296,13 @@ describe('QuizSession Component', () => {
   });
 
   it('完了画面の「もう一度挑戦」は終えたセッションの科目で Idempotency-Key 付きの新しいセッションを開始する（I158）', async () => {
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: { ...mockSession, subject: '7', is_active: false },
     });
-    (apiClient.post as jest.Mock).mockResolvedValueOnce({
+    (apiClient.post as Mock).mockResolvedValueOnce({
       data: { ...mockSession, id: 'new-session-id' },
     });
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockProblem,
     });
 
@@ -235,10 +333,10 @@ describe('QuizSession Component', () => {
   });
 
   it('difficulty と problem_type が正しく表示される', async () => {
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockSession,
     });
-    (apiClient.get as jest.Mock).mockResolvedValueOnce({
+    (apiClient.get as Mock).mockResolvedValueOnce({
       data: mockProblem,
     });
 
@@ -266,8 +364,8 @@ describe('QuizSession Component', () => {
     });
 
     const renderWithProblem = async (problem: object) => {
-      (apiClient.get as jest.Mock).mockResolvedValueOnce({ data: mockSession });
-      (apiClient.get as jest.Mock).mockResolvedValueOnce({ data: problem });
+      (apiClient.get as Mock).mockResolvedValueOnce({ data: mockSession });
+      (apiClient.get as Mock).mockResolvedValueOnce({ data: problem });
       render(
         <BrowserRouter>
           <QuizSessionPage />
@@ -279,40 +377,37 @@ describe('QuizSession Component', () => {
     // 単一選択の選択肢を押して即時回答し、回答後の結果の枠を返す
     const answerWith = async (result: object) => {
       await renderWithProblem(mockProblem);
-      (apiClient.post as jest.Mock).mockResolvedValueOnce({
+      (apiClient.post as Mock).mockResolvedValueOnce({
         data: { is_correct: true, session_complete: false, ...result },
       });
-      fireEvent.click(screen.getByLabelText('選択肢1'));
+      fireEvent.click(screen.getByLabelText('ア 選択肢1'));
       return screen.findByTestId('answer-result');
     };
 
-    it('新しい形式の解説画像があれば新しい形式だけを出す', async () => {
+    it('解説画像を表示順に出す', async () => {
       const resultBox = await answerWith({
         explanation: 'テスト解説',
-        explanation_image: '/media/legacy.png',
-        explanation_images: [asset('/media/e1.png'), asset('/media/e2.png')],
+        explanation_images: [asset('/api/media/e1/'), asset('/api/media/e2/')],
       });
 
-      expect(within(resultBox).getByAltText('解説画像 1')).toHaveAttribute('src', getMediaUrl('/media/e1.png'));
-      expect(within(resultBox).getByAltText('解説画像 2')).toHaveAttribute('src', getMediaUrl('/media/e2.png'));
-      // 古い形式も出ていれば 3 枚になる
+      expect(within(resultBox).getByAltText('解説画像 1')).toHaveAttribute('src', '/api/media/e1/');
+      expect(within(resultBox).getByAltText('解説画像 2')).toHaveAttribute('src', '/api/media/e2/');
       expect(within(resultBox).getAllByAltText(/^解説画像/)).toHaveLength(2);
     });
 
-    it('新しい形式が無ければ古い形式の解説画像を 1 枚出す', async () => {
-      const resultBox = await answerWith({
-        explanation: 'テスト解説',
-        explanation_image: '/media/legacy.png',
-      });
+    it('I652 TC-05: 解説の改行の位置で行を分けて出す', async () => {
+      const resultBox = await answerWith({ explanation: 'ア：説明1\nイ：説明2' });
 
-      expect(within(resultBox).getByAltText('解説画像 1')).toHaveAttribute('src', getMediaUrl('/media/legacy.png'));
-      expect(within(resultBox).queryByAltText('解説画像 2')).not.toBeInTheDocument();
+      const el = within(resultBox).getByText('ア：説明1\nイ：説明2', {
+        normalizer: getDefaultNormalizer({ collapseWhitespace: false }),
+      });
+      expect(el).toHaveStyle({ whiteSpace: 'pre-line' });
     });
 
     it('解説文が無くても解説画像を出す', async () => {
       const resultBox = await answerWith({
         explanation: '',
-        explanation_images: [asset('/media/e1.png')],
+        explanation_images: [asset('/api/media/e1/')],
       });
 
       expect(within(resultBox).getByAltText('解説画像 1')).toBeInTheDocument();
@@ -322,30 +417,23 @@ describe('QuizSession Component', () => {
     it('解説画像を押すと拡大の画面が開く', async () => {
       const resultBox = await answerWith({
         explanation: 'テスト解説',
-        explanation_images: [asset('/media/e1.png'), asset('/media/e2.png')],
+        explanation_images: [asset('/api/media/e1/'), asset('/api/media/e2/')],
       });
 
       fireEvent.click(within(resultBox).getByAltText('解説画像 1'));
 
       const dialog = await screen.findByRole('dialog');
-      expect(within(dialog).getByRole('img')).toHaveAttribute('src', getMediaUrl('/media/e1.png'));
+      expect(within(dialog).getByRole('img')).toHaveAttribute('src', '/api/media/e1/');
     });
 
-    it('新しい形式の問題画像があれば新しい形式だけを出す', async () => {
+    it('問題画像を出す', async () => {
       await renderWithProblem({
         ...mockProblem,
-        question_image: '/media/qlegacy.png',
-        question_images: [asset('/media/q1.png')],
+        question_images: [asset('/api/media/q1/')],
       });
 
-      expect(screen.getByAltText('問題画像 1')).toHaveAttribute('src', getMediaUrl('/media/q1.png'));
+      expect(screen.getByAltText('問題画像 1')).toHaveAttribute('src', '/api/media/q1/');
       expect(screen.queryByAltText('問題画像 2')).not.toBeInTheDocument();
-    });
-
-    it('新しい形式が無ければ古い形式の問題画像を出す', async () => {
-      await renderWithProblem({ ...mockProblem, question_image: '/media/qlegacy.png' });
-
-      expect(screen.getByAltText('問題画像 1')).toHaveAttribute('src', getMediaUrl('/media/qlegacy.png'));
     });
 
     it('問題画像が無ければ画像を出さない', async () => {

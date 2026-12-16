@@ -32,10 +32,11 @@ PY
 rc --cases "$CASES"
 ck 09a 0 "$(cat "$TMP/rc")"
 
-# 09b（失敗の注入）: 破壊的 SQL の停止を外した見張りの写しでは、変更前より弱い判定を出して失敗する
-# （確かめたいのは失敗することだけなので、一覧のうち DELETE の行だけを流す）
-grep 'DELETE' "$CASES" >"$TMP/cases_09b.txt"
-if patch "$GUARD" "$TMP/g_09b.py" 'r.append("destructive SQL requires DANGER_OK=1")' 'pass'; then
+# 09b（失敗の注入）: コンテナの /tmp/ 以外への書き込みの確認を外した見張りの写しでは、変更前より弱い判定を出して失敗する
+# （確かめたいのは失敗することだけなので、一覧のうち /app/ に書く行だけを流す。I725 で破壊的 SQL の行を一覧から外したので
+# 注入の対象を替えた）
+grep '/app/' "$CASES" >"$TMP/cases_09b.txt"
+if patch "$GUARD" "$TMP/g_09b.py" '    if any(not _in_scratch(t) for t in c["write_to"] + _write_targets(c["toks"]) + vals):' '    if False:'; then
   rc --cases "$TMP/cases_09b.txt" --guard "$TMP/g_09b.py"
   ck 09b 1 "$(cat "$TMP/rc")"
 else

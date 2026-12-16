@@ -1,46 +1,22 @@
-# Getting Started with Create React App
+# 画面（frontend）
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+React + TypeScript の画面。組み立てと開発のサーバーは Vite、テストは Vitest（I551 で Create React App・Jest から移した）。
+ふだんは Docker で動かす（`docker compose up -d --build --renew-anon-volumes`・`docs/runbooks/common-commands.md`）。
 
-## Available Scripts
+## コマンド
 
-In the project directory, you can run:
+| コマンド | すること |
+|---|---|
+| `npm start` | 開発のサーバー（`http://localhost:3000`）。`/api` は `BACKEND_URL`（既定 `http://localhost:8000`）へ代理で渡す |
+| `npm test` | テストを 1 回流す（`vitest run`）。1 つのファイルだけなら `npm test -- <ファイル>`、見張り続けるなら `npm run test:watch` |
+| `npm run build` | 型チェックの後に本番用を `build/` に組み立てる |
+| `npm run preview` | 組み立てた `build/` を手元で開く |
+| `npm run lint` | ESLint（警告も 0 件でないと失敗） |
+| `npm run typecheck` | 型チェックだけ（Vite の開発のサーバーは型を見ない） |
 
-### `npm start`
+## 環境変数
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
-
-The page will reload if you make edits.\
-You will also see any lint errors in the console.
-
-### `npm test`
-
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
-
-### `npm run build`
-
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
-
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
-
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
-
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
+- 画面に埋め込まれるのは `VITE_` で始まる値だけ: `VITE_API_BASE_URL`（API の基点。空なら同じ場所の `/api`）・`VITE_API_TIMEOUT`（ミリ秒）・`VITE_ENABLE_API_LOGGING`（`true` で通信をコンソールに出す）
+- これらは画面を開いた誰でも読めるので、秘密を入れない（`rules/react-coding-standards-integrated.md` §11）
+- I551 で名前を `REACT_APP_` から `VITE_` に変えた。手元の `.env.local` などに `REACT_APP_` の名前で置いた値は、名前を変えないと効かない
+- 開発のサーバーの設定だけで使う値（画面には渡らない）: `BACKEND_URL`（代理の先）・`CHOKIDAR_USEPOLLING`（`true` で変更を見回りで見つける。WSL の Docker 向け）

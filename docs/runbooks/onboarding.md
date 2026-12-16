@@ -74,6 +74,7 @@ bash scripts/claude/tests/run-all.sh
 
 - `run-all.sh` は uv の環境（`scripts/claude/tests/.venv`。ワークツリーごと）の外で呼ばれると、`uv run --locked` で python と道具を正の版で入れてから流し直す（初回は python のダウンロードでネットワークが要る）。OS の python は入れ替えない
 - 一部のテストだけを流すときも `run-all.sh` に渡す（同じ版の環境で流れる）: `bash scripts/claude/tests/run-all.sh scripts/claude/tests/test_xxx.sh`。`bash scripts/claude/tests/test_xxx.sh` と直に流すと OS の python のままになる
+- CI の組（`Harness Tests K/N`）と同じテストだけを流すときは `bash scripts/claude/tests/run-all.sh --shard K/N`（I727。組は `scripts/claude/tests/shard.py` が重みの一覧 `shard-weights.txt` で決める）
 - `⛔` の行が出たら、その行の「入れ方」に沿って直し、もう一度流す（全部 `OK:` で終了コード 0）
 
 ### 版を上げる手順（手元で確かめてから CI へ）

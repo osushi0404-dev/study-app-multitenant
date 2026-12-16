@@ -26,16 +26,17 @@ async function globalSetup(_config: FullConfig) {
   const browser = await chromium.launch();
 
   const users = [
-    { email: 'e2e_user_a@example.com', file: path.join(AUTH_DIR, 'user_a.json') },
-    { email: 'e2e_user_b@example.com', file: path.join(AUTH_DIR, 'user_b.json') },
+    { login: 'e2e_user_a@example.com', file: path.join(AUTH_DIR, 'user_a.json') },
+    { login: 'e2e_user_b@example.com', file: path.join(AUTH_DIR, 'user_b.json') },
     // I102: 非admin（role='user'）。問題管理 authz E2E で「遮断される側」の storageState。
-    { email: 'e2e_user_c@example.com', file: path.join(AUTH_DIR, 'user_c.json') },
+    // メンバーはメールアドレスを持たないので、ユーザー ID で入る（I668。入力欄は「ユーザーIDまたはメールアドレス」）
+    { login: 'e2e_user_c', file: path.join(AUTH_DIR, 'user_c.json') },
   ];
 
   for (const user of users) {
     const page = await browser.newPage();
     await page.goto(`${BASE_URL}/login`);
-    await page.fill('[data-testid="email-input"]', user.email);
+    await page.fill('[data-testid="email-input"]', user.login);
     await page.fill('[data-testid="password-input"]', e2ePassword);
     await page.click('[data-testid="login-button"]');
     await page.waitForURL('**/dashboard');

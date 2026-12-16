@@ -4,6 +4,7 @@
  * - I487（TC-01〜TC-11・TC-16）: 並び順・状態ごとの表示・クイズの行き先・科目 0 件・目標時間・取得の回数
  * - I466（TC-I466-20〜27）: 難易度別の苦手・急いだ間違い・「苦手を優先して始める」・おすすめから苦手を優先
  */
+import type { Mock } from 'vitest';
 import React from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -15,42 +16,43 @@ import { toast } from 'react-hot-toast';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-jest.mock('../../services/api');
+vi.mock('../../services/api');
 
-jest.mock('react-hot-toast', () => ({
-  toast: { error: jest.fn(), success: jest.fn() },
+vi.mock('react-hot-toast', () => ({
+  toast: { error: vi.fn(), success: vi.fn() },
 }));
 
-const mockNavigate = jest.fn();
-jest.mock('react-router-dom', () => ({
-  ...jest.requireActual('react-router-dom'),
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', async () => ({
+  ...(await vi.importActual<typeof import('react-router-dom')>('react-router-dom')),
   useNavigate: () => mockNavigate,
 }));
 
 // 既定は管理者でない利用者。I539 の TC-43・TC-44 だけ role を 'admin' に替える
 const DEFAULT_USER = { id: 'user-1', user_id: 'u_i473' };
-let mockUser: { id: string; user_id: string; role?: string } = DEFAULT_USER;
-jest.mock('../../contexts/AuthContext', () => ({
+let mockUser: {
+  id: string; user_id: string; role?: string; is_individual_user?: boolean; can_manage_members?: boolean;
+} = DEFAULT_USER;
+vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: mockUser }),
 }));
 
 // 既定では毎回同じ関数を返す。TC-16 だけ、描くたびに新しい関数を返すように替える
-const mockShowAchievement = jest.fn();
-const mockShowStreakNotification = jest.fn();
+const mockShowAchievement = vi.fn();
+const mockShowStreakNotification = vi.fn();
 let mockFreshNotificationFunctions = false;
-jest.mock('../../contexts/NotificationContext', () => ({
+vi.mock('../../contexts/NotificationContext', () => ({
   useNotifications: () =>
     mockFreshNotificationFunctions
-      ? { showAchievement: jest.fn(), showStreakNotification: jest.fn() }
+      ? { showAchievement: vi.fn(), showStreakNotification: vi.fn() }
       : { showAchievement: mockShowAchievement, showStreakNotification: mockShowStreakNotification },
 }));
 
-jest.mock('../../services/subjectService', () => ({
-  __esModule: true,
-  default: { getUserSubjects: jest.fn(), getAvailableSubjects: jest.fn() },
+vi.mock('../../services/subjectService', () => ({
+  default: { getUserSubjects: vi.fn(), getAvailableSubjects: vi.fn() },
 }));
 
-jest.mock('../../components/SubjectSelector', () => ({
+vi.mock('../../components/SubjectSelector', () => ({
   SubjectSelector: ({ onChange }: { onChange: (value: string) => void }) => (
     <>
       <button type="button" onClick={() => onChange('5')}>科目5を選ぶ</button>
@@ -69,13 +71,12 @@ jest.mock('../../components/SubjectSelector', () => ({
   ),
 }));
 
-jest.mock('../../components/TodayReviewCard', () => ({
-  __esModule: true,
+vi.mock('../../components/TodayReviewCard', () => ({
   default: () => <div>今日の復習のカード</div>,
 }));
 
 let mockBarOptions: unknown = null;
-jest.mock('react-chartjs-2', () => ({
+vi.mock('react-chartjs-2', () => ({
   Bar: ({ data, options, ...rest }: {
     data: { datasets: Array<{ data: number[] }> };
     options: unknown;
@@ -105,9 +106,9 @@ const barOptions = () => mockBarOptions as BarOptions;
 
 const URL = '/api/dashboard/overview/';
 const SETTINGS_URL = '/api/settings/';
-const mockGet = apiClient.get as jest.Mock;
-const mockGetUserSubjects = SubjectService.getUserSubjects as jest.Mock;
-const mockGetAvailableSubjects = SubjectService.getAvailableSubjects as jest.Mock;
+const mockGet = apiClient.get as Mock;
+const mockGetUserSubjects = SubjectService.getUserSubjects as Mock;
+const mockGetAvailableSubjects = SubjectService.getAvailableSubjects as Mock;
 
 const days = (seconds: number[]) =>
   seconds.map((s, i) => ({
@@ -190,18 +191,18 @@ const SUBJECTS = [{ id: 5, name: '英語', problem_count: 3 }, { id: 6, name: '�
 
 describe('Dashboard', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
     localStorage.clear();
     mockFreshNotificationFunctions = false;
     mockBarOptions = null;
     mockUser = DEFAULT_USER;
-    // CRA の Jest は各テストの前にモックの実装を消す（resetMocks）ので、ここで入れ直す
+    // 各テストの前にモックの実装を決め直す（テストごとに同じ出発点にする）
     mockGetUserSubjects.mockResolvedValue([]);
     // 既定は組織の科目も 0 件（管理者への依頼の案内・I494）
     mockGetAvailableSubjects.mockResolvedValue([]);
   });
 
   it('TC-20: 契約どおりの応答の数字・推移・苦手・おすすめを出し、「練習する」でその科目へ進む', async () => {
+    const user = userEvent.setup();
     respond(overview());
     renderDashboard();
 
@@ -217,7 +218,7 @@ describe('Dashboard', () => {
     expect(screen.getByText('解答数: 10問')).toBeInTheDocument();
     expect(screen.getByText('この 7 日間、解いていません')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: '練習する' }));
+    await user.click(screen.getByRole('button', { name: '練習する' }));
     expect(mockNavigate).toHaveBeenCalledWith('/quiz?subject=4');
   });
 
@@ -261,12 +262,13 @@ describe('Dashboard', () => {
   });
 
   it('TC-23: 科目を選ぶと subject_id 付きで取り直し、「すべて」なら付けない', async () => {
+    const user = userEvent.setup();
     respond(overview());
     renderDashboard();
     await screen.findByText('5分');
     expect(mockGet).toHaveBeenCalledWith(URL, { params: {} });
 
-    await userEvent.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
+    await user.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
     await waitFor(() => {
       expect(mockGet).toHaveBeenCalledWith(URL, { params: { subject_id: '5' } });
     });
@@ -282,6 +284,7 @@ describe('Dashboard', () => {
   });
 
   it('TC-26: 科目で絞って has_data が false でも、全科目の間違いやすい分野は出す（F1）', async () => {
+    const user = userEvent.setup();
     const empty = {
       has_data: false,
       totals: { answered_count: 0, correct_count: 0, accuracy_rate: null },
@@ -294,7 +297,7 @@ describe('Dashboard', () => {
     renderDashboard();
     await screen.findByText('5分');
 
-    await userEvent.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
+    await user.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
 
     expect(
       await screen.findByText('この科目はまだ解答がありません。まずは問題を解いてみましょう！')
@@ -306,6 +309,7 @@ describe('Dashboard', () => {
   });
 
   it('TC-27: 達成のお知らせは「すべて」の応答だけで判定し、科目で絞った応答では出さない（F2）', async () => {
+    const user = userEvent.setup();
     const milestone = { totals: { answered_count: 10, correct_count: 5, accuracy_rate: 0.5 } };
     respond(overview(milestone));
     renderDashboard();
@@ -314,7 +318,7 @@ describe('Dashboard', () => {
     expect(mockShowAchievement).toHaveBeenCalledWith('10問解答達成！おめでとうございます！🎉');
 
     mockShowAchievement.mockClear();
-    await userEvent.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
+    await user.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
     await waitFor(() => {
       expect(mockGet).toHaveBeenCalledWith(URL, { params: { subject_id: '5' } });
     });
@@ -323,6 +327,7 @@ describe('Dashboard', () => {
   });
 
   it('TC-28: 科目を切り替えた後に届いた古い応答で、今の数字を上書きしない（F3）', async () => {
+    const user = userEvent.setup();
     let resolveOld: (value: unknown) => void = () => {};
     mockGet.mockImplementation((url: string, config: { params: Record<string, string> }) => {
       if (url !== URL) return Promise.resolve({ data: {} });
@@ -334,7 +339,7 @@ describe('Dashboard', () => {
     renderDashboard();
     await screen.findByText('5分');
 
-    await userEvent.click(screen.getByRole('button', { name: '科目5の直後にすべてへ' }));
+    await user.click(screen.getByRole('button', { name: '科目5の直後にすべてへ' }));
     await waitFor(() => {
       expect(mockGet).toHaveBeenCalledWith(URL, { params: { subject_id: '5' } });
     });
@@ -388,6 +393,7 @@ describe('Dashboard', () => {
   });
 
   it('TC-03: 選んだ科目だけ 0 件なら、案内を一番上に出し、その下に全科目の一覧を出す', async () => {
+    const user = userEvent.setup();
     mockGet.mockImplementation((url: string, config: { params: Record<string, string> }) =>
       url === URL
         ? Promise.resolve({ data: config.params.subject_id ? { ...emptyOverview(), weak_subjects: overview().weak_subjects } : overview() })
@@ -395,7 +401,7 @@ describe('Dashboard', () => {
     );
     renderDashboard();
     await screen.findByText('5分');
-    await userEvent.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
+    await user.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
 
     const notice = await screen.findByText('この科目はまだ解答がありません。まずは問題を解いてみましょう！');
     expect(isBefore(notice, screen.getByText('英語'))).toBe(true);
@@ -404,6 +410,7 @@ describe('Dashboard', () => {
   });
 
   it('TC-03b: 選んだ科目だけ 0 件で一覧も空なら、案内だけを出す', async () => {
+    const user = userEvent.setup();
     mockGet.mockImplementation((url: string, config: { params: Record<string, string> }) =>
       url === URL
         ? Promise.resolve({ data: config.params.subject_id ? emptyOverview() : overview() })
@@ -411,7 +418,7 @@ describe('Dashboard', () => {
     );
     renderDashboard();
     await screen.findByText('5分');
-    await userEvent.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
+    await user.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
 
     expect(
       await screen.findByText('この科目はまだ解答がありません。まずは問題を解いてみましょう！')
@@ -420,36 +427,51 @@ describe('Dashboard', () => {
   });
 
   it('TC-04a: 「すべて」で科目が 2 件なら、科目を選ぶダイアログを出す', async () => {
+    const user = userEvent.setup();
     respond(overview());
     mockGetUserSubjects.mockResolvedValue(SUBJECTS);
     renderDashboard();
     await waitFor(() => expect(screen.getByTestId('start-quiz-button')).toBeEnabled());
 
-    await userEvent.click(screen.getByTestId('start-quiz-button'));
+    await user.click(screen.getByTestId('start-quiz-button'));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('TC-04b: 科目を選んでいれば、ダイアログを出さずにその科目のクイズへ進む', async () => {
+    const user = userEvent.setup();
     respond(overview());
     mockGetUserSubjects.mockResolvedValue(SUBJECTS);
     renderDashboard();
     await waitFor(() => expect(screen.getByTestId('start-quiz-button')).toBeEnabled());
 
-    await userEvent.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
-    await userEvent.click(screen.getByTestId('start-quiz-button'));
+    await user.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
+    await user.click(screen.getByTestId('start-quiz-button'));
     expect(mockNavigate).toHaveBeenCalledWith('/quiz?subject=5');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('TC-04c: 「すべて」で科目が 1 件なら、その科目のクイズへ進む', async () => {
+    const user = userEvent.setup();
     respond(overview());
     mockGetUserSubjects.mockResolvedValue([{ id: 7, name: '数学', problem_count: 1 }]);
     renderDashboard();
     await waitFor(() => expect(screen.getByTestId('start-quiz-button')).toBeEnabled());
 
-    await userEvent.click(screen.getByTestId('start-quiz-button'));
+    await user.click(screen.getByTestId('start-quiz-button'));
     expect(mockNavigate).toHaveBeenCalledWith('/quiz?subject=7');
+  });
+
+  it('I665 TC-20: ひとりの利用者で公式の科目が 0 件なら「まだ科目がありません」を出し、管理者を待つ文を出さない', async () => {
+    mockUser = { ...DEFAULT_USER, is_individual_user: true };
+    respond(overview(), { daily_study_goal_minutes: 30 });
+    renderDashboard();
+    await screen.findByText('5分');
+
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent(/^まだ科目がありません$/);
+    expect(screen.queryByText(/管理者が科目を用意するまでお待ちください/)).not.toBeInTheDocument();
+    expect(screen.getByTestId('start-quiz-button')).toBeDisabled();
   });
 
   it('TC-05: 管理者でなく、選んだ科目も組織の科目も 0 件なら、管理者が用意するのを待つ案内を出し、クイズを始められない（I539）', async () => {
@@ -489,6 +511,7 @@ describe('Dashboard', () => {
   });
 
   it('TC-45: 管理者で、学ぶ科目に問題が無ければ、問題を作る案内と目立つボタンを出し、クイズを始められない（I539）', async () => {
+    const user = userEvent.setup();
     mockUser = { ...DEFAULT_USER, role: 'admin' };
     respond(overview(), { daily_study_goal_minutes: 30 });
     mockGetUserSubjects.mockResolvedValue([{ id: 5, name: '英語', problem_count: 0 }]);
@@ -508,7 +531,7 @@ describe('Dashboard', () => {
     expect(screen.queryByText(/今日の目標/)).not.toBeInTheDocument();
 
     // 科目を選ぶと「この科目」の文言になる
-    await userEvent.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
+    await user.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
     expect(await screen.findByRole('status')).toHaveTextContent(
       '問題を作りましょう。問題管理でこの科目の問題を作ると、クイズを始められます'
     );
@@ -530,6 +553,7 @@ describe('Dashboard', () => {
   });
 
   it('TC-47: 「すべて」では問題のある科目だけから始める（I539）', async () => {
+    const user = userEvent.setup();
     respond(overview());
     mockGetUserSubjects.mockResolvedValue([
       { id: 5, name: '英語', problem_count: 3 },
@@ -540,7 +564,7 @@ describe('Dashboard', () => {
     expect(screen.queryByText(/問題を作りましょう|まだ問題がありません/)).not.toBeInTheDocument();
 
     // 問題のある科目が 1 件なら、ダイアログを出さずにその科目へ
-    await userEvent.click(screen.getByTestId('start-quiz-button'));
+    await user.click(screen.getByTestId('start-quiz-button'));
     expect(mockNavigate).toHaveBeenCalledWith('/quiz?subject=5');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     unmount();
@@ -554,7 +578,7 @@ describe('Dashboard', () => {
     ]);
     renderDashboard();
     await waitFor(() => expect(screen.getByTestId('start-quiz-button')).toBeEnabled());
-    await userEvent.click(screen.getByTestId('start-quiz-button'));
+    await user.click(screen.getByTestId('start-quiz-button'));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByRole('button', { name: '英語のクイズを開始' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: '理科のクイズを開始' })).toBeInTheDocument();
@@ -587,6 +611,7 @@ describe('Dashboard', () => {
   });
 
   it('TC-41: 選んだ科目が 0 件で組織の科目の取得に失敗したら、再読み込みを出す（I494）', async () => {
+    const user = userEvent.setup();
     respond(overview());
     mockGetAvailableSubjects
       .mockRejectedValueOnce(new Error('network'))
@@ -597,7 +622,7 @@ describe('Dashboard', () => {
     expect(await within(card).findByText('科目を読み込めませんでした')).toBeInTheDocument();
     expect(screen.queryByText(/組織の管理者に科目の登録を依頼してください/)).not.toBeInTheDocument();
 
-    await userEvent.click(within(card).getByRole('button', { name: '再読み込み' }));
+    await user.click(within(card).getByRole('button', { name: '再読み込み' }));
     expect(await screen.findByRole('link', { name: '学ぶ科目を選ぶ' })).toBeInTheDocument();
     expect(mockGetAvailableSubjects).toHaveBeenCalledTimes(2);
   });
@@ -614,6 +639,7 @@ describe('Dashboard', () => {
   });
 
   it('TC-06: 科目の一覧の取得に失敗したら、0 件と取り違えずに再読み込みを出す', async () => {
+    const user = userEvent.setup();
     respond(overview());
     mockGetUserSubjects
       .mockRejectedValueOnce(new Error('network'))
@@ -625,12 +651,13 @@ describe('Dashboard', () => {
     expect(screen.getByTestId('start-quiz-button')).toBeDisabled();
     expect(screen.queryByText(/科目がまだ登録されていません/)).not.toBeInTheDocument();
 
-    await userEvent.click(within(card).getByRole('button', { name: '再読み込み' }));
+    await user.click(within(card).getByRole('button', { name: '再読み込み' }));
     await waitFor(() => expect(screen.getByTestId('start-quiz-button')).toBeEnabled());
     expect(screen.queryByText('科目を読み込めませんでした')).not.toBeInTheDocument();
   });
 
   it('TC-07: 読み込み中はスケルトンで、科目を切り替えても画面全体を置き換えない', async () => {
+    const user = userEvent.setup();
     const pending: Array<(value: unknown) => void> = [];
     mockGet.mockImplementation((url: string) =>
       url === URL
@@ -650,7 +677,7 @@ describe('Dashboard', () => {
     expect(await screen.findByTestId('stat-answered-count')).toHaveTextContent('12');
     expect(screen.queryByTestId('dashboard-skeleton')).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
+    await user.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
     expect(screen.getByTestId('dashboard-skeleton')).toBeInTheDocument();
     expect(screen.queryByTestId('stat-answered-count')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toBe(heading);
@@ -668,6 +695,7 @@ describe('Dashboard', () => {
   });
 
   it('TC-09: 取得に失敗したらエラーと再読み込みを出し、押すと取り直す', async () => {
+    const user = userEvent.setup();
     let calls = 0;
     mockGet.mockImplementation((url: string) => {
       if (url !== URL) return Promise.resolve({ data: {} });
@@ -680,7 +708,7 @@ describe('Dashboard', () => {
     expect(alert).toHaveTextContent('ダッシュボードの数字を読み込めませんでした');
     expect(toast.error).not.toHaveBeenCalled();
 
-    await userEvent.click(within(alert).getByRole('button', { name: '再読み込み' }));
+    await user.click(within(alert).getByRole('button', { name: '再読み込み' }));
     expect(await screen.findByTestId('stat-answered-count')).toHaveTextContent('12');
     expect(overviewCalls()).toBe(2);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -739,12 +767,13 @@ describe('Dashboard', () => {
   // ---- I513 ----
 
   it('TC-30: 科目を選んでも、目標の残りと進み具合は全科目の今日の合計で出す', async () => {
+    const user = userEvent.setup();
     respondBySubject(withToday(600), withToday(300), { daily_study_goal_minutes: 30 });
     mockGetUserSubjects.mockResolvedValue(SUBJECTS);
     renderDashboard();
     await screen.findByText('10分');
 
-    await userEvent.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
+    await user.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
 
     expect(await screen.findByText('5分')).toBeInTheDocument();
     expect(screen.getByText('今日の目標（全科目）達成まであと20分です')).toBeInTheDocument();
@@ -755,13 +784,14 @@ describe('Dashboard', () => {
   });
 
   it('TC-30b: 選んだ科目に記録が無いと、数字のカードに進み具合を出さず、目標は「学習を開始」の全科目の行で出す', async () => {
+    const user = userEvent.setup();
     respondBySubject(withToday(600), emptyOverview(), { daily_study_goal_minutes: 30 });
     mockGetUserSubjects.mockResolvedValue(SUBJECTS);
     renderDashboard();
     await screen.findByText('10分');
     expect(screen.getByText('目標（全科目）: 30分 (33%)')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
+    await user.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
 
     expect(
       await screen.findByText('この科目はまだ解答がありません。まずは問題を解いてみましょう！')
@@ -776,6 +806,7 @@ describe('Dashboard', () => {
     ['失敗', () => Promise.reject(new Error('network'))],
     ['読み込み中のまま', () => new Promise(() => {})],
   ])('TC-31: 「すべて」の取得が%sなら、科目を選んでも目標の行と進み具合を出さない', async (_label, allResponse) => {
+    const user = userEvent.setup();
     mockGet.mockImplementation((url: string, config?: { params: Record<string, string> }) => {
       if (url === URL) {
         return config?.params.subject_id ? Promise.resolve({ data: withToday(300) }) : allResponse();
@@ -787,7 +818,7 @@ describe('Dashboard', () => {
     renderDashboard();
     await waitFor(() => expect(screen.getByTestId('start-quiz-button')).toBeEnabled());
 
-    await userEvent.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
+    await user.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
 
     expect(await screen.findByText('5分')).toBeInTheDocument();
     expect(screen.queryByText(/今日の目標/)).not.toBeInTheDocument();
@@ -912,6 +943,7 @@ describe('Dashboard', () => {
   });
 
   it('TC-I466-22: 「苦手を優先して始める」は説明つきで、選んだ科目の苦手を優先のクイズへ進む', async () => {
+    const user = userEvent.setup();
     respond(overview());
     mockGetUserSubjects.mockResolvedValue(SUBJECTS);
     renderDashboard();
@@ -919,41 +951,43 @@ describe('Dashboard', () => {
     expect(screen.getByTestId('start-weak-quiz-button')).toHaveTextContent('苦手を優先して始める');
     expect(screen.getByText('間違えた問題や正答率の低い難易度から出します')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
-    await userEvent.click(screen.getByTestId('start-weak-quiz-button'));
+    await user.click(screen.getByRole('button', { name: '科目5を選ぶ' }));
+    await user.click(screen.getByTestId('start-weak-quiz-button'));
     expect(mockNavigate).toHaveBeenCalledWith('/quiz?subject=5&mode=weak');
   });
 
   it('TC-I466-23: 「すべて」で 2 件なら、ダイアログは押したボタンのモードで始める', async () => {
+    const user = userEvent.setup();
     respond(overview());
     mockGetUserSubjects.mockResolvedValue(SUBJECTS);
     renderDashboard();
     await waitFor(() => expect(screen.getByTestId('start-weak-quiz-button')).toBeEnabled());
 
-    await userEvent.click(screen.getByTestId('start-weak-quiz-button'));
+    await user.click(screen.getByTestId('start-weak-quiz-button'));
     let dialog = await screen.findByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('button', { name: '数学のクイズを開始' }));
+    await user.click(within(dialog).getByRole('button', { name: '数学のクイズを開始' }));
     expect(mockNavigate).toHaveBeenLastCalledWith('/quiz?subject=6&mode=weak');
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await userEvent.click(screen.getByTestId('start-quiz-button'));
+    await user.click(screen.getByTestId('start-quiz-button'));
     dialog = await screen.findByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('button', { name: '英語のクイズを開始' }));
+    await user.click(within(dialog).getByRole('button', { name: '英語のクイズを開始' }));
     expect(mockNavigate).toHaveBeenLastCalledWith('/quiz?subject=5');
   });
 
   it('TC-I466-23b: ダイアログの見出しは押したボタンの始め方に合わせる（AC12）', async () => {
+    const user = userEvent.setup();
     respond(overview());
     mockGetUserSubjects.mockResolvedValue(SUBJECTS);
     renderDashboard();
     await waitFor(() => expect(screen.getByTestId('start-weak-quiz-button')).toBeEnabled());
 
-    await userEvent.click(screen.getByTestId('start-weak-quiz-button'));
+    await user.click(screen.getByTestId('start-weak-quiz-button'));
     expect(await screen.findByRole('dialog', { name: '📚 苦手を優先して始める科目を選択' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'キャンセル' }));
+    await user.click(screen.getByRole('button', { name: 'キャンセル' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
-    await userEvent.click(screen.getByTestId('start-quiz-button'));
+    await user.click(screen.getByTestId('start-quiz-button'));
     expect(await screen.findByRole('dialog', { name: '📚 クイズを始める科目を選択' })).toBeInTheDocument();
   });
 
@@ -966,6 +1000,7 @@ describe('Dashboard', () => {
   });
 
   it('TC-I466-26: おすすめの苦手な科目は苦手を優先で、解いていない科目はいつものクイズで始める', async () => {
+    const user = userEvent.setup();
     respond(overview({
       recommendations: [
         { kind: 'weak_subject', subject_id: 4, subject_name: '英語', reason: '正答率が 20% です。復習しましょう' },
@@ -975,9 +1010,9 @@ describe('Dashboard', () => {
     renderDashboard();
     const buttons = await screen.findAllByRole('button', { name: '練習する' });
 
-    await userEvent.click(buttons[0]);
+    await user.click(buttons[0]);
     expect(mockNavigate).toHaveBeenLastCalledWith('/quiz?subject=4&mode=weak');
-    await userEvent.click(buttons[1]);
+    await user.click(buttons[1]);
     expect(mockNavigate).toHaveBeenLastCalledWith('/quiz?subject=5');
   });
 
@@ -999,5 +1034,38 @@ describe('Dashboard', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'ダッシュボードの数字を読み込めませんでした'
     );
+  });
+
+  describe('I678 TC-12: はじめにすること', () => {
+    const GETTING_STARTED_URL = '/api/dashboard/getting-started/';
+    const respondWithGettingStarted = () => {
+      mockGet.mockImplementation((url: string) => {
+        if (url === URL) return Promise.resolve({ data: overview() });
+        if (url === GETTING_STARTED_URL) {
+          return Promise.resolve({ data: { has_subject: false, has_problem: false, has_other_member: false } });
+        }
+        return Promise.resolve({ data: {} });
+      });
+    };
+
+    it('組織の情報を直せる管理者（can_manage_members）には、見出しの下・科目の選択の上に出る', async () => {
+      mockUser = { ...DEFAULT_USER, role: 'admin', can_manage_members: true };
+      respondWithGettingStarted();
+      renderDashboard();
+
+      const heading = await screen.findByRole('heading', { name: 'はじめにすること' });
+      expect(isBefore(screen.getByRole('heading', { level: 1 }), heading)).toBe(true);
+      expect(isBefore(heading, screen.getByRole('button', { name: '科目5を選ぶ' }))).toBe(true);
+    });
+
+    it('can_manage_members でない管理者には出ず、取得もしない', async () => {
+      mockUser = { ...DEFAULT_USER, role: 'admin', can_manage_members: false };
+      respondWithGettingStarted();
+      renderDashboard();
+
+      await waitFor(() => expect(overviewCalls()).toBeGreaterThan(0));
+      expect(screen.queryByRole('heading', { name: 'はじめにすること' })).not.toBeInTheDocument();
+      expect(mockGet.mock.calls.filter(([url]) => url === GETTING_STARTED_URL)).toHaveLength(0);
+    });
   });
 });

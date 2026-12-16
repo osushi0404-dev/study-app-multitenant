@@ -11,9 +11,9 @@ import { toast } from 'react-hot-toast';
 
 import { ApiClient } from '../api';
 
-// jest.mock は babel-jest により import より先に巻き上げられる
-jest.mock('react-hot-toast', () => ({
-  toast: { error: jest.fn() },
+// vi.mock は Vitest が import より先に巻き上げる
+vi.mock('react-hot-toast', () => ({
+  toast: { error: vi.fn() },
 }));
 
 describe('api client handleApiError (I132)', () => {
@@ -24,7 +24,7 @@ describe('api client handleApiError (I132)', () => {
     const instance = axios.create();
     mock = new MockAdapter(instance);
     client = new ApiClient(instance);
-    jest.mocked(toast.error).mockClear();
+    vi.mocked(toast.error).mockClear();
   });
 
   afterEach(() => {
@@ -57,5 +57,19 @@ describe('api client handleApiError (I132)', () => {
       response: { status: 500 },
     });
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('I587 TC-17: skipErrorToast を付けた取得の失敗はトーストを出さない（付けなければ出す）', async () => {
+    mock.onGet('/api/media/a/').reply(404);
+    await expect(client.get('/api/media/a/', { skipErrorToast: true })).rejects.toMatchObject({
+      response: { status: 404 },
+    });
+    expect(toast.error).not.toHaveBeenCalled();
+
+    await expect(client.get('/api/media/a/')).rejects.toMatchObject({
+      response: { status: 404 },
+    });
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledWith('要求されたリソースが見つかりません');
   });
 });

@@ -68,19 +68,32 @@ docker compose exec -T backend python manage.py makemigrations --check --dry-run
 # 1. シリアライザから OpenAPI のスキーマ（backend/openapi.yaml）を作る（警告が 1 つでもあれば失敗する）
 docker compose exec -T backend python manage.py spectacular --file openapi.yaml --validate --fail-on-warn
 
-# 2. スキーマから画面の型（frontend/src/types/api/schema.d.ts）を作る（道具を入れるのは初回だけ）
-npm --prefix tools/api-types ci --ignore-scripts
+# 2. スキーマから画面の型（frontend/src/types/api/schema.d.ts）を作る
+npm --prefix tools/api-types ls --depth=0        # 0 なら入っている版が合うので次の ci を飛ばす
+npm --prefix tools/api-types ci --ignore-scripts  # 上が 1（初回・依存の版を上げた後）のときだけ。通信の承認が出る
 npm --prefix tools/api-types run generate
 ```
 
 - 作った 2 つのファイル（`backend/openapi.yaml`・`frontend/src/types/api/schema.d.ts`）は手で直さない
 - 作り直し忘れは CI が止める（スキーマは backend-test の `core/tests/test_I493_openapi_contract.py`、型は `API Types Up To Date` ジョブ）
 - 契約に API を足すときは `CONTRACT_PATHS` にパスを足し、警告 0 で作れるようにビュー（`extend_schema`）とシリアライザ（`extend_schema_serializer` など）に注釈を付ける。画面は `frontend/src/types/api/index.ts` に短い名前を足して使う
-- 道具（`tools/api-types`）は画面の本体とは別の置き場で TypeScript 5 で動く（画面は `react-scripts` 5 の制約で TypeScript 4.9 のまま）
+- 道具（`tools/api-types`）は画面の本体とは別の置き場で TypeScript 5 で動く（画面は #560 で上げるまで TypeScript 4.9）
 
 ## ローカルで E2E を流す
 
 手順・落とし穴（ホストで動かさない・レート制限の外し方・初回の `e2e/.env.e2e`）は `docs/runbooks/frontend-verify.md` §8 を正にする。
+
+## 「公式」の組織（I665）
+
+ひとりの利用者が読む科目・問題を置く組織。全体で 1 つだけ（DB の制約）。
+
+```bash
+# 公式の組織と最初の管理者を作り、パスキーの登録用リンクを出す（1 時間・1 回だけ）
+docker compose exec -T backend python manage.py create_official_organization <名前> <ユーザーID> <メールアドレス>
+```
+
+- 開発の環境では E2E も同じ DB を使い、E2E の種データ（`e2e-init`）が公式の組織が無ければ「E2E 公式」（管理者 `e2e_official_admin`）を作る。その後は上のコマンドが「「公式」の組織はすでにあります」で止まるので、開発で公式の組織の管理者として入るときは `docker compose exec -T backend python manage.py issue_registration_link e2e_official_admin` で登録用リンクを出す
+- 先に上のコマンドで公式の組織を作っていれば、E2E の種データはその組織に「E2E ひとり用の科目」と問題を足す（開発の DB に E2E 用のデータを足すのと同じ性質）
 
 ## webpack キャッシュトラブル対処
 

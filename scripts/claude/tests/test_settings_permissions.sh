@@ -17,6 +17,14 @@ full = json.load(open(sys.argv[1], encoding="utf-8"))
 p = full["permissions"]
 allow, ask, deny = p.get("allow", []), p.get("ask", []), p.get("deny", [])
 errs = []
+# I599: フックはすべて起動役を通す（scripts/claude/ にレビュー前の中身があるあいだは、分かれた時点の版で動く）。
+# 新しいフックを足すときに python3 …/X.py と素で書くと、書き換えたフックが外で動く
+LAUNCHER = 'bash "$CLAUDE_PROJECT_DIR"/.claude/hooks/reviewed-hook.sh scripts/claude/hooks/'
+for ev, groups in (full.get("hooks") or {}).items():
+    for h in groups:
+        for x in h.get("hooks", []):
+            if not x.get("command", "").startswith(LAUNCHER):
+                errs.append(f"{ev} のフックが起動役（.claude/hooks/reviewed-hook.sh）を通っていない: {x.get('command')}")
 # guard が唯一の決定論ゲートなので、Bash の PreToolUse フック登録と権限モードも確かめる（第 2 周 #18）
 pre = (full.get("hooks") or {}).get("PreToolUse") or []
 if not any(h.get("matcher") == "Bash" and any("pretooluse_guard.py" in x.get("command", "") for x in h.get("hooks", []))
@@ -29,8 +37,7 @@ if full.get("disableAllHooks"):
 for h in pre:
     if h.get("matcher") == "Bash":
         for x in h.get("hooks", []):
-            if x.get("type") != "command" or not x.get("command", "").startswith("python3 ") \
-                    or "pretooluse_guard.py" not in x.get("command", ""):
+            if x.get("type") != "command" or "pretooluse_guard.py" not in x.get("command", ""):
                 errs.append(f"Bash のフックが guard を正しく呼んでいない: {x}")
 # I182（計画変更記録 1）: 見張りの時間切れ・起動失敗・異常終了は、公式の onFailure で止める（素通しにしない）
 guard_hooks = [x for h in pre for x in h.get("hooks", []) if "pretooluse_guard.py" in x.get("command", "")]
@@ -48,13 +55,30 @@ if sb.get("allowUnsandboxedCommands") is not False:
 if sb.get("failIfUnavailable") is not True:
     errs.append("sandbox.failIfUnavailable が true でない（道具が無いとサンドボックスなしで動く）")
 fs = sb.get("filesystem") or {}
+DENY_WRITE = (".claude/worktrees", ".pre-commit-config.yaml", "docker-compose.yml", "./.env", ".git/refs/remotes",
+              ".git/packed-refs", "../../../.git/refs/remotes", "../../../.git/packed-refs")
+DENY_READ = ("~/.config/github-app", "~/.cache/github-app")
 if ".claude/worktrees" not in (fs.get("denyWrite") or []):
     errs.append("sandbox.filesystem.denyWrite に .claude/worktrees が無い（primary のセッションから他のワークツリーに書ける）")
-if "~/.config/github-app" not in (fs.get("denyRead") or []):
-    errs.append("sandbox.filesystem.denyRead に ~/.config/github-app（App の秘密の鍵）が無い")
+# I600: 外で動く git・docker が読む設定と基準の参照は、Bash（サンドボックスの中）から書けない。相対パスはワークツリーの
+# 最上位から読まれる（plan_I600.md の計画変更記録・ステップ 1）。refs はワークツリー用（../../../.git）を要にする
+# I710（I430 F4）: 今の値をすべて確かめる（足すのはよい・抜けは不合格）
+for w in DENY_WRITE:
+    if w not in (fs.get("denyWrite") or []):
+        errs.append(f"sandbox.filesystem.denyWrite に {w} が無い（外で動く git・docker の設定・基準の参照を中から書ける・I600・I710）")
+for r in DENY_READ:
+    if r not in (fs.get("denyRead") or []):
+        errs.append(f"sandbox.filesystem.denyRead に {r}（App の秘密の鍵・控え）が無い")
 # 外に出すコマンドに一般のインタプリタ・シェルを入れない（書いたファイルを外で動かせる。公式の警告）
 _wide_excl = {"*", "bash *", "bash", "sh *", "sh", "zsh *", "python *", "python", "python3 *", "python3",
               "node *", "node", "env *", "env", "eval *", "exec *", "xargs *", "uv *", "npx *"}
+# I599（第 2 版）: scripts/claude/ のスクリプトを外に出すのは起動役だけ（`bash scripts/claude/*` を戻すと、
+# 書いたスクリプトがそのまま外で動く）
+_excl = sb.get("excludedCommands") or []
+if any(e.strip().startswith("bash scripts/claude") for e in _excl):
+    errs.append("sandbox.excludedCommands に bash scripts/claude/* がある（起動役だけにする・I599）")
+if "python3 .claude/hooks/unreviewed.py run *" not in _excl:
+    errs.append("sandbox.excludedCommands に起動役 python3 .claude/hooks/unreviewed.py run * が無い（I599）")
 for e in sb.get("excludedCommands") or []:
     if e.strip() in _wide_excl:
         errs.append(f"sandbox.excludedCommands に一般のインタプリタ・シェル {e} がある")
@@ -72,9 +96,10 @@ to_allow = ["Bash(rm *)", "Bash(mv *)", "Bash(cp *)", "Bash(chmod *)", "Bash(cho
             "Bash(docker compose exec *)", "Bash(docker compose run *)", "Bash(docker compose cp *)",
             "Bash(docker-compose exec *)", "Bash(docker-compose run *)", "Bash(docker-compose cp *)",
             "Bash(git rebase *)", "Bash(psql *)",
-            "Edit(.github/workflows/**)", "Edit(.github/dependabot.yml)", "Edit(.pre-commit-config.yaml)",
-            "Edit(docker-compose.yml)"]
-keep_ask = ["Edit(.secrets.baseline)"]
+            "Edit(.github/workflows/**)", "Edit(.github/dependabot.yml)"]
+# I600: git commit・docker compose が外で読む設定（pre-commit・compose）は、書くたびに人が見る（ask。auto モードでも
+# 明示の ask は人に出る・allow から外すだけでは作業フォルダの中の編集が自動で通る）
+keep_ask = ["Edit(.secrets.baseline)", "Edit(.pre-commit-config.yaml)", "Edit(docker-compose.yml)"]
 for r in to_allow:
     if r not in allow or r in ask:
         errs.append(f"{r} が allow に無い、または ask に残っている")
@@ -172,6 +197,21 @@ write_full("sb_no_denywrite", lambda d: d["sandbox"]["filesystem"]["denyWrite"].
 write_full("sb_no_denyread", lambda d: d["sandbox"]["filesystem"]["denyRead"].remove("~/.config/github-app"))
 for n, e in (("bash", "bash *"), ("sh", "sh *"), ("python3", "python3 *"), ("star", "*")):
     write_full(f"sb_excl_{n}", lambda d, e=e: d["sandbox"]["excludedCommands"].append(e))
+# I599: フックを 1 つ、起動役を通さない形に戻す
+d = copy.deepcopy(base)
+d["hooks"]["PostToolUse"][0]["hooks"][0]["command"] = 'python3 "$CLAUDE_PROJECT_DIR"/scripts/claude/hooks/posttooluse_check.py'
+json.dump(d, open(f"{tmp}/hook_no_launcher.json", "w", encoding="utf-8"))
+write_full("excl_scripts_back", lambda d: d["sandbox"]["excludedCommands"].append("bash scripts/claude/*"))
+write_full("excl_no_launcher", lambda d: d["sandbox"]["excludedCommands"].remove("python3 .claude/hooks/unreviewed.py run *"))
+write("precommit_back_to_allow", lambda p: (p["ask"].remove("Edit(.pre-commit-config.yaml)"), p["allow"].append("Edit(.pre-commit-config.yaml)")))
+write("compose_nowhere", lambda p: p["ask"].remove("Edit(docker-compose.yml)"))
+write_full("sb_no_deny_compose", lambda d: d["sandbox"]["filesystem"]["denyWrite"].remove("docker-compose.yml"))
+write_full("sb_no_deny_refs", lambda d: d["sandbox"]["filesystem"]["denyWrite"].remove("../../../.git/refs/remotes"))
+# I710（I430 F4）: denyWrite・denyRead の値を 1 つずつ抜く
+for i, v in enumerate(base["sandbox"]["filesystem"]["denyWrite"]):
+    write_full(f"sb_dw_{i}", lambda d, v=v: d["sandbox"]["filesystem"]["denyWrite"].remove(v))
+for i, v in enumerate(base["sandbox"]["filesystem"]["denyRead"]):
+    write_full(f"sb_dr_{i}", lambda d, v=v: d["sandbox"]["filesystem"]["denyRead"].remove(v))
 write("no_deny_gh_checkout", lambda p: p["deny"].remove("Bash(gh pr checkout *)"))
 write("no_deny_gh_co", lambda p: p["deny"].remove("Bash(gh co *)"))
 PY
@@ -206,6 +246,21 @@ ck "S21c excludedCommands に python3 * を足すと不合格" 1 "$(run_check "$
 ck "S21d excludedCommands に * を足すと不合格" 1 "$(run_check "$TMP/sb_excl_star.json")"
 ck "S22a deny から gh pr checkout を消すと不合格" 1 "$(run_check "$TMP/no_deny_gh_checkout.json")"
 ck "S22b deny から gh co を消すと不合格" 1 "$(run_check "$TMP/no_deny_gh_co.json")"
+ck "S23 フックを起動役を通さない形に戻すと不合格（I599 TC-16）" 1 "$(run_check "$TMP/hook_no_launcher.json")"
+ck "S24 外に出す一覧に bash scripts/claude/* を戻すと不合格（I599 TC-13）" 1 "$(run_check "$TMP/excl_scripts_back.json")"
+ck "S25 外に出す一覧から起動役を消すと不合格（I599 TC-13）" 1 "$(run_check "$TMP/excl_no_launcher.json")"
+ck "S26a Edit(.pre-commit-config.yaml) を ask から allow に戻すと不合格（I600）" 1 "$(run_check "$TMP/precommit_back_to_allow.json")"
+ck "S26b Edit(docker-compose.yml) を ask から消すと不合格（I600）" 1 "$(run_check "$TMP/compose_nowhere.json")"
+ck "S26c denyWrite から docker-compose.yml を消すと不合格（I600）" 1 "$(run_check "$TMP/sb_no_deny_compose.json")"
+ck "S26d denyWrite から基準の参照を消すと不合格（I600）" 1 "$(run_check "$TMP/sb_no_deny_refs.json")"
+# I710 TC-S2: denyWrite の 8 つ・denyRead の 2 つの値を 1 つずつ抜くと、どれも不合格
+n=0
+for f in "$TMP"/sb_dw_*.json "$TMP"/sb_dr_*.json; do
+  [ -e "$f" ] || continue
+  n=$((n+1))
+  ck "S27 $(basename "$f" .json) を抜くと不合格（I710）" 1 "$(run_check "$f")"
+done
+ck "S27 抜いて確かめた値が 10 個（denyWrite 8・denyRead 2）" 10 "$n"
 
 printf -- '---\npass=%s fail=%s\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

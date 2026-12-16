@@ -14,6 +14,9 @@ logger = logging.getLogger(__name__)
 # 学ぶ科目として一度に送れる番号の上限（大きすぎる本文を断るだけ。組織の科目の数より十分大きい・I494）
 MAX_SELECTABLE_SUBJECTS = 200
 AT_LEAST_ONE_SUBJECT = '科目を最低1つ選択してください'
+# 他組織・全体共有・存在しない番号は同じ文（番号の存在を漏らさない。設定画面と登録用リンク・I744）
+INVALID_SUBJECTS = '選択された科目の一部が無効です'
+TOO_MANY_SUBJECTS = '選べる科目の数を超えています'
 
 
 class UserSubjectSerializer(serializers.ModelSerializer):
@@ -46,7 +49,7 @@ class UserSubjectSelectionSerializer(serializers.Serializer):
         error_messages={
             'required': AT_LEAST_ONE_SUBJECT,
             'min_length': AT_LEAST_ONE_SUBJECT,
-            'max_length': '選べる科目の数を超えています',
+            'max_length': TOO_MANY_SUBJECTS,
         },
     )
 
@@ -55,7 +58,7 @@ class UserSubjectSelectionSerializer(serializers.Serializer):
         user = self.context['request'].user
         # 他組織・全体共有・存在しない番号は同じ文言（番号の存在を漏らさない。会員登録と同じ）
         if available_subjects(user).filter(id__in=ids).count() != len(ids):
-            raise serializers.ValidationError('選択された科目の一部が無効です')
+            raise serializers.ValidationError(INVALID_SUBJECTS)
         return ids
 
 
@@ -65,6 +68,13 @@ class SubjectSerializer(serializers.ModelSerializer):
     class Meta:
         model = Subject
         fields = ['id', 'name', 'description', 'problem_count', 'created_at', 'updated_at']
+
+
+class SubjectDeletionSummarySerializer(serializers.Serializer):
+    """科目を消すと一緒に消えるものの件数（読むだけ・I541）"""
+    problem_count = serializers.IntegerField(read_only=True, help_text='問題の数（論理削除済みを含む）')
+    answer_count = serializers.IntegerField(read_only=True, help_text='解答の記録の数')
+    learner_count = serializers.IntegerField(read_only=True, help_text='この科目を学ぶ科目にしている人の数')
 
 
 class ChoiceSerializer(serializers.ModelSerializer):
@@ -103,6 +113,12 @@ def serialize_media_assets(problem, usage_kind):
     """問題に紐づく新しい形式の画像（usage_kind の分・表示順）の応答"""
     media_links = problem.get_media_assets(usage_kind=usage_kind)
     return MediaAssetSerializer([link.asset for link in media_links], many=True).data
+
+
+class ImageUploadSerializer(serializers.Serializer):
+    """images/upload の入力（I587）。画像の中身の検査はサービス（validate_image_file）が行う"""
+    file = serializers.FileField()
+    usage_kind = serializers.ChoiceField(choices=MediaAsset.UsageKind.choices)
 
 
 class ProblemMediaAssetSerializer(serializers.ModelSerializer):
@@ -156,11 +172,8 @@ class ProblemSerializer(ProblemFieldConversionMixin, serializers.ModelSerializer
     subject = OrgSubjectField()
     choices = ChoiceSerializer(many=True, required=False)
     subject_name = serializers.CharField(source='subject.name', read_only=True)
-    created_by_username = serializers.CharField(source='created_by.username', read_only=True)
     question_text = serializers.CharField(source='question', required=False)  # フロントエンド用のフィールド名
-    question_image = serializers.SerializerMethodField()
-    explanation_image = serializers.SerializerMethodField()
-    # 新方式: MediaAsset配列
+    # 画像（MediaAsset の配列。古い形の question_image・explanation_image は I587 で外した）
     question_images = serializers.SerializerMethodField()
     explanation_images = serializers.SerializerMethodField()
 
@@ -168,13 +181,12 @@ class ProblemSerializer(ProblemFieldConversionMixin, serializers.ModelSerializer
         model = Problem
         fields = [
             'id', 'subject', 'subject_name', 'question', 'question_text', 'problem_type',
-            'difficulty', 'explanation', 'is_deleted',
-            'is_ai_generated', 'choices', 'created_by', 'created_by_username',
-            'created_at', 'updated_at',
-            'question_image', 'explanation_image',  # 旧形式（後方互換性）
-            'question_images', 'explanation_images'  # 新形式
+            'difficulty', 'explanation', 'source', 'is_deleted',
+            'is_ai_generated', 'choices', 'created_at', 'updated_at',
+            'question_images', 'explanation_images'
         ]
-        read_only_fields = ['created_by', 'is_ai_generated']
+        # 作った人（created_by）は返さない。組織をまたいで読む問題で、ほかの組織の利用者を指すため（I665・#721 F1）
+        read_only_fields = ['is_ai_generated']
 
     def to_internal_value(self, data: Dict[str, Any]) -> Dict[str, Any]:
         """
@@ -279,14 +291,6 @@ class ProblemSerializer(ProblemFieldConversionMixin, serializers.ModelSerializer
 
         return instance
 
-    def get_question_image(self, obj):
-        """問題画像のURLを取得（旧形式、後方互換性のため保持）"""
-        return obj.get_question_image_url()
-
-    def get_explanation_image(self, obj):
-        """解説画像のURLを取得（旧形式、後方互換性のため保持）"""
-        return obj.get_explanation_image_url()
-
     def get_question_images(self, obj):
         """問題用画像の配列を取得（新方式）"""
         return serialize_media_assets(obj, 'problem')
@@ -318,9 +322,7 @@ class ProblemDisplaySerializer(ProblemFieldConversionMixin, serializers.ModelSer
     choices = ChoiceDisplaySerializer(many=True, read_only=True)
     subject_name = serializers.CharField(source='subject.name', read_only=True)
     question_text = serializers.CharField(source='question', read_only=True)  # フロントエンド用のフィールド名
-    question_image = serializers.SerializerMethodField()
-    explanation_image = serializers.SerializerMethodField()
-    # 新方式: MediaAsset配列
+    # 画像（MediaAsset の配列。古い形の question_image・explanation_image は I587 で外した）
     question_images = serializers.SerializerMethodField()
     explanation_images = serializers.SerializerMethodField()
 
@@ -328,18 +330,9 @@ class ProblemDisplaySerializer(ProblemFieldConversionMixin, serializers.ModelSer
         model = Problem
         fields = [
             'id', 'subject_name', 'question', 'question_text', 'problem_type',
-            'difficulty', 'choices',
-            'question_image', 'explanation_image',  # 旧形式（後方互換性）
-            'question_images', 'explanation_images'  # 新形式
+            'difficulty', 'choices', 'source',  # 出典は答える前から見せてよい（I609）
+            'question_images', 'explanation_images'
         ]
-
-    def get_question_image(self, obj):
-        """問題画像のURLを取得（旧形式、後方互換性のため保持）"""
-        return obj.get_question_image_url()
-
-    def get_explanation_image(self, obj):
-        """解説画像のURLを取得（旧形式、後方互換性のため保持）"""
-        return obj.get_explanation_image_url()
 
     def get_question_images(self, obj):
         """問題用画像の配列を取得（新方式）"""
@@ -351,14 +344,12 @@ class ProblemDisplaySerializer(ProblemFieldConversionMixin, serializers.ModelSer
 
 
 class AnswerExplanationSerializer(serializers.ModelSerializer):
-    """クイズの回答の応答に入れる解説（解説文・古い形式の画像の URL・新しい形式の画像）"""
-    # 古い形式の解説画像の URL（他の経路と同じ作り方）
-    explanation_image = serializers.CharField(source='get_explanation_image_url', read_only=True)
+    """クイズの回答の応答に入れる解説（解説文・画像）"""
     explanation_images = serializers.SerializerMethodField()
 
     class Meta:
         model = Problem
-        fields = ['explanation', 'explanation_image', 'explanation_images']
+        fields = ['explanation', 'explanation_images']
 
     def get_explanation_images(self, obj):
         """新しい形式の解説画像（表示順）"""

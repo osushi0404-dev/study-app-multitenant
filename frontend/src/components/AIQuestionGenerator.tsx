@@ -29,6 +29,8 @@ import {
 } from '@mui/icons-material';
 import { toast } from 'react-hot-toast';
 import apiService from '../services/api';
+import ChoiceLabelText from './ChoiceLabelText';
+import ExplanationText from './ExplanationText';
 import { Subject } from '../services/types';
 
 interface AIQuestionGeneratorProps {
@@ -85,7 +87,6 @@ const AIQuestionGenerator: React.FC<AIQuestionGeneratorProps> = ({
   const handleSettingChange = (field: keyof GenerationSettings, value: any) => {
     setSettings(prev => ({
       ...prev,
-      // eslint-disable-next-line security/detect-object-injection
       [field]: value
     }));
   };
@@ -380,7 +381,7 @@ const AIQuestionGenerator: React.FC<AIQuestionGeneratorProps> = ({
                             fontWeight: choice.is_correct ? 'bold' : 'normal'
                           }}
                         >
-                          {String.fromCharCode(65 + choiceIndex)}. {choice.text}
+                          <ChoiceLabelText index={choiceIndex} text={choice.text} />
                           {choice.is_correct && ' ✓'}
                         </Typography>
                       ))}
@@ -392,9 +393,7 @@ const AIQuestionGenerator: React.FC<AIQuestionGeneratorProps> = ({
                       <Typography variant="subtitle2" gutterBottom>
                         解説:
                       </Typography>
-                      <Typography variant="body2">
-                        {problem.explanation}
-                      </Typography>
+                      <ExplanationText text={problem.explanation} />
                     </Box>
                   )}
                 </CardContent>

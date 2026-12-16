@@ -257,7 +257,7 @@ def test_submit_answer_updates_card(setup):
     assert (ok.status_code, ok.data["is_correct"]) == (200, True)
     assert (ng.status_code, ng.data["is_correct"]) == (200, False)
     assert set(ok.data.keys()) == {
-        "is_correct", "explanation", "explanation_image", "explanation_images",
+        "is_correct", "explanation", "explanation_images",  # I587: explanation_image を外した
         "correct_choices", "session_complete", "session", "session_stats"}
     tomorrow = start_of_today() + timedelta(days=1)
     right_card, wrong_card = card_of(user, right), card_of(user, wrong)
@@ -325,7 +325,6 @@ def _run_review(client, session_id, correct_ids=()):
         assert response.status_code == 200
         if response.data.get("review_complete"):
             return served, response.data
-        assert response.data["is_review_mode"] is False
         assert response.data["difficulty"] == "easy"
         problem = Problem.objects.get(id=response.data["id"])
         assert problem.id not in served
@@ -356,7 +355,8 @@ def test_review_session_all_subjects(setup, review_data):
     assert done["review_complete"] is True
 
 
-def test_normal_session_keeps_serving(setup, review_data):
+def test_normal_session_completes_after_all_answered(setup, review_data):
+    """I540: いつものクイズは全部答えたら既出の問題を出し直さず「答え終えた」（今日の復習の鍵は使わない）"""
     client = client_for(setup["user_a"])
     started = client.post(QUIZ, {"subject": setup["s1"].id}, format="json")
     assert started.data["mode"] == "normal"
@@ -368,7 +368,7 @@ def test_normal_session_keeps_serving(setup, review_data):
         answer(client, session_id, problem)
     again = client.get(f"{QUIZ}{session_id}/next_problem/")
     assert again.status_code == 200
-    assert again.data["is_review_mode"] is True
+    assert again.data["quiz_complete"] is True
     assert "review_complete" not in again.data
 
 

@@ -1,46 +1,65 @@
-from rest_framework import viewsets, status, permissions
+from rest_framework import generics, viewsets, status, permissions
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied
+from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Prefetch
+from django.http import HttpResponse
+from django.utils.cache import get_conditional_response
 from django.utils import timezone
-from django.core.exceptions import ValidationError
+from drf_spectacular.utils import extend_schema
 import json
 import uuid
-import hashlib
 from .difficulty import LEVEL_BY_LABEL
 from .models import (
-    Subject, Problem, Choice, QuizSession, QuizAnswer, MediaAsset, ProblemMediaAsset, UserSubjectAccess,
+    Subject, Problem, Choice, QuizSession, QuizAnswer,
 )
 from .serializers import (
     SubjectSerializer, ProblemSerializer, ProblemAdminSerializer, ProblemDisplaySerializer,
     AnswerExplanationSerializer, QuizSessionSerializer, QuizSessionDetailSerializer,
-    SubmitAnswerSerializer, MediaAssetSerializer
+    SubmitAnswerSerializer, MediaAssetSerializer, ImageUploadSerializer, SubjectDeletionSummarySerializer
 )
-from .services import QuizService
+from .services import ProblemService, QuizService
+from .services.subject_cache import invalidate_subject_caches, subject_learner_ids
+from .services.subject_deletion import SubjectInUseError, delete_subject, get_subject_deletion_summary
 from .services.quiz_service import (
     ActiveSessionConflictError, IdempotencyKeyReusedError, spaced_repetition_service,
 )
+from .selectors import media_asset_data, visible_media_assets
 from .services.tenant_scope import available_problems, available_subjects, scope_to_user_org
+from .services.user_subject_service import add_subject_to_org_members
+from .utils import ALLOWED_IMAGE_FORMATS
 from core.cache_service import cache_service
 from core.exceptions import create_error_response
 from core.subject_service import subject_service
-from core.storage_service import StorageService
 from common.mixins import MultipartFormDataMixin
 
 
+# 同じ組織に同じ名前の科目があるとき（作成・更新で同じ文・I541）
+DUPLICATE_SUBJECT_NAME = '同名の科目が既に存在します'
+SUBJECT_IN_USE_MESSAGE = 'ほかの科目の問題がこの科目の画像を使っているため、削除できません'
+
+
+class SubjectInUse(APIException):
+    """ほかの科目の問題がこの科目の画像を使っていて消せない（今の状態と食い違う操作なので 409・I753）"""
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = SUBJECT_IN_USE_MESSAGE
+    default_code = 'subject_in_use'
+
+
 class IsOrgAdmin(permissions.BasePermission):
-    """組織管理者（role='admin'）のみを許可するパーミッション"""
+    """組織管理者（role='admin'）のみを許可するパーミッション
+
+    ひとりで使う人は「公式」の組織の一般のメンバー（role='user'）なので断られる（科目・問題は読むだけ・
+    設計書 9.1・I734）。この判定から role を外さない。組織の無い管理者は通し、読み書きの絞り込みで何も当たらない（I446）
+    """
     message = '管理者権限が必要です'
 
     def has_permission(self, request, view):
-        return bool(
-            request.user
-            and request.user.is_authenticated
-            and request.user.role == 'admin'
-        )
+        user = request.user
+        return bool(user and user.is_authenticated and user.role == 'admin')
 
 
 class SubjectViewSet(viewsets.ModelViewSet):
@@ -55,51 +74,15 @@ class SubjectViewSet(viewsets.ModelViewSet):
             annotate_count=True
         )
 
-    @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny], url_path='public')
-    def public(self, request):
-        """
-        組織slug指定で科目を取得（未認証アクセス対応）
-        新規登録画面用エンドポイント
-
-        Query Parameters:
-            slug: 組織slug（'personal'で個人用）
-
-        Returns:
-            科目リスト [{'id': int, 'name': str, 'description': str}]
-        """
-        from accounts.models import Organization
-
-        # 未指定・'register'（レガシー）は共有の personal 組織として扱う（I539 から結果は常に空）
-        organization_slug = request.query_params.get('slug', Organization.SHARED_PERSONAL_SLUG)
-        if organization_slug == 'register':
-            organization_slug = Organization.SHARED_PERSONAL_SLUG
-
-        # 招待で引き当ててよい組織だけ（本人ひとりの組織・共有の personal 組織は「無い」と同じ空・I539）
-        organization = Organization.objects.invitable().filter(slug=organization_slug).first()
-
-        if not organization:
-            return Response([], status=status.HTTP_200_OK)
-
-        # 組織の科目を取得（キャッシュなし、未認証のため）
-        subjects = Subject.objects.filter(
-            organization=organization
-        ).order_by('name').values('id', 'name', 'description')
-
-        return Response(list(subjects))
-
     def get_permissions(self):
         """参照(list/retrieve)は認証ユーザー、更新系(create/update/partial_update/destroy)は
-        組織管理者(role=='admin')限定（I104）。public(未認証登録用)は @action の AllowAny を維持。"""
-        if self.action in ('create', 'update', 'partial_update', 'destroy'):
+        組織管理者(role=='admin')限定（I104）。未認証の公開の科目一覧（public）は I668 で撤去した。"""
+        if self.action in ('create', 'update', 'partial_update', 'destroy', 'deletion_summary'):
             return [permissions.IsAuthenticated(), IsOrgAdmin()]
-        if self.action == 'public':
-            return [permissions.AllowAny()]
         return [permissions.IsAuthenticated()]
 
     def perform_create(self, serializer):
-        import os
         import uuid as _uuid
-        from django.conf import settings
         from django.db import transaction
         from django.utils.text import slugify
 
@@ -114,42 +97,44 @@ class SubjectViewSet(viewsets.ModelViewSet):
             slug = f"{base_slug}-{counter}"
             counter += 1
 
-        from django.db import IntegrityError
-        from rest_framework.exceptions import ValidationError as DRFValidationError
-
         try:
             with transaction.atomic():
-                subject = serializer.save(organization_id=org_id, slug=slug)
+                serializer.save(organization_id=org_id, slug=slug)
+                # 作った時点の組織の全員の学ぶ科目に入れる（科目の作成と同じトランザクション・I543）
+                add_subject_to_org_members(subject=serializer.instance, granted_by=self.request.user)
                 subject_service.invalidate_cache(org_id)
-                if subject.organization.is_individual:
-                    # 本人ひとりの組織では、作った科目をそのまま学ぶ科目にする（設定画面で選び直さない・I539）。
-                    # post_save のシグナルが学ぶ科目のキャッシュを消す
-                    UserSubjectAccess.objects.get_or_create(
-                        user=self.request.user, subject=subject,
-                        defaults={'granted_by': self.request.user})
-
-                org_slug = subject.organization.slug
-                base = os.path.join(
-                    settings.MEDIA_ROOT, 'org', org_slug, 'subjects', slug
-                )
-                for folder in ('problem', 'explanation'):
-                    path = os.path.join(base, folder)
-                    os.makedirs(path, exist_ok=True)
-                    gitkeep = os.path.join(path, '.gitkeep')
-                    if not os.path.exists(gitkeep):
-                        open(gitkeep, 'w').close()
+                # 画像は DB に保存するので、科目ごとのフォルダは作らない（I587）
         except IntegrityError:
-            raise DRFValidationError({'name': ['同名の科目が既に存在します']})
+            raise DRFValidationError({'name': [DUPLICATE_SUBJECT_NAME]})
 
     def perform_update(self, serializer):
-        serializer.save()
-        # 科目更新時にキャッシュを無効化
-        subject_service.invalidate_cache(self.request.user.organization_id)
+        try:
+            with transaction.atomic():
+                serializer.save()
+        except IntegrityError:
+            # 同じ組織の別の科目と同じ名前（unique_together の name・organization）。作成と同じ文（I541）
+            raise DRFValidationError({'name': [DUPLICATE_SUBJECT_NAME]})
+        # 科目の一覧・問題の一覧（科目名を含む・I541）と、この科目の問題の復習のカードを持つ人の取り置き
+        # （科目名を含む・I753）を、確定の後に消す
+        subject = serializer.instance
+        org_id, subject_id = subject.organization_id, subject.id
+        learner_ids = subject_learner_ids(subject=subject)
+        transaction.on_commit(lambda: invalidate_subject_caches(
+            org_id=org_id, subject_id=subject_id, learner_ids=learner_ids))
 
     def perform_destroy(self, instance):
-        instance.delete()
-        # 科目削除時にキャッシュを無効化
-        subject_service.invalidate_cache(self.request.user.organization_id)
+        # 問題・解答などの記録ごと 1 つのトランザクションで消し、確定の後にキャッシュを消す（I541）
+        try:
+            delete_subject(subject=instance, deleted_by=self.request.user)
+        except SubjectInUseError:
+            raise SubjectInUse()
+
+    @extend_schema(responses=SubjectDeletionSummarySerializer)
+    @action(detail=True, methods=['get'], url_path='deletion-summary')
+    def deletion_summary(self, request, pk=None):
+        """科目を消すと一緒に消える問題・解答・学ぶ人の数（組織の管理者だけ・get_permissions・I541）"""
+        summary = get_subject_deletion_summary(subject=self.get_object())
+        return Response(SubjectDeletionSummarySerializer(summary).data)
 
 
 class ProblemViewSet(MultipartFormDataMixin, viewsets.ModelViewSet):
@@ -189,7 +174,7 @@ class ProblemViewSet(MultipartFormDataMixin, viewsets.ModelViewSet):
             if difficulty_value:
                 queryset = queryset.filter(difficulty=difficulty_value)
 
-        return queryset.select_related('subject', 'created_by').prefetch_related('choices')
+        return queryset.select_related('subject').prefetch_related('choices')
 
     def list(self, request, *args, **kwargs):
         """
@@ -617,191 +602,87 @@ class ProblemViewSet(MultipartFormDataMixin, viewsets.ModelViewSet):
     )
     def upload_image(self, request, pk=None):
         """
-        画像アップロードエンドポイント (Phase 1)
+        問題に画像を 1 枚足す（POST /api/problems/{problem_id}/images/upload/）
 
-        POST /api/problems/{problem_id}/images/upload/
-
-        Request (multipart/form-data):
-            - file: 画像ファイル (必須)
-            - usage_kind: 'problem' | 'explanation' (必須)
-
-        Response:
-            - MediaAsset情報
+        Request (multipart/form-data): file（画像）・usage_kind（'problem' | 'explanation'）
+        Response: 201 と MediaAsset。入力・画像の誤りは 400（custom_exception_handler の形）
+        画面からは使われていない（作成・更新は ProblemViewSet の create・update が画像を受ける）
         """
-        problem = self.get_object()
-
-        # 権限チェック: 自分の組織の問題のみ
-        if problem.organization_id != request.user.organization_id:
-            return Response(
-                {'error': '権限がありません'},
-                status=status.HTTP_403_FORBIDDEN
-            )
-
-        # リクエストデータの検証
-        file_data = request.FILES.get('file')
-        usage_kind = request.data.get('usage_kind')
-
-        if not file_data:
-            return Response(
-                {'error': 'ファイルが必要です'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        if usage_kind not in ['problem', 'explanation']:
-            return Response(
-                {'error': 'usage_kindは "problem" または "explanation" を指定してください'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        try:
-            # ファイルバリデーション
-            StorageService.validate_file(file_data)
-
-            # アセットID生成
-            asset_id = uuid.uuid4()
-
-            # ファイル拡張子取得
-            original_filename = file_data.name
-            extension = original_filename.rsplit('.', 1)[-1].lower() if '.' in original_filename else 'png'
-
-            # ストレージキー生成
-            storage_key = StorageService.generate_storage_key(
-                org_slug=problem.organization.slug,
-                subject_slug=problem.subject.slug,
-                usage_kind=usage_kind,
-                asset_id=asset_id,
-                extension=extension
-            )
-
-            # ファイル保存
-            StorageService.save_file(storage_key, file_data)
-
-            # SHA256チェックサム計算
-            file_data.seek(0)
-            checksum = hashlib.sha256(file_data.read()).hexdigest()
-
-            # MediaAsset作成
-            media_asset = MediaAsset.objects.create(
-                id=asset_id,
-                organization_id=problem.organization_id,
-                subject=problem.subject,
-                usage_kind=usage_kind,
-                storage_key=storage_key,
-                original_filename=original_filename,
-                mime_type=file_data.content_type,
-                file_size_bytes=file_data.size,
-                checksum_sha256=checksum
-            )
-
-            # 既存の紐づけを取得して次のpositionを決定
-            existing_links = ProblemMediaAsset.objects.filter(
-                problem=problem,
-                usage_kind=usage_kind
-            ).order_by('-position')
-
-            next_position = 1
-            if existing_links.exists():
-                next_position = existing_links.first().position + 1
-
-            # ProblemMediaAsset作成（問題と画像の紐づけ）
-            ProblemMediaAsset.objects.create(
-                problem=problem,
-                asset=media_asset,
-                usage_kind=usage_kind,
-                position=next_position,
-                organization_id=problem.organization_id
-            )
-
-            # キャッシュ無効化
-            cache_service.invalidate_problems_cache(problem.subject_id)
-
-            return Response(
-                MediaAssetSerializer(media_asset).data,
-                status=status.HTTP_201_CREATED
-            )
-
-        except ValidationError as e:
-            return Response(
-                {'error': str(e)},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        except Exception as e:
-            return Response(
-                {'error': f'画像アップロードに失敗しました: {str(e)}'},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+        problem = self.get_object()  # 組織の管理者の、自分の組織の問題だけ（それ以外は 404）
+        serializer = ImageUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        media_asset = ProblemService.add_image(
+            problem=problem,
+            image_file=serializer.validated_data['file'],
+            usage_kind=serializer.validated_data['usage_kind'],
+        )
+        cache_service.invalidate_problems_cache(problem.subject_id)
+        return Response(MediaAssetSerializer(media_asset).data, status=status.HTTP_201_CREATED)
 
     @action(
         detail=True,
         methods=['delete'],
-        url_path='images/delete/(?P<asset_id>[^/.]+)'
+        # UUID の形だけを受ける（配信の <uuid:asset_id> と同じ。形の違う値は経路で 404）
+        url_path=r'images/delete/(?P<asset_id>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})'
     )
     def delete_image(self, request, pk=None, asset_id=None):
         """
-        画像削除エンドポイント (Phase 1)
+        問題から画像を 1 枚外す（DELETE /api/problems/{problem_id}/images/delete/{asset_id}/）
 
-        DELETE /api/problems/{problem_id}/images/delete/{asset_id}/
-
-        Response:
-            - 成功メッセージ
+        Response: 200 と message。自分の問題の、自分の組織の画像の有効な紐づけが無ければ 404
         """
         problem = self.get_object()
+        ProblemService.remove_image(problem=problem, asset_id=uuid.UUID(asset_id))
+        cache_service.invalidate_problems_cache(problem.subject_id)
+        return Response({'message': '画像を削除しました'}, status=status.HTTP_200_OK)
 
-        # 権限チェック
-        if problem.organization_id != request.user.organization_id:
-            return Response(
-                {'error': '権限がありません'},
-                status=status.HTTP_403_FORBIDDEN
-            )
 
-        try:
-            # MediaAsset取得
-            media_asset = MediaAsset.objects.get(
-                id=asset_id,
-                organization_id=request.user.organization_id
-            )
+# 画像の応答の見出し（I587）。本人のブラウザにだけ持たせ、別のタブで開いてもスクリプトを動かさない
+MEDIA_CACHE_CONTROL = 'private, max-age=3600'
+MEDIA_SECURITY_HEADERS = {
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; sandbox",
+    'Content-Disposition': 'inline',
+}
 
-            # ProblemMediaAsset削除（紐づけ解除）
-            problem_link = ProblemMediaAsset.objects.filter(
-                problem=problem,
-                asset=media_asset
-            ).first()
 
-            if not problem_link:
-                return Response(
-                    {'error': 'この問題に紐づけられていない画像です'},
-                    status=status.HTTP_404_NOT_FOUND
-                )
+class MediaAssetContentView(generics.GenericAPIView):
+    """
+    画像の中身を返す（GET /api/media/<asset_id>/・I587）
 
-            problem_link.delete()
+    ログインした利用者の組織の、消されていない画像だけを返す。それ以外は 404（他の組織の画像があることを知らせない）。
+    同じ画像の 2 回目（If-None-Match）は、中身を読まずに 304 を返す（判定は Django・RFC 9110 の弱い比較）。
+    """
+    permission_classes = [permissions.IsAuthenticated]
+    # 1 件を返すビューなので、一覧の絞り込み・並べ替え・ページ分けを効かせない（I587 F8。
+    # 全体の OrderingFilter は serializer_class の無いビューで ?ordering= があると例外になる）
+    filter_backends = []
+    pagination_class = None
+    lookup_field = 'id'
+    lookup_url_kwarg = 'asset_id'
 
-            # 他の問題でも使用されていない場合は、MediaAssetも論理削除
-            other_links = ProblemMediaAsset.objects.filter(asset=media_asset).exists()
-            if not other_links:
-                media_asset.is_deleted = True
-                media_asset.save()
+    def get_queryset(self):
+        return visible_media_assets(self.request.user)
 
-                # 物理ファイルも削除
-                StorageService.delete_file(media_asset.storage_key)
+    def get(self, request, asset_id):
+        asset = self.get_object()
 
-            # キャッシュ無効化
-            cache_service.invalidate_problems_cache(problem.subject_id)
-
-            return Response(
-                {'message': '画像を削除しました'},
-                status=status.HTTP_200_OK
-            )
-
-        except MediaAsset.DoesNotExist:
-            return Response(
-                {'error': '画像が見つかりません'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-        except Exception as e:
-            return Response(
-                {'error': f'画像削除に失敗しました: {str(e)}'},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+        # checksum が空の行は ETag を付けない（違う画像が同じ ETag にならないように）
+        etag = f'"{asset.checksum_sha256}"' if asset.checksum_sha256 else None
+        response = get_conditional_response(request, etag=etag) if etag else None
+        if response is None:
+            data = media_asset_data(asset)
+            if data is None:
+                raise NotFound()
+            mime = asset.mime_type if asset.mime_type in ALLOWED_IMAGE_FORMATS else 'application/octet-stream'
+            response = HttpResponse(data, content_type=mime)
+        # 304・412 にも付ける（I590 F9。中身の無い応答でも守りの見出しをそろえる）
+        for header, value in MEDIA_SECURITY_HEADERS.items():
+            response[header] = value
+        if etag:
+            response['ETag'] = etag
+        response['Cache-Control'] = MEDIA_CACHE_CONTROL
+        return response
 
 
 IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key'
@@ -883,10 +764,12 @@ class QuizSessionViewSet(viewsets.ModelViewSet):
         # サービス層を使用してビジネスロジックを実行
         picked = QuizService.get_next_problem(session)
 
-        if not picked.problem and session.mode == QuizSession.MODE_REVIEW:
-            # 今日の復習は対象が無くなったら終わり（回を終えるのは画面が end を呼ぶ）
+        is_review = session.mode == QuizSession.MODE_REVIEW
+        if not picked.problem and (is_review or picked.total_problems_in_subject > 0):
+            # 回の問題を答え終えた（回を終えるのは画面が end を呼ぶ）。今日の復習は対象が無くなったら終わり、
+            # いつものクイズ・苦手を優先は全部答えたら終わり（既出の問題は出し直さない・I540）
             return Response({
-                'review_complete': True,
+                'review_complete' if is_review else 'quiz_complete': True,
                 'total_problems': session.total_problems,
                 'completed_problems': session.completed_problems,
                 'correct_answers': session.correct_answers,
@@ -902,7 +785,6 @@ class QuizSessionViewSet(viewsets.ModelViewSet):
         serializer = ProblemDisplaySerializer(picked.problem)
         response_data = serializer.data
         response_data['total_problems_in_subject'] = picked.total_problems_in_subject
-        response_data['is_review_mode'] = picked.is_review_mode
         # 苦手を優先の回で、解答が少なくいつもの順で出しているか（I466。ほかのモードは常に False）
         response_data['is_weak_fallback'] = picked.is_weak_fallback
 

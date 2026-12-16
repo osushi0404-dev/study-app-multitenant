@@ -18,9 +18,12 @@ import {
   Chip,
   Divider,
 } from '@mui/material';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import { CheckCircle as CheckCircleIcon } from '@mui/icons-material';
 import ImageModal from './ImageModal';
 import ProblemImageList from './ProblemImageList';
+import ProblemSource from './ProblemSource';
+import ChoiceLabelText from './ChoiceLabelText';
+import ExplanationText from './ExplanationText';
 import { Problem } from '../services/types';
 import { pickImageUrls } from '../utils/problemImages';
 
@@ -64,8 +67,8 @@ const ProblemPreview: React.FC<ProblemPreviewProps> = ({
   };
 
   // 画像URL（新方式優先、旧方式フォールバック）
-  const questionImages = pickImageUrls(problem.question_images, problem.question_image);
-  const explanationImages = pickImageUrls(problem.explanation_images, problem.explanation_image);
+  const questionImages = pickImageUrls(problem.question_images);
+  const explanationImages = pickImageUrls(problem.explanation_images);
 
   return (
     <Box>
@@ -93,6 +96,9 @@ const ProblemPreview: React.FC<ProblemPreviewProps> = ({
       {/* 問題画像 */}
       <ProblemImageList images={questionImages} alt="問題画像" onImageClick={setImageModalOpen} />
 
+      {/* 出典（I609） */}
+      <ProblemSource source={problem.source} />
+
       {/* 選択肢 */}
       <Box sx={{ my: 2 }}>
         {problem.choices.map((choice, index) => (
@@ -111,7 +117,7 @@ const ProblemPreview: React.FC<ProblemPreviewProps> = ({
             }}
           >
             <Typography>
-              {String.fromCharCode(65 + index)}. {choice.text}
+              <ChoiceLabelText index={index} text={choice.text} />
             </Typography>
             {showCorrectAnswer && choice.is_correct && (
               <Chip icon={<CheckCircleIcon />} label="正解" size="small" color="success" />
@@ -120,16 +126,18 @@ const ProblemPreview: React.FC<ProblemPreviewProps> = ({
         ))}
       </Box>
 
-      {/* 解説 */}
-      {showExplanation && problem.explanation && (
+      {/* 解説: 解説文か解説画像があるときに出し、見出しは解説文があるときだけ（クイズの画面と同じ・I609） */}
+      {showExplanation && (problem.explanation || explanationImages.length > 0) && (
         <Box>
           <Divider sx={{ my: 2 }} />
-          <Typography variant="subtitle2" gutterBottom>
-            解説:
-          </Typography>
-          <Typography variant="body2">
-            {problem.explanation}
-          </Typography>
+          {problem.explanation && (
+            <>
+              <Typography variant="subtitle2" gutterBottom>
+                解説:
+              </Typography>
+              <ExplanationText text={problem.explanation} />
+            </>
+          )}
 
           {/* 解説画像 */}
           <ProblemImageList images={explanationImages} alt="解説画像" onImageClick={setImageModalOpen} />

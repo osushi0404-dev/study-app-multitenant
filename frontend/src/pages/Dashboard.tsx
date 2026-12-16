@@ -1,7 +1,7 @@
 /**
  * ダッシュボード（I487 で作り直し）
  *
- * 上から: 挨拶 → 科目の選択 → 学習を開始・今日の復習 → 数字 → グラフ → 間違いやすい分野・おすすめ → 統計を見る
+ * 上から: 挨拶 → はじめにすること（組織の管理者・I678）→ 科目の選択 → 学習を開始・今日の復習 → 数字 → グラフ → 間違いやすい分野・おすすめ → 統計を見る
  * 取得と状態はフック、表示は components/dashboard の部品が受け持つ。
  * 読み込み中・失敗は数字とグラフの場所だけを置き換え、ほかは出し続ける（科目の選択を外して付け直さない）
  */
@@ -19,6 +19,7 @@ import DashboardCharts from '../components/dashboard/DashboardCharts';
 import DashboardSkeleton from '../components/dashboard/DashboardSkeleton';
 import WeakSubjectsCard from '../components/dashboard/WeakSubjectsCard';
 import RecommendationsCard from '../components/dashboard/RecommendationsCard';
+import GettingStartedCard from '../components/dashboard/GettingStartedCard';
 import { ALL_SUBJECTS, useDashboardOverview } from '../hooks/useDashboardOverview';
 import { useUserSubjects } from '../hooks/useUserSubjects';
 import { useAvailableSubjects } from '../hooks/useAvailableSubjects';
@@ -59,6 +60,9 @@ const Dashboard: React.FC = () => {
         おかえりなさい、{user?.user_id || user?.email}さん！
       </Typography>
 
+      {/* 組織の情報を直せる管理者だけ（API の権限と同じ判定・I678）。取得もそのときだけ */}
+      {user?.can_manage_members && <GettingStartedCard userId={userId} />}
+
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid item xs={12} sm={6} md={3}>
           <SubjectSelector value={selectedSubject} onChange={setSelectedSubject} label="科目を選択" />
@@ -69,6 +73,7 @@ const Dashboard: React.FC = () => {
         <Grid item xs={12} md={6}>
           <StartQuizCard
             isOrgAdmin={user?.role === 'admin'}
+            isIndividual={user?.is_individual_user === true}
             subjects={subjects}
             onRetrySubjects={retrySubjects}
             availableSubjects={availableSubjects}

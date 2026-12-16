@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   Container,
@@ -8,15 +8,22 @@ import {
   Typography,
   Box,
   CircularProgress,
+  Divider,
   IconButton,
   InputAdornment,
 } from '@mui/material';
-import { Visibility, VisibilityOff } from '@mui/icons-material';
+import { Key, Visibility, VisibilityOff } from '@mui/icons-material';
+import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 
 import { useAuth } from '../contexts/AuthContext';
+import { SIGNUP_PATH } from '../constants/routes';
+import { PASSKEY_UNSUPPORTED } from '../utils/passkeyErrors';
+import { safeNextPath, SESSION_EXPIRED_REASON } from '../utils/redirect';
+import { describeError } from '../services/api';
+import { showSessionExpiredToast } from '../components/ErrorToast';
 
 interface LoginFormData {
   emailOrUserId: string;
@@ -36,12 +43,25 @@ const schema = yup.object({
 const Login: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const passkeySupported = browserSupportsWebAuthn();
 
   const navigate = useNavigate();
   const location = useLocation();
-  const { login } = useAuth();
+  const { login, loginWithPasskey } = useAuth();
 
-  const from = location.state?.from?.pathname || '/dashboard';
+  // 戻り先: 期限切れの読み込み直しの後は next、ログイン前に開いた画面は state.from。どちらも同じサイトのパスだけ（I502）
+  const params = new URLSearchParams(location.search);
+  const stateFrom = location.state?.from as { pathname?: string; search?: string } | undefined;
+  const from =
+    safeNextPath(params.get('next')) ??
+    safeNextPath(stateFrom?.pathname ? `${stateFrom.pathname}${stateFrom.search ?? ''}` : null) ??
+    '/dashboard';
+  const sessionExpired = params.get('reason') === SESSION_EXPIRED_REASON;
+
+  useEffect(() => {
+    if (sessionExpired) showSessionExpiredToast();
+  }, [sessionExpired]);
 
   const {
     register,
@@ -51,6 +71,19 @@ const Login: React.FC = () => {
     resolver: yupResolver(schema),
   });
 
+  // パスキーでログイン（I619）。失敗の知らせは AuthContext が出す。入力欄の値はそのまま残る
+  const onPasskeyLogin = async () => {
+    setPasskeyLoading(true);
+    try {
+      await loginWithPasskey();
+      navigate(from, { replace: true });
+    } catch {
+      // 失敗の知らせは AuthContext が出した
+    } finally {
+      setPasskeyLoading(false);
+    }
+  };
+
   const onSubmit = async (data: LoginFormData) => {
     setLoading(true);
     try {
@@ -58,7 +91,7 @@ const Login: React.FC = () => {
       navigate(from, { replace: true });
     } catch (error: any) {
       // Error handling is now done in AuthContext
-      console.error('Login error:', error);
+      console.error('Login error:', describeError(error));
     } finally {
       setLoading(false);
     }
@@ -92,7 +125,27 @@ const Login: React.FC = () => {
             ログイン
           </Typography>
 
-          <Box component="form" onSubmit={handleSubmit(onSubmit)} sx={{ mt: 1, width: '100%' }}>
+          <Box sx={{ mt: 1, width: '100%' }}>
+            <Button
+              fullWidth
+              variant="outlined"
+              startIcon={passkeyLoading ? undefined : <Key />}
+              onClick={onPasskeyLogin}
+              disabled={!passkeySupported || passkeyLoading || loading}
+              data-testid="passkey-login-button"
+              sx={{ minHeight: 44 }}
+            >
+              {passkeyLoading ? <CircularProgress size={24} /> : 'パスキーでログイン'}
+            </Button>
+            {!passkeySupported && (
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                {PASSKEY_UNSUPPORTED}
+              </Typography>
+            )}
+            <Divider sx={{ my: 2 }}>または</Divider>
+          </Box>
+
+          <Box component="form" onSubmit={handleSubmit(onSubmit)} sx={{ width: '100%' }}>
             <TextField
               margin="normal"
               fullWidth
@@ -148,9 +201,9 @@ const Login: React.FC = () => {
                 </Typography>
               </Link>
 
-              <Link to="/register" style={{ textDecoration: 'none' }}>
+              <Link to={SIGNUP_PATH} style={{ textDecoration: 'none' }}>
                 <Typography variant="body2" color="primary">
-                  アカウントをお持ちでない方はこちら
+                  使い始める
                 </Typography>
               </Link>
             </Box>

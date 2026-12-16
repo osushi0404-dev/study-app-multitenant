@@ -13,16 +13,12 @@ import pytest
 from django.contrib.auth.models import AnonymousUser
 from django.http import HttpResponse
 from django.test import RequestFactory
-from rest_framework import status
-from rest_framework.test import APIClient
 
-from accounts.models import EmailVerification, Organization, OrganizationCategory, User
-from accounts.views import UserRegistrationView
+from accounts.models import Organization, OrganizationCategory, User
 from core.enhanced_logging import DetailedFormatter, ErrorContextMiddleware
 from core.middleware import RequestLoggingMiddleware
 from core.monitoring import ErrorTracker, UserActivityMonitor
 from core.subject_service import SubjectService
-from problems.models import Subject
 
 EMAIL = "u_i437@example.com"
 FIRST_NAME = "太郎I437"
@@ -67,11 +63,6 @@ def org(db):
     cat = OrganizationCategory.objects.create(name="テストI437", slug="test-cat-i437")
     return Organization.objects.create(
         name="組織I437", slug="org-i437", type="school", category=cat, is_active=True)
-
-
-@pytest.fixture
-def subject(org):
-    return Subject.objects.create(name="科目I437", slug="subj-i437", organization=org)
 
 
 @pytest.fixture
@@ -125,27 +116,7 @@ def test_request_logging_uses_user_id(user):
     assert EMAIL not in logs.text()
 
 
-# ---- TC-04 ----
-@pytest.mark.django_db
-def test_registration_logs_have_no_email_or_password(org, subject, settings):
-    settings.RATELIMIT_ENABLE = False
-    password = "I437TestPass123!"  # pragma: allowlist secret（テスト用ダミー値）
-    payload = {
-        "user_id": "i437_new",
-        "email": "i437_new@example.com",
-        "password": password,
-        "password_confirm": password,
-        "subject_ids": [subject.id],
-    }
-    with capture_logs() as logs:
-        resp = APIClient().post(f"/api/auth/register/{org.slug}/", payload, format="json")
-    assert resp.status_code == status.HTTP_201_CREATED, resp.content
-    created = User.objects.get(user_id="i437_new")
-    text = logs.text()
-    assert "i437_new@example.com" not in text
-    assert password not in text
-    assert f"Registration attempt for organization_id: {org.id}" in text
-    assert f"User created successfully: user_id={created.id}" in text
+# ---- TC-04: 登録 API（/api/auth/register/）は I668 で撤去したので、そのログのテストも消した ----
 
 
 # ---- TC-05 ----
@@ -254,12 +225,4 @@ def test_error_body_adds_no_missing_fields(user):
     assert body == {"password": "[REDACTED]"}
 
 
-# ---- TC-08 ----
-@pytest.mark.django_db
-def test_debug_print_has_no_email(user, settings, capsys):
-    settings.DEBUG = True
-    UserRegistrationView().send_verification_email(user)
-    out = capsys.readouterr().out
-    assert EMAIL not in out
-    assert f"user_id={user.id}" in out
-    assert EmailVerification.objects.filter(user=user).count() == 1
+# ---- TC-08: メールの確認を送る処理（UserRegistrationView.send_verification_email）は I668 で撤去した ----
