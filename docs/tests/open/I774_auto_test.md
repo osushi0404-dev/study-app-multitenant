@@ -62,3 +62,10 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - セキュリティ上の考慮点: 通す範囲を狭める側だけ。`rm` の前に何も動かないので、判定の時点の realpath と実行の時点の状態が同じ呼び出しの中で食い違わない
 - 次回どう防ぐか: 承認を外す判定で「同じ呼び出しの中の別のコマンド」の影響を外すときは、語を並べず、別のコマンドが無い形だけを通す
 - 確かめた結果: `test_i774_guard_layer_split.sh` PASS=97 FAIL=0・`test_pretooluse_container_guard.sh` pass=784・`test_guard_must_stop_cases.sh` pass=3・`test_pretooluse_guard_matrix.sh` pass=391・`test_i766_container_ask_narrowing.sh` pass=91・`test_guard_bash_oracle.sh`／`_2.sh` 見逃し 0・余計な停止 0・`test_guard_corpus_diff.sh`「OK: 新しく確認・停止 1 件・差し引き +1 件（上限 236 件）」
+
+## 再発防止記録（fix-loop 3 回目・2026-12-16）
+- なぜ失敗したか: 「`rm` 1 つだけ」の確かめが `'`・`\` を見ず、展開されない `$TMPDIR` を一時の場所と読んだ（F11）。4-2 の 4 の取り出しも、コンテナの中のパスを文字だけで安全と言い切る判定で、`/tmp/` のリンクで外を指せた（F12。1 回目の `rm -r` のコンテナの例外と同じ理由）
+- 何を変えたか: `'` と `\` を含む呼び出しは通さない。4-2 の 4 をやめ、取り出しは全部確認に戻した（`_ctr_tmp_literal` を消した）。TC-05a・05b を ASK に、TC-FG5 を消し、TC-03z4・03z5 と FG3 の注入を足した
+- セキュリティ上の考慮点: どちらも狭める側
+- 次回どう防ぐか: コンテナの中のパスを文字だけで安全と言い切る例外は作らない（前の呼び出しのリンクを見張りから確かめられない）。同じ理由が当たる判定は、1 つ見つけたら全部をまとめて見直す
+- 確かめた結果: `test_i774_guard_layer_split.sh` PASS=99 FAIL=0・`test_pretooluse_container_guard.sh` pass=784・`test_guard_must_stop_cases.sh` pass=3・`test_i766_container_ask_narrowing.sh` pass=91・`test_i762_sandbox_secret_display.sh` pass=73・`test_i200_guard_narrowing.sh` pass=74・`test_i444_guard_gaps.sh` pass=64

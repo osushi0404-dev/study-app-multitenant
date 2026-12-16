@@ -48,3 +48,5 @@ STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] 3 回目（差分のレビュー）: CI OK・止める指摘 F11（引用符・\ で展開されない $TMPDIR）・F12（コンテナの /tmp/ からの取り出しがリンクで外を指せる）で HIGH
 STAGE_DONE: review-gate NEXT: fix-loop
+- [fix-loop] 3 回目: 案 A（引用符・\ を含む呼び出しは通さない・コンテナの /tmp/ からの取り出しの例外をやめる）で直した — 診断レビューは 1 回目に同型の `_i710_expand` の扱いで差し戻し（範囲の外として後に回す項目に足して PASS）。計画レビューは 1 回目にテスト文書の食い違いで Blocker、直して HIGHRISK（Blocker なし）
+STAGE_DONE: fix-loop NEXT: review-gate
