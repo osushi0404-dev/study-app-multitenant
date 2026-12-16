@@ -64,3 +64,4 @@ STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] 3 回目（差分のレビュー）: CI OK・F2 resolved・止める指摘 0 件で OK・高リスク No（敵対的レビューは不要）。止めない指摘 F1（retro 2) と残余リスク処遇）・F3（plan-reviewer P2 の依存の監査の行と手順書 3) の食い違い）・F4（3) の「CI と pre-commit が毎回判定する」が不正確: pre-commit に依存の監査は無く、npm audit は high 以上だけ）は台帳に残り retro へ
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro
