@@ -32,3 +32,5 @@ STAGE_DONE: plan-review NEXT: design-security-review
 - [design-security-review] Blocker・High は無し（Low 4 件）。ほかのフックを変えないことを禁止事項として計画書に書いた — 高リスクの理由が `.pre-commit-config.yaml` の変更で、秘密の検査のフックを弱めないことが要
 - [design-security-review] `.pre-commit-config.yaml`・`requirements-dev.*` の変更はユーザーが承認した（2026-12-16「BP の観点、開発効率の観点でベストなやり方で進めて」）— 計画書 9 の承認が要る変更
 STAGE_DONE: design-security-review NEXT: implement
+- [implement] /simplify は 4 つのサブエージェントを起こさず自分で 4 つの観点を見た — 差分が設定と手順書の 30 行ほどで、起こす費用に見合わない。直したのは dependency-audit.md の重なった説明を pre-commit.md への参照に縮めた 1 件
+- [implement] 計画どおり（計画変更なし）。TC-03 で v0.17.6 のタグと `ruff-check` の名前の両方を確かめた（調査結果 5 の未実証の点が成立）

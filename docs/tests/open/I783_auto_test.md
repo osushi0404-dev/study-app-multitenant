@@ -3,7 +3,7 @@
 実行コマンド（例）: CI の Backend Lint & Security（`.github/workflows/ci.yml` の `backend-lint`）が正。手元では流し直さない
 
 結果:
-- backend: （実装前のため未実行）
+- backend（implement・2026-12-16）: TC-03 合格（下の実行記録）。TC-02 の差分は合格（`requirements-dev.txt` から消えたのは `ruff==0.17.6` の行・ハッシュ 18 行・`# via -r requirements-dev.in` の 20 行だけ。`requirements.txt` は変わらない）。CI の半分（TC-01・TC-02 の段）は review-gate で見る
 - frontend: 変更なし
 
 ## テストケース
@@ -19,3 +19,4 @@
 
 ## 実行記録
 - 2026-12-16 plan: TC-01〜TC-04 は実装前のため未実行
+- 2026-12-16 implement TC-03: `backend/core/__init__.py` に `_i783_fg = undefined_name_i783` を足して `.pre-commit-config.yaml`（v0.17.6・`ruff-check`）と一緒に `git commit -m "fg"` → exit 1。出力に `[INFO] Initializing environment for https://github.com/astral-sh/ruff-pre-commit.`（v0.17.6 のタグで環境を作れた）・`ruff check....Failed`・`- hook id: ruff-check`・`F821 Undefined name \`undefined_name_i783\``。ほかのフック（detect-secrets・bandit など）は Passed。コミットは作られず（`git log -1` は b8906b1c のまま）、足した行を消して `git restore --staged` で戻した
