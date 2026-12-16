@@ -53,3 +53,4 @@ STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] 4 回目（差分のレビュー）: CI OK・止める指摘 0 件で OK。敵対的レビュー 1 周目 OK（docs/reviews/I774_adversarial_review_20261216_1103.md・未検証 0・新しい Critical/High 0）。Medium（TC-FG2 が strip の消し忘れを見つけない など）は retro に回す
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro
