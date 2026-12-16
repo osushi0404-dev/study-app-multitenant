@@ -27,3 +27,6 @@
 - [plan-issue] `.github/dependabot.yml`・`.pre-commit-config.yaml` を変えない計画にした — 変えずに受け入れ条件を満たせる（計画書 9）。安全装置を変えないので止めて聞く条件 2 に当たらない
 
 STAGE_DONE: plan NEXT: plan-review
+- [plan-review] Warning 4 件は計画書に反映し、再レビューはしない — 方式・範囲・受け入れ条件を変えない追記だけ（計画変更記録）
+
+STAGE_DONE: plan-review NEXT: implement
