@@ -51,3 +51,4 @@ STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 - [implement] /simplify の 4 役（再利用・簡素化・効率・深さ）の指摘のうち、写しの食い違い（検査の基準）・重複（見出し・観点の名前の列挙・表の 2 行の注記）・自分の条件との矛盾（残余リスク処遇）を直した — 見送りは計画変更記録に理由つき
 - [implement] .claude/skills の書き込みは自動モードで値を書き出した Edit の呼び出しでしか通らないので、置き換えはすべて文字どおりの Edit で行った
+STAGE_DONE: implement NEXT: review-gate
