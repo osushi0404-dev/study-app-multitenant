@@ -48,7 +48,7 @@
 
 ### 変更 1: 作業の始めの表示に Dependabot の PR の行を足す（`scripts/claude/hooks/sessionstart_context.py`）
 - 達成すること: 開いている Dependabot の PR の本数と番号が毎回のセッションの始めに出る。題名の文は出さない
-- `collect()` で `gh pr list --author app/dependabot --state open --limit 100 --json number` を流す（ほかの gh と同じ `_gh_json`・5 秒で打ち切り）
+- `collect()` で `gh pr list --author app/dependabot --state open --limit 100 --json number` を流す（ほかの gh と同じ `_gh_json`・5 秒で打ち切り）。互いに関係しない gh の 3 本は `concurrent.futures.ThreadPoolExecutor` で同時に流す（足しても最悪の時間が伸びないように・fix-loop で追加）
 - `format_context()` に引数 `dependabot: list | None = None` を足す（既定値で既存の呼び出しを壊さない）。出す行:
   - 取れた: `開いている Dependabot の PR: N 本（#a #b …）→ 受け取り方は docs/runbooks/dependency-audit.md「届いた PR の通し方」`。0 本なら `開いている Dependabot の PR: 0 本`
   - 番号は `_number()` と同じく int だけを出す（bool・文字は `#-`）。並べるのは最大 30 個で、超えたら `…`。100 本取れたら本数を `100 本以上` とする（`--limit` の上限に当たった）
@@ -124,7 +124,7 @@
 ## 8. Risk & 回避策
 | リスク | 回避策 | 処遇 |
 |---|---|---|
-| R1: gh の呼び出しが 1 つ増え、作業の始めの表示が遅くなる | 5 秒で打ち切る（既存と同じ）。最悪 3 本 × 5 秒＝15 秒で、フックの上限 30 秒に収まる | 回避 |
+| R1: gh の呼び出しが 1 つ増え、作業の始めの表示が遅くなる | 5 秒で打ち切る（既存と同じ）。外のコマンドは git 2 本・gh 3 本・git worktree list の 6 本で、順に流すと最悪 30 秒（上限と並ぶ）。gh の 3 本を同時に流し、最悪 20 秒にする（TC-12c） | 回避 |
 | R2: 題名の文が文脈に入り、指示の書き込みの入口になる | `--json number` だけを取り、番号は int だけを出す（TC-12b） | 回避 |
 | R3: GitHub App のコメントを Dependabot が受け付けない | ステップ 1 で先に確かめ、`gh pr update-branch` に替える | 回避 |
 | R4: 古い CI の結果のままマージを頼み、develop が壊れる | マージ依頼の前に今の develop で CI を流し直す（変更 4） | 回避 |
@@ -161,6 +161,7 @@ Danger Ops（有無）:
 | E2E の TC-30（`e2e/tests/registration-link.spec.ts:139` の通知と項目の重なりの確かめ）が、変更と関係しない PR #686 で 3 回とも落ちた不安定さ | #643 | I784 の範囲（気づき方・仕分け）と別の、E2E の試験の問題 |
 
 ## 計画変更記録
+- 2026-12-17 fix-loop: 計画書の記載: 「最悪 3 本 × 5 秒＝15 秒」→ 採った方法: gh の 3 本を同時に流し、最悪 20 秒（TC-12c で確かめる） — 理由: R1 は数え違い（外のコマンドは 6 本で最悪 30 秒＝上限と並ぶ・コードレビュー F1）。マージ依頼の後、ユーザーの確認と指示でこの PR の中で直す。比べた案は診断メモ `docs/reviews/I784_fix_diagnosis_20261217_0303.md`（全体の締め切り・上限を延ばす・行を外すより、根本の「順に流す」を直す案が単純で確実）。計画レビューのやり直し: 不要（指摘への対応で、方式・範囲・受け入れ条件は変えない）
 - 2026-12-17 plan-review: 計画レビューの Warning 4 件を反映（セキュリティの修正の見分け方と例外・recreate も TC-M1 で確かめる・書き込みは 1 件ずつ・後に回す項目に pre-commit の見直しを足す）— 理由: 指摘への対応の追記だけで、方式・範囲・受け入れ条件は変えない。計画レビューのやり直し: 不要
 - 2026-12-17 implement: 計画書の記載: 「`@dependabot recreate`（30 日を超えたもの）か `@dependabot rebase`（それ以外）で今の develop で CI を流し直す」→ 採った方法: `gh pr update-branch`（ステップ 1 の代わりの方法） — 理由: GitHub App の名義のコメントを Dependabot が受け付けなかった（TC-M1）。計画のステップ 1 に書いた分岐のとおり。計画レビューのやり直し: 不要
 - 2026-12-17 implement: 計画書の記載: 系統 D「画面のテスト・型（#372・#373）」をイシューにする → 採った方法: イシューにせず理由をコメントして閉じた。系統 F・G（gunicorn・psutil）は 1 本（#792）にまとめた。イシューは 6 本（#789〜#794） — 理由: develop の frontend/package.json はすでに user-event ^14.6.14・@types/node ^24.19.4 で、2 本は古い設定で作られた中身の古い PR だった。gunicorn と psutil は同じ backend の pip の系統。設計確認メモの「目安 8 本・最終のまとめ方は仕分けの表で決める」の範囲。計画レビューのやり直し: 不要

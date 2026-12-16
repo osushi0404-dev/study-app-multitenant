@@ -116,6 +116,20 @@ assert "31 本（" in cut and "#30 …）" in cut and "#31" not in cut, cut
 PY
 then ok "TC-12b Dependabot の行は番号だけ・0 本・上限・切り詰め・取れないとき"; else ng "TC-12b Dependabot の行は番号だけ・0 本・上限・切り詰め・取れないとき"; fi
 
+# TC-12c（I784 F1）: gh が毎回 5 秒の打ち切りに達しても、gh の 3 本は同時に流れるので 12 秒以内に終わる
+# （順に流すと 15 秒以上。exec で眠るので、打ち切りで子のプロセスが残らない）
+mkdir -p "$TMP/slowgh"
+printf '#!/usr/bin/env bash\nexec sleep 6\n' > "$TMP/slowgh/gh"; chmod +x "$TMP/slowgh/gh"
+START=$(date +%s)
+OUT="$(cd "$REPO_ROOT" && printf '{"source":"startup"}' | PATH="$TMP/slowgh:$PATH" python3 "$SCRIPT")"; RC=$?
+ELAPSED=$(( $(date +%s) - START ))
+if [ "$RC" -eq 0 ] && [ "$ELAPSED" -le 12 ] \
+   && [ "$(printf '%s\n' "$OUT" | grep -cE '^(直近にマージされた PR（develop 宛て）|GitHub の最新イシュー|開いている Dependabot の PR): 取得できませんでした$')" -eq 3 ]; then
+  ok "TC-12c gh が毎回打ち切られても ${ELAPSED} 秒で終わる（gh を同時に流す）"
+else
+  ng "TC-12c gh が毎回打ち切られても 12 秒以内に終わる (rc=$RC elapsed=${ELAPSED})"
+fi
+
 # TC-11g: settings.json の hooks.SessionStart に、このフックがコマンドとして登録されている
 SETTINGS="${SETTINGS:-$REPO_ROOT/.claude/settings.json}"
 if python3 - "$SETTINGS" <<'PY'

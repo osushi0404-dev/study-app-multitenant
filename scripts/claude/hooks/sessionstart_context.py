@@ -13,6 +13,7 @@ I200・I219: 許可の判定の一部は primary（元のフォルダ）の設�
 （develop にいて追跡済みファイルがきれいで、早送りだけで済むときだけ。何も消さない）。早送りは裏の処理
 （`--sync-primary`）で行い、開始時のフックは前回の結果を 1 行出して裏の処理を起動するだけで、待たない（I219）。
 """
+import concurrent.futures
 import datetime
 import fcntl
 import hashlib
@@ -222,20 +223,31 @@ def primary_line_and_spawn() -> str:
     return line
 
 
+def _result_or_none(future: concurrent.futures.Future) -> list | None:
+    """同時に流した 1 本の想定外の例外で、ほかの行を失わない（その行は「取得できませんでした」）。"""
+    try:
+        return future.result()
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def collect() -> str:
     branch_out = _run(["git", "branch", "--show-current"])
     branch = None if branch_out is None else (branch_out.strip() or "(detached HEAD)")
     status_out = _run(["git", "status", "--porcelain"])
     dirty = None if status_out is None else len(status_out.splitlines())
-    prs = _gh_json(["pr", "list", "--state", "merged", "--base", "develop",
-                    "--limit", str(PR_LIMIT), "--json", "number,title,mergedAt"])
-    issues = _gh_json(["issue", "list", "--state", "all", "--limit", "1", "--json", "number,title"])
+    # I784: 互いに関係しない gh の 3 本は同時に流す（順に流すと 5 秒の打ち切りが足し算になり、フックの上限 30 秒と並ぶ）
+    gh_calls = [
+        ["pr", "list", "--state", "merged", "--base", "develop", "--limit", str(PR_LIMIT), "--json", "number,title,mergedAt"],
+        ["issue", "list", "--state", "all", "--limit", "1", "--json", "number,title"],
+        ["pr", "list", "--author", "app/dependabot", "--state", "open", "--limit", str(DEPENDABOT_LIMIT), "--json", "number"],
+    ]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(gh_calls)) as pool:
+        prs, issues, dependabot = (_result_or_none(f) for f in [pool.submit(_gh_json, a) for a in gh_calls])
     if issues is None or (issues and not isinstance(issues[0], dict)):
         latest = None  # 取れなかった・形が壊れている
     else:
         latest = issues[0] if issues else {}  # 0 件なら「なし」
-    dependabot = _gh_json(["pr", "list", "--author", "app/dependabot", "--state", "open",
-                           "--limit", str(DEPENDABOT_LIMIT), "--json", "number"])
     text = format_context(branch, dirty, prs, latest, dependabot)  # 既存の行を先に組み立てておく（primary の失敗で失わない）
     try:
         return text + "\n" + primary_line_and_spawn()
