@@ -125,3 +125,6 @@ STAGE_DONE: test-gate NEXT: retro
 - [retro] 改善案: C1・C2・P1 → 起票 I797（#797）／`update-branch` をまとめて出したこと → 見送り（実害なし・手順書に既にある）
 
 STAGE_DONE: retro NEXT: close
+- [close] base 追従は不要（BLOCKED＝承認待ち）。gate-check はユーザーのメモを一時的に移して流し、元に戻した
+
+STAGE_DONE: close NEXT: merge
