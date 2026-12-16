@@ -26,5 +26,8 @@
 
 - [plan-review] 計画レビュー OK（高リスク No）。Warning 2 件は行番号の目安の追記と、100KB 超のテストを足さない判断で閉じた — 安全側に倒れているため
 
+- [implement] /simplify の指摘のうち、選び方の一本化・差分の作り方の一本化・不要な台帳の読み込みの省略・番号の一覧の使い回しを直した。テストの土台（gh・claude のスタブ・setup・round）の共通化は見送り — 既存の 4 本のテストに及び、範囲（I773 の測定に混ざらない最小の変更）を超えるため。名前付きの引数・プロンプトの文の共通化も見送り — 今の位置引数の作りにそろえ、変える範囲を小さくするため
+- [implement] `.claude/agents/plan-reviewer.md` の編集は自動モードの決まりで値を書いた形の単独の呼び出しにした — 守られたファイルのため
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement

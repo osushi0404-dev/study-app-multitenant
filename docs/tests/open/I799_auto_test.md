@@ -3,13 +3,13 @@
 実行コマンド: 下の決定論ゲート（review-gate の `code-review.sh` が実走する）。ハーネスのテストは CI の Harness Tests も流す
 
 結果:
-- harness: 実装前のため未実行
+- harness: 2026-12-17 手元で TC-01（14 件 PASS）・TC-02 と関係するテスト 8 本（test_i197・i205・i212・i512・i593・i193・review_gates・i109）が pass（run-all・shellcheck も Passed）
 
 ## テストケース
 
 ### TC-01: `scripts/claude/tests/test_i799_ac_recheck.sh`（新規・exit 0 で合格）
 台帳の関数（A）:
-- A1 `ledger_ac_open`: 台帳 `F1 High open STOP=ac:1 REPRO=yes`・`F2 High open STOP=flow REPRO=yes`・`F3 Low open STOP=ac:2 REPRO=no`（止めない）・`F4 High resolved STOP=ac:3` → 出力は `F1` の 1 行だけ
+- A1 `ledger_ac_open`: 台帳 `F1 High open STOP=ac:1 REPRO=yes`・`F2 High open STOP=flow REPRO=yes`・`F3 Low open STOP=ac:2 REPRO=no`（止めない）・`F4 High resolved STOP=ac:3` → 出力は `F1` の LEDGER 行の 1 行だけ（番号は 2 列目）
 - A2 `ledger_update delta` に番号の一覧 `F1` を渡し、FINDING 行 `F1 resolved STOP=ac:1`・`F2 resolved STOP=flow`・`F9 open STOP=flow 再現あり`（新しい指摘）→ 台帳の F1 は `STATUS=resolved`・F2 は `STATUS=open`・`F9` も振り直しの番号（`F5`）の行も無い
 - A3 一覧を渡さないときは今までどおり（同じ入力で F2 も resolved・新しい指摘が入る）
 - FG-A1 `ac_open` の `blocking(e)` の条件を外した写しで A1 が不合格（F3 も出る）
