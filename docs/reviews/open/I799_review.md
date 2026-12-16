@@ -10,7 +10,7 @@
 - Backend/Frontend/DB/Config: ハーネスだけ（`scripts/claude/code-review.sh`・`.claude/agents/plan-reviewer.md`・`docs/runbooks/review-rules.md`・`docs/runbooks/plan-writing-rules.md`・テスト 1 本）
 
 ## テスト結果
-- 自動:
+- 自動: CI の Harness Tests（TC-01 の test_i799_ac_recheck.sh・TC-02 の test_i202_ledger_cleanup.sh を含む）が合格。手元でも TC-01（14 件）と関係するテスト 10 本が pass
 - 手動: なし（計画 6）
 
 ## 計画との差分

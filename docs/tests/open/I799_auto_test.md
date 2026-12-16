@@ -28,6 +28,10 @@
 ### TC-02: `scripts/claude/tests/test_i202_ledger_cleanup.sh`（既存・exit 0 で合格）
 - W4（記録の場所だけの変更でレビュー役を呼ばない）と FG-W4 が今までどおり通る（受け入れ条件 3 の回帰）
 
+## 実行記録
+- 2026-12-17 review-gate: 決定論ゲート 2 本は code-review.sh がレビュー前の中身として手元で流さず、CI の Harness Tests（1/4〜4/4・まとめ）が流して合格（`gh pr checks 800`・CI_WAIT: OK・REVIEWED_COMMIT 98270c7c）
+- 2026-12-17 test-gate: `bash scripts/claude/gate-check.sh I799` → exit 0（GATE_CHECK: OK）。test-gate に回された重いゲートは無い
+
 ## 決定論ゲート（自動実走）
 ```bash
 bash scripts/claude/tests/test_i799_ac_recheck.sh

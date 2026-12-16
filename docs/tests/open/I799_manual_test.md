@@ -4,6 +4,6 @@
 
 | No | 手順 | 期待結果 | 実施者 | 実結果 | 備考 |
 |---:|------|----------|--------|--------|------|
-| 1 | （手動の確かめは無い） | 自動テストの結果（`docs/tests/open/I799_auto_test.md`）と CI の Harness Tests が合格 | Claude |  | 人の手動テストは無い |
+| 1 | （手動の確かめは無い） | 自動テストの結果（`docs/tests/open/I799_auto_test.md`）と CI の Harness Tests が合格 | Claude | OK（2026-12-17・`gh pr checks 800` で Harness Tests を含む全件 pass・コミット 98270c7c） | 人の手動テストは無い |
 
-結論:
+結論: OK
