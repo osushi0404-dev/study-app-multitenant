@@ -26,3 +26,6 @@
 - [plan] git push の後に上流の設定が .git/config の lock（File exists）で書けなかった — push は成功しており、上流は push のたびに指定するので進める（ほかのワークツリーの lock なので触らない）
 - [plan] DB の控えを取った（backup_I773_before_20261217_012742.sql）
 STAGE_DONE: plan NEXT: plan-review
+- [plan-review] 1 回目は Blocker（test_i114 の R3・G6 が必ず落ちる）で、R3 を消し G6 を新しい文言にする計画に直して 2 回目 OK・高リスク No — 外すと決めた考え方の型の文言を写しただけの確かめなので、文言を残して AC5 を弱める案は採らない
+- [plan-review] 2 回目の Warning のうち、観点の条件は計画に書き（再レビュー不要）、照合の表は実装で作る
+STAGE_DONE: plan-review NEXT: implement
