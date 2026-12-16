@@ -135,6 +135,16 @@ def test_tc04_member_target_excludes_superuser_and_official(world):
     assert _exists(official_member)
 
 
+# ---- I737 TC-05: T3 は運営（is_staff・is_superuser でない）も外す ----
+def test_tc07_member_target_excludes_staff(world):
+    staff = _user("i668_staff_member", world["org_a"], email="i668_staff_member@example.com", is_staff=True)
+    out = _run()
+    assert "i668_staff_member" not in out
+    assert "利用者 1" in out and "i668_legacy_member" in out
+    _run("--execute")
+    assert _exists(staff)
+
+
 # ---- TC-05: DEBUG が偽なら止まる ----
 def test_tc05_refuses_without_debug(world, settings):
     settings.DEBUG = False
@@ -154,8 +164,8 @@ def test_tc06_second_run_is_noop(world):
     assert "組織 1" not in out and "利用者 1" not in out
 
 
-# ---- TC-20（I734 fix-loop F1）: 本人ひとりの組織の外し方は type と slug の頭の両方で見る ----
-def test_tc20_solo_org_exclusion_needs_personal_type_and_prefix(world):
+# ---- TC-20b（I734 fix-loop F1）: 本人ひとりの組織の外し方は type と slug の頭の両方で見る ----
+def test_tc20b_solo_org_exclusion_needs_personal_type_and_prefix(world):
     # slug が p- でも種類が personal でない組織のメンバーは、以前の招待リンクのメンバーとして数える
     other_org = Organization.objects.create(
         name="p始まりの学校I668", slug="p-school-i668", type="school", category=world["org_a"].category)

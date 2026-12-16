@@ -37,6 +37,9 @@ fg() {  # fg <ID> <期待> <old> <new> <コマンド>
   if patch "$GUARD" "$TMP/g_$1.py" "$3" "$4"; then ck "$1" "$2" "$(b "$5" "$TMP/g_$1.py")"; else ck "$1 置き換え" ok NOPATCH; fi; }
 D='docker compose exec -T backend'
 
+# I762: サンドボックスの中の秘密の表示は確認なしになった。このテストのホストの形の秘密の表示は、外で動くとみなした見張りの
+# 写し（guard_outside.sh）で読み方を確かめる（中で通ることは test_i762_sandbox_secret_display.sh）
+GUARD="$(bash "$REPO_ROOT/scripts/claude/tests/guard_outside.sh" "$GUARD" "$TMP")" || exit 1
 # ---- TC-01 環境変数をまとめて表示する形は確認（ホストとコンテナ） ----
 ck 01a ASK "$(b "$D export")"
 ck 01b ASK "$(b "$D declare")"
@@ -86,9 +89,9 @@ ck 02g 0   "$(b "$D cp -t /tmp/d /app/a")"
 fg FG-02a 0 'n in ("-t", "--target-directory") and v]' 'n in ("--target-directory",) and v]' "$D cp -t /app/x /tmp/y"
 fg FG-02b 0 '        return tdir + pos' '        return pos[-1:]' "$D mv /app/x /tmp/y"
 
-# ---- TC-03 psql の WHERE なしの UPDATE は停止（コンテナ内・ホスト） ----
-ck 03a 2 "$(b "docker compose exec -T db psql -U postgres -c 'UPDATE users SET is_active=false'")"
-ck 03b 2 "$(b "psql -U postgres -h localhost -c 'UPDATE users SET is_active=false'")"
+# ---- TC-03 psql の WHERE なしの UPDATE は停止（コンテナ内・ホスト）→ I725 で DB の操作は承認なし（通る） ----
+ck 03a 0 "$(b "docker compose exec -T db psql -U postgres -c 'UPDATE users SET is_active=false'")"
+ck 03b 0 "$(b "psql -U postgres -h localhost -c 'UPDATE users SET is_active=false'")"
 ck 03c 0 "$(b "docker compose exec -T db psql -U postgres -c 'UPDATE users SET is_active=false WHERE id=1'")"
 fg FG-03 0 'if re.search(r"\bupdate\b", s) and re.search(r"\bset\b", s) and not has_where:' 'if False:' \
   "docker compose exec -T db psql -U postgres -c 'UPDATE users SET is_active=false'"
@@ -105,13 +108,16 @@ ck 04h 0   "$(b "$D python manage.py shell -c \"from rest_framework.test import 
 ck 04i 0   "$(b "docker compose exec -T db psql -U postgres -c \"select 'drop' as x\"")"
 ck 04j 0   "$(b "$D curl -fsS http://localhost:8000/health/")"
 ck 04k 0   "$(b "$D sh -c \"pytest -k delete | tail -20\"")"
+# I766: 04n の ruff は表に無い道具で、中身の見えないコードとして語（password）で確認（変更前と同じ・F2）。04l は sort が
+# 外部のコマンドを動かせる（--compress-program）ので中身の見えないコードとして語（delete）で確認（変更前と同じ）
 ck 04l ASK "$(b "$D sh -c \"pytest -k delete | sort -o /app/x\"")"
 ck 04o 0   "$(b "$D sh -c \"pytest -k delete | grep -o FAILED\"")"
 ck 04m 0  "$(b "$D ruff format --check apps/accounts/password_reset.py")"
 ck 04n ASK "$(b "$D ruff format apps/accounts/password_reset.py")"
+# I766: 通す形の判定を外すと、localhost への curl（04j）が外への通信として確認に戻る
 fg FG-04 ASK '    head, rest = os.path.basename(toks[0]), toks[1:]
     if c["piped"]:' '    return False
-    if c["piped"]:' "$D pytest -k delete"
+    if c["piped"]:' "$D curl -fsS http://localhost:8000/health/"
 
 # ---- TC-05 corpus diff が primary とワークツリーの作業記録を見つける ----
 dirs_of() {  # dirs_of <guard_corpus_diff.py> <HOME>

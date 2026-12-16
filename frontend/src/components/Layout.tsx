@@ -82,10 +82,11 @@ const Layout: React.FC = () => {
       { text: '問題管理', icon: <Quiz />, path: '/quiz-management' },
       { text: '科目管理', icon: <School />, path: '/subject-management' },
     ] : []),
-    // I620: メンバー管理は、メンバーの一覧を見られる管理者だけ（人を迎えられる組織の管理者と、見るだけの公式の組織の
-    // 管理者）。判定は裏側（API の権限と同じ can_view_members・I636・I734）
+    // I620: メンバーの画面は、メンバーの一覧を見られる管理者だけ（人を迎えられる組織の管理者と、見るだけの公式の組織の
+    // 管理者）。判定は裏側（API の権限と同じ can_view_members・I636・I734）。見るだけの管理者には
+    // 「メンバー一覧」、管理できる管理者には「メンバー管理」と出す（I737 F9）
     ...(user?.can_view_members ? [
-      { text: 'メンバー管理', icon: <Group />, path: MEMBER_MANAGEMENT_PATH },
+      { text: user.can_manage_members ? 'メンバー管理' : 'メンバー一覧', icon: <Group />, path: MEMBER_MANAGEMENT_PATH },
     ] : []),
     { text: '学習統計', icon: <BarChart />, path: '/statistics' },
     { text: '設定', icon: <Settings />, path: '/settings' },

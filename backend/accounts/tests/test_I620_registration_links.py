@@ -4,6 +4,7 @@ I620: 組織の管理者（と運営）が発行する、パスキーを登録�
 WebAuthn の応答は I619 のソフトの認証器で作り、py_webauthn の検証は差し替えない。
 TC-01〜TC-12（docs/tests/open/I620_auto_test.md）に対応。
 """
+import contextlib
 import hashlib
 import logging
 import re
@@ -281,11 +282,15 @@ def test_i636_create_member_error_messages(people, payload, message):
 
 
 @pytest.mark.django_db
-def test_tc02_create_member_forbidden_and_no_detail_route(people):
+def test_tc02_create_member_forbidden_and_detail_route_is_delete_only(people):
     assert client_for(people["solo"]).post(MEMBERS, {"user_id": "y_y"}, format="json").status_code == 403
+    # 詳細の経路は外す（DELETE・本人確認つき・I757）だけ。読む・書き換えるは無い
     detail = f"{MEMBERS}{people['alice'].id}/"
-    for method in ("get", "patch", "put", "delete"):
-        assert getattr(client_for(people["admin_a"]), method)(detail).status_code == status.HTTP_404_NOT_FOUND
+    for method in ("get", "patch", "put"):
+        response = getattr(client_for(people["admin_a"]), method)(detail)
+        assert response.status_code == status.HTTP_405_METHOD_NOT_ALLOWED
+    assert client_for(people["admin_a"]).delete(detail).status_code == status.HTTP_403_FORBIDDEN
+    assert User.objects.filter(pk=people["alice"].pk).exists()
 
 
 # ------------------------------------------------------------- TC-03 発行 ----
@@ -499,6 +504,20 @@ def test_i636_complete_without_locked_recheck_would_pass(people):
     assert response.status_code == status.HTTP_200_OK, response.content
 
 
+@pytest.mark.django_db
+def test_i760_complete_locks_user_before_link(people):
+    """I760 F1: 登録の完了は利用者の行をリンクの行より先にロックする（組織の解約と同じ順番で行き詰まらない）"""
+    token = issued_token(people["admin_a"], people["alice"])
+    options = link_options(token).json()
+    with CaptureQueriesContext(connection) as queries:
+        _, response = complete(token, options=options)
+    assert response.status_code == status.HTTP_200_OK, response.content
+    locks = [q["sql"] for q in queries.captured_queries if "FOR UPDATE" in q["sql"]]
+    first_user = next(i for i, sql in enumerate(locks) if sql.split(" WHERE ")[0].endswith('FROM "users"'))
+    first_link = next(i for i, sql in enumerate(locks) if 'FROM "registration_links"' in sql)
+    assert first_user < first_link, locks
+
+
 # ------------------------------------------------------ TC-06 リンクの complete ----
 @pytest.mark.django_db
 def test_tc06_complete_logs_in(people):
@@ -575,11 +594,15 @@ def _rendezvous_in_lock(broken):
     return mock.patch.object(passkeys, "verify_and_create_passkey", side_effect=wait_then_create)
 
 
+@contextlib.contextmanager
 def _without_row_lock():
-    """失敗の注入: 鍵つきの引き直しを鍵なしにする"""
+    """失敗の注入: 鍵つきの引き直しと、その前の利用者の行の鍵（I760 F1）を鍵なしにする"""
     real = registration_links._usable_link
-    return mock.patch.object(registration_links, "_usable_link",
-                             side_effect=lambda token, *, lock: real(token, lock=False))
+    with mock.patch.object(registration_links, "_usable_link",
+                           side_effect=lambda token, *, lock: real(token, lock=False)), \
+            mock.patch.object(registration_links, "_lock_user_row",
+                              side_effect=lambda user: User.objects.filter(pk=user.pk).first()):
+        yield
 
 
 def _complete_twice_at_once(token):

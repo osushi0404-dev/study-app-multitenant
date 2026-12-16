@@ -57,6 +57,12 @@ def custom_exception_handler(exc, context):
             custom_error_data['error']['main_message'] = '認証が必要です'
             custom_error_data['error']['sub_message'] = 'ログインしてください'
 
+        elif response.status_code == status.HTTP_409_CONFLICT:
+            # 今の状態と食い違う操作（例: 画像の参照が残っていて科目を消せない・I753）。文は例外の決まった文
+            custom_error_data['error']['main_message'] = '操作を完了できません'
+            if isinstance(response.data, dict) and 'detail' in response.data:
+                custom_error_data['error']['sub_message'] = str(response.data['detail'])
+
         elif response.status_code == status.HTTP_429_TOO_MANY_REQUESTS:
             custom_error_data['error']['main_message'] = 'リクエストが多すぎます'
             custom_error_data['error']['sub_message'] = 'しばらく時間をおいて再度お試しください'

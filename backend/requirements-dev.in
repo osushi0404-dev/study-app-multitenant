@@ -1,8 +1,10 @@
 # 開発・テスト・CI の道具（I499）。requirements-dev.txt はここから作る。手順は docs/runbooks/dependency-audit.md「backend の依存の固定（I499）」
+# ruff は入れない（版は .pre-commit-config.yaml の rev だけで決める・I783）
 -c requirements.txt
-ruff==0.17.6
 bandit==1.9.4
 pip-audit==2.10.1
 pytest==9.2.0
 pytest-django==4.14.0
+# I733: CI の Backend Tests で pytest を並列に流す（-n 4）
+pytest-xdist==3.8.0
 pip-tools==7.7.0
