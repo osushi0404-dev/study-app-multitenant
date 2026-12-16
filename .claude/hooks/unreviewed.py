@@ -32,7 +32,8 @@ from dataclasses import dataclass
 
 SCRIPTS = "scripts/claude/"
 # フックの起動役（.claude/hooks/reviewed-hook.sh）も同じ基準・同じ -c を使う（テストが一致を確かめる）
-BASE_REF = "origin/develop"
+# I600: 完全な名前で書く（短い origin/develop は、サンドボックスから作れるローカルのブランチ refs/heads/origin/develop が先に当たる）
+BASE_REF = "refs/remotes/origin/develop"
 # 見張りの _GIT_SAFE_OPTS と同じ（.git/config はサンドボックスの中から書けるので、命令を動かす設定を無効にする）
 GIT_SAFE_OPTS = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "submodule.recurse=false")
 GIT_TIMEOUT = 8
@@ -57,6 +58,9 @@ REVIEW_ENTRIES = frozenset({
     "adversarial-review.sh", "code-review.sh", "fix-diagnosis-review.sh", "issue-review.sh", "plan-issue-review.sh",
 })
 REVIEWER_LIB = "reviewer-agents-lib.sh"
+# I600: git commit の pre-commit から呼ぶ入口。ブランチで入口・部品を変えていても 75 にせず写しの版で流す
+# （コミットを止めない。ブランチの変更はマージの後に効く）
+SNAPSHOT_ALWAYS = frozenset({"lint-frontend.sh"})
 LAUNCH = "python3 .claude/hooks/unreviewed.py run"
 # 単体の形でない文字（つなぎ・置き換え・かっこ・振り向け・ワイルドカード・改行・逃がし）。あれば付け替えない（中で動く）。
 # ワイルドカード（* ? [）は外の bash が作業ツリーのファイル名に展開し、書いた引数と違うものが渡るため（I599 F23）
@@ -91,8 +95,12 @@ class Route:
 
 
 def _git(root: str, *args: str) -> str:
+    # refs/replace と info/grafts（共有の .git の中・サンドボックスの中から書ける）を無効にして、BASE と写しの中身を
+    # 差し替えられないようにする（I710・I600 F6。--no-replace-objects は grafts を無効にしないので GIT_GRAFT_FILE も空にする）
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    r = subprocess.run(["git", *GIT_SAFE_OPTS, "-C", root, *args], capture_output=True, text=True,  # nosec B603 B607
+    env["GIT_GRAFT_FILE"] = os.devnull
+    r = subprocess.run(["git", "--no-replace-objects", *GIT_SAFE_OPTS, "-C", root, *args],  # nosec B603 B607
+                       capture_output=True, text=True,
                        timeout=GIT_TIMEOUT, env=env, check=False)
     if r.returncode != 0:
         raise RuntimeError(f"git {args[0]} が失敗した（exit={r.returncode}）")
@@ -323,6 +331,10 @@ def run(argv: list[str]) -> int:
     if hit and name in REVIEW_ENTRIES and os.path.isfile(os.path.join(snap, SCRIPTS, REVIEWER_LIB)):
         print("[unreviewed run] ブランチで変えた審査の仕組み（" + ", ".join(hit[:5]) + "）は使わず、変更前の版で審査します"
               "（マージの後に効く・I593）", file=sys.stderr)
+        hit = []
+    if hit and name in SNAPSHOT_ALWAYS:
+        print(f"[unreviewed run] ブランチで変えた {name}（" + ", ".join(hit[:5]) + "）は使わず、変更前の版で流します"
+              "（マージの後に効く・I600）", file=sys.stderr)
         hit = []
     if hit:
         return _need_human(name, args, "この入口か部品（" + ", ".join(hit[:5]) + "）をブランチで変えている")

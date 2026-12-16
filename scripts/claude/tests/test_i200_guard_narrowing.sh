@@ -12,6 +12,9 @@ GUARD="${GUARD:-$REPO_ROOT/scripts/claude/hooks/pretooluse_guard.py}"
 cd "$REPO_ROOT" || exit 1
 TMP="$(mktemp -d)"
 trap 'rm -r "$TMP"' EXIT
+# I710: 許す形の一覧の判定は後ろの判定より先に止める。ここでは後ろの判定を、I710 を外した写しで確かめる
+# （一覧の止め方は test_i710_guard_allowlist.sh が受け持つ）
+GUARD="$(bash "$REPO_ROOT/scripts/claude/tests/guard_no_i710.sh" "$GUARD" "$TMP")" || exit 1
 
 pass=0; fail=0
 ck() { if [ "$2" = "$3" ]; then printf 'PASS %s\n' "$1"; pass=$((pass+1));
@@ -44,9 +47,11 @@ ck 01e 0   "$(b 'docker compose exec -T backend python manage.py seed_e2e')"
 ck 01f 0   "$(b "docker compose exec -T db psql -U postgres -d learning_app -tAc 'select 1'")"
 ck 01g 0   "$(b 'git rebase --help')"
 ck 01h 0   "$(b 'docker compose run --rm backend python manage.py check')"
-ck FG-01a ASK "$(b "docker compose cp $TMP/bad.py backend:/tmp/x.py")"
+# I766: コピー元の中身の語は見ない（/tmp/ への写しは通す。動かすときの python の読み込みが見る）
+ck FG-01a 0   "$(b "docker compose cp $TMP/bad.py backend:/tmp/x.py")"
 ck FG-01b 2   "$(b "docker compose exec -T backend python -c \"import os; os.remove('/app/x')\"")"
-ck FG-01c 2   "$(b 'docker compose exec -T backend python manage.py shell -c "User.objects.all().delete()"')"
+# I725: ORM の削除は承認なし（DB・Redis のデータの操作）。止まる→通る
+ck FG-01c 0   "$(b 'docker compose exec -T backend python manage.py shell -c "User.objects.all().delete()"')"
 ck FG-01d ASK "$(b 'docker compose exec -T backend sh -c "echo x > /app/manage.py"')"
 ck FG-01e ASK "$(b 'docker compose cp backend:/app/.env /tmp/x')"
 ck FG-01f 2   "$(b "docker compose run --rm backend sh -c \"python -c \\\"import shutil; shutil.rmtree('/app/x')\\\"\"")"
@@ -58,7 +63,8 @@ ck FG-01j ASK "$(b 'docker compose exec -T backend cp /tmp/x /app/manage.py')"
 ck FG-01k ASK "$(b 'docker compose exec -T backend mv /tmp/x /app/manage.py')"
 ck FG-01l ASK "$(b 'docker compose exec -T backend sh -c "echo x > /tmp/../app/manage.py"')"
 ck FG-01m ASK "$(b "docker compose cp $TMP/ok.py backend:/tmp/../app/manage.py")"
-ck FG-01n ASK "$(b 'docker compose exec -T db pg_dump -U postgres learning_app')"
+# I766: pg_dump は名前が入るだけの語として確認にしない（計画書 R3・受け入れ）
+ck FG-01n 0   "$(b 'docker compose exec -T db pg_dump -U postgres learning_app')"
 ck FG-01o ASK "$(b 'docker compose exec -T backend sh -c set')"
 ck FG-01p ASK "$(b 'docker compose exec -T backend sh -c "export -p"')"
 ck 01i 0   "$(b 'docker compose exec -T backend cp /app/manage.py /tmp/x')"
@@ -67,16 +73,18 @@ ck 01i 0   "$(b 'docker compose exec -T backend cp /app/manage.py /tmp/x')"
 ck 02a 2   "$(b 'git push --force origin feature/x')"
 ck 02c ASK "$(b 'git push origin --delete feature/x')"
 ck 02d 2   "$(b 'git reset --hard')"
-ck 02e 2   "$(b 'docker compose down -v')"
-ck 02f 2   "$(b "docker compose exec -T db psql -U postgres -c 'DROP TABLE users'")"
-ck 02g 2   "$(b "psql -U postgres -h localhost -c 'TRUNCATE users'")"
-ck 02g2 2  "$(b "psql -U postgres -h localhost -c 'DELETE FROM users'")"
-ck 02g3 2  "$(b "docker compose exec -T db psql -U postgres -c 'DELETE FROM users'")"
+# I725: 02e〜02g3・02m は DB の操作なので承認なし。止まる・確認→通る
+ck 02e 0   "$(b 'docker compose down -v')"
+ck 02f 0   "$(b "docker compose exec -T db psql -U postgres -c 'DROP TABLE users'")"
+ck 02g 0   "$(b "psql -U postgres -h localhost -c 'TRUNCATE users'")"
+ck 02g2 0  "$(b "psql -U postgres -h localhost -c 'DELETE FROM users'")"
+ck 02g3 0  "$(b "docker compose exec -T db psql -U postgres -c 'DELETE FROM users'")"
 ck 02h 2   "$(b 'rm -rf backend/x')"
-ck 02i ASK "$(b 'cat backend/.env')"
+ck 02i 0   "$(b 'cat backend/.env')"   # I762: サンドボックスの中の秘密の読み出しは確認なし（サンドボックスが読ませない）
+ck 02i2 ASK "$(b 'docker compose exec -T backend cat .env')"
 ck 02k ASK "$(b "docker compose exec -T backend python -c \"import requests; requests.post('http://x')\"")"
 ck 02l ASK "$(b 'docker compose exec -T backend python manage.py shell -c "from django.core.mail import send_mail; send_mail(1,2,3,[4])"')"
-ck 02m ASK "$(b 'DANGER_OK=1 docker compose down -v')"
+ck 02m 0 "$(b 'DANGER_OK=1 docker compose down -v')"
 
 # ---- TC-03 読みきれない書き方は危ない語のときだけ確認 ----
 ck 03a 0   "$(b 'echo "abc')"

@@ -14,6 +14,9 @@ logger = logging.getLogger(__name__)
 # 学ぶ科目として一度に送れる番号の上限（大きすぎる本文を断るだけ。組織の科目の数より十分大きい・I494）
 MAX_SELECTABLE_SUBJECTS = 200
 AT_LEAST_ONE_SUBJECT = '科目を最低1つ選択してください'
+# 他組織・全体共有・存在しない番号は同じ文（番号の存在を漏らさない。設定画面と登録用リンク・I744）
+INVALID_SUBJECTS = '選択された科目の一部が無効です'
+TOO_MANY_SUBJECTS = '選べる科目の数を超えています'
 
 
 class UserSubjectSerializer(serializers.ModelSerializer):
@@ -46,7 +49,7 @@ class UserSubjectSelectionSerializer(serializers.Serializer):
         error_messages={
             'required': AT_LEAST_ONE_SUBJECT,
             'min_length': AT_LEAST_ONE_SUBJECT,
-            'max_length': '選べる科目の数を超えています',
+            'max_length': TOO_MANY_SUBJECTS,
         },
     )
 
@@ -55,7 +58,7 @@ class UserSubjectSelectionSerializer(serializers.Serializer):
         user = self.context['request'].user
         # 他組織・全体共有・存在しない番号は同じ文言（番号の存在を漏らさない。会員登録と同じ）
         if available_subjects(user).filter(id__in=ids).count() != len(ids):
-            raise serializers.ValidationError('選択された科目の一部が無効です')
+            raise serializers.ValidationError(INVALID_SUBJECTS)
         return ids
 
 
@@ -65,6 +68,13 @@ class SubjectSerializer(serializers.ModelSerializer):
     class Meta:
         model = Subject
         fields = ['id', 'name', 'description', 'problem_count', 'created_at', 'updated_at']
+
+
+class SubjectDeletionSummarySerializer(serializers.Serializer):
+    """科目を消すと一緒に消えるものの件数（読むだけ・I541）"""
+    problem_count = serializers.IntegerField(read_only=True, help_text='問題の数（論理削除済みを含む）')
+    answer_count = serializers.IntegerField(read_only=True, help_text='解答の記録の数')
+    learner_count = serializers.IntegerField(read_only=True, help_text='この科目を学ぶ科目にしている人の数')
 
 
 class ChoiceSerializer(serializers.ModelSerializer):
@@ -162,7 +172,6 @@ class ProblemSerializer(ProblemFieldConversionMixin, serializers.ModelSerializer
     subject = OrgSubjectField()
     choices = ChoiceSerializer(many=True, required=False)
     subject_name = serializers.CharField(source='subject.name', read_only=True)
-    created_by_username = serializers.CharField(source='created_by.username', read_only=True)
     question_text = serializers.CharField(source='question', required=False)  # フロントエンド用のフィールド名
     # 画像（MediaAsset の配列。古い形の question_image・explanation_image は I587 で外した）
     question_images = serializers.SerializerMethodField()
@@ -173,11 +182,11 @@ class ProblemSerializer(ProblemFieldConversionMixin, serializers.ModelSerializer
         fields = [
             'id', 'subject', 'subject_name', 'question', 'question_text', 'problem_type',
             'difficulty', 'explanation', 'source', 'is_deleted',
-            'is_ai_generated', 'choices', 'created_by', 'created_by_username',
-            'created_at', 'updated_at',
+            'is_ai_generated', 'choices', 'created_at', 'updated_at',
             'question_images', 'explanation_images'
         ]
-        read_only_fields = ['created_by', 'is_ai_generated']
+        # 作った人（created_by）は返さない。組織をまたいで読む問題で、ほかの組織の利用者を指すため（I665・#721 F1）
+        read_only_fields = ['is_ai_generated']
 
     def to_internal_value(self, data: Dict[str, Any]) -> Dict[str, Any]:
         """

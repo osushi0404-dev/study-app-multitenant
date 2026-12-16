@@ -19,6 +19,10 @@ urlpatterns = [
          name='registration_link_complete'),
 
     # Passkeys（I619）。router の include より前に置く
+    # I666: /signup の登録
+    path('auth/signup/categories/', views.SignupCategoryListView.as_view(), name='signup_categories'),
+    path('auth/signup/options/', views.SignupOptionsView.as_view(), name='signup_options'),
+    path('auth/signup/complete/', views.SignupCompleteView.as_view(), name='signup_complete'),
     path('auth/passkeys/login/options/', views.PasskeyLoginOptionsView.as_view(), name='passkey_login_options'),
     path('auth/passkeys/login/', views.PasskeyLoginView.as_view(), name='passkey_login'),
     path('auth/passkeys/reauth/options/', views.PasskeyReauthOptionsView.as_view(),
@@ -29,16 +33,6 @@ urlpatterns = [
     path('auth/login/', views.CustomTokenObtainPairView.as_view(), name='login'),
     path('auth/logout/', views.logout_view, name='logout'),
     path('auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
-    path('auth/register/', views.UserRegistrationView.as_view(), name='register'),
-    path('auth/register/<slug:organization_slug>/', views.UserRegistrationView.as_view(), name='register_with_org'),
-
-    # Field validation
-    path('auth/validate-field/', views.FieldValidationView.as_view(), name='validate_field'),
-
-    # Organization validation
-    path('organizations/validate-slug/<slug:slug>/',
-         views.OrganizationSlugValidationView.as_view(),
-         name='validate_org_slug'),
 
     # Email verification
     path('auth/verify-email/', views.EmailVerificationView.as_view(), name='verify_email'),
@@ -51,6 +45,7 @@ urlpatterns = [
     path('auth/me/', views.UserProfileView.as_view(), name='user_profile'),
     path('auth/change-password/', views.ChangePasswordView.as_view(), name='change_password'),
     path('settings/', views.UserSettingsView.as_view(), name='user_settings'),
+    path('organization/', views.OrganizationSettingsView.as_view(), name='organization_settings'),
     path('streak/', views.StudyStreakView.as_view(), name='study_streak'),
 
     # Admin endpoints

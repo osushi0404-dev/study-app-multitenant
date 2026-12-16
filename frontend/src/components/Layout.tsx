@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import {
   AppBar,
@@ -38,6 +38,8 @@ import { MEMBER_MANAGEMENT_PATH } from '../constants/routes';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { AccessibilityToggleButton } from './AccessibilityProvider';
+import PageLoading from './PageLoading';
+import RouteErrorBoundary from './RouteErrorBoundary';
 
 const drawerWidth = 240;
 
@@ -80,9 +82,11 @@ const Layout: React.FC = () => {
       { text: '問題管理', icon: <Quiz />, path: '/quiz-management' },
       { text: '科目管理', icon: <School />, path: '/subject-management' },
     ] : []),
-    // I620: メンバー管理は、人を迎えられる組織の管理者だけ。判定は裏側（API の権限と同じ can_manage_members・I636）
-    ...(user?.can_manage_members ? [
-      { text: 'メンバー管理', icon: <Group />, path: MEMBER_MANAGEMENT_PATH },
+    // I620: メンバーの画面は、メンバーの一覧を見られる管理者だけ（人を迎えられる組織の管理者と、見るだけの公式の組織の
+    // 管理者）。判定は裏側（API の権限と同じ can_view_members・I636・I734）。見るだけの管理者には
+    // 「メンバー一覧」、管理できる管理者には「メンバー管理」と出す（I737 F9）
+    ...(user?.can_view_members ? [
+      { text: user.can_manage_members ? 'メンバー管理' : 'メンバー一覧', icon: <Group />, path: MEMBER_MANAGEMENT_PATH },
     ] : []),
     { text: '学習統計', icon: <BarChart />, path: '/statistics' },
     { text: '設定', icon: <Settings />, path: '/settings' },
@@ -238,7 +242,12 @@ const Layout: React.FC = () => {
           mt: 8,
         }}
       >
-        <Outlet />
+        {/* 画面を読み込む間・読み込めなかったときも、上のバーと左のメニューは残す（I693） */}
+        <RouteErrorBoundary resetKey={location.pathname}>
+          <Suspense fallback={<PageLoading />}>
+            <Outlet />
+          </Suspense>
+        </RouteErrorBoundary>
       </Box>
     </Box>
   );

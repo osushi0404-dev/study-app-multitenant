@@ -36,7 +36,6 @@ const mount = () =>
 
 describe('Login のパスキー', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockSupported.mockReturnValue(true);
   });
 
@@ -106,7 +105,6 @@ const submitLogin = async () => {
 
 describe('Login の期限切れの知らせと戻り先（I502）', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     mockSupported.mockReturnValue(true);
     mockLogin.mockResolvedValue(undefined);
   });
@@ -136,5 +134,17 @@ describe('Login の期限切れの知らせと戻り先（I502）', () => {
     await submitLogin();
     expect(await screen.findByText('いまの画面: /quiz?subject=2')).toBeInTheDocument();
     expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+describe('Login の新規登録の入口（I666）', () => {
+  beforeEach(() => {
+    mockSupported.mockReturnValue(true);
+  });
+
+  it('TC-18: 「使い始める」が /signup を指し、古い登録の入口の文は出ない', () => {
+    mount();
+    expect(screen.getByRole('link', { name: '使い始める' })).toHaveAttribute('href', '/signup');
+    expect(screen.queryByText('アカウントをお持ちでない方はこちら')).not.toBeInTheDocument();
   });
 });

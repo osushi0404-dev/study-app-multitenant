@@ -26,7 +26,7 @@ from accounts.models import Organization, OrganizationCategory
 from dashboard.verify_data import (
     ORG_SLUG,
     SUBJECTS,
-    USER_EMAIL,
+    USER_ID,
     _random_time,
     plan_answers,
     seed_verify_data,
@@ -58,7 +58,7 @@ def _command(*args, env):
 
 
 def _answer_ids():
-    return set(QuizAnswer.objects.filter(session__user__email=USER_EMAIL).values_list("id", flat=True))
+    return set(QuizAnswer.objects.filter(session__user__user_id=USER_ID).values_list("id", flat=True))
 
 
 # ---- TC-01: 解答の無い日はちょうど 1 日・ほかの 6 日は全科目 10〜20 問・範囲の外は 1〜5 問 ----
@@ -101,7 +101,7 @@ def test_same_day_same_subject_uses_different_problems():
             seed_verify_data(seed=seed, password=PASSWORD, now=NOW)
 
             groups = {}
-            for answer in QuizAnswer.objects.filter(session__user__email=USER_EMAIL).select_related(
+            for answer in QuizAnswer.objects.filter(session__user__user_id=USER_ID).select_related(
                     "problem__subject"):
                 key = (answer.answered_at.astimezone(JST).date(), answer.problem.subject.slug)
                 groups.setdefault(key, []).append(answer.problem_id)
@@ -124,7 +124,7 @@ def test_soft_stop_when_debug_is_false():
     assert "確かめ用のデータは作りませんでした: DEBUG が偽" in err
     assert out == ""
     assert not Organization.objects.filter(slug=ORG_SLUG).exists()
-    assert not User.objects.filter(email=USER_EMAIL).exists()
+    assert not User.objects.filter(user_id=USER_ID).exists()
     assert not Subject.objects.filter(slug__startswith="verify-i487").exists()
     assert not QuizAnswer.objects.exists()
 
@@ -181,7 +181,7 @@ def test_command_stops_when_email_belongs_to_other_org(args):
     cat = OrganizationCategory.objects.create(name="ほか", slug="other-cat")
     org = Organization.objects.create(name="ほかの組織", slug="other-org", type="school", category=cat)
     user = User.objects.create_user(
-        email=USER_EMAIL, user_id="verify_i487", password="pass", organization=org, role="user")
+        email="verify_i487@example.com", user_id=USER_ID, password="pass", organization=org, role="user")
     subject = Subject.objects.create(name="科目", slug="s-other", organization=org)
     problem = Problem.objects.create(
         subject=subject, organization=org, created_by=user, question="問題",
