@@ -35,3 +35,6 @@ STAGE_DONE: design-security-review NEXT: implement
 - [implement] /simplify は 4 つのサブエージェントを起こさず自分で 4 つの観点を見た — 差分が設定と手順書の 30 行ほどで、起こす費用に見合わない。直したのは dependency-audit.md の重なった説明を pre-commit.md への参照に縮めた 1 件
 - [implement] 計画どおり（計画変更なし）。TC-03 で v0.17.6 のタグと `ruff-check` の名前の両方を確かめた（調査結果 5 の未実証の点が成立）
 STAGE_DONE: implement NEXT: review-gate
+- [review-gate] CI は全部 pass・基本レビュー OK（止める指摘なし・Low の F1 は TC-04 の期待値の文言）・敵対的レビュー 1 周目 OK（未検証 0・Low 1 件〔TC-03 は版を出力で見ていない〕）。Low は OK の周の後に差分を足さないため直さず retro に回す。TC-04 は close で「いずれかのコメントに含まれる」で確かめる
+- [review-gate] 敵対的レビューが作業ツリーのユーザーのメモ（docs/proposals/simple_pattern_check_20261212.md・未追跡）で DIRTY になったので、一時フォルダに移して流し、終わってから戻した — 今までのイシューと同じ扱い（ユーザーのファイルは消さない）
+STAGE_DONE: review-gate NEXT: test-gate
