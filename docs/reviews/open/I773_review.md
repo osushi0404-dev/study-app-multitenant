@@ -60,3 +60,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] 2 回目: CI OK・差分なし（直したのが AC・手動テストなど記録の場所だけだったので、スクリプトがレビュー役を呼ばず台帳を引き継いだ）で F2 が開いたまま HIGH — 受け入れ条件の文だけを直す直しでは `STOP=ac:` の指摘を閉じられない（仕組みの穴。retro で後続 A に入れる）
 STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] 2 回目: 案 A（plan-writing-rules.md 3) に、消した 2 項目は CI と pre-commit が判定するので計画に写さないと書く）で直した — 診断レビュー PASS（docs/reviews/I773_fix_diagnosis_review_20261217_0208.md）。レビューを通すためだけの変更は採らない
+STAGE_DONE: fix-loop NEXT: review-gate
