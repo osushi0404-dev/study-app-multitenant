@@ -33,8 +33,15 @@ vi.mock('../../components/settings/PasskeysCard', () => ({
   default: () => <section data-testid="passkeys-card">パスキー</section>,
 }));
 
+// 「組織の情報」の欄（I678）の中身は OrganizationInfoCard のテストで見る。ここでは出し分けだけを見る（TC-14）
+vi.mock('../../components/settings/OrganizationInfoCard', () => ({
+  default: () => <section data-testid="organization-card"><h2>組織の情報</h2></section>,
+}));
+
+const DEFAULT_USER = { id: 'user-1', email: 'u@example.com', role: 'user', can_manage_members: false };
+let mockUser = DEFAULT_USER;
 vi.mock('../../contexts/AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'user-1', email: 'u@example.com', role: 'user' } }),
+  useAuth: () => ({ user: mockUser }),
 }));
 
 vi.mock('../../contexts/ThemeContext', () => ({
@@ -74,10 +81,20 @@ const renderSettings = (queryClient = new QueryClient({ defaultOptions: { querie
     </QueryClientProvider>
   );
 
+// 「組織の解約」の欄（I760）の中身は OrganizationDeletionCard のテストで見る。ここでは出し分けと置き場所だけを見る（TC-18）
+vi.mock('../../components/settings/OrganizationDeletionCard', () => ({
+  default: () => <section data-testid="organization-deletion-card">組織の解約の欄</section>,
+}));
+
+// 「退会」の欄（I759）の中身は WithdrawalCard のテストで見る。ここでは置き場所だけを見る（TC-22）
+vi.mock('../../components/settings/WithdrawalCard', () => ({
+  default: () => <section data-testid="withdrawal-card">退会の欄</section>,
+}));
+
 describe('Settings', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     // 各テストの前にモックの実装を決め直す（テストごとに同じ出発点にする）
+    mockUser = DEFAULT_USER;
     (SubjectService.getUserSubjects as Mock).mockResolvedValue([]);
     (SubjectService.getAvailableSubjects as Mock).mockResolvedValue([]);
     mockGet.mockResolvedValue({ data: SAVED });
@@ -174,6 +191,17 @@ describe('Settings', () => {
     expect(passkeys.compareDocumentPosition(subjects) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('I759 TC-22: 「退会」の欄が画面のいちばん下（「学ぶ科目」と表示・通知の設定の後）にある', async () => {
+    renderSettings();
+
+    const subjects = await screen.findByTestId('learning-subjects-card');
+    const withdrawal = screen.getByTestId('withdrawal-card');
+    expect(subjects.compareDocumentPosition(withdrawal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const cards = screen.getAllByRole('heading', { level: 2 });
+    const lastCard = cards[cards.length - 1];
+    expect(lastCard.compareDocumentPosition(withdrawal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('TC-29b: 「学習設定」の form に名前があり、その中の「保存」だけを指せる。見出しは h1・各カード h2（I494）', async () => {
     renderSettings();
 
@@ -219,5 +247,38 @@ describe('Settings', () => {
     // 古い応答が届いても、入力した 45 のまま（50 に戻らない）
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.getByLabelText('1日の学習目標時間（分）')).toHaveValue(45);
+  });
+
+  it('TC-14 (I678): 「組織の情報」は、組織の情報を直せる管理者（can_manage_members）にだけ出る', async () => {
+    mockUser = { ...DEFAULT_USER, role: 'admin', can_manage_members: true };
+    const { unmount } = renderSettings();
+    expect(await screen.findByRole('heading', { name: '組織の情報' })).toBeInTheDocument();
+    unmount();
+
+    mockUser = { ...DEFAULT_USER, role: 'admin', can_manage_members: false };
+    renderSettings();
+    await screen.findByLabelText('1日の学習目標時間（分）');
+    expect(screen.queryByRole('heading', { name: '組織の情報' })).not.toBeInTheDocument();
+  });
+
+  it('I760 TC-18: 「組織の解約」は組織を管理できる人にだけ、いちばん下の「退会」のすぐ上に出る', async () => {
+    mockUser = { ...DEFAULT_USER, role: 'admin', can_manage_members: true };
+    const { unmount } = renderSettings();
+    const deletion = await screen.findByTestId('organization-deletion-card');
+    // 本物の欄（見出し h2 がある）は全部「組織の解約」より前
+    const headings = screen.getAllByRole('heading', { level: 2 });
+    expect(headings.map((h) => h.textContent)).toContain('通知設定');
+    for (const heading of headings) {
+      expect(heading.compareDocumentPosition(deletion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    // 差し替えの欄（見出しの無いものを含む）を文書の順に並べると、最後の 2 つが「組織の解約」「退会」（間にほかの欄が無い）
+    const cards = screen.getAllByTestId(/-card$/).map((el) => el.dataset.testid);
+    expect(cards.slice(-2)).toEqual(['organization-deletion-card', 'withdrawal-card']);
+    unmount();
+
+    mockUser = { ...DEFAULT_USER, role: 'admin', can_manage_members: false };
+    renderSettings();
+    await screen.findByLabelText('1日の学習目標時間（分）');
+    expect(screen.queryByTestId('organization-deletion-card')).not.toBeInTheDocument();
   });
 });

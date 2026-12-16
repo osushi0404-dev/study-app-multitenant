@@ -32,8 +32,6 @@ const mount = (hasPasskeys: boolean) => {
 };
 
 describe('PasskeyReauthDialog', () => {
-  beforeEach(() => vi.clearAllMocks());
-
   it('TC-22a: パスキーが 0 個なら「パスキーで確かめる」は無く、パスワードで確かめる', async () => {
     const user = userEvent.setup();
     service.reauthWithPassword.mockResolvedValue(TOKEN);

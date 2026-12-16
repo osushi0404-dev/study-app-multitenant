@@ -40,6 +40,9 @@ import { USER_SETTINGS_KEY_ROOT, userSettingsKey } from '../hooks/useDailyStudyG
 import { PatchedUserSettings, UserSettings } from '../types/api';
 import LearningSubjectsCard from '../components/settings/LearningSubjectsCard';
 import PasskeysCard from '../components/settings/PasskeysCard';
+import OrganizationInfoCard from '../components/settings/OrganizationInfoCard';
+import WithdrawalCard from '../components/settings/WithdrawalCard';
+import OrganizationDeletionCard from '../components/settings/OrganizationDeletionCard';
 
 interface UserSettingsData {
   dailyStudyGoalMinutes: number;
@@ -348,7 +351,14 @@ const Settings: React.FC = () => {
             </Card>
           </Grid>
 
-          {/* パスキー（I619）。「アカウント情報」「学習設定」の行のすぐ下・「学ぶ科目」の上 */}
+          {/* 組織の情報（I678）。組織の情報を直せる管理者だけ（API の権限と同じ判定） */}
+          {user?.can_manage_members && (
+            <Grid item xs={12}>
+              <OrganizationInfoCard />
+            </Grid>
+          )}
+
+          {/* パスキー（I619）。「アカウント情報」「学習設定」の行（と組織の情報）の下・「学ぶ科目」の上 */}
           <Grid item xs={12}>
             <PasskeysCard />
           </Grid>
@@ -541,6 +551,19 @@ const Settings: React.FC = () => {
                 />
               </CardContent>
             </Card>
+          </Grid>
+
+          {/* 組織の解約（I760）。元に戻せない操作として、いちばん下の退会のすぐ上。
+              組織を管理できる人だけ（欄の中でも同じ判定で何も描かないが、ここでも見て中身の無い行の余白を作らない） */}
+          {user?.can_manage_members && (
+            <Grid item xs={12}>
+              <OrganizationDeletionCard />
+            </Grid>
+          )}
+
+          {/* 退会（I759）。ほかの欄と分けていちばん下 */}
+          <Grid item xs={12}>
+            <WithdrawalCard />
           </Grid>
         </Grid>
 

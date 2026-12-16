@@ -1,11 +1,25 @@
 from rest_framework import serializers
+from drf_spectacular.utils import extend_schema_field
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.validators import RegexValidator
 from django.db import transaction
-from .models import Passkey, User, UserSettings, StudyStreak
-from .services import create_personal_organization
+from problems.serializers import MAX_SELECTABLE_SUBJECTS, TOO_MANY_SUBJECTS, AvailableSubjectSerializer
+from .models import (
+    WITHDRAWAL_BLOCK_LAST_ADMIN, WITHDRAWAL_BLOCK_STAFF,
+    Organization, OrganizationCategory, Passkey, User, UserSettings, StudyStreak,
+)
+from .services import (
+    SIGNUP_DUPLICATE_EMAIL,
+    SIGNUP_DUPLICATE_USER_ID,
+    SIGNUP_KIND_INDIVIDUAL,
+    SIGNUP_KINDS,
+    SIGNUP_UNSELECTABLE_CATEGORY,
+    email_in_use,
+    selectable_categories,
+    user_id_in_use,
+)
 
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
@@ -43,21 +57,18 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         )
 
     def _registration_target(self):
-        """登録先（招待先の組織、または個人用の組織を作るときの「個人利用」カテゴリ）
+        """登録先の組織（入力から受け取らず、ビューが context で渡す・I539）
 
-        組織は入力から受け取らず、ビューが context で渡す（I539）。ちょうど片方が無ければ
-        設定の誤りとして止める（渡し忘れで黙って個人用の組織を作らない）
+        渡し忘れは設定の誤りとして止める。本人ひとりの組織を作る道は I734 で消した（ひとりで使う人は
+        /signup で「公式」の組織に入る）
         """
         organization = self.context.get('organization')
-        personal_category = self.context.get('personal_category')
-        if (organization is None) == (personal_category is None):
-            raise ImproperlyConfigured(
-                'UserRegistrationSerializer には context の organization か personal_category の'
-                'ちょうど片方が要ります')
-        return organization, personal_category
+        if organization is None:
+            raise ImproperlyConfigured('UserRegistrationSerializer には context の organization が要ります')
+        return organization
 
     def validate(self, attrs):
-        organization, _ = self._registration_target()
+        organization = self._registration_target()
 
         # パスワード確認
         if attrs['password'] != attrs['password_confirm']:
@@ -66,14 +77,6 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
             })
 
         subject_ids = attrs.get('subject_ids', [])
-        if organization is None:
-            # 個人用の組織はまだ無く科目も無い。番号は他組織・存在しないの区別なく同じ応答で断る（I446）
-            if subject_ids:
-                raise serializers.ValidationError({
-                    'subject_ids': '選択された科目の一部が無効です'
-                })
-            return attrs
-
         from problems.models import Subject
         org_subjects = Subject.objects.filter(organization=organization)
         if not subject_ids:
@@ -110,16 +113,8 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         subject_ids = validated_data.pop('subject_ids', [])
         validated_data.pop('password_confirm')
 
-        organization, personal_category = self._registration_target()
-        if organization is None:
-            # 本人ひとりの組織を、利用者と同じトランザクションで作り、その人を管理者にする（I539）
-            organization = create_personal_organization(
-                user_id=validated_data['user_id'], category=personal_category)
-            role = 'admin'
-        else:
-            role = 'user'
-
-        user = User.objects.create_user(**validated_data, organization=organization, role=role)
+        organization = self._registration_target()
+        user = User.objects.create_user(**validated_data, organization=organization, role='user')
 
         # 科目アクセス権限を設定
         if subject_ids:
@@ -198,6 +193,13 @@ class UserSerializer(serializers.ModelSerializer):
     )
     # メンバー管理を使えるか（画面がメニューと入口を出し分ける。API の権限と同じ判定・I636）
     can_manage_members = serializers.BooleanField(read_only=True)
+    # メンバーの一覧を見られるか（画面がメニューと入口を出し分ける。API の権限と同じ判定・I734）
+    can_view_members = serializers.BooleanField(read_only=True)
+    # ひとりで使う人か（「公式」の組織の一般のメンバー。画面が、公式の科目が無いときの文を出し分ける・I734）
+    is_individual_user = serializers.BooleanField(read_only=True)
+    # 退会できない理由（画面が退会の欄を出し分ける。API の判定と同じ・I759）
+    withdrawal_block = serializers.ChoiceField(
+        choices=[WITHDRAWAL_BLOCK_STAFF, WITHDRAWAL_BLOCK_LAST_ADMIN], allow_null=True, read_only=True)
 
     class Meta:
         model = User
@@ -205,11 +207,13 @@ class UserSerializer(serializers.ModelSerializer):
             'id', 'email', 'user_id', 'role',
             'is_email_verified', 'is_staff', 'is_superuser',
             'last_login', 'created_at',
-            'organization_name', 'can_manage_members',
+            'organization_name', 'can_manage_members', 'can_view_members', 'is_individual_user',
+            'withdrawal_block',
         )
         read_only_fields = (
             'id', 'user_id', 'role', 'is_staff', 'is_superuser',
             'last_login', 'created_at', 'organization_name', 'can_manage_members',
+            'can_view_members', 'is_individual_user', 'withdrawal_block',
         )
 
 
@@ -222,7 +226,8 @@ class MemberSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ('id', 'user_id', 'role', 'is_active', 'last_login', 'created_at',
+        # email: 「公式」の組織の運営の管理者が一覧で見る（I734。登録用リンクのメンバーは持たない＝null）
+        fields = ('id', 'user_id', 'email', 'role', 'is_active', 'last_login', 'created_at',
                   'passkey_count', 'registration_link_expires_at', 'is_self')
         read_only_fields = fields
 
@@ -255,6 +260,15 @@ class MemberCreateSerializer(serializers.Serializer):
         return value
 
 
+class MemberRoleSerializer(serializers.Serializer):
+    """役割の変更（I758）。受け取るのは role だけ（組織・有効などは受け取らない）"""
+    role = serializers.ChoiceField(
+        choices=User.ROLE_CHOICES,
+        error_messages={'required': '役割を指定してください',
+                        'null': '役割を指定してください',
+                        'invalid_choice': '役割は admin か user で指定してください'})
+
+
 class RegistrationLinkIssuedSerializer(serializers.Serializer):
     url = serializers.CharField()
     expires_at = serializers.DateTimeField()
@@ -269,19 +283,27 @@ class RegistrationLinkOptionsSerializer(serializers.Serializer):
     challenge_id = serializers.UUIDField()
     options = serializers.DictField()
     user_id = serializers.CharField()
+    # 設定画面の「学ぶ科目」と同じ形（I744）。ログインの前に出すので、名前と説明だけ
+    subjects = AvailableSubjectSerializer(
+        many=True, allow_null=True,
+        help_text='初めての登録で選べる、その人の組織の科目（名前の順）。作り直しのリンクでは null')
 
 
 class RegistrationLinkCompleteSerializer(RegistrationLinkTokenSerializer):
     challenge_id = serializers.UUIDField()
     credential = serializers.DictField()
+    # 形と上限だけを確かめる。0 件・自組織かは、初めての登録かで変わるのでサービスが決める（I744）
+    subject_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), required=False, default=list,
+        max_length=MAX_SELECTABLE_SUBJECTS, error_messages={'max_length': TOO_MANY_SUBJECTS},
+        help_text='初めての登録で学ぶ科目にする科目の番号。作り直しのリンクでは使わない')
 
 
 class AdminUserSerializer(serializers.ModelSerializer):
     """管理者用の詳細なユーザーシリアライザー"""
     is_admin = serializers.BooleanField(source='is_staff', required=False)
-    # 本人ひとりの組織か（運営の画面が登録用リンクの欄を出し分ける・I620）
-    organization_is_individual = serializers.BooleanField(
-        source='organization.is_individual', read_only=True, default=False)
+    # ひとりで使う人か（運営の画面が登録用リンクの欄を出し分ける・I620・I734）
+    is_individual_user = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = User
@@ -289,7 +311,7 @@ class AdminUserSerializer(serializers.ModelSerializer):
             'id', 'email', 'user_id', 'first_name', 'last_name',
             'role', 'is_active', 'is_admin', 'is_superuser',
             'is_email_verified', 'last_login', 'created_at', 'updated_at',
-            'failed_login_attempts', 'account_locked_until', 'organization_is_individual',
+            'failed_login_attempts', 'account_locked_until', 'is_individual_user',
         )
         read_only_fields = ('id', 'created_at', 'updated_at', 'last_login')
 
@@ -396,6 +418,102 @@ class LoginResponseSerializer(serializers.Serializer):
     access = serializers.CharField()
     refresh = serializers.CharField()
     user = UserSerializer()
+
+
+# ---------------------------------------------------------------- /signup（I666） ----
+class SignupCategorySerializer(serializers.ModelSerializer):
+    """/signup で選べる組織のカテゴリー（公開の情報だけ）"""
+    class Meta:
+        model = OrganizationCategory
+        fields = ['id', 'name', 'description']
+
+
+ORGANIZATION_NAME_REQUIRED = '組織名を入力してください'
+# 組織の種類のうち、利用者が選べるもの（personal は本人だけの組織・共有の組織の印なので選ばせない）。
+# /signup と組織の情報の編集が使う
+# （OpenAPI の OrganizationTypeEnum の 1 つの名前にそろえる・settings の ENUM_NAME_OVERRIDES）
+ORGANIZATION_TYPE_CHOICES = [t for t, _ in Organization.TYPE_CHOICES if t != Organization.TYPE_PERSONAL]
+ORGANIZATION_NAME_MAX_LENGTH = Organization._meta.get_field('name').max_length
+
+
+def validate_selectable_category_id(value: int) -> int:
+    """組織が選べるカテゴリーか（/signup と組織の情報の編集で同じ確かめ・I678）"""
+    if not selectable_categories().filter(pk=value).exists():
+        raise serializers.ValidationError(SIGNUP_UNSELECTABLE_CATEGORY)
+    return value
+
+
+class SignupOptionsSerializer(serializers.Serializer):
+    """/signup の入力。決まった欄だけを受ける（role・organization などは受けない＝サーバーが決める）"""
+
+    kind = serializers.ChoiceField(choices=SIGNUP_KINDS)
+    # 形の検証は User.user_id と同じもの（3 文字以上・半角英数字と _）を使う
+    user_id = serializers.CharField(max_length=30, validators=User._meta.get_field('user_id').validators)
+    email = serializers.EmailField(max_length=254)
+    organization_name = serializers.CharField(max_length=ORGANIZATION_NAME_MAX_LENGTH, required=False,
+                                              allow_blank=True, trim_whitespace=True)
+    organization_type = serializers.ChoiceField(choices=ORGANIZATION_TYPE_CHOICES, required=False)
+    category_id = serializers.IntegerField(required=False)
+
+    def validate_user_id(self, value):
+        if user_id_in_use(value):
+            raise serializers.ValidationError(SIGNUP_DUPLICATE_USER_ID)
+        return value
+
+    def validate_email(self, value):
+        value = User.objects.normalize_email(value)
+        if email_in_use(value):
+            raise serializers.ValidationError(SIGNUP_DUPLICATE_EMAIL)
+        return value
+
+    def validate_category_id(self, value):
+        return validate_selectable_category_id(value)
+
+    def validate(self, attrs):
+        if attrs['kind'] == SIGNUP_KIND_INDIVIDUAL:
+            # ひとりで使うときは組織の欄を使わない（送られても捨てる）
+            return {**attrs, 'organization_name': None, 'organization_type': None, 'category_id': None}
+        errors = {}
+        if not attrs.get('organization_name'):
+            errors['organization_name'] = [ORGANIZATION_NAME_REQUIRED]
+        if not attrs.get('organization_type'):
+            errors['organization_type'] = ['組織の種類を選んでください']
+        if attrs.get('category_id') is None:
+            errors['category_id'] = ['カテゴリーを選んでください']
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
+
+
+# ------------------------------------------------------------ 組織の情報（I678） ----
+class OrganizationSettingsSerializer(serializers.Serializer):
+    """組織の情報（出力）
+
+    今の値が選べる値に無いとき（種類 personal・選べないカテゴリー）は null（画面で選び直させる）
+    """
+    name = serializers.CharField(read_only=True)
+    type = serializers.SerializerMethodField()
+    category_id = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.ChoiceField(choices=ORGANIZATION_TYPE_CHOICES, allow_null=True))
+    def get_type(self, obj) -> str | None:
+        return obj.type if obj.type in ORGANIZATION_TYPE_CHOICES else None
+
+    def get_category_id(self, obj) -> int | None:
+        if obj.category_id is None:
+            return None
+        return obj.category_id if selectable_categories().filter(pk=obj.category_id).exists() else None
+
+
+class OrganizationSettingsUpdateSerializer(serializers.Serializer):
+    """組織の情報（入力）。この 3 つの欄だけを受ける（slug・印の欄・組織の指定は持たない＝送られても使わない）"""
+    name = serializers.CharField(max_length=ORGANIZATION_NAME_MAX_LENGTH, trim_whitespace=True,
+                                 error_messages={'blank': ORGANIZATION_NAME_REQUIRED})
+    type = serializers.ChoiceField(choices=ORGANIZATION_TYPE_CHOICES)
+    category_id = serializers.IntegerField()
+
+    def validate_category_id(self, value):
+        return validate_selectable_category_id(value)
 
 
 class EmailVerificationSerializer(serializers.Serializer):

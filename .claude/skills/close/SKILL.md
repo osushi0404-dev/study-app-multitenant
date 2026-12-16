@@ -39,53 +39,12 @@ user-invocable: false
    bash scripts/claude/gate-check.sh I###
    ```
    exit 1 のときは、出力の `GATE_CHECK: FAIL REASON=<理由>` で test-gate の手順 1 と同じに分ける（`dirty` は片付けてから、`base` は fetch してからやり直す。それ以外は `docs/reviews/open/I###_review.md` の末尾に `STAGE_DONE: close NEXT: review-gate` を書いて終わる。取り込んだ develop がブランチの変えたファイルにも触れていたときもここで落ち、レビューを通り直す。gate-check で review-gate に戻すのが 2 回続くときは止める〔止める条件 3〕）。
-1) docs/*/open の対象 I### ファイルを closed へ移動（以下を順番に実行）:
+1) docs/*/open の対象 I### ファイルを closed へ移動:
    ```bash
-   ISSUE_NUM="###"  # 実際のイシュー番号（3 桁以上）に置き換える
-
-   # ISSUE_NUM が 3 桁以上の数字であることを確認（パストラバーサル防止）
-   if ! [[ "$ISSUE_NUM" =~ ^[0-9]{3,}$ ]]; then
-     echo "⚠️ ISSUE_NUM が 3 桁以上の数字ではありません: $ISSUE_NUM"
-     exit 1
-   fi
-
-   # イシューファイル（I###.md 形式優先、旧 ###.md 形式にも対応）
-   if [ -f "docs/issues/open/I${ISSUE_NUM}.md" ]; then
-     git mv docs/issues/open/I${ISSUE_NUM}.md docs/issues/closed/
-   elif [ -f "docs/issues/open/${ISSUE_NUM}.md" ]; then
-     git mv docs/issues/open/${ISSUE_NUM}.md docs/issues/closed/
-   else
-     echo "⚠️ イシューファイルが見つかりません（I${ISSUE_NUM}.md / ${ISSUE_NUM}.md）"
-   fi
-
-   # 計画書
-   [ -f "docs/plans/open/plan_I${ISSUE_NUM}.md" ] && git mv "docs/plans/open/plan_I${ISSUE_NUM}.md" docs/plans/closed/
-
-   # テストケース（auto_test・manual_test の両ファイルを一括移動）
-   for f in docs/tests/open/I${ISSUE_NUM}_*.md; do
-     [ -f "$f" ] && git mv "$f" docs/tests/closed/
-   done
-
-   # レビュー（ライフサイクルファイル IXXX_review.md）
-   for f in docs/reviews/open/I${ISSUE_NUM}_*.md; do
-     [ -f "$f" ] && git mv "$f" docs/reviews/closed/
-   done
-
-   # timestamped 監査記録（直下）を closed/ へ回収（I065）
-   # glob は IXXX_{code,plan,issue}_review_<ts>.md に一致。
-   # IXXX_review.md（lifecycle・_review_ を含まない）には非マッチ＝誤回収しない。
-   PLAN="docs/plans/closed/plan_I${ISSUE_NUM}.md"   # close 実行内で一定（ループ外へ）
-   for f in docs/reviews/I${ISSUE_NUM}_*_review_*.md; do
-     [ -f "$f" ] || continue
-     base="$(basename "$f")"
-     esc="${base//./\\.}"   # sed LHS 用に正規表現メタ文字 . をエスケープ
-     # 案B(I069): 未追跡（issue-review 等＝案A' 経路）でも git mv が "fatal: not under version control" で
-     # 失敗しないよう、mv の直前にその1ファイルのみを追跡化する。追跡済みファイルには no-op。
-     git add -- "$f"
-     git mv "$f" docs/reviews/closed/
-     # plan 内 ## レビュー結果 リンクを closed/ 向きに更新（リンク切れ防止・Q3）
-     [ -f "$PLAN" ] && sed -i "s#(\.\./\.\./reviews/${esc})#(../../reviews/closed/${base})#g" "$PLAN"
-   done
+   # イシュー・計画書・テスト文書・レビュー文書・時刻つきの監査記録を closed/ へ移し、計画書のリンクを直す
+   # （番号の確かめ〔3 桁以上の数字〕もスクリプトの中。git の引数に変数を書いた形は見張りが止めるので、
+   # ループの git mv はスクリプトにまとめた・I710）。<番号> は値をそのまま書く
+   bash scripts/claude/close-move-records.sh <番号>
    ```
    移動後、open に残留ファイルがないことを必ず確認:
    ```bash
@@ -165,6 +124,10 @@ user-invocable: false
    - exit 0 → step 6 のマージ依頼へ進む
    - exit 1 → 原因を見て直す。マージコンフリクトは step 0 と同じ扱い。DRAFT 残留は step 5 をやり直す。CI fail は、記録を 1 か所に保つため、step 1 で closed へ移したこのイシューの記録（`docs/issues/closed/I###.md`・`docs/plans/closed/plan_I###*.md`・`docs/tests/closed/I###_*.md`・`docs/reviews/closed/I###_review.md`）を `git mv` で open へ戻し（計画書のレビュー結果のリンクも step 1 の逆に戻す）、`docs/reviews/open/I###_review.md` の末尾に `STAGE_DONE: close NEXT: fix-loop` を足して commit して終わる（push しない・`docs/runbooks/workflow.md`「GitHub への書き込みの時点」）
    - exit 2 → mergeStateStatus=UNKNOWN が継続。1 回だけ実行し直し、続けば報告に書いて step 6 へ進む
+5.7) DB の控えを消す（`/plan-issue` の手順 4 で取った控え・I725。DB の中身の写しを残さない。`<番号>` は値をそのまま書く）:
+   ```bash
+   rm -f backup_I<番号>_*.sql backup_partial_*.sql
+   ```
 6) マージ依頼（必須。ここではコミット・push しない）:
    - 手順 3 の後に分かったこと（最後の確認の結果など）は、記録に足さず依頼の報告に書く
    - ユーザーへ GitHub 上で Approve & Merge を依頼する（承認とマージはユーザー `oshui0404` だけが行える。

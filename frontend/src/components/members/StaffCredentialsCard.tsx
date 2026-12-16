@@ -1,6 +1,6 @@
 /**
  * 運営の利用者の編集画面の「パスキーと登録用リンク」の欄（I620）
- * 運営のアカウント・本人ひとりの組織の利用者には画面から出さない（裏側も 400）
+ * 運営のアカウント・ひとりで使う人（公式の組織の一般のメンバー・I734）には画面から出さない（裏側も 400）
  */
 import { Card, CardContent, Typography } from '@mui/material';
 import { useAuth } from '../../contexts/AuthContext';
@@ -13,7 +13,7 @@ import MemberCredentialActions from './MemberCredentialActions';
 export const STAFF_NOT_AVAILABLE = 'この利用者には画面から発行できません';
 
 type Props = {
-  target: { id: string; user_id: string; is_admin: boolean; is_superuser: boolean; organization_is_individual?: boolean };
+  target: { id: string; user_id: string; is_admin: boolean; is_superuser: boolean; is_individual_user?: boolean };
 };
 
 function StaffCredentialsCard({ target }: Props) {
@@ -21,7 +21,7 @@ function StaffCredentialsCard({ target }: Props) {
   const viewerId = user?.id ?? '';
   const ownPasskeys = usePasskeys(viewerId);
   const reauth = usePasskeyReauth();
-  const unavailable = target.is_admin || target.is_superuser || target.organization_is_individual
+  const unavailable = target.is_admin || target.is_superuser || target.is_individual_user
     || target.id === viewerId;
 
   return (

@@ -67,16 +67,16 @@ class PasskeyError(serializers.ValidationError):
 
 
 # ------------------------------------------------------------------ challenge ----
-def issue_challenge(*, purpose: str, user: User | None = None) -> WebAuthnChallenge:
+def issue_challenge(*, purpose: str, user: User | None = None, signup_data: dict | None = None) -> WebAuthnChallenge:
     now = timezone.now()
     WebAuthnChallenge.objects.filter(expires_at__lte=now).delete()  # 期限切れの行を片付ける
     return WebAuthnChallenge.objects.create(
-        purpose=purpose, user=user, challenge=os.urandom(64),
+        purpose=purpose, user=user, signup_data=signup_data, challenge=os.urandom(64),
         expires_at=now + timedelta(seconds=settings.WEBAUTHN_CHALLENGE_TTL_SECONDS))
 
 
-def consume_challenge(*, challenge_id: uuid.UUID, purpose: str, user: User | None) -> bytes:
-    """challenge を消して返す。自分の atomic でコミットしてから返すので、呼び出し側の検証が失敗しても戻らない"""
+def take_challenge(*, challenge_id: uuid.UUID, purpose: str, user: User | None) -> WebAuthnChallenge:
+    """challenge の行を消して返す。自分の atomic でコミットしてから返すので、呼び出し側の検証が失敗しても戻らない"""
     with transaction.atomic():
         row = (WebAuthnChallenge.objects.select_for_update()
                .filter(pk=challenge_id, purpose=purpose, user=user).first())
@@ -84,7 +84,12 @@ def consume_challenge(*, challenge_id: uuid.UUID, purpose: str, user: User | Non
             WebAuthnChallenge.objects.filter(pk=row.pk).delete()
     if row is None or row.expires_at <= timezone.now():
         raise PasskeyError(VERIFY_FAILED)
-    return bytes(row.challenge)
+    return row
+
+
+def consume_challenge(*, challenge_id: uuid.UUID, purpose: str, user: User | None) -> bytes:
+    """challenge を消して、その値を返す（take_challenge の値だけの形）"""
+    return bytes(take_challenge(challenge_id=challenge_id, purpose=purpose, user=user).challenge)
 
 
 def _options_dict(options: Any) -> dict:
@@ -114,11 +119,23 @@ def registration_options(*, user: User) -> tuple[WebAuthnChallenge, dict]:
 def build_registration_options(*, user: User, purpose: str) -> tuple[WebAuthnChallenge, dict]:
     """登録の options（ログイン済みの登録と、登録用リンクからの登録〔I620〕で同じ形）"""
     challenge = issue_challenge(purpose=purpose, user=user)
-    name = user.user_id or str(user.id)
+    return challenge, _registration_options_for(
+        user_handle=user.id.bytes, name=user.user_id or str(user.id), challenge=challenge,
+        exclude=_descriptors(user))
+
+
+def build_signup_registration_options(*, user_uuid: uuid.UUID, user_id: str,
+                                      challenge: WebAuthnChallenge) -> dict:
+    """/signup の登録の options（I666）。利用者はまだいないので、作る予定の UUID を user handle にする"""
+    return _registration_options_for(user_handle=user_uuid.bytes, name=user_id, challenge=challenge, exclude=[])
+
+
+def _registration_options_for(*, user_handle: bytes, name: str, challenge: WebAuthnChallenge,
+                              exclude: list[PublicKeyCredentialDescriptor]) -> dict:
     options = generate_registration_options(
         rp_id=settings.WEBAUTHN_RP_ID,
         rp_name=settings.WEBAUTHN_RP_NAME,
-        user_id=user.id.bytes,  # メールアドレスに頼らない
+        user_id=user_handle,  # User.id（UUID）。メールアドレスに頼らない
         user_name=name,
         user_display_name=name,
         challenge=bytes(challenge.challenge),
@@ -127,9 +144,9 @@ def build_registration_options(*, user: User, purpose: str) -> tuple[WebAuthnCha
         authenticator_selection=AuthenticatorSelectionCriteria(
             resident_key=ResidentKeyRequirement.REQUIRED,
             user_verification=UserVerificationRequirement.REQUIRED),
-        exclude_credentials=_descriptors(user),
+        exclude_credentials=exclude,
     )
-    return challenge, _options_dict(options)
+    return _options_dict(options)
 
 
 def default_passkey_name(user_agent: str) -> str:

@@ -32,7 +32,7 @@ vi.mock('../../../services/passkey.service', () => ({
 }));
 
 const BASE_TARGET = {
-  id: 'u-1', user_id: 'alice', is_admin: false, is_superuser: false, organization_is_individual: false,
+  id: 'u-1', user_id: 'alice', is_admin: false, is_superuser: false, is_individual_user: false,
 };
 
 const mountCard = (target: typeof BASE_TARGET) => {
@@ -68,7 +68,7 @@ describe('StaffCredentialsCard', () => {
   it.each([
     ['運営のアカウント', { is_admin: true }],
     ['スーパーユーザー', { is_superuser: true }],
-    ['本人ひとりの組織の利用者', { organization_is_individual: true }],
+    ['ひとりで使う人（公式の組織の一般のメンバー）', { is_individual_user: true }],
     ['自分', { id: 'staff-1' }],
   ])('TC-26: %s には画面から発行できない', (_, extra) => {
     mountCard({ ...BASE_TARGET, ...extra });

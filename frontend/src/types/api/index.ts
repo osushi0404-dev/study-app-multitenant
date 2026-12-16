@@ -28,3 +28,16 @@ export type Member = Schemas['Member'];
 export type PaginatedMemberList = Schemas['PaginatedMemberList'];
 export type RegistrationLinkIssued = Schemas['RegistrationLinkIssued'];
 export type RegistrationLinkOptions = Schemas['RegistrationLinkOptions'];
+// /signup の登録（I666）。選べるカテゴリー・その一覧・options に送る入力
+export type SignupCategory = Schemas['SignupCategory'];
+export type PaginatedSignupCategoryList = Schemas['PaginatedSignupCategoryList'];
+export type SignupOptionsRequest = Schemas['SignupOptions'];
+// 組織の情報の編集と、組織の管理者の「はじめにすること」（I678）
+export type OrganizationType = Schemas['OrganizationTypeEnum'];
+export type OrganizationSettings = Schemas['OrganizationSettings'];
+export type OrganizationSettingsUpdateRequest = Schemas['OrganizationSettingsUpdate'];
+export type GettingStarted = Schemas['GettingStarted'];
+// 科目の更新・削除（I541）。科目・PATCH で送る形（名前と説明）・削除で一緒に消えるものの件数
+export type Subject = Schemas['Subject'];
+export type SubjectUpdateRequest = Pick<Schemas['PatchedSubject'], 'name' | 'description'>;
+export type SubjectDeletionSummary = Schemas['SubjectDeletionSummary'];

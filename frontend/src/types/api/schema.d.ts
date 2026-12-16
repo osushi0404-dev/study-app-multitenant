@@ -175,6 +175,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/signup/categories/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description /signup で選べる組織のカテゴリー（有効なもので、個人利用を除く） */
+        get: operations["auth_signup_categories_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/signup/complete/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description パスキーを登録し、組織（組織で使うときだけ）と利用者を作って、ログインした状態にする */
+        post: operations["auth_signup_complete_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/signup/options/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description 入力を確かめ、パスキーの登録の options を返す（組織・利用者はまだ作らない） */
+        post: operations["auth_signup_options_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dashboard/analytics/": {
         parameters: {
             query?: never;
@@ -184,6 +235,23 @@ export interface paths {
         };
         /** @description 学習統計（期間の推移・科目別の内訳。クイズの答えの記録から数える・I488） */
         get: operations["dashboard_analytics_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dashboard/getting-started/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 組織の管理者の「はじめにすること」の済みの判定（I678）。組織の情報の編集と同じ人だけ */
+        get: operations["dashboard_getting_started_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -216,12 +284,41 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない） */
+        /**
+         * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+         *
+         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+         *     役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
+         */
         get: operations["members_list"];
         put?: never;
-        /** @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない） */
+        /**
+         * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+         *
+         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+         *     役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
+         */
         post: operations["members_create"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description 組織から外す（I757）。範囲の外は 404・自分は 400（ensure_target）。消す処理は account_deletion */
+        delete: operations["members_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -234,7 +331,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない） */
+        /**
+         * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+         *
+         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+         *     役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
+         */
         get: operations["members_passkeys_list"];
         put?: never;
         post?: never;
@@ -254,7 +357,13 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない） */
+        /**
+         * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+         *
+         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+         *     役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
+         */
         delete: operations["members_passkeys_destroy"];
         options?: never;
         head?: never;
@@ -270,10 +379,70 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない） */
+        /**
+         * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+         *
+         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+         *     役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
+         */
         post: operations["members_registration_link_create"];
-        /** @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない） */
+        /**
+         * @description 組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+         *
+         *     一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+         *     削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+         *     役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
+         */
         delete: operations["members_registration_link_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/members/{id}/role/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * @description 役割を変える（I758）。範囲の外は 404・自分は 400（ensure_target）。書き換えは member_management
+         *
+         *     相手を先に確かめてから入力を確かめる（範囲の外の人には入力の誤りの 400 より先に 404 を返す）
+         */
+        patch: operations["members_role_partial_update"];
+        trace?: never;
+    };
+    "/api/organization/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description 組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）と、組織の解約（DELETE・I760）
+         *
+         *     指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）
+         */
+        get: operations["organization_retrieve"];
+        /**
+         * @description 組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）と、組織の解約（DELETE・I760）
+         *
+         *     指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）
+         */
+        put: operations["organization_update"];
+        post?: never;
+        /** @description 組織の解約（I760）。処理は account_deletion.delete_organization（運営のいる組織は 400） */
+        delete: operations["organization_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -293,6 +462,39 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["settings_partial_update"];
+        trace?: never;
+    };
+    "/api/subjects/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["subjects_retrieve"];
+        put: operations["subjects_update"];
+        post?: never;
+        delete: operations["subjects_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["subjects_partial_update"];
+        trace?: never;
+    };
+    "/api/subjects/{id}/deletion-summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description 科目を消すと一緒に消える問題・解答・学ぶ人の数（組織の管理者だけ・get_permissions・I541） */
+        get: operations["subjects_deletion_summary_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/user/subjects/": {
@@ -466,6 +668,12 @@ export interface components {
          * @enum {string}
          */
         DifficultyEnum: "easy" | "medium" | "hard";
+        /** @description GET /api/dashboard/getting-started/ の応答（I678。組織の管理者の「はじめにすること」の済みの判定） */
+        GettingStarted: {
+            has_subject: boolean;
+            has_problem: boolean;
+            has_other_member: boolean;
+        };
         /** @description ログインの応答（パスワード・パスキーで同じ形・I619） */
         LoginResponse: {
             access: string;
@@ -478,6 +686,8 @@ export interface components {
             readonly id: string;
             /** @description 半角英数字とアンダースコアのみ使用可能 */
             readonly user_id: string | null;
+            /** Format: email */
+            readonly email: string | null;
             readonly role: components["schemas"]["RoleEnum"];
             readonly is_active: boolean;
             /** Format: date-time */
@@ -493,6 +703,30 @@ export interface components {
         MemberCreate: {
             user_id: string;
         };
+        /** @enum {unknown} */
+        NullEnum: null;
+        /**
+         * @description 組織の情報（出力）
+         *
+         *     今の値が選べる値に無いとき（種類 personal・選べないカテゴリー）は null（画面で選び直させる）
+         */
+        OrganizationSettings: {
+            readonly name: string;
+            readonly type: (components["schemas"]["OrganizationTypeEnum"] | components["schemas"]["NullEnum"]) | null;
+            readonly category_id: number | null;
+        };
+        /** @description 組織の情報（入力）。この 3 つの欄だけを受ける（slug・印の欄・組織の指定は持たない＝送られても使わない） */
+        OrganizationSettingsUpdate: {
+            name: string;
+            type: components["schemas"]["OrganizationTypeEnum"];
+            category_id: number;
+        };
+        /**
+         * @description * `school` - school
+         *     * `corporate` - corporate
+         * @enum {string}
+         */
+        OrganizationTypeEnum: "school" | "corporate";
         PaginatedMemberList: {
             /** @example 123 */
             count: number;
@@ -523,6 +757,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Passkey"][];
         };
+        PaginatedSignupCategoryList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["SignupCategory"][];
+        };
         /** @description パスキーの一覧・名前の変更（I619）。鍵・認証器の ID・署名回数は出さない */
         Passkey: {
             /** Format: uuid */
@@ -542,6 +791,10 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** @description 役割の変更（I758）。受け取るのは role だけ（組織・有効などは受け取らない） */
+        PatchedMemberRole: {
+            role?: components["schemas"]["RoleEnum"];
+        };
         /** @description パスキーの一覧・名前の変更（I619）。鍵・認証器の ID・署名回数は出さない */
         PatchedPasskey: {
             /** Format: uuid */
@@ -551,6 +804,16 @@ export interface components {
             readonly created_at?: string;
             /** Format: date-time */
             readonly last_used_at?: string | null;
+        };
+        PatchedSubject: {
+            readonly id?: number;
+            name?: string;
+            description?: string;
+            readonly problem_count?: number;
+            /** Format: date-time */
+            readonly created_at?: string;
+            /** Format: date-time */
+            readonly updated_at?: string;
         };
         PatchedUserSettings: {
             daily_study_goal_minutes?: number;
@@ -572,6 +835,8 @@ export interface components {
             credential: {
                 [key: string]: unknown;
             };
+            /** @description 初めての登録で学ぶ科目にする科目の番号。作り直しのリンクでは使わない */
+            subject_ids?: number[];
         };
         RegistrationLinkIssued: {
             url: string;
@@ -585,6 +850,8 @@ export interface components {
                 [key: string]: unknown;
             };
             user_id: string;
+            /** @description 初めての登録で選べる、その人の組織の科目（名前の順）。作り直しのリンクでは null */
+            subjects: components["schemas"]["AvailableSubject"][] | null;
         };
         /** @description リンクの値。形の確かめはサービスが行い、使えないリンクと同じ文にそろえる（理由を見分けさせない） */
         RegistrationLinkToken: {
@@ -596,6 +863,49 @@ export interface components {
          * @enum {string}
          */
         RoleEnum: "user" | "admin";
+        /** @description /signup で選べる組織のカテゴリー（公開の情報だけ） */
+        SignupCategory: {
+            readonly id: number;
+            /** カテゴリー名 */
+            name: string;
+            /** 説明 */
+            description?: string;
+        };
+        /** @description /signup の入力。決まった欄だけを受ける（role・organization などは受けない＝サーバーが決める） */
+        SignupOptions: {
+            kind: components["schemas"]["SignupOptionsKindEnum"];
+            user_id: string;
+            /** Format: email */
+            email: string;
+            organization_name?: string;
+            organization_type?: components["schemas"]["OrganizationTypeEnum"];
+            category_id?: number;
+        };
+        /**
+         * @description * `organization` - organization
+         *     * `individual` - individual
+         * @enum {string}
+         */
+        SignupOptionsKindEnum: "organization" | "individual";
+        Subject: {
+            readonly id: number;
+            name: string;
+            description?: string;
+            readonly problem_count: number;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        /** @description 科目を消すと一緒に消えるものの件数（読むだけ・I541） */
+        SubjectDeletionSummary: {
+            /** @description 問題の数（論理削除済みを含む） */
+            readonly problem_count: number;
+            /** @description 解答の記録の数 */
+            readonly answer_count: number;
+            /** @description この科目を学ぶ科目にしている人の数 */
+            readonly learner_count: number;
+        };
         /**
          * @description * `light` - Light
          *     * `dark` - Dark
@@ -623,6 +933,9 @@ export interface components {
             readonly created_at: string;
             readonly organization_name: string;
             readonly can_manage_members: boolean;
+            readonly can_view_members: boolean;
+            readonly is_individual_user: boolean;
+            readonly withdrawal_block: (components["schemas"]["WithdrawalBlockEnum"] | components["schemas"]["NullEnum"]) | null;
         };
         UserSettings: {
             daily_study_goal_minutes?: number;
@@ -659,6 +972,12 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * @description * `staff` - staff
+         *     * `last_admin` - last_admin
+         * @enum {string}
+         */
+        WithdrawalBlockEnum: "staff" | "last_admin";
     };
     responses: never;
     parameters: never;
@@ -917,6 +1236,76 @@ export interface operations {
             };
         };
     };
+    auth_signup_categories_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedSignupCategoryList"];
+                };
+            };
+        };
+    };
+    auth_signup_complete_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebAuthnCredential"];
+                "multipart/form-data": components["schemas"]["WebAuthnCredential"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+        };
+    };
+    auth_signup_options_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignupOptions"];
+                "multipart/form-data": components["schemas"]["SignupOptions"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebAuthnOptions"];
+                };
+            };
+        };
+    };
     dashboard_analytics_retrieve: {
         parameters: {
             query?: {
@@ -935,6 +1324,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardAnalytics"];
+                };
+            };
+        };
+    };
+    dashboard_getting_started_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GettingStarted"];
                 };
             };
         };
@@ -1003,6 +1411,26 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Member"];
                 };
+            };
+        };
+    };
+    members_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1092,6 +1520,93 @@ export interface operations {
             };
         };
     };
+    members_role_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedMemberRole"];
+                "multipart/form-data": components["schemas"]["PatchedMemberRole"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Member"];
+                };
+            };
+        };
+    };
+    organization_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationSettings"];
+                };
+            };
+        };
+    };
+    organization_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationSettingsUpdate"];
+                "multipart/form-data": components["schemas"]["OrganizationSettingsUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationSettings"];
+                };
+            };
+        };
+    };
+    organization_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     settings_retrieve: {
         parameters: {
             query?: never;
@@ -1155,6 +1670,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserSettings"];
+                };
+            };
+        };
+    };
+    subjects_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this subject. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subject"];
+                };
+            };
+        };
+    };
+    subjects_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this subject. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Subject"];
+                "multipart/form-data": components["schemas"]["Subject"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subject"];
+                };
+            };
+        };
+    };
+    subjects_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this subject. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    subjects_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this subject. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedSubject"];
+                "multipart/form-data": components["schemas"]["PatchedSubject"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subject"];
+                };
+            };
+        };
+    };
+    subjects_deletion_summary_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this subject. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubjectDeletionSummary"];
                 };
             };
         };

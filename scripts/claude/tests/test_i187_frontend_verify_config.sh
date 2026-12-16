@@ -83,14 +83,13 @@ ck(f"④b サーバー全体・ワイルドカードの許可が無い（あっ�
 
 # ⑤ Bash の許可
 ck("⑤a docker compose port が allow にある", "Bash(docker compose port *)" in allow)
-# e2e の実行は、依存先の backend を今の環境で作り直すため、回数制限を切るときは実行コマンド自体に前置する（計画変更記録 2）
-E2E_ALLOW = [
-    f"Bash({pre}docker compose --profile e2e run --rm e2e{tail})"
-    for pre in ("", "RATELIMIT_ENABLE=false ")
-    for tail in ("", " npx playwright test *")
-]
+# e2e の実行（既定コマンドと npx playwright test）。I600: 回数制限を切る前置きの形（RATELIMIT_ENABLE=false docker …）は
+# サンドボックスの外に出ず失敗するので許可から外し、見張りが止める（--env-file を重ねる形にする・frontend-verify.md）
+E2E_ALLOW = [f"Bash(docker compose --profile e2e run --rm e2e{tail})" for tail in ("", " npx playwright test *")]
 missing5 = [r for r in E2E_ALLOW if r not in allow]
-ck(f"⑤b e2e サービスの実行（既定コマンドと npx playwright test・前置きなし・あり）が allow にある（無い: {missing5}）", not missing5)
+ck(f"⑤b e2e サービスの実行（既定コマンドと npx playwright test）が allow にある（無い: {missing5}）", not missing5)
+pre_allow = [r for r in allow if r.startswith("Bash(RATELIMIT_ENABLE=")]
+ck(f"⑤b0 前置きの形の e2e の許可が無い（I600・あった: {pre_allow}）", not pre_allow)
 # 見張りは npm test・npx jest・e2e-init などを判断せずに通すため、これらに一致する許可は置かない（敵対的レビュー 1・2 周目）。
 # 許可の書き方ではなく、代表のコマンドに一致するかをワイルドカードとして判定する（`:*` は `*` と同じに扱う）
 import fnmatch
@@ -120,7 +119,6 @@ ck(f"⑤b' e2e・e2e-init の npm test・npx jest・migrate などに一致す�
 MUST_ALLOW = [
     "docker compose --profile e2e run --rm e2e",
     "docker compose --profile e2e run --rm e2e npx playwright test tests/auth.spec.ts --retries=0",
-    "RATELIMIT_ENABLE=false docker compose --profile e2e run --rm e2e npx playwright test tests/auth.spec.ts --retries=0",
 ]
 # 画面確認の前に毎回流す型チェック・lint も承認なしで通す（/test で承認画面が出ることがわかった・計画変更記録 4）
 MUST_ALLOW += [

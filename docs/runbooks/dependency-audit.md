@@ -2,12 +2,14 @@
 
 依存脆弱性ドリフト（リポジトリ無変更でも時間経過で発生する新規 CVE）を、PR 契機を待たずに検知する仕組みの運用手順（I109）と、新しい版を PR で届ける Dependabot の受け取り方（I213・下の「## Dependabot（版上げの PR）」）。
 
+backend の依存を足す・上げるときの固定の作り直しは、下の「## backend の依存の固定（I499）」。
+
 **役割分担**: 依存監査は「今入っている版に穴がある」を毎日見つけてイシューにする。Dependabot は「直した版・新しい版」を PR で届ける。監査が fail したとき、Dependabot のセキュリティの修正の PR が来ていればそれを通すのが最短。来ていなければ下の「検知時の対応手順」で直す。
 
 ## 仕組みの概要
 
 - `.github/workflows/dependency-audit.yml` が**毎日 JST 7:00**（cron `0 22 * * *` UTC）に develop（`ref: develop` 固定）を checkout し、**PR ゲート（ci.yml）と同一条件**の監査を実行する:
-  - backend: `pip-audit -r requirements.txt`（全件 fail 対象）
+  - backend: `pip-audit -r requirements.txt -r requirements-dev.txt`（本番用と開発用の両方・全件 fail 対象。開発用は I698 から）
   - frontend: `npm audit --audit-level=high`（devDependencies を含め high 以上を fail 対象）
   - 「同一条件」は**判定条件**の同一を指す。frontend の `npm ci` は省略している（npm audit は package-lock.json とレジストリ advisory DB のみで判定するため node_modules 不要・判定結果は PR ゲートと同一）
 - 監査 fail 時は `scripts/claude/dependency-audit-issue.sh` が GitHub イシューを自動起票する:
@@ -41,12 +43,31 @@ gh run list --workflow=dependency-audit.yml
 - **workflow 定義が default branch（現在: develop）上に存在すること**が schedule / workflow_dispatch の発火条件（GitHub 仕様）。default branch を main に戻す場合は、develop → main のマージで本 workflow が main に載っていれば schedule は継続する。
 - **監査コマンドと判定の基準は ci.yml（PR ゲート）と同じに保つ**（「定期監査が緑なら PR も緑」）。どちらかを変えるときは両方を同時に直す。食い違いは `scripts/claude/tests/test_i109_dependency_audit.sh`（ペア検証）が止める。
 
+## backend の依存の固定（I499）
+
+backend の依存は、間接の依存まで全部の版とハッシュを固定する（いつイメージを作っても同じものが入るようにする。I499 では、固定していなかった kombu が上がって celery が起動しなくなった）。
+
+- 人が直すのは入力のファイルだけ: `backend/requirements.in`（本番で使う直接の依存）・`backend/requirements-dev.in`（開発・テスト・CI の道具。`-c requirements.txt` で本番用と版をそろえる。ruff は入れない・版は `.pre-commit-config.yaml` の `rev`・I783）
+- `backend/requirements.txt`・`backend/requirements-dev.txt` は入力から作るファイルで、手で直さない。全部の行にハッシュがあるので、ハッシュの無い行・固定していない依存が入ろうとすると、`pip install -r`（Dockerfile・CI）が `Hashes are required in --require-hashes mode` で止まる
+- 使う機能の extra を入力に書く（例: `celery[redis]`）。書くと、その機能が求める版の条件（kombu の `redis>=6.4` など）を解決が守り、合わない組み合わせは固定したファイルに入らない
+- 作り直し: 入力を直したら、リポジトリの最上位で次を流し、入力と作ったファイルを一緒にコミットする。backend のイメージ（`backend/Dockerfile` の土台＝本番と同じ Python）の使い捨てのコンテナで作る（`./backend` が `/app` に載っているので、書いたファイルがリポジトリに残る）。今の `requirements*.txt` を出力先に置いたまま流すので、今の版を優先し、入力を変えた依存とその依存だけを解決し直す
+  ```bash
+  docker compose run --rm --no-deps -T backend sh -c "sh scripts/compile-requirements.sh && chown --reference=requirements.in requirements.txt requirements-dev.txt"
+  ```
+  - 作り直しのコマンドの正は `backend/scripts/compile-requirements.sh`（CI も同じものを流す・I698）。使う pip-tools は開発用の依存（`requirements-dev.in`）に版とハッシュで固定してあり、backend のイメージに入っている。`pip-compile: not found` になるときは、イメージが古いので先にイメージを作り直す（`docs/runbooks/common-commands.md`「開発環境起動」）
+  - 間接の依存もまとめて新しい版にしたいときは、スクリプトと同じ `pip-compile` を `--upgrade` を足して同じコンテナで本番用・開発用の順に流す（スクリプトは CI と共有なので書き換えない。ふつうは Dependabot に任せる）
+  - Python の版を上げるとき（#554）は、`backend/Dockerfile` を変えてイメージを作り直してから流し、CI（`.github/workflows/ci.yml` の backend-lint）の `python-version` もそろえる（版によって入る依存が変わる。版がずれて部品の版が変わると、下の CI の確かめが落ちる）
+- **CI のずれの確かめ（I698・I703）**: CI の backend-lint の `Lock files match inputs` の段が、今の固定と入力を写した一時のフォルダで同じスクリプトを流して作り直し、`backend/scripts/check-lock-pins.sh` で今の固定と比べる。比べないのはハッシュの行と注釈（`# via`・見出しの `with Python 3.x`）だけで、部品の行（`名前==版` と環境の条件）と、行の頭から書くオプションの行（`--index-url`・`--extra-index-url` など。依存の取り出し先を変える）は比べる（PyPI で同じ版に配布ファイルが後から足されてハッシュの行が増えても、依存を触っていない PR を落とさないため・I703）。入力だけを直して作り直しを忘れた PR は落ち、違う行がログに出る。落ちたら上のコマンドで作り直してコミットする（Dependabot の PR は Dependabot が作り直すので落ちない）。ハッシュの行は比べないので、手で書き換えないこと（上の「手で直さない」）と、コードレビューで固定ファイルの差分を見ることで守る
+- 作り直した後は、イメージを作り直す（`docs/runbooks/common-commands.md`「開発環境起動」）
+- Dependabot の pip の PR は、入力のファイルと作ったファイルの両方を直して届く（受け取り方は下の「届いた PR の通し方」のまま）
+
 ## Dependabot（版上げの PR）
 
 設定は `.github/dependabot.yml`。書き間違いは pre-commit の `check-dependabot`（check-jsonschema の公式のスキーマ）が手元のコミット時と CI で止める。
 
 ### 見張るもの・見張らないもの
 - 見張る: 対象と頻度の正は `.github/dependabot.yml`（ここに写さない）
+  - ruff は `pre-commit` の PR だけで上がる（`pip` の依存に入れない・`docs/runbooks/pre-commit.md`「ruff の版」・I783）
 - 見張らない（理由）:
   - ハーネスの道具の uv（`scripts/claude/tests`）: Dependabot の中で動く uv の版と、`pyproject.toml` の `required-version`（ぴったりの版・I211）がぶつかり、ロックファイルを作り直せない。版は onboarding.md「手元の準備（ハーネスのテスト）」の手順で手で上げる
   - 動かす環境の版を変える版上げ（python の minor 以上・node・postgres・redis の major）: `ignore` で出させない。上げるときは別のイシューを立てる

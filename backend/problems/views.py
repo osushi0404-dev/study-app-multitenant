@@ -1,30 +1,35 @@
 from rest_framework import generics, viewsets, status, permissions
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied
+from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Prefetch
 from django.http import HttpResponse
 from django.utils.cache import get_conditional_response
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema
 import json
 import uuid
 from .difficulty import LEVEL_BY_LABEL
 from .models import (
-    Subject, Problem, Choice, QuizSession, QuizAnswer, UserSubjectAccess,
+    Subject, Problem, Choice, QuizSession, QuizAnswer,
 )
 from .serializers import (
     SubjectSerializer, ProblemSerializer, ProblemAdminSerializer, ProblemDisplaySerializer,
     AnswerExplanationSerializer, QuizSessionSerializer, QuizSessionDetailSerializer,
-    SubmitAnswerSerializer, MediaAssetSerializer, ImageUploadSerializer
+    SubmitAnswerSerializer, MediaAssetSerializer, ImageUploadSerializer, SubjectDeletionSummarySerializer
 )
 from .services import ProblemService, QuizService
+from .services.subject_cache import invalidate_subject_caches, subject_learner_ids
+from .services.subject_deletion import SubjectInUseError, delete_subject, get_subject_deletion_summary
 from .services.quiz_service import (
     ActiveSessionConflictError, IdempotencyKeyReusedError, spaced_repetition_service,
 )
 from .selectors import media_asset_data, visible_media_assets
 from .services.tenant_scope import available_problems, available_subjects, scope_to_user_org
+from .services.user_subject_service import add_subject_to_org_members
 from .utils import ALLOWED_IMAGE_FORMATS
 from core.cache_service import cache_service
 from core.exceptions import create_error_response
@@ -32,16 +37,29 @@ from core.subject_service import subject_service
 from common.mixins import MultipartFormDataMixin
 
 
+# 同じ組織に同じ名前の科目があるとき（作成・更新で同じ文・I541）
+DUPLICATE_SUBJECT_NAME = '同名の科目が既に存在します'
+SUBJECT_IN_USE_MESSAGE = 'ほかの科目の問題がこの科目の画像を使っているため、削除できません'
+
+
+class SubjectInUse(APIException):
+    """ほかの科目の問題がこの科目の画像を使っていて消せない（今の状態と食い違う操作なので 409・I753）"""
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = SUBJECT_IN_USE_MESSAGE
+    default_code = 'subject_in_use'
+
+
 class IsOrgAdmin(permissions.BasePermission):
-    """組織管理者（role='admin'）のみを許可するパーミッション"""
+    """組織管理者（role='admin'）のみを許可するパーミッション
+
+    ひとりで使う人は「公式」の組織の一般のメンバー（role='user'）なので断られる（科目・問題は読むだけ・
+    設計書 9.1・I734）。この判定から role を外さない。組織の無い管理者は通し、読み書きの絞り込みで何も当たらない（I446）
+    """
     message = '管理者権限が必要です'
 
     def has_permission(self, request, view):
-        return bool(
-            request.user
-            and request.user.is_authenticated
-            and request.user.role == 'admin'
-        )
+        user = request.user
+        return bool(user and user.is_authenticated and user.role == 'admin')
 
 
 class SubjectViewSet(viewsets.ModelViewSet):
@@ -56,45 +74,11 @@ class SubjectViewSet(viewsets.ModelViewSet):
             annotate_count=True
         )
 
-    @action(detail=False, methods=['get'], permission_classes=[permissions.AllowAny], url_path='public')
-    def public(self, request):
-        """
-        組織slug指定で科目を取得（未認証アクセス対応）
-        新規登録画面用エンドポイント
-
-        Query Parameters:
-            slug: 組織slug（'personal'で個人用）
-
-        Returns:
-            科目リスト [{'id': int, 'name': str, 'description': str}]
-        """
-        from accounts.models import Organization
-
-        # 未指定・'register'（レガシー）は共有の personal 組織として扱う（I539 から結果は常に空）
-        organization_slug = request.query_params.get('slug', Organization.SHARED_PERSONAL_SLUG)
-        if organization_slug == 'register':
-            organization_slug = Organization.SHARED_PERSONAL_SLUG
-
-        # 招待で引き当ててよい組織だけ（本人ひとりの組織・共有の personal 組織は「無い」と同じ空・I539）
-        organization = Organization.objects.invitable().filter(slug=organization_slug).first()
-
-        if not organization:
-            return Response([], status=status.HTTP_200_OK)
-
-        # 組織の科目を取得（キャッシュなし、未認証のため）
-        subjects = Subject.objects.filter(
-            organization=organization
-        ).order_by('name').values('id', 'name', 'description')
-
-        return Response(list(subjects))
-
     def get_permissions(self):
         """参照(list/retrieve)は認証ユーザー、更新系(create/update/partial_update/destroy)は
-        組織管理者(role=='admin')限定（I104）。public(未認証登録用)は @action の AllowAny を維持。"""
-        if self.action in ('create', 'update', 'partial_update', 'destroy'):
+        組織管理者(role=='admin')限定（I104）。未認証の公開の科目一覧（public）は I668 で撤去した。"""
+        if self.action in ('create', 'update', 'partial_update', 'destroy', 'deletion_summary'):
             return [permissions.IsAuthenticated(), IsOrgAdmin()]
-        if self.action == 'public':
-            return [permissions.AllowAny()]
         return [permissions.IsAuthenticated()]
 
     def perform_create(self, serializer):
@@ -113,32 +97,44 @@ class SubjectViewSet(viewsets.ModelViewSet):
             slug = f"{base_slug}-{counter}"
             counter += 1
 
-        from django.db import IntegrityError
-        from rest_framework.exceptions import ValidationError as DRFValidationError
-
         try:
             with transaction.atomic():
-                subject = serializer.save(organization_id=org_id, slug=slug)
+                serializer.save(organization_id=org_id, slug=slug)
+                # 作った時点の組織の全員の学ぶ科目に入れる（科目の作成と同じトランザクション・I543）
+                add_subject_to_org_members(subject=serializer.instance, granted_by=self.request.user)
                 subject_service.invalidate_cache(org_id)
-                if subject.organization.is_individual:
-                    # 本人ひとりの組織では、作った科目をそのまま学ぶ科目にする（設定画面で選び直さない・I539）。
-                    # post_save のシグナルが学ぶ科目のキャッシュを消す
-                    UserSubjectAccess.objects.get_or_create(
-                        user=self.request.user, subject=subject,
-                        defaults={'granted_by': self.request.user})
                 # 画像は DB に保存するので、科目ごとのフォルダは作らない（I587）
         except IntegrityError:
-            raise DRFValidationError({'name': ['同名の科目が既に存在します']})
+            raise DRFValidationError({'name': [DUPLICATE_SUBJECT_NAME]})
 
     def perform_update(self, serializer):
-        serializer.save()
-        # 科目更新時にキャッシュを無効化
-        subject_service.invalidate_cache(self.request.user.organization_id)
+        try:
+            with transaction.atomic():
+                serializer.save()
+        except IntegrityError:
+            # 同じ組織の別の科目と同じ名前（unique_together の name・organization）。作成と同じ文（I541）
+            raise DRFValidationError({'name': [DUPLICATE_SUBJECT_NAME]})
+        # 科目の一覧・問題の一覧（科目名を含む・I541）と、この科目の問題の復習のカードを持つ人の取り置き
+        # （科目名を含む・I753）を、確定の後に消す
+        subject = serializer.instance
+        org_id, subject_id = subject.organization_id, subject.id
+        learner_ids = subject_learner_ids(subject=subject)
+        transaction.on_commit(lambda: invalidate_subject_caches(
+            org_id=org_id, subject_id=subject_id, learner_ids=learner_ids))
 
     def perform_destroy(self, instance):
-        instance.delete()
-        # 科目削除時にキャッシュを無効化
-        subject_service.invalidate_cache(self.request.user.organization_id)
+        # 問題・解答などの記録ごと 1 つのトランザクションで消し、確定の後にキャッシュを消す（I541）
+        try:
+            delete_subject(subject=instance, deleted_by=self.request.user)
+        except SubjectInUseError:
+            raise SubjectInUse()
+
+    @extend_schema(responses=SubjectDeletionSummarySerializer)
+    @action(detail=True, methods=['get'], url_path='deletion-summary')
+    def deletion_summary(self, request, pk=None):
+        """科目を消すと一緒に消える問題・解答・学ぶ人の数（組織の管理者だけ・get_permissions・I541）"""
+        summary = get_subject_deletion_summary(subject=self.get_object())
+        return Response(SubjectDeletionSummarySerializer(summary).data)
 
 
 class ProblemViewSet(MultipartFormDataMixin, viewsets.ModelViewSet):
@@ -178,7 +174,7 @@ class ProblemViewSet(MultipartFormDataMixin, viewsets.ModelViewSet):
             if difficulty_value:
                 queryset = queryset.filter(difficulty=difficulty_value)
 
-        return queryset.select_related('subject', 'created_by').prefetch_related('choices')
+        return queryset.select_related('subject').prefetch_related('choices')
 
     def list(self, request, *args, **kwargs):
         """
@@ -768,10 +764,12 @@ class QuizSessionViewSet(viewsets.ModelViewSet):
         # サービス層を使用してビジネスロジックを実行
         picked = QuizService.get_next_problem(session)
 
-        if not picked.problem and session.mode == QuizSession.MODE_REVIEW:
-            # 今日の復習は対象が無くなったら終わり（回を終えるのは画面が end を呼ぶ）
+        is_review = session.mode == QuizSession.MODE_REVIEW
+        if not picked.problem and (is_review or picked.total_problems_in_subject > 0):
+            # 回の問題を答え終えた（回を終えるのは画面が end を呼ぶ）。今日の復習は対象が無くなったら終わり、
+            # いつものクイズ・苦手を優先は全部答えたら終わり（既出の問題は出し直さない・I540）
             return Response({
-                'review_complete': True,
+                'review_complete' if is_review else 'quiz_complete': True,
                 'total_problems': session.total_problems,
                 'completed_problems': session.completed_problems,
                 'correct_answers': session.correct_answers,
@@ -787,7 +785,6 @@ class QuizSessionViewSet(viewsets.ModelViewSet):
         serializer = ProblemDisplaySerializer(picked.problem)
         response_data = serializer.data
         response_data['total_problems_in_subject'] = picked.total_problems_in_subject
-        response_data['is_review_mode'] = picked.is_review_mode
         # 苦手を優先の回で、解答が少なくいつもの順で出しているか（I466。ほかのモードは常に False）
         response_data['is_weak_fallback'] = picked.is_weak_fallback
 

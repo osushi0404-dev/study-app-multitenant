@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   Container,
@@ -19,7 +19,11 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 
 import { useAuth } from '../contexts/AuthContext';
+import { SIGNUP_PATH } from '../constants/routes';
 import { PASSKEY_UNSUPPORTED } from '../utils/passkeyErrors';
+import { safeNextPath, SESSION_EXPIRED_REASON } from '../utils/redirect';
+import { describeError } from '../services/api';
+import { showSessionExpiredToast } from '../components/ErrorToast';
 
 interface LoginFormData {
   emailOrUserId: string;
@@ -46,7 +50,18 @@ const Login: React.FC = () => {
   const location = useLocation();
   const { login, loginWithPasskey } = useAuth();
 
-  const from = location.state?.from?.pathname || '/dashboard';
+  // 戻り先: 期限切れの読み込み直しの後は next、ログイン前に開いた画面は state.from。どちらも同じサイトのパスだけ（I502）
+  const params = new URLSearchParams(location.search);
+  const stateFrom = location.state?.from as { pathname?: string; search?: string } | undefined;
+  const from =
+    safeNextPath(params.get('next')) ??
+    safeNextPath(stateFrom?.pathname ? `${stateFrom.pathname}${stateFrom.search ?? ''}` : null) ??
+    '/dashboard';
+  const sessionExpired = params.get('reason') === SESSION_EXPIRED_REASON;
+
+  useEffect(() => {
+    if (sessionExpired) showSessionExpiredToast();
+  }, [sessionExpired]);
 
   const {
     register,
@@ -76,7 +91,7 @@ const Login: React.FC = () => {
       navigate(from, { replace: true });
     } catch (error: any) {
       // Error handling is now done in AuthContext
-      console.error('Login error:', error);
+      console.error('Login error:', describeError(error));
     } finally {
       setLoading(false);
     }
@@ -186,9 +201,9 @@ const Login: React.FC = () => {
                 </Typography>
               </Link>
 
-              <Link to="/register" style={{ textDecoration: 'none' }}>
+              <Link to={SIGNUP_PATH} style={{ textDecoration: 'none' }}>
                 <Typography variant="body2" color="primary">
-                  アカウントをお持ちでない方はこちら
+                  使い始める
                 </Typography>
               </Link>
             </Box>

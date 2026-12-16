@@ -5,7 +5,6 @@ from datetime import timedelta
 from django.core.mail import send_mail
 from django.conf import settings
 from django.utils import timezone
-from django.db import transaction
 from django.http import Http404
 from rest_framework import mixins, status, generics, permissions, viewsets
 from rest_framework.decorators import api_view, permission_classes, action
@@ -16,21 +15,20 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 from django_ratelimit.decorators import ratelimit
 from django.utils.decorators import method_decorator
-from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError
 from drf_spectacular.utils import extend_schema
-from rest_framework import serializers
-from core.throttling import AppAnonRateThrottle, AppScopedRateThrottle
+from core.throttling import AppScopedRateThrottle
 
 from django.db.models import Count, OuterRef, Subquery
 
-from . import passkeys, registration_links
+from . import account_deletion, member_management, passkeys, registration_links, signup
 from .models import (
-    User, EmailVerification, PasswordResetToken, UserSettings, StudyStreak, Organization, Passkey,
-    RegistrationLink,
+    User, EmailVerification, PasswordResetToken, UserSettings, StudyStreak,
+    Passkey, RegistrationLink,
 )
-from .permissions import HasRecentReauth, IsOrgMemberManager
-from .services import get_personal_category
+from .services import selectable_categories, update_organization_settings
+from .permissions import (
+    HasRecentReauth, IsOrgMemberManager, IsOrgMemberViewer, IsOrgSettingsManager, IsWithdrawableAccount,
+)
 from .serializers import (
     UserRegistrationSerializer,
     UserLoginSerializer,
@@ -41,11 +39,16 @@ from .serializers import (
     ReauthTokenSerializer,
     LoginResponseSerializer,
     MemberCreateSerializer,
+    MemberRoleSerializer,
     MemberSerializer,
+    OrganizationSettingsSerializer,
+    OrganizationSettingsUpdateSerializer,
     RegistrationLinkCompleteSerializer,
     RegistrationLinkIssuedSerializer,
     RegistrationLinkOptionsSerializer,
     RegistrationLinkTokenSerializer,
+    SignupCategorySerializer,
+    SignupOptionsSerializer,
     WebAuthnCredentialSerializer,
     WebAuthnOptionsSerializer,
     UserSettingsSerializer,
@@ -200,7 +203,8 @@ class RegistrationLinkOptionsView(generics.GenericAPIView):
         challenge, options, user = registration_links.link_registration_options(
             token=serializer.validated_data['token'])
         return Response(RegistrationLinkOptionsSerializer(
-            {'challenge_id': challenge.id, 'options': options, 'user_id': user.user_id}).data)
+            {'challenge_id': challenge.id, 'options': options, 'user_id': user.user_id,
+             'subjects': registration_links.link_subjects(user)}).data)
 
 
 @extend_schema(tags=['registration-links'])
@@ -219,6 +223,59 @@ class RegistrationLinkCompleteView(generics.GenericAPIView):
         data = serializer.validated_data
         return Response(registration_links.complete_link_registration(
             token=data['token'], challenge_id=data['challenge_id'], credential=data['credential'],
+            user_agent=request.headers.get('User-Agent', ''), subject_ids=data['subject_ids']))
+
+
+# ------------------------------------------------------------ /signup（I666） ----
+# 3 本とも、ログインの前に使う登録の入口なので AllowAny。古いトークンが付いていても 401 にしないよう、
+# 認証を読まない（authentication_classes = []。登録用リンクと同じ・この 3 本だけ）
+@extend_schema(tags=['signup'])
+class SignupCategoryListView(generics.ListAPIView):
+    """/signup で選べる組織のカテゴリー（有効なもので、個人利用を除く）"""
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_classes = [AppScopedRateThrottle]
+    throttle_scope = 'signup_options'
+    serializer_class = SignupCategorySerializer
+    filter_backends = []
+
+    def get_queryset(self):
+        return selectable_categories()
+
+
+@extend_schema(tags=['signup'])
+class SignupOptionsView(generics.GenericAPIView):
+    """入力を確かめ、パスキーの登録の options を返す（組織・利用者はまだ作らない）"""
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_classes = [AppScopedRateThrottle]
+    throttle_scope = 'signup_options'
+    serializer_class = SignupOptionsSerializer
+
+    @extend_schema(request=SignupOptionsSerializer, responses={200: WebAuthnOptionsSerializer})
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        challenge, options = signup.signup_options(data=serializer.validated_data)
+        return Response(WebAuthnOptionsSerializer({'challenge_id': challenge.id, 'options': options}).data)
+
+
+@extend_schema(tags=['signup'])
+class SignupCompleteView(generics.GenericAPIView):
+    """パスキーを登録し、組織（組織で使うときだけ）と利用者を作って、ログインした状態にする"""
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_classes = [AppScopedRateThrottle]
+    throttle_scope = 'signup'
+    serializer_class = WebAuthnCredentialSerializer
+
+    @extend_schema(request=WebAuthnCredentialSerializer, responses={200: LoginResponseSerializer})
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        return Response(signup.complete_signup(
+            challenge_id=data['challenge_id'], credential=data['credential'],
             user_agent=request.headers.get('User-Agent', '')))
 
 
@@ -226,7 +283,8 @@ class MemberCredentialActionsMixin:
     """1 人分のパスキーの一覧・削除と、登録用リンクの発行・失効（メンバー管理と運営で共通・I620）
 
     相手は get_object()（＝ get_queryset で絞った範囲）から取るので、範囲の外は 404 になる。
-    credential_scope が 'staff' のときは、運営のアカウントと本人ひとりの組織の利用者を 400 で拒む。
+    credential_scope が 'staff' のときは、運営のアカウントとひとりで使う人
+    （「公式」の組織の一般のメンバー・I734）を 400 で拒む。
     """
     credential_scope = 'org'
     credential_write_actions = ('delete_member_passkey', 'registration_link')
@@ -279,21 +337,39 @@ class MemberCredentialActionsMixin:
 
 @extend_schema(tags=['members'])
 class MemberViewSet(MemberCredentialActionsMixin, mixins.ListModelMixin, mixins.CreateModelMixin,
-                    viewsets.GenericViewSet):
-    """組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）"""
+                    mixins.DestroyModelMixin, viewsets.GenericViewSet):
+    """組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
+
+    一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+    削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+    役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
+    """
     serializer_class = MemberSerializer
     permission_classes = [permissions.IsAuthenticated, IsOrgMemberManager]
+    # 外す（destroy）にも本人確認を求める。mixin の側に足すと運営の AdminUserViewSet の削除も変わるので、
+    # ここだけ（I757）。運営の画面を撤去する（#677）ときに、'destroy' を mixin の既定へ移す。
+    # 役割の変更（I758）は運営の画面に無い操作なので、ここだけに足す
+    credential_write_actions = (*MemberCredentialActionsMixin.credential_write_actions, 'destroy', 'change_role')
     lookup_value_regex = '[0-9a-f-]{36}'
     filter_backends = []  # 並びはユーザー ID 順に固定（検索・並べ替えのクエリは受けない）
+
+    def get_permissions(self):
+        """一覧だけを見る権限に替える。ほかの action は permission_classes と、mixin の書き込みの本人確認のまま"""
+        if self.action == 'list':
+            return [permissions.IsAuthenticated(), IsOrgMemberViewer()]
+        return super().get_permissions()
 
     def get_queryset(self):
         if getattr(self, 'swagger_fake_view', False):  # OpenAPI を作るとき（利用者がいない）
             return User.objects.none()
+        members = User.objects.filter(
+            organization_id=self.request.user.organization_id, is_staff=False, is_superuser=False)
+        if self.action == 'destroy':  # 外すときは一覧の集計を使わない（I757）
+            return members
         open_link = RegistrationLink.objects.filter(
             user=OuterRef('pk'), used_at__isnull=True, revoked_at__isnull=True,
             expires_at__gt=timezone.now()).values('expires_at')[:1]
-        return (User.objects
-                .filter(organization_id=self.request.user.organization_id, is_staff=False, is_superuser=False)
+        return (members
                 .annotate(passkey_count=Count('passkeys'),
                           registration_link_expires_at=Subquery(open_link))
                 .order_by('user_id'))
@@ -310,180 +386,27 @@ class MemberViewSet(MemberCredentialActionsMixin, mixins.ListModelMixin, mixins.
         return Response(MemberSerializer(user, context=self.get_serializer_context()).data,
                         status=status.HTTP_201_CREATED)
 
+    @extend_schema(request=None, responses={204: None})
+    def destroy(self, request, *args, **kwargs):
+        """組織から外す（I757）。範囲の外は 404・自分は 400（ensure_target）。消す処理は account_deletion"""
+        target = self._credential_target()
+        account_deletion.remove_member(actor=request.user, target=target)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
-@method_decorator(ratelimit(key='ip', rate='10/5m', method='POST'), name='post')
-class UserRegistrationView(generics.CreateAPIView):
-    queryset = User.objects.all()
-    serializer_class = UserRegistrationSerializer
-    permission_classes = [permissions.AllowAny]
+    @extend_schema(request=MemberRoleSerializer, responses={200: MemberSerializer})
+    @action(detail=True, methods=['patch'], url_path='role')
+    def change_role(self, request, pk=None):
+        """役割を変える（I758）。範囲の外は 404・自分は 400（ensure_target）。書き換えは member_management
 
-    def create(self, request, *args, **kwargs):
-        import logging
-        logger = logging.getLogger('django')
-
-        # URLからorganization_slugを取得
-        organization_slug = kwargs.get('organization_slug')
-        logger.info(f"Registration attempt with slug: {organization_slug}")
-
-        try:
-            # 登録先を決める。招待（slug あり）は招待で引き当ててよい組織、slug なしは
-            # 本人ひとりの組織をシリアライザが作る（組織は入力から受け取らない・I539）
-            if organization_slug:
-                organization = self._get_organization(organization_slug)
-                if not organization:
-                    return self._org_setup_failed()
-                target = {'organization': organization}
-                logger.info(f"Registration attempt for organization_id: {organization.id}")
-            else:
-                personal_category = get_personal_category()
-                if not personal_category:
-                    # 「個人利用」カテゴリは migration 0017 で常にある前提。不在は環境の異常なので
-                    # 自動作成せず、組織も利用者も作らずに断る（I140 の考え方を引き継ぐ）
-                    logger.error(
-                        "Personal organization category (slug='personal') not found. "
-                        "Environment is misconfigured; slug-less registration rejected."
-                    )
-                    return self._org_setup_failed()
-                target = {'personal_category': personal_category}
-                logger.info("Registration attempt for a new personal organization")
-
-            with transaction.atomic():
-                serializer = self.get_serializer(
-                    data=request.data, context={**self.get_serializer_context(), **target})
-                if not serializer.is_valid():
-                    logger.error(f"Validation failed: {serializer.errors}")
-                    return Response({
-                        'error': {
-                            'main_message': '入力内容にエラーがあります',
-                            'sub_message': next(iter(serializer.errors.values()))[0] if serializer.errors else None,
-                            'details': serializer.errors
-                        }
-                    }, status=status.HTTP_400_BAD_REQUEST)
-
-                logger.info("Validation passed, creating user...")
-                user = serializer.save()
-                logger.info(
-                    f"User created successfully: user_id={user.id} with organization_id: {user.organization_id}")
-
-                # Send email verification
-                try:
-                    self.send_verification_email(user)
-                    logger.info("Email verification sent")
-                except Exception as email_error:
-                    logger.error(f"Email sending failed: {str(email_error)}", exc_info=True)
-                    # Continue with registration even if email fails
-
-                return Response({
-                    'message': '登録完了。メール認証を行ってください。',
-                    'user_id': str(user.id),
-                    'organization': user.organization.name
-                }, status=status.HTTP_201_CREATED)
-        except Exception as e:
-            logger.error(f"Registration error: {str(e)}", exc_info=True)
-            return Response({
-                'error': {
-                    'main_message': 'エラーが発生しました',
-                    'sub_message': str(e) if settings.DEBUG else None,
-                    'details': {}
-                }
-            }, status=status.HTTP_400_BAD_REQUEST)
-
-    @staticmethod
-    def _org_setup_failed():
-        return Response({
-            'error': {
-                'main_message': '組織の設定に失敗しました',
-                'sub_message': '無効な組織URLまたはシステムエラー'
-            }
-        }, status=status.HTTP_400_BAD_REQUEST)
-
-    def _get_organization(self, slug):
-        """招待の slug から登録先の組織を引く（本人ひとりの組織・共有の personal 組織は引かない・I539）"""
-        import logging
-        logger = logging.getLogger('django')
-
-        organization = Organization.objects.invitable().filter(slug=slug).first()
-        if organization:
-            logger.info(f"Found organization by slug: {organization.name}")
-        else:
-            logger.warning(f"No organization found for slug: {slug}")
-        return organization
-
-    def send_verification_email(self, user):
-        token = secrets.token_urlsafe(32)
-        expires_at = timezone.now() + timedelta(hours=24)
-
-        EmailVerification.objects.create(
-            user=user,
-            token=token,
-            expires_at=expires_at
-        )
-
-        # For development, skip email sending
-        if settings.DEBUG:
-            print(f"Email verification token for user_id={user.id}: {token}")
-            return
-
-        verification_url = f"{settings.FRONTEND_URL}/verify-email?token={token}"
-
-        subject = "学習アプリ - メール認証"
-        message = f"""
-        こんにちは、
-
-        学習アプリにご登録いただき、ありがとうございます。
-
-        以下のリンクをクリックしてメール認証を完了してください：
-        {verification_url}
-
-        このリンクは24時間有効です。
-
-        学習アプリチーム
+        相手を先に確かめてから入力を確かめる（範囲の外の人には入力の誤りの 400 より先に 404 を返す）
         """
-
-        send_mail(
-            subject,
-            message,
-            settings.DEFAULT_FROM_EMAIL,
-            [user.email],
-            fail_silently=False,
-        )
-
-
-class OrganizationSlugValidationView(APIView):
-    """組織slugの妥当性を検証するエンドポイント"""
-    permission_classes = [permissions.AllowAny]
-
-    def get(self, request, slug):
-        """指定されたslugの組織が存在するか確認"""
-        import logging
-        logger = logging.getLogger('django')
-
-        logger.info(f"Organization slug validation request: {slug}")
-
-        try:
-            # 招待で引き当ててよい組織だけ（本人ひとりの組織は「見つからない」と同じ・I539）
-            organization = Organization.objects.invitable().filter(slug=slug).first()
-
-            if organization:
-                logger.info(f"Valid organization found: {organization.name}")
-                return Response({
-                    'valid': True,
-                    'organization_name': organization.name,
-                    'organization_id': organization.id
-                })
-            else:
-                logger.warning(f"No active organization found for slug: {slug}")
-                return Response({
-                    'valid': False,
-                    'message': f'組織 "{slug}" は見つかりません'
-                }, status=status.HTTP_404_NOT_FOUND)
-
-        except Exception as e:
-            logger.error(f"Error validating organization slug: {str(e)}", exc_info=True)
-            return Response({
-                'valid': False,
-                'message': 'エラーが発生しました'
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        target = self._credential_target()
+        serializer = MemberRoleSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        role = serializer.validated_data['role']
+        member_management.change_role(actor=request.user, target=target, role=role)
+        target.role = role  # 一覧の集計（パスキーの数・リンクの期限）は get_object の注釈のまま返す
+        return Response(MemberSerializer(target, context=self.get_serializer_context()).data)
 
 
 class EmailVerificationView(APIView):
@@ -612,12 +535,57 @@ class PasswordResetConfirmView(APIView):
             }, status=status.HTTP_400_BAD_REQUEST)
 
 
-class UserProfileView(generics.RetrieveUpdateAPIView):
+class UserProfileView(generics.RetrieveUpdateDestroyAPIView):
+    """本人の情報の参照・更新と、本人の退会（DELETE・I759）。指すのはログイン中の本人だけ"""
     serializer_class = UserSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def get_permissions(self):
+        """退会（DELETE）だけ、運営を断り・直前の本人確認を求める（I759）。参照・更新は今のまま"""
+        if self.request.method == 'DELETE':
+            return [permissions.IsAuthenticated(), IsWithdrawableAccount(), HasRecentReauth()]
+        return [permissions.IsAuthenticated()]
+
     def get_object(self):
         return self.request.user
+
+    @extend_schema(request=None, responses={204: None})
+    def destroy(self, request, *args, **kwargs):
+        """本人の退会（I759）。最後の管理者は 400（account_deletion.withdraw）"""
+        account_deletion.withdraw(user=request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@extend_schema(tags=['organization'])
+class OrganizationSettingsView(APIView):
+    """組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）と、組織の解約（DELETE・I760）
+
+    指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）
+    """
+
+    def get_permissions(self):
+        """解約（DELETE）だけ、直前の本人確認を求める（I760）。参照・編集は今のまま"""
+        if self.request.method == 'DELETE':
+            return [permissions.IsAuthenticated(), IsOrgSettingsManager(), HasRecentReauth()]
+        return [permissions.IsAuthenticated(), IsOrgSettingsManager()]
+
+    @extend_schema(responses={200: OrganizationSettingsSerializer})
+    def get(self, request):
+        return Response(OrganizationSettingsSerializer(request.user.organization).data)
+
+    @extend_schema(request=OrganizationSettingsUpdateSerializer, responses={200: OrganizationSettingsSerializer})
+    def put(self, request):
+        serializer = OrganizationSettingsUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        organization = update_organization_settings(
+            organization=request.user.organization, **serializer.validated_data)
+        return Response(OrganizationSettingsSerializer(organization).data)
+
+    @extend_schema(request=None, responses={204: None})
+    def delete(self, request):
+        """組織の解約（I760）。処理は account_deletion.delete_organization（運営のいる組織は 400）"""
+        account_deletion.delete_organization(actor=request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class UserSettingsView(generics.RetrieveUpdateAPIView):
@@ -677,10 +645,10 @@ class AdminUserViewSet(MemberCredentialActionsMixin, viewsets.ModelViewSet):
     """
     管理者用ユーザー管理API
     """
-    queryset = User.objects.select_related('organization')  # organization_is_individual（I620）で N+1 にしない
+    queryset = User.objects.select_related('organization')  # is_individual_user（I620・I734）で N+1 にしない
     serializer_class = AdminUserSerializer
     permission_classes = [IsAdminUser]
-    credential_scope = 'staff'  # 登録用リンク・パスキー（I620）: 運営・本人ひとりの組織の人は 400
+    credential_scope = 'staff'  # 登録用リンク・パスキー（I620）: 運営・ひとりで使う人は 400（I734）
 
     def create(self, request, *args, **kwargs):
         """管理者による新規ユーザー作成"""
@@ -783,46 +751,3 @@ class AdminUserViewSet(MemberCredentialActionsMixin, viewsets.ModelViewSet):
             'verified_users': verified_users,
             'recent_logins': recent_logins
         })
-
-
-class FieldValidationView(generics.GenericAPIView):
-    """フィールド単位のバリデーション（既存のバリデーションロジックを再利用）"""
-    permission_classes = [permissions.AllowAny]
-    serializer_class = UserRegistrationSerializer
-    throttle_classes = [AppAnonRateThrottle]
-
-    def post(self, request, *args, **kwargs):
-        field_name = request.data.get('field')
-        field_value = request.data.get('value')
-
-        if not field_name or field_value is None:
-            return Response({
-                'valid': False,
-                'message': 'フィールド名と値が必要です'
-            }, status=status.HTTP_400_BAD_REQUEST)
-
-        # 既存のSerializerのバリデーションメソッドを活用
-        serializer = self.get_serializer()
-
-        try:
-            # フィールド固有のバリデーションメソッドを呼び出し
-            if field_name == 'email' and hasattr(serializer, 'validate_email'):
-                serializer.validate_email(field_value)
-            elif field_name == 'user_id' and hasattr(serializer, 'validate_user_id'):
-                serializer.validate_user_id(field_value)
-            elif field_name == 'password':
-                # パスワードの強度チェック
-                validate_password(field_value)
-            else:
-                return Response({
-                    'valid': False,
-                    'message': f'未対応のフィールド: {field_name}'
-                }, status=status.HTTP_400_BAD_REQUEST)
-
-            return Response({'valid': True, 'message': None})
-
-        except serializers.ValidationError as e:
-            message = str(e.detail[0]) if isinstance(e.detail, list) else str(e.detail)
-            return Response({'valid': False, 'message': message})
-        except ValidationError as e:
-            return Response({'valid': False, 'message': e.messages[0] if e.messages else 'バリデーションエラー'})

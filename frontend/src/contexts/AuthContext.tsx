@@ -2,8 +2,10 @@ import React, { createContext, useContext, useState, useEffect, useCallback, Rea
 import authService from '../services/auth.service';
 import passkeyService, { CredentialJSON, getPasskeyAssertion } from '../services/passkey.service';
 import { registrationLinkService } from '../services/member.service';
+import { signupService } from '../services/signup.service';
+import { organizationService } from '../services/organization.service';
 import { PASSKEY_LOGIN_FAILED } from '../utils/passkeyErrors';
-import apiClient from '../services/api';
+import apiClient, { describeError } from '../services/api';
 import { User } from '../services/types';
 import { toast } from 'react-hot-toast';
 import { showErrorToast, showSuccessToast } from '../components/ErrorToast';
@@ -13,16 +15,23 @@ interface AuthContextType {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   loginWithPasskey: () => Promise<void>;
-  completeRegistrationLink: (args: { token: string; challengeId: string; credential: CredentialJSON }) => Promise<void>;
-  register: (email: string, userId: string, password: string, firstName?: string, lastName?: string, organizationSlug?: string, subjectIds?: number[]) => Promise<void>;
+  completeRegistrationLink: (args: {
+    token: string; challengeId: string; credential: CredentialJSON; subjectIds: number[];
+  }) => Promise<void>;
+  completeSignup: (args: { challengeId: string; credential: CredentialJSON }) => Promise<void>;
   logout: () => Promise<void>;
-  refreshToken: () => Promise<void>;
+  /** 本人の退会（I759）。成功したら手元の保存だけを消してログアウトの状態にする。知らせと移動は呼ぶ側 */
+  withdraw: (reauthToken: string) => Promise<void>;
+  /** 組織の解約（I760）。成功したら退会と同じく手元の保存だけを消す。知らせと移動は呼ぶ側 */
+  deleteOrganization: (reauthToken: string) => Promise<void>;
   verifyEmail: (token: string) => Promise<void>;
   resendEmailVerification: (email: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
   confirmPasswordReset: (token: string, newPassword: string) => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   updateProfile: (userData: Partial<User>) => Promise<void>;
+  /** ログイン中の人の情報（組織名など）をサーバーから読み直す（組織の情報を直した後・I678） */
+  refreshUser: () => Promise<void>;
   extendSession: () => void;
 }
 
@@ -62,7 +71,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           setUser(currentUser);
           localStorage.setItem('user', JSON.stringify(currentUser));
         } catch (error) {
-          console.error('Token validation failed:', error);
+          // 延長もできずにログイン画面への読み込み直しが始まっている。ここでログアウトの状態にすると
+          // ProtectedRoute がルーターで先に移り、期限切れの知らせと戻り先が消えるので、読み込み中のまま待つ（I502）
+          if (apiClient.isRedirectingToLogin) return;
+          console.error('Token validation failed:', describeError(error));
           // Silent logout without showing error message
           localStorage.removeItem('accessToken');
           localStorage.removeItem('refreshToken');
@@ -78,19 +90,38 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     initializeAuth();
   }, []);
 
-  const handleLogout = useCallback(async () => {
-    // Clear auto-logout timers
+  const clearLogoutTimers = useCallback(() => {
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
     }
     if (warningTimeoutRef.current) {
       clearTimeout(warningTimeoutRef.current);
     }
+  }, []);
 
+  const handleLogout = useCallback(async () => {
+    clearLogoutTimers();
     await authService.logout();
     setUser(null);
     apiClient.removeAuthToken();
-  }, []);
+  }, [clearLogoutTimers]);
+
+  // 退会・解約の後は refresh がもう失効しているので、ログアウトの API は呼ばず手元の保存だけを消す（I759・I760）
+  const endDeletedSession = useCallback(() => {
+    clearLogoutTimers();
+    authService.clearLocalSession();
+    setUser(null);
+  }, [clearLogoutTimers]);
+
+  const withdraw = useCallback(async (reauthToken: string) => {
+    await authService.withdraw(reauthToken);
+    endDeletedSession();
+  }, [endDeletedSession]);
+
+  const deleteOrganization = useCallback(async (reauthToken: string) => {
+    await organizationService.delete(reauthToken);
+    endDeletedSession();
+  }, [endDeletedSession]);
 
   const resetAutoLogoutTimer = useCallback(() => {
     // Clear existing timers
@@ -196,31 +227,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   };
 
   // 登録用リンクでパスキーを登録し、その利用者としてログインする（I620）。
-  // リンクの値は引数でだけ受け、保存領域・console に置かない。失敗の文は呼ぶ画面が出す
-  const completeRegistrationLink = async (
-    { token, challengeId, credential }: { token: string; challengeId: string; credential: CredentialJSON }
-  ) => {
-    const loginResponse = await registrationLinkService.complete(token, challengeId, credential);
+  // リンクの値は引数でだけ受け、保存領域・console に置かない。失敗の文は呼ぶ画面が出す。
+  // subjectIds は初めての登録で選んだ学ぶ科目（作り直しでは空・I744）
+  const completeRegistrationLink = async ({ token, challengeId, credential, subjectIds }: {
+    token: string; challengeId: string; credential: CredentialJSON; subjectIds: number[];
+  }) => {
+    const loginResponse = await registrationLinkService.complete(token, challengeId, credential, subjectIds);
     establishSession({ ...loginResponse, user: loginResponse.user as unknown as User });
   };
 
-  const register = async (email: string, userId: string, password: string, firstName?: string, lastName?: string, organizationSlug?: string, subjectIds?: number[]) => {
-    try {
-      await authService.register({
-        email,
-        user_id: userId,
-        password,
-        password_confirm: password,
-        first_name: firstName,
-        last_name: lastName,
-        subject_ids: subjectIds || []
-      }, organizationSlug);
-
-      showSuccessToast('会員登録が完了しました。メールアドレスに送信された確認リンクをクリックしてください。');
-    } catch (error: any) {
-      showErrorToast(error);
-      throw error;
-    }
+  // /signup でパスキーを登録し、作った利用者としてログインする（I666）。失敗の文は呼ぶ画面が出す
+  const completeSignup = async ({ challengeId, credential }: { challengeId: string; credential: CredentialJSON }) => {
+    const loginResponse = await signupService.complete(challengeId, credential);
+    establishSession({ ...loginResponse, user: loginResponse.user as unknown as User });
   };
 
   const logout = async () => {
@@ -231,23 +250,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       console.error('Logout error:', error);
       // Still proceed with local logout even if API call fails
       await handleLogout();
-    }
-  };
-
-  const refreshToken = async () => {
-    try {
-      const refreshTokenValue = authService.getRefreshToken();
-      if (!refreshTokenValue) {
-        throw new Error('No refresh token available');
-      }
-
-      const response = await authService.refreshToken(refreshTokenValue);
-      localStorage.setItem('accessToken', response.access);
-      apiClient.setAuthToken(response.access);
-    } catch (error) {
-      console.error('Token refresh failed:', error);
-      await handleLogout();
-      throw error;
     }
   };
 
@@ -299,6 +301,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       showErrorToast(error);
       throw error;
     }
+  };
+
+  const refreshUser = async () => {
+    const currentUser = await authService.getCurrentUser();
+    setUser(currentUser);
+    localStorage.setItem('user', JSON.stringify(currentUser));
   };
 
   const updateProfile = async (userData: Partial<User>) => {
@@ -379,15 +387,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       login,
       loginWithPasskey,
       completeRegistrationLink,
-      register,
+      completeSignup,
       logout,
-      refreshToken,
+      withdraw,
+      deleteOrganization,
       verifyEmail,
       resendEmailVerification,
       requestPasswordReset,
       confirmPasswordReset,
       changePassword,
       updateProfile,
+      refreshUser,
       extendSession,
     }}>
       {children}

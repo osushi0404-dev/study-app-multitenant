@@ -4,6 +4,7 @@ I620: 組織の管理者（と運営）が発行する、パスキーを登録�
 WebAuthn の応答は I619 のソフトの認証器で作り、py_webauthn の検証は差し替えない。
 TC-01〜TC-12（docs/tests/open/I620_auto_test.md）に対応。
 """
+import contextlib
 import hashlib
 import logging
 import re
@@ -79,8 +80,9 @@ def org_b(category):
 
 @pytest.fixture
 def solo_org(category):
+    """ひとりで使う人の組織＝「公式」の組織（I734。本人ひとりの組織は無くなった）"""
     return Organization.objects.create(
-        name="soloさんの学習", slug="p-i620solo", category=category, is_individual=True)
+        name="公式I620", slug="official-i620", category=category, is_official=True)
 
 
 def _user(name, org, **extra):
@@ -96,7 +98,8 @@ def people(org_a, org_b, solo_org):
         "ghost": _user("ghost", org_a, is_active=False),
         "admin_b": _user("admin_b", org_b, role="admin"),
         "bob": _user("bob", org_b),
-        "solo": _user("solo", solo_org, role="admin"),
+        "solo": _user("solo", solo_org),
+        "op_admin": _user("op_admin", solo_org, role="admin"),
         "staff": _user("staff", org_a, is_staff=True, role="admin"),
         "root": _user("root", org_b, is_staff=True, is_superuser=True, role="admin"),
     }
@@ -183,7 +186,7 @@ def test_tc01_list_scoped_to_own_org(people):
     assert rows["admin_a2"]["registration_link_expires_at"] is not None
     assert rows["admin_a"]["is_self"] is True and rows["alice"]["is_self"] is False
     assert rows["ghost"]["is_active"] is False
-    assert set(rows["alice"]) == {"id", "user_id", "role", "is_active", "last_login", "created_at",
+    assert set(rows["alice"]) == {"id", "user_id", "email", "role", "is_active", "last_login", "created_at",
                                   "passkey_count", "registration_link_expires_at", "is_self"}
 
 
@@ -279,11 +282,15 @@ def test_i636_create_member_error_messages(people, payload, message):
 
 
 @pytest.mark.django_db
-def test_tc02_create_member_forbidden_and_no_detail_route(people):
+def test_tc02_create_member_forbidden_and_detail_route_is_delete_only(people):
     assert client_for(people["solo"]).post(MEMBERS, {"user_id": "y_y"}, format="json").status_code == 403
+    # 詳細の経路は外す（DELETE・本人確認つき・I757）だけ。読む・書き換えるは無い
     detail = f"{MEMBERS}{people['alice'].id}/"
-    for method in ("get", "patch", "put", "delete"):
-        assert getattr(client_for(people["admin_a"]), method)(detail).status_code == status.HTTP_404_NOT_FOUND
+    for method in ("get", "patch", "put"):
+        response = getattr(client_for(people["admin_a"]), method)(detail)
+        assert response.status_code == status.HTTP_405_METHOD_NOT_ALLOWED
+    assert client_for(people["admin_a"]).delete(detail).status_code == status.HTTP_403_FORBIDDEN
+    assert User.objects.filter(pk=people["alice"].pk).exists()
 
 
 # ------------------------------------------------------------- TC-03 発行 ----
@@ -497,6 +504,20 @@ def test_i636_complete_without_locked_recheck_would_pass(people):
     assert response.status_code == status.HTTP_200_OK, response.content
 
 
+@pytest.mark.django_db
+def test_i760_complete_locks_user_before_link(people):
+    """I760 F1: 登録の完了は利用者の行をリンクの行より先にロックする（組織の解約と同じ順番で行き詰まらない）"""
+    token = issued_token(people["admin_a"], people["alice"])
+    options = link_options(token).json()
+    with CaptureQueriesContext(connection) as queries:
+        _, response = complete(token, options=options)
+    assert response.status_code == status.HTTP_200_OK, response.content
+    locks = [q["sql"] for q in queries.captured_queries if "FOR UPDATE" in q["sql"]]
+    first_user = next(i for i, sql in enumerate(locks) if sql.split(" WHERE ")[0].endswith('FROM "users"'))
+    first_link = next(i for i, sql in enumerate(locks) if 'FROM "registration_links"' in sql)
+    assert first_user < first_link, locks
+
+
 # ------------------------------------------------------ TC-06 リンクの complete ----
 @pytest.mark.django_db
 def test_tc06_complete_logs_in(people):
@@ -573,11 +594,15 @@ def _rendezvous_in_lock(broken):
     return mock.patch.object(passkeys, "verify_and_create_passkey", side_effect=wait_then_create)
 
 
+@contextlib.contextmanager
 def _without_row_lock():
-    """失敗の注入: 鍵つきの引き直しを鍵なしにする"""
+    """失敗の注入: 鍵つきの引き直しと、その前の利用者の行の鍵（I760 F1）を鍵なしにする"""
     real = registration_links._usable_link
-    return mock.patch.object(registration_links, "_usable_link",
-                             side_effect=lambda token, *, lock: real(token, lock=False))
+    with mock.patch.object(registration_links, "_usable_link",
+                           side_effect=lambda token, *, lock: real(token, lock=False)), \
+            mock.patch.object(registration_links, "_lock_user_row",
+                              side_effect=lambda user: User.objects.filter(pk=user.pk).first()):
+        yield
 
 
 def _complete_twice_at_once(token):
@@ -719,6 +744,18 @@ def test_tc09_staff_targets(people):
         assert sub_message(response) == message
     response = client_for(staff).get(f"{ADMIN_USERS}{people['solo'].id}/passkeys/")
     assert response.status_code == status.HTTP_400_BAD_REQUEST and sub_message(response) == INDIVIDUAL_TARGET
+    # 公式の組織の管理者（運営の管理者）は、ひとりで使う人ではないので発行できる（I734 TC-18）
+    assert issue(staff, people["op_admin"], ADMIN_USERS).status_code == status.HTTP_201_CREATED
+
+
+@pytest.mark.django_db
+def test_i734_tc19_admin_user_detail_flag(people):
+    """運営の利用者の詳細は is_individual_user を返し、organization_is_individual を返さない（I734 TC-19）"""
+    staff = people["staff"]
+    body = client_for(staff).get(f"{ADMIN_USERS}{people['solo'].id}/").json()
+    assert body["is_individual_user"] is True
+    assert "organization_is_individual" not in body
+    assert client_for(staff).get(f"{ADMIN_USERS}{people['op_admin'].id}/").json()["is_individual_user"] is False
 
 
 @pytest.mark.django_db

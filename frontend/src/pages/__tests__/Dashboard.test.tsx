@@ -30,7 +30,9 @@ vi.mock('react-router-dom', async () => ({
 
 // 既定は管理者でない利用者。I539 の TC-43・TC-44 だけ role を 'admin' に替える
 const DEFAULT_USER = { id: 'user-1', user_id: 'u_i473' };
-let mockUser: { id: string; user_id: string; role?: string } = DEFAULT_USER;
+let mockUser: {
+  id: string; user_id: string; role?: string; is_individual_user?: boolean; can_manage_members?: boolean;
+} = DEFAULT_USER;
 vi.mock('../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: mockUser }),
 }));
@@ -189,7 +191,6 @@ const SUBJECTS = [{ id: 5, name: '英語', problem_count: 3 }, { id: 6, name: '�
 
 describe('Dashboard', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     localStorage.clear();
     mockFreshNotificationFunctions = false;
     mockBarOptions = null;
@@ -459,6 +460,18 @@ describe('Dashboard', () => {
 
     await user.click(screen.getByTestId('start-quiz-button'));
     expect(mockNavigate).toHaveBeenCalledWith('/quiz?subject=7');
+  });
+
+  it('I665 TC-20: ひとりの利用者で公式の科目が 0 件なら「まだ科目がありません」を出し、管理者を待つ文を出さない', async () => {
+    mockUser = { ...DEFAULT_USER, is_individual_user: true };
+    respond(overview(), { daily_study_goal_minutes: 30 });
+    renderDashboard();
+    await screen.findByText('5分');
+
+    const status = await screen.findByRole('status');
+    expect(status).toHaveTextContent(/^まだ科目がありません$/);
+    expect(screen.queryByText(/管理者が科目を用意するまでお待ちください/)).not.toBeInTheDocument();
+    expect(screen.getByTestId('start-quiz-button')).toBeDisabled();
   });
 
   it('TC-05: 管理者でなく、選んだ科目も組織の科目も 0 件なら、管理者が用意するのを待つ案内を出し、クイズを始められない（I539）', async () => {
@@ -1021,5 +1034,38 @@ describe('Dashboard', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'ダッシュボードの数字を読み込めませんでした'
     );
+  });
+
+  describe('I678 TC-12: はじめにすること', () => {
+    const GETTING_STARTED_URL = '/api/dashboard/getting-started/';
+    const respondWithGettingStarted = () => {
+      mockGet.mockImplementation((url: string) => {
+        if (url === URL) return Promise.resolve({ data: overview() });
+        if (url === GETTING_STARTED_URL) {
+          return Promise.resolve({ data: { has_subject: false, has_problem: false, has_other_member: false } });
+        }
+        return Promise.resolve({ data: {} });
+      });
+    };
+
+    it('組織の情報を直せる管理者（can_manage_members）には、見出しの下・科目の選択の上に出る', async () => {
+      mockUser = { ...DEFAULT_USER, role: 'admin', can_manage_members: true };
+      respondWithGettingStarted();
+      renderDashboard();
+
+      const heading = await screen.findByRole('heading', { name: 'はじめにすること' });
+      expect(isBefore(screen.getByRole('heading', { level: 1 }), heading)).toBe(true);
+      expect(isBefore(heading, screen.getByRole('button', { name: '科目5を選ぶ' }))).toBe(true);
+    });
+
+    it('can_manage_members でない管理者には出ず、取得もしない', async () => {
+      mockUser = { ...DEFAULT_USER, role: 'admin', can_manage_members: false };
+      respondWithGettingStarted();
+      renderDashboard();
+
+      await waitFor(() => expect(overviewCalls()).toBeGreaterThan(0));
+      expect(screen.queryByRole('heading', { name: 'はじめにすること' })).not.toBeInTheDocument();
+      expect(mockGet.mock.calls.filter(([url]) => url === GETTING_STARTED_URL)).toHaveLength(0);
+    });
   });
 });

@@ -3,6 +3,8 @@ problems アプリのシグナル定義
 UserSubjectAccess の変更時にキャッシュを無効化
 """
 
+from typing import Iterable
+
 from django.db import transaction
 from django.db.models.signals import post_save, post_delete
 from django.dispatch import receiver
@@ -15,11 +17,6 @@ from .models import UserSubjectAccess
 logger = logging.getLogger(__name__)
 
 
-def invalidate_user_subjects_cache(user):
-    """利用者が選んだ科目のキャッシュを消す（キーは読む側と同じ関数で作る・組織に関係なく 1 つ・I491）"""
-    cache_service.invalidate_subjects_cache(user_subjects_cache_key(user.id))
-
-
 def invalidate_user_subjects_cache_now_and_on_commit(user):
     """
     今すぐ消し、トランザクションの確定の後にもう一度消す（I494）
@@ -28,8 +25,14 @@ def invalidate_user_subjects_cache_now_and_on_commit(user):
     on_commit はすぐ動く（2 回消すだけで害は無い）。bulk_create はシグナルを送らないので、
     まとめて書く処理（problems.services.user_subject_service）は自分でこれを呼ぶ
     """
-    invalidate_user_subjects_cache(user)
-    transaction.on_commit(lambda: invalidate_user_subjects_cache(user))
+    invalidate_users_subjects_cache_now_and_on_commit([user.id])
+
+
+def invalidate_users_subjects_cache_now_and_on_commit(user_ids: Iterable[int]) -> None:
+    """何人分かの選んだ科目のキャッシュを、まとめて今と確定の後に消す（上の 1 人分もこれを使う・I543）"""
+    keys = [user_subjects_cache_key(user_id) for user_id in user_ids]
+    cache_service.invalidate_subjects_cache_many(keys)
+    transaction.on_commit(lambda: cache_service.invalidate_subjects_cache_many(keys))
 
 
 @receiver(post_save, sender=UserSubjectAccess)

@@ -6,12 +6,14 @@ import logging
 import logging.handlers
 import json
 import traceback
-from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict
 import uuid
 
+from datetime import datetime
+
 from django.conf import settings
+from django.utils import timezone
 
 # エラーの送信内容の記録で伏せる欄: 名前の一部にこの語を含むもの（秘密。confirm_password などの名前の揺れも止める）
 SENSITIVE_BODY_WORDS = ('password', 'token', 'secret', 'refresh', 'api_key')
@@ -35,7 +37,7 @@ class DetailedFormatter(logging.Formatter):
     def format(self, record):
         # 基本情報
         base_info = {
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": datetime.fromtimestamp(record.created, tz=timezone.get_current_timezone()).isoformat(),
             "level": record.levelname,
             "request_id": getattr(record, "request_id", str(uuid.uuid4())),
             "user_id": getattr(record, "user_id", "-"),
