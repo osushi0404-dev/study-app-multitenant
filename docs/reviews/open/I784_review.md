@@ -128,3 +128,6 @@ STAGE_DONE: retro NEXT: close
 - [close] base 追従は不要（BLOCKED＝承認待ち）。gate-check はユーザーのメモを一時的に移して流し、元に戻した
 
 STAGE_DONE: close NEXT: merge
+- [close] マージ依頼の後、ユーザーの確認（BP の観点で問題ないか）に、F1（作業の始めの表示の最悪の待ちがこの PR で 25 秒→30 秒になり、フックの上限 30 秒と並ぶ）はこの PR が持ち込んだ後退なので直すべきと答えた。ユーザーの指示（BP・開発の効率で最善のやり方で）で、この PR の中で直す。記録を open へ戻した — 自分で入れた後退を残してマージしない
+
+STAGE_DONE: close NEXT: fix-loop
