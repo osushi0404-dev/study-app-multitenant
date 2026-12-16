@@ -25,3 +25,5 @@
 ## 自律判断の記録
 - [plan-issue] `.git/config.lock` が残っていて `git push -u` の上流の設定だけ書けなかった。push は成功したので、以後は上流を付けず `git push origin feature/I784-triage-dependabot-prs` で送る — `.git/config.lock` は前からある返事待ちのもので触らない
 - [plan-issue] `.github/dependabot.yml`・`.pre-commit-config.yaml` を変えない計画にした — 変えずに受け入れ条件を満たせる（計画書 9）。安全装置を変えないので止めて聞く条件 2 に当たらない
+
+STAGE_DONE: plan NEXT: plan-review
