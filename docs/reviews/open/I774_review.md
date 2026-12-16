@@ -113,3 +113,5 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 - [test-gate] 2 回目: 手動テストは流し直さない — 変えたのは手順書の文だけで、手動テストが確かめるサンドボックス・見張りの判定は変わっていない
 STAGE_DONE: test-gate NEXT: retro
+- [retro] 2 回目: 追加の振り返りなし — fix-loop 4 回目は AC1 の番号を書くだけで、新しい問題は出ていない（段取りの食い違いは再発防止記録に書いた）
+STAGE_DONE: retro NEXT: close
