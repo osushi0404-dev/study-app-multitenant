@@ -107,3 +107,5 @@ STAGE_DONE: test-gate NEXT: retro
 - [retro] issue-review.sh をスクラッチパッドの深いパスで流すと終了コード 4 になった件 → #773 にコメント（原因は未特定。/tmp/claude-1000 直下に写して流した）
 - [retro] AC1（danger-ops.md の穴の行に後続の番号）は手順書の変更なので retro では直さず、fix-loop に戻して 1 行直し、レビューを通り直す — retro が書けるのは記録の場所だけのため
 STAGE_DONE: retro NEXT: fix-loop
+- [fix-loop] 4 回目: 案 A（danger-ops.md の穴の行に #787 を書く）で直した — AC1 の未達。診断レビュー PASS
+STAGE_DONE: fix-loop NEXT: review-gate
