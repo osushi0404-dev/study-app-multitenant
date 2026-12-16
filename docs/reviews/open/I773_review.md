@@ -52,3 +52,5 @@ STAGE_DONE: plan-review NEXT: implement
 - [implement] /simplify の 4 役（再利用・簡素化・効率・深さ）の指摘のうち、写しの食い違い（検査の基準）・重複（見出し・観点の名前の列挙・表の 2 行の注記）・自分の条件との矛盾（残余リスク処遇）を直した — 見送りは計画変更記録に理由つき
 - [implement] .claude/skills の書き込みは自動モードで値を書き出した Edit の呼び出しでしか通らないので、置き換えはすべて文字どおりの Edit で行った
 STAGE_DONE: implement NEXT: review-gate
+- [review-gate] 1 回目: CI OK・高リスク No・止める指摘 F2（AC4「消さずに移す」と、検査の重大度の基準・依存の脆弱性の確かめを移さず消したことの食い違い）で HIGH。F1（retro 2) の書き出しで残余リスク処遇が飛ばされうる）は止めない指摘で台帳に残る
+STAGE_DONE: review-gate NEXT: fix-loop
