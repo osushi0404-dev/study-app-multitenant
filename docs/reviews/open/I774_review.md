@@ -111,3 +111,5 @@ STAGE_DONE: retro NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] 5 回目（差分のレビュー）: CI OK・止める指摘 0 件で OK。敵対的レビュー 2 周目 OK（docs/reviews/I774_adversarial_review_20261216_1118.md・未検証 0・新しい Critical/High 0）
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] 2 回目: 手動テストは流し直さない — 変えたのは手順書の文だけで、手動テストが確かめるサンドボックス・見張りの判定は変わっていない
+STAGE_DONE: test-gate NEXT: retro
