@@ -68,8 +68,9 @@ docker compose exec -T backend python manage.py makemigrations --check --dry-run
 # 1. シリアライザから OpenAPI のスキーマ（backend/openapi.yaml）を作る（警告が 1 つでもあれば失敗する）
 docker compose exec -T backend python manage.py spectacular --file openapi.yaml --validate --fail-on-warn
 
-# 2. スキーマから画面の型（frontend/src/types/api/schema.d.ts）を作る（道具を入れるのは初回だけ）
-npm --prefix tools/api-types ci --ignore-scripts
+# 2. スキーマから画面の型（frontend/src/types/api/schema.d.ts）を作る
+npm --prefix tools/api-types ls --depth=0        # 0 なら入っている版が合うので次の ci を飛ばす
+npm --prefix tools/api-types ci --ignore-scripts  # 上が 1（初回・依存の版を上げた後）のときだけ。通信の承認が出る
 npm --prefix tools/api-types run generate
 ```
 

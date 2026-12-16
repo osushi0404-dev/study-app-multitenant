@@ -6,11 +6,12 @@
     python manage.py analyze_logs --time-range=10m
 """
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 from typing import List, Dict, Any
 from collections import defaultdict
 from django.core.management.base import BaseCommand
 from django.conf import settings
+from django.utils import timezone
 from pathlib import Path
 
 
@@ -133,7 +134,7 @@ class Command(BaseCommand):
 
     def parse_time_range(self, time_range: str) -> datetime:
         """時間範囲文字列をdatetimeに変換"""
-        now = datetime.now()
+        now = timezone.now()
 
         if time_range.endswith('m'):
             minutes = int(time_range[:-1])
@@ -150,14 +151,12 @@ class Command(BaseCommand):
     def parse_timestamp(self, timestamp: str) -> datetime:
         """タイムスタンプ文字列をdatetimeに変換"""
         try:
-            # ISO形式の場合
-            if 'T' in timestamp:
-                return datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
-            # 通常の形式
-            else:
-                return datetime.strptime(timestamp, '%Y-%m-%d %H:%M:%S')
+            # ISO 形式（T 区切り）と「YYYY-MM-DD HH:MM:SS」のどちらも読める
+            parsed = datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
+            # 今までのログの行は時間帯が無い。日本時間として読む（I481）
+            return parsed if timezone.is_aware(parsed) else timezone.make_aware(parsed)
         except Exception:
-            return datetime.min
+            return datetime.min.replace(tzinfo=dt_timezone.utc)
 
     def output_json(self, logs: List[Dict]):
         """JSON形式で出力"""

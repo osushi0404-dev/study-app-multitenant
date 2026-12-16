@@ -45,6 +45,9 @@ PY
 fg() {  # fg <ID> <期待> <old> <new> <コマンド>
   if patch "$GUARD" "$TMP/g_$1.py" "$3" "$4"; then ck "$1" "$2" "$(b "$5" "$TMP/g_$1.py")"; else ck "$1 置き換え" ok NOPATCH; fi; }
 
+# I762: サンドボックスの中の秘密の表示は確認なしになった。このテストのホストの形の秘密の表示は、外で動くとみなした見張りの
+# 写し（guard_outside.sh）で読み方を確かめる（中で通ることは test_i762_sandbox_secret_display.sh）
+GUARD="$(bash "$REPO_ROOT/scripts/claude/tests/guard_outside.sh" "$GUARD" "$TMP")" || exit 1
 # ---- TC-01 su の --session-command の中のコマンドを読む（F2） ----
 ck 01a 2   "$(b "su --session-command 'git push --force origin develop'")"
 ck 01b 2   "$(b "su --session-command='git push --force origin develop'")"

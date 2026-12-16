@@ -63,6 +63,24 @@ test.describe('クイズセッション', () => {
     await expect(options.nth(0).getByText('正解の選択肢', { exact: true })).toHaveCSS('color', 'rgb(46, 125, 50)');
   });
 
+  // I540: 最後の問題に答えたら「結果を見る」から「クイズ完了！」のまとめが出て、ダッシュボードへ戻れる（TC-20）。
+  // E2E Quiz Subject は問題 1 問なので、1 問答えるとその回の最後の問題。1 つ目の選択肢が正解なので 100%
+  test('最後の問題に答えると、結果を見るからクイズ完了のまとめが出る', async ({ page }) => {
+    await page.goto('/dashboard');
+    await startQuizFromDashboard(page);
+
+    await page.locator('[data-testid="choice-option"]').nth(0).click();
+    await expect(page.locator('[data-testid="answer-result"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: '次の問題' })).toHaveCount(0);
+    await page.getByRole('button', { name: '結果を見る' }).click();
+
+    await expect(page.getByText('クイズ完了！')).toBeVisible();
+    await expect(page.getByText('100%')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'もう一度挑戦' })).toBeVisible();
+    await page.getByRole('button', { name: 'ダッシュボードへ' }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+  });
+
   // I466: 「苦手を優先して始める」で、苦手を優先のクイズへ進む（並びの正しさは backend の pytest が確かめる）
   test('ダッシュボードから苦手を優先のクイズを始められる', async ({ page }) => {
     await page.goto('/dashboard');

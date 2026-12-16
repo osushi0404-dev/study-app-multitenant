@@ -1,5 +1,6 @@
 import { AxiosResponse } from 'axios';
 import apiClient, { ApiClient, describeError, REFRESH_TOKEN_REQUEST } from './api';
+import { reauthHeaders } from './passkey.service';
 import {
   LoginRequest,
   LoginResponse,
@@ -37,7 +38,16 @@ export class AuthService {
       }
     }
 
-    // Clear local storage
+    this.clearLocalSession();
+  }
+
+  /** 本人の退会（I759）。直前の本人確認の印を付ける。成功しても手元の保存は呼ぶ側（AuthContext）が消す */
+  async withdraw(reauthToken: string): Promise<void> {
+    await this.client.delete(`${this.AUTH_BASE_URL}/me/`, reauthHeaders(reauthToken));
+  }
+
+  /** 手元のログインの情報だけを消す（ログアウトの API は呼ばない。退会の後は refresh がもう失効している・I759） */
+  clearLocalSession(): void {
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('user');

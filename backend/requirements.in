@@ -1,5 +1,5 @@
 # 本番で使う直接の依存（I499）。requirements.txt はここから作る。手順と書き方は docs/runbooks/dependency-audit.md「backend の依存の固定（I499）」
-Django==5.2.17
+Django==5.2.20
 djangorestframework==3.18.3
 drf-spectacular==0.30.0
 djangorestframework-simplejwt==5.5.1

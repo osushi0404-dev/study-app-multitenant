@@ -93,7 +93,6 @@ def test_weak_session_progresses_in_order(world):
     assert first.status_code == 200
     assert first.data["id"] == world["p"]["p3"].id
     assert first.data["is_weak_fallback"] is False
-    assert first.data["is_review_mode"] is False
 
     assert submit(client, started.data["id"], world["p"]["p3"]).status_code == 200
     second = client.get(f"{QUIZ}{started.data['id']}/next_problem/")
@@ -120,8 +119,8 @@ def test_fallback_when_few_answers(world):
     assert again.data["is_weak_fallback"] is False
 
 
-def test_second_round_keeps_weak_order(world):
-    """TC-13"""
+def test_all_answered_completes_weak_session(world):
+    """TC-13（I540 で「2 周目も苦手順」から「全部答えたら答え終えた」に変えた）"""
     client = client_for(world["user_a"])
     started = _start(client, world["math"])
     for problem in _expected(world):
@@ -129,30 +128,11 @@ def test_second_round_keeps_weak_order(world):
         assert shown.data["id"] == problem.id
         submit(client, started.data["id"], problem, correct=problem != world["p"]["p3"])
 
+    # 全部答えたら既出の問題は出し直さず「答え終えた」（I540）
     again = client.get(f"{QUIZ}{started.data['id']}/next_problem/")
-    assert again.data["is_review_mode"] is True
-    assert again.data["id"] == world["p"]["p3"].id
-
-
-def test_small_subject_does_not_repeat_last_problem(world):
-    """TC-13b（F1）: 5 問以下の科目で、最後に答えた段 0 の問題を続けて出さない"""
-    user = world["user_a"]
-    subject = Subject.objects.create(name="小科目", slug="i466-small-subject", organization=world["org_a"])
-    q = [make_problem(subject, user, f"q{i}") for i in range(3)]
-    for i in range(5):  # 判定できる量（5 件）の古い答え（すべて正解）
-        answer(user, q[i % 3], correct=True, at=_ago(10 - i))
-    client = client_for(user)
-    started = _start(client, subject)
-    # 出た順に 3 問とも答え、最後の 1 問だけ不正解にする（その問題だけが段 0 になる）
-    for i in range(3):
-        shown = client.get(f"{QUIZ}{started.data['id']}/next_problem/")
-        assert shown.data["is_review_mode"] is False
-        last = Problem.objects.get(id=shown.data["id"])
-        submit(client, started.data["id"], last, correct=i < 2)
-
-    again = client.get(f"{QUIZ}{started.data['id']}/next_problem/")
-    assert again.data["is_review_mode"] is True
-    assert again.data["id"] != last.id
+    assert again.status_code == 200
+    assert again.data["quiz_complete"] is True
+    assert again.data["completed_problems"] == len(_expected(world))
 
 
 def test_start_validation(world):
@@ -218,7 +198,6 @@ def test_other_org_and_other_people_do_not_change_order(world):
     seen = set()
     for _ in range(started.data["total_problems"]):
         shown = client.get(f"{QUIZ}{started.data['id']}/next_problem/")
-        assert shown.data["is_review_mode"] is False
         seen.add(shown.data["id"])
         problem = Problem.objects.get(id=shown.data["id"])
         submit(client, started.data["id"], problem)

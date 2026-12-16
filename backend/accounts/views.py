@@ -20,13 +20,15 @@ from core.throttling import AppScopedRateThrottle
 
 from django.db.models import Count, OuterRef, Subquery
 
-from . import passkeys, registration_links, signup
+from . import account_deletion, member_management, passkeys, registration_links, signup
 from .models import (
     User, EmailVerification, PasswordResetToken, UserSettings, StudyStreak,
     Passkey, RegistrationLink,
 )
 from .services import selectable_categories, update_organization_settings
-from .permissions import HasRecentReauth, IsOrgMemberManager, IsOrgMemberViewer, IsOrgSettingsManager
+from .permissions import (
+    HasRecentReauth, IsOrgMemberManager, IsOrgMemberViewer, IsOrgSettingsManager, IsWithdrawableAccount,
+)
 from .serializers import (
     UserRegistrationSerializer,
     UserLoginSerializer,
@@ -37,6 +39,7 @@ from .serializers import (
     ReauthTokenSerializer,
     LoginResponseSerializer,
     MemberCreateSerializer,
+    MemberRoleSerializer,
     MemberSerializer,
     OrganizationSettingsSerializer,
     OrganizationSettingsUpdateSerializer,
@@ -200,7 +203,8 @@ class RegistrationLinkOptionsView(generics.GenericAPIView):
         challenge, options, user = registration_links.link_registration_options(
             token=serializer.validated_data['token'])
         return Response(RegistrationLinkOptionsSerializer(
-            {'challenge_id': challenge.id, 'options': options, 'user_id': user.user_id}).data)
+            {'challenge_id': challenge.id, 'options': options, 'user_id': user.user_id,
+             'subjects': registration_links.link_subjects(user)}).data)
 
 
 @extend_schema(tags=['registration-links'])
@@ -219,7 +223,7 @@ class RegistrationLinkCompleteView(generics.GenericAPIView):
         data = serializer.validated_data
         return Response(registration_links.complete_link_registration(
             token=data['token'], challenge_id=data['challenge_id'], credential=data['credential'],
-            user_agent=request.headers.get('User-Agent', '')))
+            user_agent=request.headers.get('User-Agent', ''), subject_ids=data['subject_ids']))
 
 
 # ------------------------------------------------------------ /signup（I666） ----
@@ -333,13 +337,19 @@ class MemberCredentialActionsMixin:
 
 @extend_schema(tags=['members'])
 class MemberViewSet(MemberCredentialActionsMixin, mixins.ListModelMixin, mixins.CreateModelMixin,
-                    viewsets.GenericViewSet):
+                    mixins.DestroyModelMixin, viewsets.GenericViewSet):
     """組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
 
-    一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+    一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+    削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+    役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
     """
     serializer_class = MemberSerializer
     permission_classes = [permissions.IsAuthenticated, IsOrgMemberManager]
+    # 外す（destroy）にも本人確認を求める。mixin の側に足すと運営の AdminUserViewSet の削除も変わるので、
+    # ここだけ（I757）。運営の画面を撤去する（#677）ときに、'destroy' を mixin の既定へ移す。
+    # 役割の変更（I758）は運営の画面に無い操作なので、ここだけに足す
+    credential_write_actions = (*MemberCredentialActionsMixin.credential_write_actions, 'destroy', 'change_role')
     lookup_value_regex = '[0-9a-f-]{36}'
     filter_backends = []  # 並びはユーザー ID 順に固定（検索・並べ替えのクエリは受けない）
 
@@ -352,11 +362,14 @@ class MemberViewSet(MemberCredentialActionsMixin, mixins.ListModelMixin, mixins.
     def get_queryset(self):
         if getattr(self, 'swagger_fake_view', False):  # OpenAPI を作るとき（利用者がいない）
             return User.objects.none()
+        members = User.objects.filter(
+            organization_id=self.request.user.organization_id, is_staff=False, is_superuser=False)
+        if self.action == 'destroy':  # 外すときは一覧の集計を使わない（I757）
+            return members
         open_link = RegistrationLink.objects.filter(
             user=OuterRef('pk'), used_at__isnull=True, revoked_at__isnull=True,
             expires_at__gt=timezone.now()).values('expires_at')[:1]
-        return (User.objects
-                .filter(organization_id=self.request.user.organization_id, is_staff=False, is_superuser=False)
+        return (members
                 .annotate(passkey_count=Count('passkeys'),
                           registration_link_expires_at=Subquery(open_link))
                 .order_by('user_id'))
@@ -372,6 +385,28 @@ class MemberViewSet(MemberCredentialActionsMixin, mixins.ListModelMixin, mixins.
         user.registration_link_expires_at = None
         return Response(MemberSerializer(user, context=self.get_serializer_context()).data,
                         status=status.HTTP_201_CREATED)
+
+    @extend_schema(request=None, responses={204: None})
+    def destroy(self, request, *args, **kwargs):
+        """組織から外す（I757）。範囲の外は 404・自分は 400（ensure_target）。消す処理は account_deletion"""
+        target = self._credential_target()
+        account_deletion.remove_member(actor=request.user, target=target)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(request=MemberRoleSerializer, responses={200: MemberSerializer})
+    @action(detail=True, methods=['patch'], url_path='role')
+    def change_role(self, request, pk=None):
+        """役割を変える（I758）。範囲の外は 404・自分は 400（ensure_target）。書き換えは member_management
+
+        相手を先に確かめてから入力を確かめる（範囲の外の人には入力の誤りの 400 より先に 404 を返す）
+        """
+        target = self._credential_target()
+        serializer = MemberRoleSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        role = serializer.validated_data['role']
+        member_management.change_role(actor=request.user, target=target, role=role)
+        target.role = role  # 一覧の集計（パスキーの数・リンクの期限）は get_object の注釈のまま返す
+        return Response(MemberSerializer(target, context=self.get_serializer_context()).data)
 
 
 class EmailVerificationView(APIView):
@@ -500,18 +535,39 @@ class PasswordResetConfirmView(APIView):
             }, status=status.HTTP_400_BAD_REQUEST)
 
 
-class UserProfileView(generics.RetrieveUpdateAPIView):
+class UserProfileView(generics.RetrieveUpdateDestroyAPIView):
+    """本人の情報の参照・更新と、本人の退会（DELETE・I759）。指すのはログイン中の本人だけ"""
     serializer_class = UserSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def get_permissions(self):
+        """退会（DELETE）だけ、運営を断り・直前の本人確認を求める（I759）。参照・更新は今のまま"""
+        if self.request.method == 'DELETE':
+            return [permissions.IsAuthenticated(), IsWithdrawableAccount(), HasRecentReauth()]
+        return [permissions.IsAuthenticated()]
 
     def get_object(self):
         return self.request.user
 
+    @extend_schema(request=None, responses={204: None})
+    def destroy(self, request, *args, **kwargs):
+        """本人の退会（I759）。最後の管理者は 400（account_deletion.withdraw）"""
+        account_deletion.withdraw(user=request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
 
 @extend_schema(tags=['organization'])
 class OrganizationSettingsView(APIView):
-    """組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）。指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）"""
-    permission_classes = [permissions.IsAuthenticated, IsOrgSettingsManager]
+    """組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）と、組織の解約（DELETE・I760）
+
+    指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）
+    """
+
+    def get_permissions(self):
+        """解約（DELETE）だけ、直前の本人確認を求める（I760）。参照・編集は今のまま"""
+        if self.request.method == 'DELETE':
+            return [permissions.IsAuthenticated(), IsOrgSettingsManager(), HasRecentReauth()]
+        return [permissions.IsAuthenticated(), IsOrgSettingsManager()]
 
     @extend_schema(responses={200: OrganizationSettingsSerializer})
     def get(self, request):
@@ -524,6 +580,12 @@ class OrganizationSettingsView(APIView):
         organization = update_organization_settings(
             organization=request.user.organization, **serializer.validated_data)
         return Response(OrganizationSettingsSerializer(organization).data)
+
+    @extend_schema(request=None, responses={204: None})
+    def delete(self, request):
+        """組織の解約（I760）。処理は account_deletion.delete_organization（運営のいる組織は 400）"""
+        account_deletion.delete_organization(actor=request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class UserSettingsView(generics.RetrieveUpdateAPIView):

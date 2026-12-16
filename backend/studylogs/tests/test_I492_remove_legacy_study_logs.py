@@ -124,7 +124,7 @@ def test_daily_analytics_targets_quiz_and_review_learners(world, monkeypatch):
         def __init__(self, user):
             self.user = user
 
-        def update_daily_analytics(self):
+        def update_daily_analytics(self, target_date=None):  # I481: 2 時の集計は前の日を渡す
             called.append(self.user.id)
 
     monkeypatch.setattr(tasks, "SpacedRepetitionService", RecordingService)

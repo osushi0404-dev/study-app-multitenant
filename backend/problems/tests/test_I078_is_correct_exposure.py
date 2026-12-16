@@ -143,7 +143,10 @@ def test_admin_update_preserves_is_correct(setup):
 @pytest.mark.django_db
 def test_next_problem_does_not_expose_is_correct(setup):
     client = _client(setup["normal"])
-    res = client.get(f"/api/quiz/{setup['session'].id}/next_problem/")
+    # 準備の回は問題に答え済みで、全部答えた回は問題を出さない（I540）ため、新しい回で出題させる
+    started = client.post("/api/quiz/", {"subject": setup["subject"].id}, format="json")
+    assert started.status_code == 201
+    res = client.get(f"/api/quiz/{started.json()['id']}/next_problem/")
     assert res.status_code == 200
     choices = res.json()["choices"]
     assert len(choices) > 0  # 空リストでの見せかけ合格を防ぐ

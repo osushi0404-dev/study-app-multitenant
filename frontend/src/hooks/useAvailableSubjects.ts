@@ -9,7 +9,9 @@ import { LoadState, toLoadState } from './queryLoadState';
 
 export type AvailableSubjectsState = LoadState<AvailableSubject[]>;
 
-export const availableSubjectsKey = (userId: string) => ['available-subjects', userId] as const;
+// 利用者の ID を問わず消すときの先頭（科目の更新・削除の後・I541）
+export const AVAILABLE_SUBJECTS_KEY_ROOT = ['available-subjects'] as const;
+export const availableSubjectsKey = (userId: string) => [...AVAILABLE_SUBJECTS_KEY_ROOT, userId] as const;
 
 export const useAvailableSubjects = (userId: string, { enabled = true }: { enabled?: boolean } = {}) =>
   toLoadState(

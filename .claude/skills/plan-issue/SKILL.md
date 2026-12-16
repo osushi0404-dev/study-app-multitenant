@@ -90,6 +90,17 @@ Draft PR 番号をイシューファイルの「## 関連資料」セクショ�
 - Draft PR: #XX
 ```
 
+#### 4. DB の控え（保険・I725）
+DB・Redis のデータの操作は承認なしで流すので、イシューの初めに今いるワークツリーの DB の控えを取る（close で消す・`docs/runbooks/danger-ops.md`「控え（I597・I725）」）。まず DB のコンテナが動いているかを見る:
+```bash
+docker compose ps --status running --services
+```
+出力に `db` の行があれば、次を単体で流す（`<番号>` は値をそのまま書く）。無ければ控えを取らずに進む（データが無いか、作り直せる状態）:
+```bash
+bash scripts/claude/db-backup.sh I<番号>_before
+```
+控えが取れなかった（非 0）ときは、理由を「## 自律判断の記録」に書いて進む（DB を消す操作の前に取り直す）。
+
 生成物:
 - docs/plans/open/plan_$ARGUMENTS.md
 - docs/tests/open/$ARGUMENTS_manual_test.md

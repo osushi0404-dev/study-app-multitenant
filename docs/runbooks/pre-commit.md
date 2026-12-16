@@ -12,13 +12,14 @@
 |--------|------|------|
 | `detect-secrets` | 全体（`package-lock.json` を除く） | 秘密（API キー・パスワード・JWT など）の書き込みを見つける |
 | `check-yaml`・`end-of-file-fixer`・`trailing-whitespace`・`check-added-large-files`・`check-merge-conflict` | 全体 | YAML の構文・末尾の改行・行末の空白・大きなファイル・衝突の印 |
-| `ruff` | `backend/`（migrations を除く） | Python の lint と import の整理。直せるものは自動で直す |
+| `ruff-check` | `backend/`（migrations を除く） | Python の lint と import の整理。直せるものは自動で直す（版は下の「ruff の版」） |
 | `bandit` | `backend/`（migrations・tests を除く） | Python のセキュリティの検査。設定は `backend/.bandit`（`B101` を除き LOW 以上が対象。Low は `# nosec BXXX` で 1 件ずつ抑える） |
 | `check-dependabot` | `.github/dependabot.yml` | Dependabot の設定の形の検査 |
 | `shellcheck` | `scripts/` | シェルスクリプトの構文・誤り・古い書き方 |
 | `eslint` | `frontend/src/` | TypeScript/TSX の lint（警告も止める）。下の「ESLint のフックの流し方」 |
 
 - フックが失敗するとコミットは止まる。全ファイルに流すときは `pre-commit run --all-files`
+- ruff の版: `.pre-commit-config.yaml` の ruff の `rev` だけで決める（CI・手元のコミットのどちらもこの版で動く。`backend/requirements-dev.in` には入れないので、backend のコンテナには ruff が無い・I783）。版上げは Dependabot の `pre-commit` の PR で届く（`docs/runbooks/dependency-audit.md`「Dependabot（版上げの PR）」）。手で流すときはホストで `pre-commit run ruff-check --all-files`（Claude の Bash からはサンドボックスの中で動き、GitHub に届かず環境を作れないことがある。そのときはコミットの検査と CI に任せる）
 - マージ・cherry-pick・rebase で作るコミットではフックが動かない（`docs/runbooks/danger-ops.md`「GitHub から復旧できる範囲」）
 
 ## ESLint のフックの流し方（I468）

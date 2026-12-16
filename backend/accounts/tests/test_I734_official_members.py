@@ -214,12 +214,12 @@ def test_tc05_individual_signup_joins_official(w):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("change", [{"is_official": False}, {"is_active": False}])
-def test_tc06_individual_signup_without_official(w, change):
+# 公式の組織が無いとき。無効な公式の組織は DB の制約で作れない（I737 F2）ので、その形は確かめない
+def test_tc06_individual_signup_without_official(w):
     before = (Organization.objects.count(), User.objects.count())
     # complete: options の後に公式の組織が無くなったとき
     data = _options().json()
-    Organization.objects.filter(pk=w["official"].pk).update(**change)
+    Organization.objects.filter(pk=w["official"].pk).update(is_official=False)
     complete = _complete(data)
     assert complete.status_code == status.HTTP_400_BAD_REQUEST
     assert complete.json()["error"]["details"]["kind"] == [SIGNUP_UNAVAILABLE]
