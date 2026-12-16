@@ -9,7 +9,8 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 GUARD="$REPO_ROOT/scripts/claude/hooks/pretooluse_guard.py"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-case "$TMP" in /tmp/*) ;; *) echo "SKIP: 一時のフォルダが /tmp/ の下にない（$TMP）"; exit 0 ;; esac
+# 一時のフォルダが /tmp/ の下でないとリンクの TC（03n・03r・03x）が確かめにならないので、不合格にする（fix-loop 1 回目の F6）
+case "$TMP" in /tmp/*) ;; *) echo "FAIL: 一時のフォルダが /tmp/ の下にない（$TMP）"; exit 1 ;; esac
 
 # 一時リポジトリ（backend/・.env を置く）。見張りはこの中から呼ぶ
 MAIN="$TMP/main"
@@ -94,8 +95,9 @@ ck 03a 0 "$(b "rm -rf $T1/i774x")"
 ck 03b 0 "$(b 'rm -rf $TMPDIR/i774x')"
 ck 03c 0 "$(b 'rm -rf "$TMPDIR/i774x" "$TMPDIR/i774y"')"
 ck 03d 0 "$(b 'rm -r ${TMPDIR}/i774x')"
-ck 03e 0 "$(b "$F rm -rf /tmp/exp")"
-ck 03f 0 "$(b "$F sh -c 'rm -rf /tmp/exp'")"
+# fix-loop 1 回目（F7）: コンテナの中の rm -r は今までどおり危険操作
+ck 03e 2 "$(b "$F rm -rf /tmp/exp")"
+ck 03f 2 "$(b "$F sh -c 'rm -rf /tmp/exp'")"
 C03g='rm -rf /tmp/../mnt/c/x'
 C03n="rm -rf $TMP/lnk/sub"
 C03r="rm -rf $TMP/lnk2/../lnk/sub"
@@ -113,6 +115,17 @@ ck 03q 2 "$(b "find $T1/x -delete")"
 ck 03r 2 "$(b "$C03r")"
 ck 03s 2 "$(b "ln -s backend $T1/i774l && rm -rf $T1/i774l/sub")"
 ck 03t 2 "$(b "mv backend $T1/i774m; rm -rf $T1/i774m")"
+# fix-loop 1 回目の F1・F2・F8・F9・F7
+C03u="/bin/ln -s backend $T1/i774l2 && rm -rf $T1/i774l2/sub"
+C03v='TMPDIR=/mnt/c/app; rm -rf $TMPDIR/a/b/c'
+C03w="rm -rf -- -old $T1/x/y"
+C03x="rm -rf $TMP/lnk/../frontend"
+C03y="$D rm -rf /tmp/x/problems"
+ck 03u 2 "$(b "$C03u")"
+ck 03v 2 "$(b "$C03v")"
+ck 03w 2 "$(b "$C03w")"
+ck 03x 2 "$(b "$C03x")"
+ck 03y 2 "$(b "$C03y")"
 
 # ---- TC-04 git branch の上流の設定（AC4・R4） ----
 ck 04a 0 "$(b 'git branch --set-upstream-to=origin/feature/I774-x')"
@@ -181,14 +194,24 @@ if patch "$TMP/g2.py" '    if re.search(r"[<>]\(", cmd):
   ck "FG2 通る数>=1" yes "$([ "$n" -ge 1 ] && echo yes || echo "no($n)")"
 else ck "FG2 置き換え" ok NOPATCH; fi
 
-# ---- TC-FG3 realpath と .. の正規化を消す: 03g・03n・03r が通る ----
-if patch "$TMP/g3.py" '        n = posixpath.normpath(p)
-' '        n = p
-' '        if not (os.path.realpath(os.path.dirname(n)) + "/").startswith("/tmp/"):' '        if False:'; then
-  ck FG3-03g 0 "$(b "$C03g" "$TMP/g3.py")"
+# ---- TC-FG3 rm -r の確かめを 1 つずつ消す: 消した確かめが守っていた形が通る ----
+if patch "$TMP/g3.py" ' or ".." in p.split("/"):' ':' '        if not (os.path.realpath(os.path.dirname(n)) + "/").startswith("/tmp/"):' '        if False:'; then
   ck FG3-03n 0 "$(b "$C03n" "$TMP/g3.py")"
   ck FG3-03r 0 "$(b "$C03r" "$TMP/g3.py")"
+  ck FG3-03x 0 "$(b "$C03x" "$TMP/g3.py")"
 else ck "FG3 置き換え" ok NOPATCH; fi
+if patch "$TMP/g3u.py" '    if _I774_LINK_RE.search(cmd) or "TMPDIR=" in cmd:' '    if "TMPDIR=" in cmd:'; then
+  ck FG3-03u 0 "$(b "$C03u" "$TMP/g3u.py")"
+else ck "FG3u 置き換え" ok NOPATCH; fi
+if patch "$TMP/g3v.py" '    if _I774_LINK_RE.search(cmd) or "TMPDIR=" in cmd:' '    if _I774_LINK_RE.search(cmd):'; then
+  ck FG3-03v 0 "$(b "$C03v" "$TMP/g3v.py")"
+else ck "FG3v 置き換え" ok NOPATCH; fi
+if patch "$TMP/g3w.py" '    targets = [a for a in args[:dd] if not a.startswith("-")] + args[dd + 1:]' '    targets = [a for a in args if a != "--" and not a.startswith("-")]'; then
+  ck FG3-03w 0 "$(b "$C03w" "$TMP/g3w.py")"
+else ck "FG3w 置き換え" ok NOPATCH; fi
+if patch "$TMP/g3y.py" '    if c["ctr"] or c.get("via_find") or c.get("via_xargs"):' '    if c.get("via_find") or c.get("via_xargs"):'; then
+  ck FG3-03y 0 "$(b "$C03y" "$TMP/g3y.py")"
+else ck "FG3y 置き換え" ok NOPATCH; fi
 
 # ---- TC-FG4 上流の値の確かめを消す: 04d・04e が通る ----
 if patch "$TMP/g4.py" 'any(not _GIT_UPSTREAM_RE.fullmatch(v) for v in ups)' 'False'; then

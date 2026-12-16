@@ -40,3 +40,5 @@ STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 - [review-gate] 1 回目は組み込みの /security-review が動かず HIGH（OFFICIAL_SECURITY: FAILED）だったので 1 回だけ流し直した（記録のコミットを送り忘れた NOT_PUSHED を挟んだ）。2 回目は CI OK・止める指摘 F1・F2・F6〜F9（一時の場所の rm -r の判定の抜け道と、テストの SKIP）で HIGH
 STAGE_DONE: review-gate NEXT: fix-loop
+- [fix-loop] 案 A（単純な規則で通す形を狭める・コンテナの中の rm -r を例外から外す）で直した — 診断レビュー PASS（docs/reviews/I774_fix_diagnosis_review_20261216_1005.md）。AC4 を狭めたので計画レビューを流し直した（HIGHRISK・Blocker なし。高リスクはもとから）
+STAGE_DONE: fix-loop NEXT: review-gate

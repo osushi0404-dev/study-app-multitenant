@@ -23,7 +23,7 @@ DB・Redis のデータの操作は、**場所によらず承認なしで流す*
 - Git: force push / reset --hard / `git clean -f`（`-d`・`-x` の有無を問わない。追跡されていないファイルの削除）/ **未コミット変更があるファイルへの `git checkout/restore <file>`**（コミットから戻す形〔`git checkout HEAD <file>`・`git restore -s`〕はステージ済みの変更も対象・`git rm -f`・`git checkout-index -f`・`git read-tree -u --reset`・`git mv -f` の上書きを含む。そのファイルの未コミットの変更ごと消えるので、一時の変更は Edit ツールで戻す。変更の無いファイルの revert・ブランチの切り替えは普通に行ってよい）/ push の宛先・強制を変える設定（`remote.*.push` を保護ブランチ・`+`・`:` に・`push.default` を `matching`／`upstream`／`tracking` に・`remote.*.mirror true`）/ `clean.requireForce` を偽にする設定 / **秘密情報の検査（pre-commit）を飛ばす `git commit --no-verify`／`-n`・`git push --no-verify`**（I182）
   - rebase は危険操作にしない。rebase の前に commit しておけば `git reflog` から戻せる（push 済みなら GitHub からも）
 - Docker: volume rm / prune（`docker volume rm|prune`）・`docker system prune --volumes`（この機械のほかの docker のデータも消す。`down -v`・`compose rm -v` は I725 から承認なし）。ワークツリーの撤去は `scripts/claude/wt-remove.sh` を使い、消す相手を確定できない場合は許可があっても止まる → `docs/runbooks/worktree.md` §4。docker が使えないときにデータを消さずに撤去する合図は `KEEP_DATA=1` で、`DANGER_OK` とは別＝消す操作の許可ではない
-- Files: rm -rf（`-f` の無い `rm -r` も同じ。端末につながっていない実行では確認が出ずに全部消える。一時の場所だけを決まった書き方で消す形〔ホストは `/tmp/` の下の 2 段より深いパスか `$TMPDIR/…`、コンテナは `/tmp/` の下。変数・`..` の先・リンクの先・末尾の `/`・ワイルドカードの無い形〕は I774 から承認なし。形の正は `_rm_temp_only`）/ `find -delete`・`find -exec rm`・`xargs rm` / 秘密ファイルの表示・外への送信（下の見張りの 3.）
+- Files: rm -rf（`-f` の無い `rm -r` も同じ。端末につながっていない実行では確認が出ずに全部消える。ホストで一時の場所だけを決まった書き方で消す形〔`/tmp/` の下の 2 段より深いパスか `$TMPDIR/…`。変数・`..`・リンクの先・末尾の `/`・ワイルドカードが無く、同じ呼び出しに `TMPDIR=` とリンク・動かす・写すコマンドが無い形〕は I774 から承認なし。コンテナの中は承認が要る（前の呼び出しで作ったリンクを見張りが確かめられない）。形の正は `_rm_temp_only`）/ `find -delete`・`find -exec rm`・`xargs rm` / 秘密ファイルの表示・外への送信（下の見張りの 3.）
 - ワークツリー（I179）: 別のワークツリーを消す・変更を捨てる操作はしない（決まりの正は `docs/runbooks/worktree.md` §9。撤去は `wt-remove.sh`）
 
 ## 控え（I597・I725）
@@ -128,7 +128,7 @@ git・docker・docker-compose は外で動くので、それが読む設定フ�
 |---|---|---|---|---|---|---|---|
 | ア | develop／main への push・保護ブランチの削除 | ー（git は外で動く） | deny（`git push origin develop` など） | 許す形の一覧（I710） | ー | ブランチ保護（PR 必須・bypass 不可） | GitHub が最後の守り |
 | ア | 作業ブランチへの force push・リモートのブランチの削除 | ー | deny（`--force*`） | 危険操作・確認 | 要 | 作業ブランチは守らない | 見張りだけが作業ブランチを守るので残す |
-| イ | `rm -r`・`find -delete`・`git reset --hard`・`git clean -f` | 書けるのは作業ツリーと一時の場所だけ（作業ツリーは消せる） | ー | 危険操作（一時の場所だけを消す形は通す・I774） | 要 | push 済みの分だけ戻せる | 取り消せないので二重の守りとして残す |
+| イ | `rm -r`・`find -delete`・`git reset --hard`・`git clean -f` | 書けるのは作業ツリーと一時の場所だけ（作業ツリーは消せる） | ー | 危険操作（ホストで一時の場所だけを消す形は通す・I774） | 要 | push 済みの分だけ戻せる | 取り消せないので二重の守りとして残す |
 | イ | docker の volume の削除 | ー（docker は外で動く） | ー | 危険操作 | 要 | ー | 見張りだけ |
 | ウ | 中で動く `.env` の読み出し・メール・OpenAI への送信 | 読み取りの拒否・通信の制限（`allowedDomains: []`・`strictAllowlist: true`）。中から docker のソケットに届かない | deny（`Read(**/.env)` など） | 確認しない（I762・I774） | ー | ー | サンドボックスに任せた（下の「消した判定」の表） |
 | ウ | コンテナの中の送信・秘密の表示（`docker compose exec`） | ー（外で動く。コンテナは秘密の環境変数と絞られていない通信を持つ） | ー | 確認 | ー | ー | **穴**: 見張りの確認だけが守る。直す後続: 後続（起票予定） |

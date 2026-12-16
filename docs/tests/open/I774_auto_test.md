@@ -49,3 +49,10 @@ bash scripts/claude/tests/test_guard_bash_oracle_2.sh
 bash scripts/claude/tests/test_guard_corpus_diff.sh
 python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 ```
+
+## 再発防止記録（fix-loop 1 回目・2026-12-16）
+- なぜ失敗したか: 一時の場所だけを消す `rm -r` の判定（`_rm_temp_only`）を、シェルの書き方を精密に読んで通す形で作った。前置きのパスつきの `/bin/ln`・同じ呼び出しの `TMPDIR=`・`--` の後ろ・リンクの後ろの `..` を読み落とし、コンテナの中は前の呼び出しで作ったリンクを確かめる手段が無かった（コードレビュー 20261216_0958 の F1・F2・F7・F8・F9）。テストは前提が崩れたとき SKIP で成功にしていた（F6）
+- 何を変えたか: コンテナの中の `rm -r` を例外から外した。ホストは単純な規則で狭めた: `..` の部分・`TMPDIR=`・リンク／動かす／写すコマンドの語（前置きのパスつき）があれば通さない、`--` の後ろは全部を対象にする。TC-03e・03f を 2 に、TC-03u〜03y と TC-FG3 の注入（確かめ 1 つずつ）を足した。SKIP は FAIL に
+- セキュリティ上の考慮点: 守る対象は作業ツリー（未コミットの変更は GitHub から戻せない）。通す範囲を狭める側だけの変更
+- 次回どう防ぐか: 承認を外す判定は、読み方を足して精密にするより、通す形を狭くして単純な規則で書く（I179 retro P1 と同じ）。前の呼び出しの状態に頼る形（リンク）は、見張りから確かめられる場所（ホストの realpath）だけで通す
+- 確かめた結果: `test_i774_guard_layer_split.sh` PASS=91 FAIL=0・`test_pretooluse_container_guard.sh` pass=784・`test_guard_must_stop_cases.sh` pass=3・`test_i766_container_ask_narrowing.sh` pass=91・`test_pretooluse_guard_matrix.sh` pass=391・`test_i725_dev_db_ops.sh` 37/37・`test_guard_corpus_diff.sh` 「OK: 新しく確認・停止 2 件・差し引き +2 件（上限 235 件）」

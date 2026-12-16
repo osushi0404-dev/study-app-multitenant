@@ -3408,7 +3408,8 @@ _DB_RISKY_WORDS = ("truncate", "drop", "delete", "flush", ".update(", "bulk_upda
 
 
 # I774: 同じ呼び出しでリンクを作る・動かす形（セキュリティ設計レビューの D1）。判定の時点に無いリンクを作ってから消す形を外す
-_I774_LINK_RE = re.compile(r"(?<![\w./-])(?:ln|mv|link|symlink)(?![\w.-])|(?<![\w./-])cp(?![\w.-])[^\n;&|]*\s(?:-[A-Za-z]*s|--symbolic-link)")
+# fix-loop 1 回目（F1）: 前置きのパスつき（/bin/ln）も当てる。写す・動かすコマンドも、並べた形は一律に外す（単純な規則）
+_I774_LINK_RE = re.compile(r"(?<![\w.-])(?:ln|mv|link|symlink|cp|install|rsync)(?![\w.-])")
 _I774_TMPDIR_RE = re.compile(r"^\$(?:TMPDIR|\{TMPDIR\})(/.+)$")
 _I774_UNSURE_CHARS_RE = re.compile(r"[$`*?\[\]{}~\\]")
 
@@ -3425,26 +3426,25 @@ def _ctr_tmp_literal(path: str) -> bool:
 
 def _rm_temp_only(c: dict) -> bool:
     """I774（plan_I774.md 4-2 の 2）: rm -r の消す先が全部、一時の場所を決まった書き方で指すなら True（危険操作にしない）。
-    表に挙げた形だけを通す: ホストは /tmp/ の下の 2 段より深いパスか $TMPDIR/…・${TMPDIR}/…（rm はいつもサンドボックスの中で
-    動き、/tmp で書けるのは /tmp/claude と $TMPDIR だけ）。親のフォルダの行き先（realpath）も /tmp/ の下。コンテナは /tmp/ の下
-    （どのサービスでもホストにつながっていない）。変数（$TMPDIR のほか）・ワイルドカード・~・末尾の /・find・xargs の形と、
-    同じ呼び出しにリンクを作る・動かすコマンドがある形は今までどおり危険操作。"""
-    if c.get("via_find") or c.get("via_xargs"):
+    表に挙げた形だけを通す: ホストの /tmp/ の下の 2 段より深いパスか $TMPDIR/…・${TMPDIR}/…（rm はいつもサンドボックスの中で
+    動き、/tmp で書けるのは /tmp/claude と $TMPDIR だけ）。親のフォルダの行き先（realpath）も /tmp/ の下。変数（$TMPDIR のほか）・
+    ワイルドカード・~・.. の部分・末尾の /・find・xargs の形、同じ呼び出しに TMPDIR= かリンク・動かす・写すコマンドがある形、
+    コンテナの中（前の呼び出しで作ったリンクを確かめられない・fix-loop 1 回目の F7）は今までどおり危険操作。"""
+    if c["ctr"] or c.get("via_find") or c.get("via_xargs"):
         return False
-    if _I774_LINK_RE.search(_input_command()):
+    cmd = _input_command()
+    if _I774_LINK_RE.search(cmd) or "TMPDIR=" in cmd:
         return False
-    targets = [a for a in c["toks"][1:] if a != "--" and not a.startswith("-")]
+    args = c["toks"][1:]
+    dd = args.index("--") if "--" in args else len(args)          # -- の後ろは全部ファイル名（F8）
+    targets = [a for a in args[:dd] if not a.startswith("-")] + args[dd + 1:]
     if not targets:
         return False
     tmp_root = f"/tmp/claude-{os.getuid()}"
     for t in targets:
-        if c["ctr"]:
-            if not _ctr_tmp_literal(t):
-                return False
-            continue
         m = _I774_TMPDIR_RE.match(t)
         p = tmp_root + m.group(1) if m else t
-        if _I774_UNSURE_CHARS_RE.search(p) or p.endswith(("/", "/.")):
+        if _I774_UNSURE_CHARS_RE.search(p) or p.endswith(("/", "/.")) or ".." in p.split("/"):   # .. は F9
             return False
         n = posixpath.normpath(p)
         if len(n.split("/")) < 4 or not n.startswith("/tmp/"):
