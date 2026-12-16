@@ -67,3 +67,6 @@ STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 
 STAGE_DONE: implement NEXT: review-gate
+- [review-gate] FINAL_VERDICT OK・敵対的レビューは対象外。台帳の F1（フックの最悪の時間）・F2（代わりの見分け方が pip・npm だけ）は止める指摘でないので retro に回す
+
+STAGE_DONE: review-gate NEXT: test-gate
