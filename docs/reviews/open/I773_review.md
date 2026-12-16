@@ -24,14 +24,15 @@
 | 受け入れ条件を超える仕様追加・組織の範囲・ステータス遷移・境界値（plan-issue 要件適合性／implement P1） | plan-reviewer P1・code-reviewer P1 |
 | 入力の検証・認証認可・OWASP Top 10・フレームワークの推奨（plan-issue セキュリティ） | plan-reviewer P2・P7（規約との照合 §10） |
 | 機密データ（パスワード・トークン）の扱い（plan-issue セキュリティ） | plan-writing-rules.md 15) の説明（移した）・個人情報は P9 |
-| 依存の既知の脆弱性・検査の重大度の基準（plan-issue セキュリティ） | plan-reviewer P2「依存関係セキュリティ」・pre-commit.md・dependency-audit.md・CI |
+| 依存の既知の脆弱性（新しい依存も上げた依存も）（plan-issue セキュリティ） | CI が毎回判定する（`.github/workflows/ci.yml` の pip-audit・npm audit --audit-level=high、`dependency-audit.yml`）。基準の正は `docs/runbooks/dependency-audit.md:12-13`。新しい依存は plan-reviewer P2 も見る |
+| 検査の重大度の基準を計画に書く（plan-issue セキュリティ） | 写さない。正は `docs/runbooks/pre-commit.md:16`（bandit は B101 を除き LOW 以上）・`dependency-audit.md:13`（npm audit high 以上）で、CI と pre-commit が判定する。消した文の基準（bandit MEDIUM 以上）は今の設定と食い違っていた。plan-writing-rules.md 3) から正を参照する |
 | 再発防止テスト・テストのレベル・認可のテスト（plan-issue テスト計画） | plan-reviewer P4 |
 | 10・11・12 の節（plan-issue データ整合性・運用・コスト／implement P3・P5） | plan-reviewer・code-reviewer の P3・P5・P8・plan-writing-rules.md 10)〜12) |
 | 依存のファイルの Dockerfile・compose への波及（plan-issue） | plan-writing-rules.md 3)（移した） |
 | ローディング・空・エラー・確認の導線・N+1・13 の節（plan-issue 性能・UX／implement P6） | plan-reviewer P6・code-reviewer P6・plan-writing-rules.md 13) |
 | 15 の節・未成年データの越境は高リスク（plan-issue プライバシー／implement P9） | plan-reviewer P9・code-reviewer P9・review-rules.md「高リスク判定の条件」 |
 | アンチパターン・空値・例外処理・定数（plan-issue 設計品質／implement P7） | plan-reviewer P7・code-reviewer P7 |
-| 「影響なし」と明記する決まり（plan-issue） | 消した（読む側がどこにも無い・grep で確かめた） |
+| 「影響なし」と明記する決まり（plan-issue） | 消した。読む側（レビュー役・スクリプト・テスト）がどこにも無いことを grep で確かめた（レビュー役は節の有無と中身を見る） |
 
 ## 計画との差分
 - あり（計画変更記録の implement の 2 行: 5 Whys の言い換えの例・/simplify の指摘への対応。方式・範囲・受け入れ条件は変えない）
