@@ -115,3 +115,5 @@ STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 - [retro] 2 回目: 追加の振り返りなし — fix-loop 4 回目は AC1 の番号を書くだけで、新しい問題は出ていない（段取りの食い違いは再発防止記録に書いた）
 STAGE_DONE: retro NEXT: close
+- [close] origin/develop（I481 のマージ分）を取り込んだ — gate-check OK（ブランチで変えたファイルには触れていない）。PR の説明をテンプレートで書き直した
+STAGE_DONE: close NEXT: merge
