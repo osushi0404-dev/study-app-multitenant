@@ -42,3 +42,5 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] 案 A（単純な規則で通す形を狭める・コンテナの中の rm -r を例外から外す）で直した — 診断レビュー PASS（docs/reviews/I774_fix_diagnosis_review_20261216_1005.md）。AC4 を狭めたので計画レビューを流し直した（HIGHRISK・Blocker なし。高リスクはもとから）
 STAGE_DONE: fix-loop NEXT: review-gate
+- [review-gate] 2 回目（差分のレビュー）: CI OK・止める指摘 F2（TMPDIR の付け替えの別の書き方）・F10（リンクを作る別の書き方）で HIGH
+STAGE_DONE: review-gate NEXT: fix-loop
