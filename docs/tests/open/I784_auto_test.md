@@ -3,7 +3,9 @@
 実行コマンド: 下の決定論ゲート（CI のハーネスのテストでも流れる）
 
 結果:
-- harness: 実装前のため未実行
+- harness: 2026-12-17 手元で `bash scripts/claude/tests/test_sessionstart_context.sh` が exit 0（TC-12a・TC-12b を含め全部 PASS）
+- FG-1: `collect()` が Dependabot の行を渡さない写しで TC-12a が FAIL・exit 1（確かめた）
+- FG-2: 番号の代わりに題名を出す写しで TC-12b が FAIL・exit 1（確かめた）
 
 ## テストケース
 | TC | 対象 | 確かめること（期待値） | 失敗の注入（FG） |
