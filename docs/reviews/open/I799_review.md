@@ -24,4 +24,7 @@
 - [plan] `git push -u` の上流の設定が `.git/config` の鍵（config.lock が残っている）で失敗した。push 自体は成功。鍵のファイルはほかのワークツリーの作業のものかもしれないので触らず、以後の push はブランチ名を明示する — 消すのはユーザーの判断
 - [plan] DB の控え: backup_I799_before_20261217_031332.sql を取った（close で消す）
 
+- [plan-review] 計画レビュー OK（高リスク No）。Warning 2 件は行番号の目安の追記と、100KB 超のテストを足さない判断で閉じた — 安全側に倒れているため
+
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: implement
