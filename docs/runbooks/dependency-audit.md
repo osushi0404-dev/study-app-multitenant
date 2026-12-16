@@ -47,7 +47,7 @@ gh run list --workflow=dependency-audit.yml
 
 backend の依存は、間接の依存まで全部の版とハッシュを固定する（いつイメージを作っても同じものが入るようにする。I499 では、固定していなかった kombu が上がって celery が起動しなくなった）。
 
-- 人が直すのは入力のファイルだけ: `backend/requirements.in`（本番で使う直接の依存）・`backend/requirements-dev.in`（開発・テスト・CI の道具。`-c requirements.txt` で本番用と版をそろえる）
+- 人が直すのは入力のファイルだけ: `backend/requirements.in`（本番で使う直接の依存）・`backend/requirements-dev.in`（開発・テスト・CI の道具。`-c requirements.txt` で本番用と版をそろえる。ruff は入れない・版は `.pre-commit-config.yaml` の `rev`・I783）
 - `backend/requirements.txt`・`backend/requirements-dev.txt` は入力から作るファイルで、手で直さない。全部の行にハッシュがあるので、ハッシュの無い行・固定していない依存が入ろうとすると、`pip install -r`（Dockerfile・CI）が `Hashes are required in --require-hashes mode` で止まる
 - 使う機能の extra を入力に書く（例: `celery[redis]`）。書くと、その機能が求める版の条件（kombu の `redis>=6.4` など）を解決が守り、合わない組み合わせは固定したファイルに入らない
 - 作り直し: 入力を直したら、リポジトリの最上位で次を流し、入力と作ったファイルを一緒にコミットする。backend のイメージ（`backend/Dockerfile` の土台＝本番と同じ Python）の使い捨てのコンテナで作る（`./backend` が `/app` に載っているので、書いたファイルがリポジトリに残る）。今の `requirements*.txt` を出力先に置いたまま流すので、今の版を優先し、入力を変えた依存とその依存だけを解決し直す
@@ -67,6 +67,7 @@ backend の依存は、間接の依存まで全部の版とハッシュを固定
 
 ### 見張るもの・見張らないもの
 - 見張る: 対象と頻度の正は `.github/dependabot.yml`（ここに写さない）
+  - ruff は `pre-commit` の PR だけで上がる（`pip` の依存に入れない・`docs/runbooks/pre-commit.md`「ruff の版」・I783）
 - 見張らない（理由）:
   - ハーネスの道具の uv（`scripts/claude/tests`）: Dependabot の中で動く uv の版と、`pyproject.toml` の `required-version`（ぴったりの版・I211）がぶつかり、ロックファイルを作り直せない。版は onboarding.md「手元の準備（ハーネスのテスト）」の手順で手で上げる
   - 動かす環境の版を変える版上げ（python の minor 以上・node・postgres・redis の major）: `ignore` で出させない。上げるときは別のイシューを立てる

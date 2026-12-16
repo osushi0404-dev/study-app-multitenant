@@ -8,21 +8,19 @@ I734 で本人ひとりの組織（is_individual）を消し、ひとりで使�
 テスト（TC-14〜TC-16。今のモデルで過去のマイグレーションの関数を呼ぶ形で、列を消すと動かない。0023 は流し終えた
 過去のマイグレーション）を消した。残すのは次:
 - slug の候補の選び方・共有の personal 組織は invitable にしない・種類が既定の組織は invitable
-- 学校などで管理者が作った科目は学ぶ科目に増えない
 - 登録のシリアライザは context の組織の渡し忘れを止める
+I543 で決まりが変わり（作った科目は同じ組織の全員の学ぶ科目に入れる）、TC-12（学校などで管理者が作った科目は
+学ぶ科目に増えない）を消した。同じ場面の確かめは I543 の TC-01。
 
-TC-02・TC-07・TC-07b・TC-12・TC-23（docs/tests/open/I539_auto_test.md）に対応。
+TC-02・TC-07・TC-07b・TC-23（docs/tests/open/I539_auto_test.md）に対応。
 """
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured
-from rest_framework import status
-from rest_framework.test import APIClient
 
 from accounts.models import Organization, OrganizationCategory
 from accounts.serializers import UserRegistrationSerializer
 from accounts.services import pick_unused_slug
-from problems.models import UserSubjectAccess
 
 User = get_user_model()
 
@@ -45,12 +43,6 @@ def edu_category(db):
     return OrganizationCategory.objects.create(name='教育I539', slug='edu-i539')
 
 
-@pytest.fixture
-def school(edu_category):
-    return Organization.objects.create(
-        name='学校I539', slug='school-i539', type='school', category=edu_category)
-
-
 def _payload(user_id, **extra):
     body = {
         'user_id': user_id,
@@ -60,12 +52,6 @@ def _payload(user_id, **extra):
     }
     body.update(extra)
     return body
-
-
-def _client_for(user):
-    client = APIClient()
-    client.force_authenticate(user=user)
-    return client
 
 
 # ---- TC-02: 個人用の組織の slug は使われていない候補を選ぶ ----
@@ -93,21 +79,6 @@ def test_default_type_invite_org_stays_invitable(edu_category):
     assert org.type == 'personal' and org.is_official is False
 
     assert Organization.objects.invitable().filter(pk=org.pk).exists()
-
-
-# ---- TC-12: 学校・種類が既定の招待用の組織では、学ぶ科目は増えない ----
-@pytest.mark.django_db
-def test_subject_created_in_shared_orgs_is_not_selected(school, edu_category):
-    default_type_org = Organization.objects.create(
-        name='既定の種類I539', slug='default-type-i539', category=edu_category)
-    for org in (school, default_type_org):
-        admin = User.objects.create_user(
-            email=f'admin_{org.id}@example.com', user_id=f'i539_adm_{org.id}',
-            password=PASSWORD, organization=org, role='admin')
-        resp = _client_for(admin).post(
-            '/api/subjects/', {'name': f'管理者の科目{org.id}', 'description': ''}, format='json')
-        assert resp.status_code == status.HTTP_201_CREATED, resp.content
-        assert UserSubjectAccess.objects.filter(user=admin).count() == 0
 
 
 # ---- TC-23: context の組織の渡し忘れは止める（fail-closed）。本人ひとりの組織を作る道は I734 で消した ----

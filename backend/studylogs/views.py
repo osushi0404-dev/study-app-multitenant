@@ -2,7 +2,8 @@ from rest_framework import viewsets, status, permissions
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from django.utils import timezone
-from datetime import datetime, timedelta
+from django.utils.dateparse import parse_date
+from datetime import timedelta
 from .models import SpacedRepetitionCard, SpacedRepetitionReview, LearningAnalytics
 from .serializers import (
     SpacedRepetitionCardSerializer, SpacedRepetitionReviewSerializer,
@@ -165,7 +166,7 @@ class SpacedRepetitionViewSet(viewsets.ViewSet):
     def analytics(self, request):
         """学習分析データを取得"""
         days = int(request.query_params.get('days', 30))
-        end_date = timezone.now().date()
+        end_date = timezone.localdate()
         start_date = end_date - timedelta(days=days-1)
 
         analytics = LearningAnalytics.objects.filter(
@@ -192,8 +193,11 @@ class SpacedRepetitionViewSet(viewsets.ViewSet):
 
         if target_date_str:
             try:
-                target_date = datetime.strptime(target_date_str, '%Y-%m-%d').date()
+                # YYYY-MM-DD だけを読む（形が違えば None・無い日は ValueError）
+                target_date = parse_date(target_date_str)
             except ValueError:
+                target_date = None
+            if target_date is None:
                 return Response(
                     {'error': '日付の形式が正しくありません (YYYY-MM-DD)'},
                     status=status.HTTP_400_BAD_REQUEST

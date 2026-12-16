@@ -159,13 +159,11 @@ def test_next_problem_without_subject_serves_own_org_only(setup):
     for problem in (setup["problem_a1"], setup["problem_a2"]):
         assert _answer(client, session_id, problem).status_code == status.HTTP_200_OK
 
-    own_ids = {setup["problem_a1"].id, setup["problem_a2"].id}
-    for _ in range(3):
-        response = client.get(f"{QUIZ_URL}{session_id}/next_problem/")
-        assert response.status_code == status.HTTP_200_OK
-        assert response.data["id"] in own_ids
-        assert response.data["is_review_mode"] is True
-        assert response.data["total_problems_in_subject"] == 2
+    # 自組織の 2 問を答え終えたら、他組織の問題を出さずに「答え終えた」を返す（I540）
+    response = client.get(f"{QUIZ_URL}{session_id}/next_problem/")
+    assert response.status_code == status.HTTP_200_OK
+    assert response.data == {
+        "quiz_complete": True, "total_problems": 2, "completed_problems": 2, "correct_answers": 2}
 
 
 # ---- TC-05: 他組織の問題への回答は「存在しない問題」と同じ 404・保存しない ----
@@ -260,12 +258,11 @@ def test_existing_foreign_subject_session_does_not_leak(setup):
     assert QuizAnswer.objects.filter(session=session).count() == 0
 
 
-# ---- TC-12: 他組織の問題への過去の回答があっても、復習モードで他組織の問題は出ない（多層防御） ----
-# 復習モードは回答済みの問題から選び直す。回答済みに他組織の問題が混ざっていても、
-# 出題対象（自組織・科目）の中からしか選ばないことを、復習モードの 2 つの分岐それぞれで確かめる。
-# 選び方は乱数のため、他組織の問題を候補の多数にして 20 回出題する（絞り込みが外れると見逃す確率は 1e-8 未満）。
-@pytest.mark.parametrize("extra_own", [0, 4], ids=["fallback-branch", "exclude-recent-branch"])
-def test_review_mode_ignores_foreign_answers(setup, extra_own):
+# ---- TC-12: 他組織の問題への過去の回答があっても、全部答えた後に他組織の問題は出ない（多層防御） ----
+# I540 で既出の問題の出し直しを無くした。回答済みに他組織の問題が混ざっていても、自組織の問題を
+# 全部答えたら他組織の問題を出さず「答え終えた」を返すことを、自組織の回答が 2 件と 6 件の場合で確かめる。
+@pytest.mark.parametrize("extra_own", [0, 4], ids=["two-own", "six-own"])
+def test_all_answered_ignores_foreign_answers(setup, extra_own):
     user = setup["user_a"]
     client = _client(user)
     session_id = _start(client, {}).data["id"]
@@ -277,20 +274,17 @@ def test_review_mode_ignores_foreign_answers(setup, extra_own):
     QuizAnswer.objects.filter(session=session).update(
         answered_at=timezone.now() - timedelta(days=1))
 
-    # 自組織の問題にすべて回答して復習モードにする。extra_own=4 では自組織の回答を 6 件にし、
-    # 「最近の 5 問を除外する」分岐（他組織の 3 件と自組織の 1 件が候補）を通す。
-    # extra_own=0 では回答が 5 件以下になり、除外した後の候補が空になって後段の分岐を通す。
+    # 自組織の問題にすべて回答する
     own = [setup["problem_a1"], setup["problem_a2"]]
     own += [_problem(setup["subject_a2"], user, f"A追加{i}") for i in range(extra_own)]
     for problem in own:
         assert _answer(client, session_id, problem).status_code == status.HTTP_200_OK
 
-    own_ids = {problem.id for problem in own}
-    for _ in range(20):
-        response = client.get(f"{QUIZ_URL}{session_id}/next_problem/")
-        assert response.status_code == status.HTTP_200_OK
-        assert response.data["is_review_mode"] is True
-        assert response.data["id"] in own_ids
+    # 自組織の問題を全部答えたら、他組織への過去の回答があっても他組織の問題は出さず「答え終えた」（I540）
+    response = client.get(f"{QUIZ_URL}{session_id}/next_problem/")
+    assert response.status_code == status.HTTP_200_OK
+    assert response.data["quiz_complete"] is True
+    assert "id" not in response.data
 
 
 # ---- TC-10: 組織に属さないユーザーは何も使えない（fail-closed） ----

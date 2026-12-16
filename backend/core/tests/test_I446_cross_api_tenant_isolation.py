@@ -7,6 +7,8 @@ I446: アプリの全経路を表に載せ、組織・本人の境界を横断�
 - 自分の古い記録（他組織の問題への回答を持つクイズの回）からも他組織の中身が出ない（OwnCheck）
 - 運用者専用の経路は、組織管理者・一般の利用者が断られる（StaffOnlyCheck）
 - 表に無い経路・実在しない表の行があれば落ちる（test_route_table_matches_urlconf）
+- 一覧・集計は、ほかの利用者（同じ組織・他組織）の記録を消す前と後で応答が変わらない（集計の数字に他人の記録が
+  混ざらない・I737 F8。test_list_unchanged_without_other_users_records）
 
 新しい経路を足したら、ROUTE_TABLE（確かめる）か OUT_OF_SCOPE（理由）に 1 行足す。
 - 番号（URL・本文・クエリ）を受け取る → IdCheck（相手の記録の種類・期待するステータス）
@@ -151,6 +153,8 @@ ROUTE_TABLE = {
         **{f"{m} {prefix}<pk>/": [_detail("subject", "org_admin", method=m,
                                           body=(("name", "I446"),))]
            for m in ("PUT", "PATCH", "DELETE")},
+        # I541: 削除で消える件数（組織の管理者だけ）
+        f"GET {prefix}<pk>/deletion-summary/": [_detail("subject", "org_admin")],
     }.items()},
     # ---- 問題 ----
     "GET api/problems/": [ListCheck("org_admin"),
@@ -241,6 +245,8 @@ OUT_OF_SCOPE = {
                  "password-reset-confirm", "change-password")},
     **{f"{m} api/auth/me/": "本人の情報の書き換え。組織・役割は読み取り専用で、番号を受け取らない"
        for m in ("PUT", "PATCH")},
+    "DELETE api/auth/me/": ("本人の退会。番号を受け取らず、指すのはログイン中の本人だけ"
+                            "（境界は accounts/tests/test_I759_withdraw.py）"),
     **{f"{m} api/settings/": "本人の設定の書き換え。番号を受け取らない" for m in ("PUT", "PATCH")},
     # I619: パスキー。本人のパスキーだけを扱い、問題・科目・記録の番号を受け取らない。他人・別の組織の
     # パスキーの境界は accounts/tests/test_I619_passkeys.py（TC-03〜TC-06）が確かめる
@@ -259,6 +265,13 @@ OUT_OF_SCOPE = {
            "POST api/auth/registration-links/options/", "POST api/auth/registration-links/complete/",
            # 運営専用。パスキーの番号を埋める仕組みがこの表に無いので、403 は I620 の TC-09 が確かめる
            "DELETE api/admin/users/<pk>/passkeys/<passkey_id>/")},
+    # I757: 組織から外す。利用者の番号は組織で絞り（範囲の外は 404・何も消さない）、問題・科目・記録の番号を
+    # 受け取らない。境界は accounts/tests/test_I757_remove_member.py（TC-03）
+    "DELETE api/members/<pk>/": "利用者の番号は組織で絞る（範囲の外は 404・境界は test_I757_remove_member.py）",
+    # I758: 役割を変える。利用者の番号は組織で絞り（範囲の外は 404・役割は変えない）、本文は role だけ。
+    # 境界は accounts/tests/test_I758_change_member_role.py（TC-03・TC-05）
+    "PATCH api/members/<pk>/role/":
+        "利用者の番号は組織で絞る（範囲の外は 404・境界は test_I758_change_member_role.py）",
     # I666: /signup。ログイン前の入口で、問題・科目・記録の番号を受け取らず中身も返さない（カテゴリーは全組織に
     # 共通の名前と説明だけ）。作った組織・利用者の境界は accounts/tests/test_I666_signup.py（TC-08・TC-14）が確かめる
     **{key: "ログイン前の登録の入口。番号を受け取らない（境界は test_I666_signup.py の TC-08・TC-14）" for key in (
@@ -267,6 +280,9 @@ OUT_OF_SCOPE = {
     # 番号を受け取らない）。他の組織が変わらないこと・送った組織の指定を使わないことは
     # accounts/tests/test_I678_organization_settings.py
     "PUT api/organization/": "呼んだ人の組織だけを書き換える（境界は test_I678_organization_settings.py）",
+    # I760: 解約するのは呼んだ人の組織だけ。番号を受け取らない
+    "DELETE api/organization/": ("呼んだ人の組織だけを解約する。番号を受け取らない"
+                                 "（境界は accounts/tests/test_I760_delete_organization.py）"),
     **{f"POST {p}": "番号を受け取らない。組織は利用者の組織に固定（SubjectViewSet.perform_create）"
        for p in ("api/subjects/", "api/organizations/subjects/")},
 }
@@ -317,14 +333,17 @@ def _collect_routes():
 
 
 # -------------------------------------------------------------- 下準備 ----
+def _clear_all_caches():
+    for alias in settings.CACHES:
+        caches[alias].clear()
+
+
 @pytest.fixture(autouse=True)
 def _clear_caches():
     """Redis があるときに、利用者 ID が同じ別テストの cache を拾わない"""
-    for alias in settings.CACHES:
-        caches[alias].clear()
+    _clear_all_caches()
     yield
-    for alias in settings.CACHES:
-        caches[alias].clear()
+    _clear_all_caches()
 
 
 def _problem(subject, user, text, pk=None):
@@ -385,6 +404,8 @@ def world(db):
 
     foreign = _records(user_b, subject_b, problem_b, FOREIGN_PK, FOREIGN_MARK)
     same = _records(user_a2, subject_a, problem_a, SAME_ORG_PK, SAME_ORG_MARK)
+    # 同じ組織の別の利用者の回答（集計に他人の答えが混ざると数字が変わるように・I737 F8）
+    QuizAnswer.objects.create(session=same["session"], problem=problem_a, is_correct=True)
     own = _records(user_a, subject_a, problem_a, None, "自分I446")
     asset = MediaAsset.objects.create(
         id=uuid.UUID(FOREIGN_UUID), organization=org_b, subject=subject_b,
@@ -585,6 +606,48 @@ def test_staff_only_check(world, key, check, actor):
     assert _leaks(response) == []
 
 
+# ------------------------- I737 TC-08 ほかの利用者の記録で一覧・集計が変わらない ----
+OTHER_USER_IDS = ("a2_i446", "b_i446")  # 同じ組織の別の利用者・他組織の利用者
+
+
+def _delete_other_users_records():
+    """ほかの利用者の記録を消し、消した件数を返す（回答は回と一緒に、復習はカードと一緒にも消える）"""
+    removed = 0
+    for queryset in (
+        QuizSession.objects.filter(user__user_id__in=OTHER_USER_IDS),
+        SpacedRepetitionReview.objects.filter(user__user_id__in=OTHER_USER_IDS),
+        SpacedRepetitionCard.objects.filter(user__user_id__in=OTHER_USER_IDS),
+    ):
+        removed += queryset.delete()[0]
+    return removed
+
+
+def _get_list_params():
+    # POST の一覧（update_analytics）は呼ぶたびに書き込むので、前と後で比べられない
+    # （番号の漏れは test_list_check が見る）
+    return [p for p in _params(ListCheck) if p.values[0].startswith("GET ")]
+
+
+def _run_unchanged_check(world, key, check):
+    _, route = key.split(" ", 1)
+    client = _client(world, check.actor)
+    with mock.patch("django.utils.timezone.now", return_value=timezone.now()):  # 応答の「今」で揺れない
+        before = client.get("/" + route)
+        _clear_all_caches()  # キャッシュで同じ応答が返って見かけだけ通らないように
+        removed = _delete_other_users_records()
+        _clear_all_caches()
+        after = client.get("/" + route)
+
+    assert removed > 0
+    assert (before.status_code, after.status_code) == (200, 200), _text(after)[:300]
+    assert _masked(before) == _masked(after)
+
+
+@pytest.mark.parametrize("key,check", _get_list_params())
+def test_list_unchanged_without_other_users_records(world, key, check):
+    _run_unchanged_check(world, key, check)
+
+
 # ------------------------------------------- TC-06 組織に属さない組織管理者 ----
 def test_noorg_org_admin_sees_no_problems(world):
     admin = User.objects.create_user(
@@ -628,6 +691,30 @@ SCOPE_REMOVED = [
         lambda self: SpacedRepetitionReview.objects.none(),
         "GET api/study/sr-reviews/<pk>/", IdCheck, id="deny-all-review"),
 ]
+
+
+def _org_only_answers(user):
+    return QuizAnswer.objects.filter(problem__subject__organization_id=user.organization_id)
+
+
+def _org_only_sessions(self):
+    return QuizSession.objects.filter(subject__organization_id=self.request.user.organization_id)
+
+
+# I737 TC-09: 絞り込みを「組織だけ」に変えると落ちる（同じ組織のほかの人の記録が混ざる）
+SCOPE_ORG_ONLY = [
+    pytest.param("dashboard.selectors.user_answers", _org_only_answers,
+                 "GET api/dashboard/overview/", ListCheck, id="org-only-dashboard-answers"),
+    pytest.param("problems.views.QuizSessionViewSet.get_queryset", _org_only_sessions,
+                 "GET api/quiz/<pk>/", IdCheck, id="org-only-quiz-session"),
+]
+
+
+@pytest.mark.parametrize("target,org_only,key,check_type", SCOPE_ORG_ONLY)
+def test_checks_fail_when_scope_is_org_only(world, target, org_only, key, check_type):
+    run = _run_id_check if check_type is IdCheck else _run_unchanged_check
+    with mock.patch(target, org_only), pytest.raises(AssertionError):
+        run(world, key, _first(key, check_type))
 
 
 @pytest.mark.parametrize("view_path,broken_queryset,key,check_type", SCOPE_REMOVED)

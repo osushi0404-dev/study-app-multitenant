@@ -45,6 +45,9 @@ fg() {  # fg <ID> <期待> <old> <new> <コマンド>
   if patch "$GUARD" "$TMP/g_$1.py" "$3" "$4"; then ck "$1" "$2" "$(b "$5" "$TMP/g_$1.py")"; else ck "$1 置き換え" ok NOPATCH; fi; }
 D='docker compose exec -T backend'
 
+# I762: サンドボックスの中の秘密の表示は確認なしになった。このテストのホストの形の秘密の表示は、外で動くとみなした見張りの
+# 写し（guard_outside.sh）で読み方を確かめる（中で通ることは test_i762_sandbox_secret_display.sh）
+GUARD="$(bash "$REPO_ROOT/scripts/claude/tests/guard_outside.sh" "$GUARD" "$TMP")" || exit 1
 # ---- TC-01 環境変数をまとめて表示する形（F10・F11・F12） ----
 ck 01a ASK "$(b 'ps -A e')"
 ck 01b ASK "$(b 'ps -ef e')"
@@ -90,12 +93,13 @@ ck 04o 0 "$(b "sed -n p $W/x")"
 
 # ---- TC-07 値の中の文字を別のオプションと取り違えない（fix-loop 1・F1・F3） ----
 HD=$'psql -hlocalhost -U postgres <<EOF\nDELETE FROM users;\nEOF'
-ck 07a 2   "$(b "$HD")"
-ck 07b 2   "$(b $'psql -Ucelery -dcourse_db <<EOF\nDELETE FROM users;\nEOF')"
+# I725: psql の DB の操作は承認なし（07a・07b・07f は通る。psql の読み方の結果は止める・確認を変えない）
+ck 07a 0   "$(b "$HD")"
+ck 07b 0   "$(b $'psql -Ucelery -dcourse_db <<EOF\nDELETE FROM users;\nEOF')"
 ck 07d ASK "$(b "$D install -t/app/dd /tmp/a")"
 ck 07e 0   "$(b "$D install -vd /app/newdir")"
 # fix-loop 2（F10〜F13）: まとめ書きの途中にくっつけた値（英字で始まる）も止める側に読む・psql -f は変更前のまま
-ck 07f 2   "$(b "psql -tAc'DELETE FROM users'")"
+ck 07f 0   "$(b "psql -tAc'DELETE FROM users'")"
 ck 07g 2   "$(b "su -lc'git push --force origin develop'")"
 ck 07h2 ASK "$(b "$D sed -i -nes/a/b/ /app/x")"
 ck 07i ASK "$(b "$D cp -vtapp /tmp/y")"

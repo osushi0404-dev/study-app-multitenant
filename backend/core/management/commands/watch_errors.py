@@ -4,10 +4,10 @@
 """
 import time
 import json
-from datetime import datetime
 from pathlib import Path
 from django.core.management.base import BaseCommand
 from django.conf import settings
+from django.utils import timezone
 
 
 class Command(BaseCommand):
@@ -98,7 +98,7 @@ class Command(BaseCommand):
     def _handle_error(self, error, auto_fix):
         """エラーを処理"""
         request_id = error.get('request_id', 'unknown')
-        timestamp = error.get('timestamp', datetime.now().isoformat())
+        timestamp = error.get('timestamp', timezone.localtime().isoformat())
 
         self.stdout.write(f'\n🚨 エラー検知: {timestamp}')
         self.stdout.write(f'   Request ID: {request_id}')

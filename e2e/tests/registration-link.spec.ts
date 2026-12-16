@@ -99,6 +99,9 @@ test('TC-30: メンバーを追加してリンクを発行し、リンクから�
     await member.goto(url);
     await expect(member.getByText(`ユーザーID『${userId}』のパスキーを登録します`)).toBeVisible();
     expect(new URL(member.url()).hash).toBe('');
+    // I744 TC-16: 初めての登録では組織の科目が「学ぶ科目」に全部チェックされて出る（準備データの組織 B の科目）
+    const subjects = member.getByRole('group', { name: '学ぶ科目' });
+    await expect(subjects.getByRole('checkbox', { name: 'E2E Org B の科目' })).toBeChecked();
     await member.getByRole('button', { name: 'パスキーを登録' }).click();
     await member.waitForURL('**/dashboard');
 
@@ -140,6 +143,14 @@ test('TC-30: メンバーを追加してリンクを発行し、リンクから�
     await expect(member).toHaveURL(/login/);
     await member.getByRole('button', { name: 'パスキーでログイン' }).click();
     await member.waitForURL('**/dashboard');
+
+    // I744 TC-16: 登録で選んだ科目で、設定画面を開かずにクイズを始められる（登録の直後の通知とメニューの確かめを
+    // 崩さないよう、ログインし直した後のダッシュボードで確かめる。学ぶ科目はログインし直しても変わらない）
+    await member.getByRole('combobox', { name: '科目を選択' }).click();
+    await member.getByRole('option', { name: 'E2E Org B の科目' }).click();
+    await member.click('[data-testid="start-quiz-button"]');
+    await expect(member).toHaveURL(/\/quiz\?subject=\d+/);
+    await expect(member.getByText('E2E Org B の問題文です。')).toBeVisible();
 
     // 同じリンクはもう使えない
     await member.goto(url);

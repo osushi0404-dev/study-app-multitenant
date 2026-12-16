@@ -322,9 +322,9 @@ class SpacedRepetitionService:
         else:
             return 'advanced'
 
-    def _get_current_streak(self) -> int:
-        """現在の連続学習日数を取得"""
-        today = date.today()
+    def _get_current_streak(self, *, now=None) -> int:
+        """現在の連続学習日数を取得（今日は日本時間の日付・I481）"""
+        today = timezone.localdate(now)
         streak = 0
 
         # 過去30日分をチェック
@@ -350,10 +350,10 @@ class SpacedRepetitionService:
 
         return streak
 
-    def update_daily_analytics(self, target_date: date = None) -> LearningAnalytics:
-        """日次の学習分析データを更新"""
+    def update_daily_analytics(self, target_date: date | None = None, *, now=None) -> LearningAnalytics:
+        """日次の学習分析データを更新（日付を渡さなければ日本時間の今日・I481）"""
         if target_date is None:
-            target_date = date.today()
+            target_date = timezone.localdate(now)
 
         # 組織で絞らない: 件数・時間・正答率だけの集計（中身を返さない・I431 扱いの基準 3）
         cards = SpacedRepetitionCard.objects.filter(user=self.user)
@@ -420,9 +420,9 @@ class SpacedRepetitionService:
 
         return analytics
 
-    def get_learning_insights(self, days: int = 7) -> Dict:
-        """学習洞察を生成"""
-        end_date = date.today()
+    def get_learning_insights(self, days: int = 7, *, now=None) -> Dict:
+        """学習洞察を生成（期間の終わりは日本時間の今日・I481）"""
+        end_date = timezone.localdate(now)
         start_date = end_date - timedelta(days=days-1)
 
         analytics = LearningAnalytics.objects.filter(

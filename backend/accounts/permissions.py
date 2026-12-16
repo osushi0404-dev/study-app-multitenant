@@ -13,6 +13,17 @@ class HasRecentReauth(BasePermission):
         return has_valid_reauth(user=request.user, token=request.headers.get(REAUTH_HEADER))
 
 
+class IsWithdrawableAccount(BasePermission):
+    """本人の退会（I759）: 運営のアカウント（is_staff・is_superuser）は退会できない
+
+    User.is_operator（withdrawal_block の運営の条件と同じ）だけを見る（管理者の数の問い合わせをしない）
+    """
+    message = '運営のアカウントは退会できません'
+
+    def has_permission(self, request, view):
+        return not request.user.is_operator
+
+
 class IsOrgMemberManager(BasePermission):
     """メンバー管理（I620）: 招待で人を迎えられる組織（「公式」の組織・共有の personal 組織を除く）の管理者"""
     message = 'メンバーを管理する権限がありません'

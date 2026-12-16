@@ -15,10 +15,11 @@ repos:
         args: ['--baseline', '.secrets.baseline']
         exclude: package-lock\.json
 
+  # ruff の版はこの rev だけで決める（requirements-dev には入れない・I783）
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.12
+    rev: v0.17.6
     hooks:
-      - id: ruff
+      - id: ruff-check
         args: [--fix]
         files: ^backend/
         exclude: ^backend/.*/migrations/

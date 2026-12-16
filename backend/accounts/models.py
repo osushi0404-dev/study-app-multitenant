@@ -103,6 +103,13 @@ class Organization(models.Model):
             models.UniqueConstraint(
                 fields=['is_official'], condition=models.Q(is_official=True),
                 name='unique_official_organization'),
+            # 公式の組織は止めない（常に有効）。止めるとメンバー全員のパスキーが消え、
+            # ひとりで使う人全員が使えなくなる（I737 F2）
+            models.CheckConstraint(
+                condition=models.Q(is_official=False) | models.Q(is_active=True),
+                name='official_organization_always_active',
+                violation_error_message='公式の組織は無効にできません',
+            ),
         ]
 
     def __str__(self):
@@ -131,6 +138,12 @@ class UserManager(BaseUserManager):
             raise ValueError('Superuser must have is_superuser=True.')
 
         return self.create_user(email, user_id, password, **extra_fields)
+
+
+# 本人の退会ができない理由（I759）。API の判定（account_deletion.withdraw・IsWithdrawableAccount）と
+# 画面の出し分けが同じ値を使う
+WITHDRAWAL_BLOCK_STAFF = 'staff'
+WITHDRAWAL_BLOCK_LAST_ADMIN = 'last_admin'
 
 
 class User(AbstractBaseUser, PermissionsMixin):
@@ -219,6 +232,33 @@ class User(AbstractBaseUser, PermissionsMixin):
         """
         return (self.role == 'user' and self.organization_id is not None
                 and self.organization.is_official)
+
+    @property
+    def is_org_admin(self) -> bool:
+        """組織に属する管理者か（退会の最後の管理者の判定・I759）"""
+        return self.role == 'admin' and self.organization_id is not None
+
+    @property
+    def is_operator(self) -> bool:
+        """運営のアカウントか（is_staff・is_superuser）。退会できない・メンバーとして扱えない（I759）"""
+        return self.is_staff or self.is_superuser
+
+    def other_org_admins_q(self) -> models.Q:
+        """同じ組織のほかの有効な管理者（運営のアカウントは数えない）。退会の最後の管理者の判定（I759）
+
+        組織の無い人には使わない（organization_id=None が「組織の無い管理者」全員に当たる）
+        """
+        return (models.Q(organization_id=self.organization_id, role='admin', is_active=True,
+                         is_staff=False, is_superuser=False) & ~models.Q(pk=self.pk))
+
+    @property
+    def withdrawal_block(self) -> str | None:
+        """本人の退会ができない理由（I759）。'staff'（運営）・'last_admin'（ほかに管理者がいない）・None（できる）"""
+        if self.is_operator:
+            return WITHDRAWAL_BLOCK_STAFF
+        if self.is_org_admin and not User.objects.filter(self.other_org_admins_q()).exists():
+            return WITHDRAWAL_BLOCK_LAST_ADMIN
+        return None
 
     # パスワードの誤りでかけるロック（ログインとパスキーの本人確認で同じ・I619）
     LOCK_THRESHOLD = 5
@@ -409,7 +449,7 @@ class StudyStreak(models.Model):
 
     def update_streak(self, study_date=None):
         if study_date is None:
-            study_date = timezone.now().date()
+            study_date = timezone.localdate()
 
         if self.last_study_date is None:
             # First study session

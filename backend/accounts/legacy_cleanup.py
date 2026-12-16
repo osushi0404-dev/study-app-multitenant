@@ -44,9 +44,12 @@ def _legacy_solo_orgs() -> QuerySet[Organization]:
 
 
 def _legacy_members() -> QuerySet[User]:
-    """T3: 以前の共通の招待リンクのメンバー（登録用リンクのメンバーはメールアドレスを持たない）"""
+    """T3: 以前の共通の招待リンクのメンバー（登録用リンクのメンバーはメールアドレスを持たない）
+
+    運営（is_staff・is_superuser）は数えない（I737 F6）
+    """
     return (User.objects
-            .filter(role='user', is_superuser=False, organization__is_official=False)
+            .filter(role='user', is_staff=False, is_superuser=False, organization__is_official=False)
             .exclude(email__isnull=True).exclude(email='')
             .exclude(organization__in=_shared_personal_orgs())
             .exclude(organization__in=_legacy_solo_orgs()))

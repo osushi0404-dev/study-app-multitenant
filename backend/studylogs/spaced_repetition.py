@@ -9,6 +9,8 @@ from datetime import datetime, timedelta
 from typing import Tuple, Optional
 import math
 
+from django.utils import timezone
+
 
 class SpacedRepetitionCalculator:
     """間隔反復学習のスケジューリングを計算するクラス"""
@@ -54,7 +56,7 @@ class SpacedRepetitionCalculator:
             Tuple[次回復習日, 新しい間隔, 新しい難易度係数]
         """
         if last_review_date is None:
-            last_review_date = datetime.now()
+            last_review_date = timezone.now()
 
         # 難易度係数の更新
         new_ease_factor = SpacedRepetitionCalculator._update_ease_factor(
@@ -102,7 +104,7 @@ class SpacedRepetitionCalculator:
     @staticmethod
     def get_due_problems_query_params(user_id: int) -> dict:
         """復習対象の問題を取得するためのクエリパラメータを生成"""
-        today = datetime.now().date()
+        today = timezone.localdate()
 
         return {
             'user_id': user_id,
