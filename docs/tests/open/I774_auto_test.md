@@ -81,3 +81,7 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - セキュリティ上の考慮点: なし（判定は変えない）
 - 次回どう防ぐか: 手順書に後で番号を書く段取りは、計画で「fix-loop で直す」か「番号を計画書だけに書く」と決めておく（#724 の決まりに足す話ではないので記録だけ）
 - 確かめた結果: `grep -rn "起票予定" docs/runbooks/ scripts/` 0 件（文だけの変更でテストは流さない。CI が流す）
+
+## 実行記録（test-gate 2 回目・2026-12-16）
+- `bash scripts/claude/gate-check.sh I774` → 終了コード 0（GATE_CHECK: OK）
+- fix-loop 4 回目は手順書の文の 1 行だけで、見張り・テストは変えていない。決定論ゲートは CI（CI_WAIT: OK）。手動テスト（Claude の 4 件）は 1 回目の結果のまま有効（サンドボックスと見張りの判定は変わっていない）
