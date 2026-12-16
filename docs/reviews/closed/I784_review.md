@@ -146,3 +146,6 @@ STAGE_DONE: test-gate NEXT: retro
 - [retro] fix-loop の後の台帳の残り: F1 → この PR で直した・F2 → #797（最優先は本文に記載済み）・F3 → docs/reviews/backlog/I784.md（変わらず）。#797 に F1 を直したことをコメントした
 
 STAGE_DONE: retro NEXT: close
+- [close] 2 回目の close: I773 のマージ分の develop を取り込んだ（重なるファイルなし・gate-check OK）。PR の説明に F1 の直しと TC-12c を足した
+
+STAGE_DONE: close NEXT: merge
