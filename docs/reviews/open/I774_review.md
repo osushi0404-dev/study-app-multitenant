@@ -46,3 +46,5 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] 2 回目: 案 A（呼び出し全体が rm 1 つだけのときだけ通す・語の一覧をやめる）で直した — 同じ種類の穴（同じ呼び出しで状態を変える書き方の列挙漏れ）が 2 周続いたので、列挙をやめて形を狭めた。診断レビュー PASS（docs/reviews/I774_fix_diagnosis_review_20261216_1027.md）。計画レビューを流し直した（HIGHRISK・Blocker なし）
 STAGE_DONE: fix-loop NEXT: review-gate
+- [review-gate] 3 回目（差分のレビュー）: CI OK・止める指摘 F11（引用符・\ で展開されない $TMPDIR）・F12（コンテナの /tmp/ からの取り出しがリンクで外を指せる）で HIGH
+STAGE_DONE: review-gate NEXT: fix-loop
