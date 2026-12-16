@@ -109,3 +109,5 @@ STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: fix-loop
 - [fix-loop] 4 回目: 案 A（danger-ops.md の穴の行に #787 を書く）で直した — AC1 の未達。診断レビュー PASS
 STAGE_DONE: fix-loop NEXT: review-gate
+- [review-gate] 5 回目（差分のレビュー）: CI OK・止める指摘 0 件で OK。敵対的レビュー 2 周目 OK（docs/reviews/I774_adversarial_review_20261216_1118.md・未検証 0・新しい Critical/High 0）
+STAGE_DONE: review-gate NEXT: test-gate
