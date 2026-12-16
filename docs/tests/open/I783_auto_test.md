@@ -12,7 +12,7 @@
 | TC-01 | CI の Backend Lint & Security（pre-commit の `ruff-check` v0.17.6 を全ファイルに・`SKIP: eslint`） | 合格（ruff の違反 0 件。grill-me で 0.17.6 の違反 0 件を実測済み） | review-gate（CI） |
 | TC-02 | 固定の作り直しの後の `git diff -- backend/requirements-dev.txt` と、CI の Backend Lint & Security の「Lock files match inputs」の段 | 差分は `ruff==0.17.6` の行とそのハッシュの行・`# via -r requirements-dev.in` の行の削除だけで、ほかの部品の行は変わらない。CI の段が合格 | implement（差分）・review-gate（CI） |
 | TC-03 | 失敗の注入（ステップ 1 で 1 回）: `backend/core/__init__.py` の末尾に、ruff が自動で直せない違反 `_i783_fg = undefined_name_i783`（F821）を一時的に足して `git add` し、`git commit -m "fg"` を流す。終わったら足した行を消し、`git restore --staged backend/core/__init__.py` で戻す | `git commit` が非 0 で終わり、pre-commit の出力の `ruff check` の行が `Failed` で、`F821` と `undefined_name_i783` が出る（ほかのフックの失敗・環境作りのエラーではない）。初回は `[INFO] Initializing environment for https://github.com/astral-sh/ruff-pre-commit.` が出る（v0.17.6 のタグで環境を作れた）。コミットは作られない（`git log -1` が注入の前のまま） | implement |
-| TC-04 | close の段階で #384 を閉じた後に `gh pr view 384 --json state,comments` | `state` が `CLOSED`、最後のコメントに I783・PR #785・v0.17.6 がある | close |
+| TC-04 | close の段階で #384 を閉じた後に `gh pr view 384 --json state,comments` | `state` が `CLOSED`、コメントのどれか 1 つに I783・PR #785・v0.17.6 がある（閉じた後に Dependabot が自動のコメントを足すことがあるので、最後のコメントに限らない・コードレビュー F1） | close |
 
 ## 決定論ゲート（自動実走）
 <!-- このイシューは設定と依存の変更だけで、確かめは CI（TC-01・TC-02）と 1 回の失敗の注入（TC-03・git commit がサンドボックスの外で動くので実装の段階で流す）。review-gate で 1 回流すゲートは無い（plan-writing-rules「決定論テストの対象の選び方」: 版の文字列や ruff の行の有無を写して照らすテストは作らない） -->
