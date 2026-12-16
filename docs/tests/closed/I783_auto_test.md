@@ -21,3 +21,4 @@
 - 2026-12-16 plan: TC-01〜TC-04 は実装前のため未実行
 - 2026-12-16 implement TC-03: `backend/core/__init__.py` に `_i783_fg = undefined_name_i783` を足して `.pre-commit-config.yaml`（v0.17.6・`ruff-check`）と一緒に `git commit -m "fg"` → exit 1。出力に `[INFO] Initializing environment for https://github.com/astral-sh/ruff-pre-commit.`（v0.17.6 のタグで環境を作れた）・`ruff check....Failed`・`- hook id: ruff-check`・`F821 Undefined name \`undefined_name_i783\``。ほかのフック（detect-secrets・bandit など）は Passed。コミットは作られず（`git log -1` は b8906b1c のまま）、足した行を消して `git restore --staged` で戻した
 - 2026-12-16 test-gate: 決定論ゲートは無し（test-gate に回されたものも無し）。TC-01・TC-02 は CI（PR #785・コミット 8e64d240）の Backend Lint & Security が pass（pre-commit の `ruff-check` v0.17.6 と「Lock files match inputs」を含む・`gh pr checks 785` で 13 件すべて pass・exit 0）。手元では流し直さない。TC-04 は close の段階で行う
+- 2026-12-16 close TC-04: `gh pr view 384 --json state,comments` → `state` は `CLOSED`・I783・#785・v0.17.6 を含むコメントが 1 件。合格

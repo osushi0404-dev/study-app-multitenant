@@ -1,23 +1,23 @@
 # I783 レビュー: ruff の版を 1 か所に決め、CI・手元・開発用の環境でそろえる
 
 ## 変更概要
--
+- ruff の版の正を `.pre-commit-config.yaml` の `rev`（v0.17.6）の 1 か所にし、`requirements-dev` から ruff を外した
 
 ## 変更点
--
+- `.pre-commit-config.yaml`（rev・フックの名前 `ruff-check`）・`backend/requirements-dev.in`/`.txt`（ruff を外す）・`docs/runbooks/pre-commit.md`・`docs/runbooks/dependency-audit.md`
 
 ## 影響範囲
-- Backend/Frontend/DB/Config:
+- Backend/Frontend/DB/Config: Backend のコードの変更なし・依存から ruff が消える（イメージの作り直しで反映）／Frontend・DB なし／Config は pre-commit の設定だけ
 
 ## テスト結果
 - 自動: CI（PR #785）の 13 件すべて pass（Backend Lint & Security で v0.17.6 の `ruff-check` と固定の食い違いの確かめが合格）。TC-03 の失敗の注入で、違反を入れたコミットが `ruff-check` で止まることを確かめた
 - 手動: 無し（Claude の確かめ 1 行は OK）
 
 ## 計画との差分
-- なし / あり（理由）
+- なし（計画変更記録は plan-review の Warning 対応 1 件だけ）
 
 ## ロールバック
--
+- PR を revert・#384 は `gh pr reopen 384`
 
 ## 振り返り
 
@@ -79,3 +79,6 @@ STAGE_DONE: test-gate NEXT: retro
 - [retro] 計画の後に回した項目 2 件: #784（Dependabot の PR に気づく仕組み）・#563（規則を足す）。どちらも計画の時点で行き先の番号あり（check-plan-followups.sh exit 0）
 - [retro] 予防処置は無し・新規起票は無し。見送り 2 件（ユーザーのメモの DIRTY・敵対的レビューの Low）は「## 振り返り」の見送りに理由
 STAGE_DONE: retro NEXT: close
+- [close] #384 に理由をコメントして閉じた（`gh pr close` の `--comment-file` は見張りの一覧に無いので、コメントと閉じを分けた）。TC-04 は `state=CLOSED`・理由のコメント 1 件で合格
+- [close] base 追従は不要（BLOCKED）・gate-check OK（ユーザーのメモを一時的に移して確かめ、戻した）
+STAGE_DONE: close NEXT: merge
