@@ -21,6 +21,9 @@
 - 本物のファイルは書き換えない。環境変数を使うので決定論ゲートには置かず、implement で流して結果をここに書く
 - 実行（2026-12-17・implement）: 写しでは exit 1・出力は `NG: G6 根本原因の経過維持・用語のみ平易化` の 1 件だけ。本物の retro では exit 0（13/13）
 
+## 実行記録
+- 2026-12-17 test-gate: `bash scripts/claude/gate-check.sh I773` → exit 0（GATE_CHECK: OK）。決定論ゲートの 9 本は CI の Harness Tests が流して合格（review-gate 3 回目の CI_WAIT: OK）。test-gate に委ねられた重いテストは無い
+
 ## 再発防止記録（fix-loop 1 回目・review-gate 1 回目の F2）
 - なぜ失敗したか: /simplify で「写すと正と食い違う」2 項目（検査の重大度の基準・依存の脆弱性の確かめ）を移さずに消したが、AC4 と手動テスト No.3 の「残っている場所」の定義を直さなかった
 - 何を変えたか: AC4・手動テスト No.3 の探す先に正の手順書（pre-commit.md・dependency-audit.md）と CI・pre-commit の判定を足し、照合の表に 2 項目の行を足した

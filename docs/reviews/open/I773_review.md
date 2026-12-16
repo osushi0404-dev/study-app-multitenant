@@ -16,7 +16,8 @@
 
 ## テスト結果
 - 自動: TC-01 の 9 本とも exit 0・TC-02（失敗の注入）は写しで exit 1（`NG: G6` だけ）
-- 手動: test-gate で行う。手動テスト No.3 の照合の表は implement で作った（下）
+- 手動: No.1〜4 すべて OK（Claude・2026-12-17 test-gate）。Human の項目は無い。No.3 の照合の表は下
+- CI: review-gate 3 回目で全ジョブ成功・gate-check OK
 
 ### 消した確認の項目と残っている場所（手動テスト No.3 の材料・計画レビュー 2 回目の Warning）
 | 消した項目（元の場所） | 残っている場所 |
