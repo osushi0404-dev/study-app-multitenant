@@ -112,3 +112,5 @@ STAGE_DONE: test-gate NEXT: retro
 - セキュリティ: コードの変更なし・守りの変更なし・秘密情報の露出なし。残余リスク処遇・設計ルール昇格は security-review を実施していないのでスキップ
 
 STAGE_DONE: retro NEXT: close
+- [close] develop への追従は不要（BLOCKED）・gate-check OK・記録を closed へ移した
+STAGE_DONE: close NEXT: merge
