@@ -34,3 +34,4 @@ STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 - [implement] /simplify は 4 つのサブエージェントを起こさず自分で 4 つの観点を見た — 差分が設定と手順書の 30 行ほどで、起こす費用に見合わない。直したのは dependency-audit.md の重なった説明を pre-commit.md への参照に縮めた 1 件
 - [implement] 計画どおり（計画変更なし）。TC-03 で v0.17.6 のタグと `ruff-check` の名前の両方を確かめた（調査結果 5 の未実証の点が成立）
+STAGE_DONE: implement NEXT: review-gate
