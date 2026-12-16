@@ -74,3 +74,10 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - `bash scripts/claude/gate-check.sh I774` → 終了コード 0（GATE_CHECK: OK）
 - 決定論ゲートは CI（Harness Tests 1〜4/4）が流して成功（review-gate の CI_WAIT: OK）。test-gate に委譲された重いテストは無い
 - 手動テスト No.1・2・4・5（Claude）→ 全部 OK（`I774_manual_test.md`）
+
+## 再発防止記録（fix-loop 4 回目・2026-12-16）
+- なぜ失敗したか: AC1 の後続の番号を retro で埋める段取りにしたが、retro は手順書を直せない
+- 何を変えたか: `docs/runbooks/danger-ops.md` の穴の行の「後続（起票予定）」を #787 にした（文だけ）
+- セキュリティ上の考慮点: なし（判定は変えない）
+- 次回どう防ぐか: 手順書に後で番号を書く段取りは、計画で「fix-loop で直す」か「番号を計画書だけに書く」と決めておく（#724 の決まりに足す話ではないので記録だけ）
+- 確かめた結果: `grep -rn "起票予定" docs/runbooks/ scripts/` 0 件（文だけの変更でテストは流さない。CI が流す）
