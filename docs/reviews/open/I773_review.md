@@ -4,17 +4,37 @@
 - 記事の観点と prompt-audit で守り以外の支えを点検し、直近 10 件のレビュー記録で効き目を測った。レビュー役が後で見ることの二重の確かめ（plan-issue・implement）・考え方の型と手順の固定（retro）・古い事実（review-rules.md）を直す。レビューの流れの組み直しと効き目の確かめは後続に分ける
 
 ## 変更点
--
+- `.claude/skills/plan-issue/SKILL.md`: 計画レビュー前の観点の自己チェック 7 節（約 30 項目）を、「観点（P1〜P9）の照合は plan-reviewer が行うので、ここではしない」の 1 文にした。設計判断の明示チェック・文書品質ゲートは残した
+- `.claude/skills/implement/SKILL.md`: 「必須確認」「条件付き確認」を「観点の照合は code-reviewer が行う」の 1 文にし、「最適な実装を採用する」の心構えの文を消した
+- `.claude/skills/retro/SKILL.md`: 2) の「すべての観点を確認」をやめ（必ず見るのは成果・セキュリティ）、2.5) の理想の状態の表・5 Whys 最低 3 回・抽象化テストを求める結果（根本原因の書き方・是正と予防の分け方）にした。3 観点の優先順の 2 文を消し、予防策の書き方を 2.7（決定論のチェックを先に）にそろえた。言い換えの例から 5 Whys を消した
+- `docs/runbooks/plan-writing-rules.md`: 観点に無かった 2 項目を移した（依存のファイルの波及 → 3) 影響範囲、秘密の扱い → 15) の説明）
+- `docs/runbooks/review-rules.md`: もう無い `scripts/git-hooks/` を高リスクの条件の行から消した
+- `scripts/claude/tests/test_i114_retro_plain_output.sh`: R3（5 Whys の文言の写し）を消し、G6 を新しい文言にした（14 → 13）
 
 ## 影響範囲
 - Backend/Frontend/DB/Config: ハーネスの指示文だけ（スキル 3 本・手順書）。守りとレビューの仕組みの部品には触れない
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: TC-01 の 9 本とも exit 0・TC-02（失敗の注入）は写しで exit 1（`NG: G6` だけ）
+- 手動: test-gate で行う。手動テスト No.3 の照合の表は implement で作った（下）
+
+### 消した確認の項目と残っている場所（手動テスト No.3 の材料・計画レビュー 2 回目の Warning）
+| 消した項目（元の場所） | 残っている場所 |
+|---|---|
+| 受け入れ条件を超える仕様追加・組織の範囲・ステータス遷移・境界値（plan-issue 要件適合性／implement P1） | plan-reviewer P1・code-reviewer P1 |
+| 入力の検証・認証認可・OWASP Top 10・フレームワークの推奨（plan-issue セキュリティ） | plan-reviewer P2・P7（規約との照合 §10） |
+| 機密データ（パスワード・トークン）の扱い（plan-issue セキュリティ） | plan-writing-rules.md 15) の説明（移した）・個人情報は P9 |
+| 依存の既知の脆弱性・検査の重大度の基準（plan-issue セキュリティ） | plan-reviewer P2「依存関係セキュリティ」・pre-commit.md・dependency-audit.md・CI |
+| 再発防止テスト・テストのレベル・認可のテスト（plan-issue テスト計画） | plan-reviewer P4 |
+| 10・11・12 の節（plan-issue データ整合性・運用・コスト／implement P3・P5） | plan-reviewer・code-reviewer の P3・P5・P8・plan-writing-rules.md 10)〜12) |
+| 依存のファイルの Dockerfile・compose への波及（plan-issue） | plan-writing-rules.md 3)（移した） |
+| ローディング・空・エラー・確認の導線・N+1・13 の節（plan-issue 性能・UX／implement P6） | plan-reviewer P6・code-reviewer P6・plan-writing-rules.md 13) |
+| 15 の節・未成年データの越境は高リスク（plan-issue プライバシー／implement P9） | plan-reviewer P9・code-reviewer P9・review-rules.md「高リスク判定の条件」 |
+| アンチパターン・空値・例外処理・定数（plan-issue 設計品質／implement P7） | plan-reviewer P7・code-reviewer P7 |
+| 「影響なし」と明記する決まり（plan-issue） | 消した（読む側がどこにも無い・grep で確かめた） |
 
 ## 計画との差分
-- なし
+- あり（計画変更記録の implement の 2 行: 5 Whys の言い換えの例・/simplify の指摘への対応。方式・範囲・受け入れ条件は変えない）
 
 ## ロールバック
 - PR を revert する（指示文だけの変更）
@@ -29,3 +49,5 @@ STAGE_DONE: plan NEXT: plan-review
 - [plan-review] 1 回目は Blocker（test_i114 の R3・G6 が必ず落ちる）で、R3 を消し G6 を新しい文言にする計画に直して 2 回目 OK・高リスク No — 外すと決めた考え方の型の文言を写しただけの確かめなので、文言を残して AC5 を弱める案は採らない
 - [plan-review] 2 回目の Warning のうち、観点の条件は計画に書き（再レビュー不要）、照合の表は実装で作る
 STAGE_DONE: plan-review NEXT: implement
+- [implement] /simplify の 4 役（再利用・簡素化・効率・深さ）の指摘のうち、写しの食い違い（検査の基準）・重複（見出し・観点の名前の列挙・表の 2 行の注記）・自分の条件との矛盾（残余リスク処遇）を直した — 見送りは計画変更記録に理由つき
+- [implement] .claude/skills の書き込みは自動モードで値を書き出した Edit の呼び出しでしか通らないので、置き換えはすべて文字どおりの Edit で行った
