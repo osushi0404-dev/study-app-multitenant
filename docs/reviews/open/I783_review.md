@@ -10,8 +10,8 @@
 - Backend/Frontend/DB/Config:
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: CI（PR #785）の 13 件すべて pass（Backend Lint & Security で v0.17.6 の `ruff-check` と固定の食い違いの確かめが合格）。TC-03 の失敗の注入で、違反を入れたコミットが `ruff-check` で止まることを確かめた
+- 手動: 無し（Claude の確かめ 1 行は OK）
 
 ## 計画との差分
 - なし / あり（理由）
@@ -38,3 +38,5 @@ STAGE_DONE: implement NEXT: review-gate
 - [review-gate] CI は全部 pass・基本レビュー OK（止める指摘なし・Low の F1 は TC-04 の期待値の文言）・敵対的レビュー 1 周目 OK（未検証 0・Low 1 件〔TC-03 は版を出力で見ていない〕）。Low は OK の周の後に差分を足さないため直さず retro に回す。TC-04 は close で「いずれかのコメントに含まれる」で確かめる
 - [review-gate] 敵対的レビューが作業ツリーのユーザーのメモ（docs/proposals/simple_pattern_check_20261212.md・未追跡）で DIRTY になったので、一時フォルダに移して流し、終わってから戻した — 今までのイシューと同じ扱い（ユーザーのファイルは消さない）
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] gate-check もユーザーのメモ（未追跡）で dirty になったので、一時的に移して確かめ、すぐ戻した — review-gate と同じ扱い
+STAGE_DONE: test-gate NEXT: retro

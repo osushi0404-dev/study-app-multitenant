@@ -4,6 +4,6 @@
 
 | No | 手順 | 期待結果 | 実施者 | 実結果 | 備考 |
 |---:|------|----------|--------|--------|------|
-| 1 | （手動の確かめは無い） | 自動テストの結果（`docs/tests/open/I783_auto_test.md`）と CI の Backend Lint & Security が合格 | Claude | | 人の手動テストは無い |
+| 1 | （手動の確かめは無い） | 自動テストの結果（`docs/tests/open/I783_auto_test.md`）と CI の Backend Lint & Security が合格 | Claude | OK（2026-12-16・`gh pr checks 785` で Backend Lint & Security を含む 13 件すべて pass。コミット 8e64d240） | 人の手動テストは無い |
 
-結論:
+結論: OK
