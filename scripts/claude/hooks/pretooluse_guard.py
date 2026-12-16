@@ -3411,7 +3411,7 @@ _DB_RISKY_WORDS = ("truncate", "drop", "delete", "flush", ".update(", "bulk_upda
 # fix-loop 2 回目: 呼び出し全体が rm の単純コマンド 1 つだけか（$TMPDIR・${TMPDIR} を除いた残りが rm で始まり、並べる・包む・
 # 展開の文字が無い。前置きの TMPDIR=… も rm で始まらないので外れる）。rm の前に何も動かないので、同じ呼び出しでリンクを作る・TMPDIR を変える形がまとめて外れる（語の一覧で外さない）
 _I774_TMPDIR_REF_RE = re.compile(r"\$\{TMPDIR\}|\$TMPDIR(?![A-Za-z0-9_])")
-_I774_ONLY_RM_RE = re.compile(r"\s*rm\s[^;&|<>`$(){}\n]*")
+_I774_ONLY_RM_RE = re.compile(r"\s*rm\s[^;&|<>`$(){}\n'\\]*")   # ' と \ は $TMPDIR を展開させない（fix-loop 3 回目の F11）
 _I774_TMPDIR_RE = re.compile(r"^\$(?:TMPDIR|\{TMPDIR\})(/.+)$")
 _I774_UNSURE_CHARS_RE = re.compile(r"[$`*?\[\]{}~\\]")
 
@@ -3419,11 +3419,6 @@ _I774_UNSURE_CHARS_RE = re.compile(r"[$`*?\[\]{}~\\]")
 def _input_command() -> str:
     """フックに渡された Bash のコマンドの文字（無ければ空）。"""
     return ((_INPUT.get("tool_input") or {}).get("command") or "") if isinstance(_INPUT, dict) else ""
-
-
-def _ctr_tmp_literal(path: str) -> bool:
-    """I774: コンテナのパスが、変数・ワイルドカードの無い文字だけで /tmp/ の下（/tmp そのもの・末尾の / は外）を指すか。"""
-    return bool(path) and not _I774_UNSURE_CHARS_RE.search(path) and not path.endswith(("/", "/.")) and _in_scratch(path)
 
 
 def _rm_temp_only(c: dict) -> bool:
@@ -3768,8 +3763,7 @@ def _cmd_external_reasons(c: dict) -> list:
         if subs[-1:] == ["cp"]:
             # I200 5-3: 取り出しはコピー元がコンテナ側のときだけ（ホスト→コンテナは _docker_cp_in_risky が見る）
             pos = _docker_cp_positional(args)
-            # I774: コピー元がコンテナの /tmp/ の下（変数・ワイルドカードなし）なら確認にしない（書き先は I710 が確かめる）
-            if not pos or (_is_container_ref(pos[0]) and not _ctr_tmp_literal(pos[0].split(":", 1)[1])):
+            if not pos or _is_container_ref(pos[0]):
                 r.append("コンテナからのファイルの取り出し（docker cp）")
     return r
 

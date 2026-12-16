@@ -128,6 +128,11 @@ C03z3="cd backend && rm -rf $T1/x"
 ck 03z1 2 "$(b "$C03z1")"
 ck 03z2 2 "$(b "$C03z2")"
 ck 03z3 2 "$(b "$C03z3")"
+# fix-loop 3 回目（F11）: 引用符・\ の $TMPDIR はシェルが展開しない（作業ツリーの ./$TMPDIR/… を消す）
+C03z4="rm -rf '\$TMPDIR'/a/b"
+C03z5='rm -rf \$TMPDIR/a/b'
+ck 03z4 2 "$(b "$C03z4")"
+ck 03z5 2 "$(b "$C03z5")"
 ck 03u 2 "$(b "$C03u")"
 ck 03v 2 "$(b "$C03v")"
 ck 03w 2 "$(b "$C03w")"
@@ -144,8 +149,9 @@ has 04f 2 'git branch -u origin/main' I710
 has 04g 2 'git branch --set-upstream-to=origin/$B' I710
 
 # ---- TC-05 コンテナの /tmp/ からの取り出し（AC4・R5） ----
-ck 05a 0 "$(b "docker compose cp backend:/tmp/a.png $T1/a.png")"
-ck 05b 0 "$(b 'docker compose cp db:/tmp/backup.sql ./backup_I774_x.sql')"
+# fix-loop 3 回目（F12）: コンテナの /tmp/ からの取り出しも今までどおり確認（/tmp/ のリンクで外を指せる）
+has 05a ASK "docker compose cp backend:/tmp/a.png $T1/a.png" 'コンテナからのファイルの取り出し'
+has 05b ASK 'docker compose cp db:/tmp/backup.sql ./backup_I774_x.sql' 'コンテナからのファイルの取り出し'
 C05c="docker compose cp backend:/app/.env $T1/x"
 C05d="docker compose cp backend:/tmp/../app/.env $T1/x"
 has 05c ASK "$C05c" 'コンテナからのファイルの取り出し'
@@ -218,6 +224,11 @@ else ck "FG3u 置き換え" ok NOPATCH; fi
 if patch "$TMP/g3w.py" '    targets = [a for a in args[:dd] if not a.startswith("-")] + args[dd + 1:]' '    targets = [a for a in args if a != "--" and not a.startswith("-")]'; then
   ck FG3-03w 0 "$(b "$C03w" "$TMP/g3w.py")"
 else ck "FG3w 置き換え" ok NOPATCH; fi
+# 引用符と \ を通さない条件を消すと 03z4・03z5 が通る
+if patch "$TMP/g3q.py" "_I774_ONLY_RM_RE = re.compile(r\"\\s*rm\\s[^;&|<>\`\$(){}\\n'\\\\]*\")" "_I774_ONLY_RM_RE = re.compile(r\"\\s*rm\\s[^;&|<>\`\$(){}\\n]*\")"; then
+  ck FG3-03z4 0 "$(b "$C03z4" "$TMP/g3q.py")"
+  ck FG3-03z5 0 "$(b "$C03z5" "$TMP/g3q.py")"
+else ck "FG3q 置き換え" ok NOPATCH; fi
 # コンテナを外す段と「rm 1 つだけ」の確かめ（コンテナの呼び出しは rm で始まらないので、こちらでも外れる）を両方消すと 03y が通る
 if patch "$TMP/g3y.py" '    if c["ctr"] or c.get("via_find") or c.get("via_xargs"):' '    if c.get("via_find") or c.get("via_xargs"):' '    if not _I774_ONLY_RM_RE.fullmatch(rest):' '    if False:'; then
   ck FG3-03y 0 "$(b "$C03y" "$TMP/g3y.py")"
@@ -228,12 +239,6 @@ if patch "$TMP/g4.py" 'any(not _GIT_UPSTREAM_RE.fullmatch(v) for v in ups)' 'Fal
   ck FG4-04d 0 "$(b 'git branch --set-upstream-to=evil/main' "$TMP/g4.py")"
   ck FG4-04e 0 "$(b 'git branch --set-upstream-to=origin/../x' "$TMP/g4.py")"
 else ck "FG4 置き換え" ok NOPATCH; fi
-
-# ---- TC-FG5 取り出しのコピー元の確かめを消す: 05c・05d が通る ----
-if patch "$TMP/g5.py" 'and not _ctr_tmp_literal(pos[0].split(":", 1)[1]))' 'and False)'; then
-  ck FG5-05c 0 "$(b "$C05c" "$TMP/g5.py")"
-  ck FG5-05d 0 "$(b "$C05d" "$TMP/g5.py")"
-else ck "FG5 置き換え" ok NOPATCH; fi
 
 # ---- TC-FG6 代入の左辺だけを書き込みとみなす段を、参照を全部書き込みとみなすに替える: 06f が通る ----
 # （06c は キーの文字 SECRET_KEY でも確認になるので、キーが秘密の名前でない 06f で見る）
