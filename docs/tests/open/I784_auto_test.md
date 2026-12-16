@@ -29,3 +29,6 @@ python3 -m py_compile scripts/claude/hooks/sessionstart_context.py
 - セキュリティ上の考慮点: 出す値は変えない（番号だけ。TC-11e・TC-12b がそのまま通る）
 - 次回どう防ぐか: TC-12c（gh が毎回打ち切られても 12 秒以内に終わる）が CI で止める。フック全体の時間の上限の考え方は #797 で手順に入れる
 - 確かめた結果: `bash scripts/claude/tests/test_sessionstart_context.sh` が exit 0（TC-12c は 6 秒）。FG-3: 直す前の版（2d85637b の `sessionstart_context.py`）では TC-12c が 16 秒で FAIL・exit 1
+
+### 実行記録（fix-loop の後・2026-12-17）
+- `bash scripts/claude/tests/test_sessionstart_context.sh` → exit 0（TC-12c は 6 秒）。CI もこのコミット（c15e0b7b）で全部緑（code-review の CI_WAIT: OK）

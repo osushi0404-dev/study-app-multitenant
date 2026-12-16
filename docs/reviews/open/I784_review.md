@@ -136,3 +136,6 @@ STAGE_DONE: close NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] fix-loop の後、TC-M4 を直した版のフックで確かめ直した（9 本・番号一致）。ほかの手動テストは直した箇所（gh の流し方）に関係しないので流し直さない
+
+STAGE_DONE: test-gate NEXT: retro
