@@ -10,8 +10,8 @@
 - Backend/Frontend/DB/Config:
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: `test_sessionstart_context.sh` が手元・CI で通る（TC-12a・TC-12b・失敗の注入 2 つで落ちることも確かめた）。CI は全部緑（review-gate）
+- 手動: TC-M1（代わりの方法で OK）・TC-M2〜M4 OK（Claude）。人の分は無し
 
 ## 計画との差分
 -
@@ -32,7 +32,7 @@
 | 6 | #628 | docker-compose の redis 指紋 | 指紋 | 緑（流し直し） | マージ依頼 |
 | 7 | #627 | GitHub Actions minor・patch（setup-uv 10.4.2） | minor | 緑（流し直し） | マージ依頼 |
 | 8 | #584 | backend/Dockerfile の python 指紋 | 指紋 | 緑（流し直し） | マージ依頼 |
-| 9 | #406 | frontend npm minor・patch 4 件 | minor | 緑（流し直し） | マージ依頼 |
+| 9 | #406 | frontend npm minor・patch 4 件 | minor | 緑（流し直し） | Dependabot が #796（同じ系統の 8 件のまとめ・CI 緑）に置き換えて閉じた → #796 をマージ依頼 |
 | 10 | #405 | pre-commit minor・patch（bandit・check-jsonschema） | minor | 赤（Backend Lint & Security。流し直しても赤。新しい bandit が `backend/accounts/serializers.py:76` の文言を B105 と見なす） | #790 に同梱のコメントを付けて閉じた（同じ pre-commit の系統） |
 | 11 | #380 | actions/checkout 4→7 | major | 緑 | #789 に置き換えて閉じた |
 | 12 | #383 | actions/setup-python 5→7 | major | 緑 | #789 に置き換えて閉じた |
@@ -49,7 +49,7 @@
 | 23 | #372 | @testing-library/user-event 13→14 | major | 赤 | 理由をコメントして閉じた（develop はすでに ^14.6.14・古い設定で作られた PR） |
 | 24 | #373 | @types/node 16→26 | major | 赤 | 理由をコメントして閉じた（develop はすでに ^24.19.4 で元の版と食い違う・古い設定で作られた PR） |
 
-- 数: マージ依頼 9 本（#741・#740・#685・#687・#686・#628・#627・#584・#406）／イシューに置き換えて閉じた 13 本（#789〜#794・#790 には #405 を同梱）／理由をコメントして閉じた 2 本（#372・#373）。計 24 本
+- 数: マージ依頼 9 本（#741・#740・#685・#687・#686・#628・#627・#584・#796〔#406 の置き換え〕）／イシューに置き換えて閉じた 13 本（#789〜#794・#790 には #405 を同梱）／理由をコメントして閉じた 2 本（#372・#373）。計 24 本
 - セキュリティの修正: 題・本文・ラベルにセキュリティの印のある PR は無かった。脆弱性の通知の API は App の権限で読めない（403）ので、毎日の依存監査の最新 3 回（12-14〜12-16）が緑なことで、pip・npm に既知の穴が無いとみなした（手順書の見分け方のとおり）
 
 ## 自律判断の記録
@@ -70,3 +70,8 @@ STAGE_DONE: implement NEXT: review-gate
 - [review-gate] FINAL_VERDICT OK・敵対的レビューは対象外。台帳の F1（フックの最悪の時間）・F2（代わりの見分け方が pip・npm だけ）は止める指摘でないので retro に回す
 
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] gate-check は、前からあるユーザーのメモ docs/proposals/simple_pattern_check_20261212.md を一時的に移して流し、元に戻した — 決まりどおり（記録の場所の外のコミットしない変更）
+- [test-gate] TC-M4 は、本物の起動がマージ前は develop の版のフックを動かすため、`--settings` でブランチのフックを足した試し用のセッションで確かめた — マージ後の本物の起動での確かめは retro・close で行う
+- [test-gate] #406 は Dependabot が #796 に置き換えたので、#796（CI 緑）をマージ依頼に入れた — 手順書の「新しい PR が届いたとき」のとおり
+
+STAGE_DONE: test-gate NEXT: retro
