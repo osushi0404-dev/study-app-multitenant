@@ -449,7 +449,7 @@ class StudyStreak(models.Model):
 
     def update_streak(self, study_date=None):
         if study_date is None:
-            study_date = timezone.now().date()
+            study_date = timezone.localdate()
 
         if self.last_study_date is None:
             # First study session

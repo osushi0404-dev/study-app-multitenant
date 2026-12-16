@@ -36,10 +36,13 @@ def update_daily_analytics_task(self):
         reviewed = SpacedRepetitionReview.objects.filter(reviewed_at__gte=active_since).values('user_id')
         active_users = User.objects.filter(Q(id__in=answered) | Q(id__in=reviewed))
 
+        # 2 時に日本時間の前の日を締める（I481。今日はまだ始まったばかり）
+        yesterday = timezone.localdate() - timedelta(days=1)
+
         for user in active_users:
             try:
                 service = SpacedRepetitionService(user)
-                service.update_daily_analytics()
+                service.update_daily_analytics(target_date=yesterday)
 
                 # 関連キャッシュを無効化
                 cache_service.invalidate_analytics_cache(user.id)
