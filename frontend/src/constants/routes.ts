@@ -7,6 +7,9 @@ import { QuizMode } from '../types/quiz';
 /** ログイン画面への道筋（期限切れのときの移り先・I502） */
 export const LOGIN_PATH = '/login';
 
+/** 新しく使い始める登録の画面（組織で使う／ひとりで使う・I666） */
+export const SIGNUP_PATH = '/signup';
+
 /** 設定画面の「学ぶ科目」のカードの目印（カードの id・URL のハッシュ） */
 export const LEARNING_SUBJECTS_ANCHOR = 'learning-subjects';
 

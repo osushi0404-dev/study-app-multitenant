@@ -27,6 +27,9 @@ export interface User {
   last_login: string;
   organization_name?: string;
   can_manage_members?: boolean;  // メンバー管理を使えるか（API の権限と同じ判定・I636）
+  can_view_members?: boolean;  // メンバーの一覧を見られるか（公式の組織の管理者は見るだけ・API の権限と同じ判定・I734）
+  is_individual_user?: boolean;  // ひとりで使う人か（公式の組織の一般のメンバー。公式の科目が 0 件のときの文を分ける・I734）
+  withdrawal_block?: 'staff' | 'last_admin' | null;  // 退会できない理由（API の判定と同じ・I759）
 }
 
 export interface LoginRequest {
@@ -38,16 +41,6 @@ export interface LoginResponse {
   access: string;
   refresh: string;
   user: User;
-}
-
-export interface RegisterRequest {
-  email: string;
-  user_id: string;
-  password: string;
-  password_confirm: string;
-  first_name?: string;
-  last_name?: string;
-  subject_ids?: number[];
 }
 
 export interface TokenRefreshRequest {

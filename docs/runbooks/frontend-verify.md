@@ -29,15 +29,16 @@ I187 で決めた、フロントの変更を Claude が人に頼まずに画面�
 - `docker compose exec frontend npm run typecheck` を通す（Vite の開発サーバーは型を見ないので、型の誤りを画面の確かめの前に見つけるため）
 
 ## 5. ログイン
-| アカウント | 組織 | 役割 | 使いどころ |
+| アカウント（ログインの欄に入れる値） | 組織 | 役割 | 使いどころ |
 |---|---|---|---|
 | `e2e_user_a@example.com` | A | 管理者 | 管理者だけの画面（例: 問題管理 `/quiz-management`） |
-| `e2e_user_c@example.com` | A | 一般ユーザー | 管理者だけの画面が遮断されること |
+| `e2e_user_c` | A | 一般ユーザー（メンバー） | 管理者だけの画面が遮断されること |
 | `e2e_user_b@example.com` | B | 管理者 | 組織をまたいで見えないこと・メンバー管理（`/members`） |
-| `e2e_staff@example.com` | 確かめ用（`e2e-org-staff`） | 運営（`is_staff`）・一般ユーザー | 運営の画面（`/admin/users`・利用者の編集画面の「パスキーと登録用リンク」）。メンバー管理は使えない |
-| `e2e_solo@example.com` | 本人ひとりの組織（`e2e-org-solo`） | 管理者 | 本人ひとりの組織ではメンバー管理が出ない・開けないこと |
-| `verify_i487@example.com` | 確かめ用（`verify-i487-org`） | 一般ユーザー | ダッシュボード・統計の数字の確かめ（「11. 確かめ用のデータ」で作り直す） |
+| `e2e_staff` | 確かめ用（`e2e-org-staff`） | 運営（`is_staff`）・一般ユーザー（メンバー） | 運営の画面（`/admin/users`・利用者の編集画面の「パスキーと登録用リンク」）。メンバー管理は使えない |
+| `e2e_solo@example.com` | 「公式」の組織の一般のメンバー（`role='user'`・I734） | ひとりの利用者（`/signup` の「ひとりで使う」と同じ形） | 公式の科目で学ぶ・管理のメニュー（問題管理・科目管理・メンバー管理）が出ないこと |
+| `verify_i487` | 確かめ用（`verify-i487-org`） | 一般ユーザー（メンバー） | ダッシュボード・統計の数字の確かめ（「11. 確かめ用のデータ」で作り直す） |
 
+- メンバーはメールアドレスを持たない（I668・設計書 2 節）ので、ユーザー ID で入る。管理者とひとりの利用者はメールアドレスでもユーザー ID（`e2e_user_a` など）でも入れる
 - パスワード欄には値ではなく**名前** `E2E_TEST_PASSWORD` を入力する（`--secrets` が本当の値に置き換えて入力し、出力では `<secret>E2E_TEST_PASSWORD</secret>` に伏せる）
 - ログインできないときだけ、ユーザーが `seed_e2e` を流す（E2E 用ユーザーだけを作り直す。`--flush` は使わない。上の表の `e2e_` で始まる利用者は `--scenario tenant_isolation` で作られる。DEBUG が偽の環境では止まる・I636）
 - ログインは IP ごとに 5 回／5 分まで。E2E を流した直後に画面確認でログインすると制限に当たることがある（下の「8. E2E の落とし穴」）
@@ -74,7 +75,7 @@ I187 で決めた、フロントの変更を Claude が人に頼まずに画面�
 |---|---|
 | ホストで `npx playwright test` を動かすと chromium が起動しない | 原因は OS の部品不足。「2. 初回だけの準備」の `install-deps` で起動するようになる。ただし E2E はこれまでどおり e2e コンテナで流す（`docker compose --profile e2e run --rm e2e`、1 ファイルなら `docker compose --profile e2e run --rm e2e npx playwright test tests/<file>.spec.ts --retries=0`。後者も見張りは確認なしで通す）。ホストの `e2e/` には node_modules が無く、CI と揃える意味もないため |
 | ワークツリーで初めて 1 ファイルだけ流すと `MODULE_NOT_FOUND`（`dotenv` など）で落ちる | e2e コンテナの node_modules はワークツリー（compose のプロジェクト）ごとの named volume で、`npm install` は既定コマンドだけが行う。ワークツリーで最初に 1 回、既定コマンド（`docker compose --profile e2e run --rm e2e`）を流してから 1 ファイル指定を使う |
-| 続けて流すとログインのレート制限（403）に当たり global-setup が落ちる | E2E を続けて流すときは、実行コマンド自体に前置する: `RATELIMIT_ENABLE=false docker compose --profile e2e run --rm e2e`（1 ファイル指定も同じ前置き。CI と同じ方法・本番の設定は変えない）。先に `RATELIMIT_ENABLE=false docker compose up -d backend` しておく方法は効かない（e2e の実行が依存先の backend を、前置きの無い今の環境で作り直して制限ありに戻すため。I187 の実装時に確認）。終わったら `docker compose up -d backend` で元に戻す。レート制限そのものを確かめる画面確認は、元に戻してから行う |
+| 続けて流すとログインのレート制限（403）に当たり global-setup が落ちる | E2E を続けて流すときは、上書きのファイル（中身は `RATELIMIT_ENABLE=false` の 1 行。置き場所はスクラッチパッド）を実行コマンド自体に重ねる: `docker compose --env-file .env --env-file <そのファイル> --profile e2e run --rm e2e`（1 ファイル指定も同じ。本番の設定は変えない）。前置きの代入の形（`RATELIMIT_ENABLE=false docker compose …`）はサンドボックスの外に出られず `.env` を読めないので、見張りが止めて案内する（I600）。先に backend だけを制限なしで起動しておく方法は効かない（e2e の実行が依存先の backend を、上書きの無い今の環境で作り直して制限ありに戻すため。I187 の実装時に確認）。終わったら `docker compose up -d backend` で元に戻す。レート制限そのものを確かめる画面確認は、元に戻してから行う |
 | e2e コンテナ（`http://frontend:3000`）では安全なコンテキストにならない（`crypto.randomUUID` などが使えない） | `e2e/playwright.config.ts` で、起動オプション `--unsafely-treat-insecure-origin-as-secure` で baseURL の origin を安全なコンテキストとして扱い、通常版の chromium（`channel: 'chromium'`・新しい画面なしモード）を使う。この起動オプションは Playwright 既定の画面なし専用版（headless shell）では効かない（I187 の実装時に確認）。CI も同じ設定で動く。Playwright MCP は `localhost` で開くのでもともと問題ない |
 | パスキーの E2E（`tests/passkey.spec.ts`・I619）が e2e コンテナで「パスキーでログインできませんでした」になる | パスキーは画面の origin（`http://frontend:3000`）と RP ID（`frontend`）が backend の設定と一致しないと通らない。backend の既定は `http://localhost:<画面のポート>` なので、e2e コンテナで流すときは上書きのファイル（中身は `WEBAUTHN_RP_ID=frontend`・`WEBAUTHN_ALLOWED_ORIGINS=http://frontend:3000`・`RATELIMIT_ENABLE=false` の 3 行。置き場所はスクラッチパッド）を `docker compose --env-file .env --env-file <そのファイル> --profile e2e run --rm e2e npx playwright test tests/passkey.spec.ts --retries=0` で重ねる（前置きの環境変数の形はサンドボックスの外に出られず `.env` を読めない）。終わったら `docker compose up -d --wait backend` で元に戻す。依存を足した直後は `docker compose --profile e2e build e2e-init` も要る（e2e-init は backend と別のイメージ）。CI は `localhost:3000` で流すので上書きは要らない |
 | 実行時エラーのオーバーレイが画面を覆い、クリックを遮る | Vite の開発サーバーは型を見ないので、型の誤りは画面確認・E2E の前に `docker compose exec frontend npm run typecheck` で見つける。オーバーレイ（実行時の誤り・読み込みの誤り）が出たら、その画面キャプチャを撮って原因を直す |
@@ -96,7 +97,7 @@ I187 で決めた、フロントの変更を Claude が人に頼まずに画面�
 - `scripts/claude/tests/test_i187_frontend_verify_config.sh` の期待値（版）も一緒に変える
 
 ## 11. 確かめ用のデータ（ダッシュボード）
-I513 で作った。ダッシュボードまわりの数字を、毎回違う実際のデータで確かめるための手順（決め打ちの値を出していても、2 回目に食い違って気づける）。データは開発の DB の確かめ用の利用者 `verify_i487@example.com`（専用の組織・科目「確かめ数学」「確かめ英語」）だけ。利用者・組織・科目・問題は残し、クイズのセッションと解答だけを作り直す。
+I513 で作った。ダッシュボードまわりの数字を、毎回違う実際のデータで確かめるための手順（決め打ちの値を出していても、2 回目に食い違って気づける）。データは開発の DB の確かめ用の利用者 `verify_i487`（ユーザー ID で入る・専用の組織・科目「確かめ数学」「確かめ英語」）だけ。利用者・組織・科目・問題は残し、クイズのセッションと解答だけを作り直す。
 
 開発の環境を起動するたびに、一度きりのサービス `dashboard-verify-seed` がその日を基準に作り直す（I524）。いつ開いても直近 7 日にデータがある。画面から解いて足した分や、手で流した種のデータも、次の起動で消える。
 

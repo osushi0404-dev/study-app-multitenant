@@ -62,7 +62,6 @@ const renderWith = async (value: UserSettings) => {
 
 describe('NotificationContext', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
     service.getPermissionStatus.mockReturnValue('granted');
     service.isEnabled.mockReturnValue(true);
     service.getActiveRemindersCount.mockReturnValue(0);

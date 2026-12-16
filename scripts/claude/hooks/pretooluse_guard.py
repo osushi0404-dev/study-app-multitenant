@@ -745,6 +745,10 @@ def _pass():
 # （python3 .claude/hooks/unreviewed.py run）だけで、起動役がレビュー前の中身が無いときに一覧のスクリプトを動かす。
 # 見張りは、単体の形の `bash scripts/claude/<一覧の名前> …` を起動役の形に付け替え、起動役の形（単体・最上位の cwd）と
 # test-session.sh の引数を確かめるだけ（判定の本体は .claude/hooks/unreviewed.py の route） ---
+# 起動役（python3 .claude/hooks/unreviewed.py run …）を呼ぶ形（読み込みに失敗したときの止め方・I599 と、外で動く形の見分け・I762）
+_LAUNCH_RE = re.compile(r"unreviewed\.py['\"]?\s+['\"]?run\b")
+
+
 def _route(command: str):
     """(付け替え後のコマンド | None, 承認の理由 | None, 止める理由 | None, 判定にかける同じ意味の形 | None)。"""
     if "scripts/claude/" not in command and "unreviewed.py" not in command:   # 当たらないコマンドは読み込まない
@@ -759,7 +763,7 @@ def _route(command: str):
         spec.loader.exec_module(mod)
         r = mod.route(command, root, _INPUT.get("cwd"))
     except Exception:  # noqa: BLE001 — 読み込めないときは、起動役の形だけ止める（ほかは既定で中なので安全）
-        if re.search(r"unreviewed\.py['\"]?\s+['\"]?run\b", command):
+        if _LAUNCH_RE.search(command):
             return None, None, "起動役の判定（.claude/hooks/unreviewed.py）を読み込めないので、起動役は流せません（I599）", None
         return None, None, None, None
     return r.new_command, r.ask_reason, r.block_reason, r.analyze_as
@@ -802,6 +806,1320 @@ def _git_update_inside(cmd: str, subs: list):
     return (f"作業ツリーを書き換える git の操作（{', '.join(sorted(set(subs)))}）を、ほかのコマンドとのつなぎ・振り向け・"
             "前置きつきで流すと、サンドボックスの中で動いて途中で止まります。git を単体で（git どうしのつなぎは可）"
             "流してください（docs/runbooks/danger-ops.md「外に出すコマンドの書き方」・I615）")
+
+# --- I710: git・docker のコマンドは、すべて許す形の一覧に照らす（I600 のファイルの中身を見る判定は残す） ---
+# git・docker・docker-compose はサンドボックスの外で動く（.claude/settings.json の excludedCommands）。I600 の「外で動くかを
+# 読み分けて、危ない形を止める」は読み違い（かっこ・コメント・\;・包みの語・cd）で判定が飛んだので、読み分けをやめ、
+# 中で動く呼び出しの git・docker も一覧に照らす（普段の形は一覧に入っている・plan_I710.md 調査結果 3）。
+# 判定は語が増えても緩くならない（単調）。一覧に無い形・読めない形は止め（fail-closed）、DANGER_OK=1 でも外さない。
+# 危険操作・確認の判定が受け持つ形（push --force・reset --hard など）は一覧に入れ、続く判定（_cmd_danger など）に任せる
+_I710_DOC = "（docs/runbooks/danger-ops.md「外で動く git・docker・gh の守り」・I710・I712）"
+_I600_TAG = "（I600）"   # ファイルの中身を見る判定（I600 から残すもの）の理由に付ける
+# git の起動のオプションのうち、設定・リポジトリの場所・動かすプログラムを変えないもの（-C は行き先を別に見る）
+_GIT_SAFE_GLOBAL = frozenset({"-p", "-P", "--paginate", "--no-pager", "--no-replace-objects", "--literal-pathspecs",
+                              "--glob-pathspecs", "--noglob-pathspecs", "--icase-pathspecs", "--no-optional-locks",
+                              "--version", "--help", "-v", "-h", "--no-lazy-fetch", "--no-advice"})
+# compose が docker-compose.yml より先に探す・重ねて読むファイル（まだ無いので denyWrite が効かない・plan_I600.md 調査結果 3）
+_COMPOSE_ALT_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.override.yml",
+                      "docker-compose.override.yaml", "compose.override.yml", "compose.override.yaml")
+_COMPOSE_ENV_KEY_RE = re.compile(r"^\s*(?:export\s+)?COMPOSE_[A-Za-z0-9_]*\s*=", re.M)
+# 4-2b D2: 外で動く git・docker が書いてはいけない、作業ツリーの最上位のファイルと、下を守るフォルダ（小文字で照らす）
+_I710_PROTECTED_TOP = frozenset(f.lower() for f in (".pre-commit-config.yaml", "docker-compose.yml", ".env",
+                                                    *_COMPOSE_ALT_FILES))
+_I710_PROTECTED_DIRS = (".git", ".claude")
+_I710_GIT_HEADS = ("git", "git.exe")
+_I710_HEADS = (*_I710_GIT_HEADS, "docker", "docker-compose", "gh")   # I712: gh も外で動く（excludedCommands）
+# 包みの語（後ろの git・docker は止める。中で動くか外で動くかを読み分けない・F23・F25・F30）
+_I710_WRAPPERS = frozenset({"time", "nice", "nohup", "timeout", "env", "command", "builtin", "exec", "stdbuf",
+                            "ionice", "sudo", "xargs", "setsid", "watch", "flock", "parallel", "strace", "ltrace",
+                            "busybox", "chroot", "unshare", "nsenter", "su", "doas", "runuser", "script", "faketime"})
+# 区間の先頭で外すシェルの書き方の語（後ろはコマンド・F22。coproc は I712 F17）
+_I710_SHELL_WORDS = frozenset({"(", "{", "!", "if", "then", "elif", "else", "do", "while", "until", "coproc"})
+# I712 F15: 命令の位置の代入（NAME=値・NAME+=値）。全体の _ENV_ASSIGN_RE（I174 の読み解きで使う）は変えない
+_I710_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*\+?=")
+_I710_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+# 区間が実際より多く分かれる印のうち、引用符で囲んだ区切りの文字だけの語（';'・"&&"・$'|'。_segments_ops が区切りと
+# 読む・F35）。引用符の外のバックスラッシュの後ろの区切り（\;）は _i710_split_marks が引用符をたどって見る
+_I710_QUOTED_SEP_RE = re.compile(r"(?:^|[\s;&|(])\$?(['\"])[;&|<>()]+\1(?=$|[\s;&|()<>])")
+_I710_HEAD_RE = re.compile(r"(?:^|[\s/;&|(){}!`$])(?:git|git\.exe|docker|docker-compose|gh)(?=$|[\s;&|()<>])")
+_I710_REDIR_RE = re.compile(r"^(\d*|&)(>>|>\||>&|>|<&|<<<|<>|<)(.*)$", re.S)
+_I710_WILD_RE = re.compile(r"[*?\[]")
+_I710_NUM_RE = re.compile(r"^-\d+$")
+
+
+def _i710_split_marks(body: str) -> bool:
+    """区間が実際より多く分かれる印があるか（git の引数が見張りから消えうる・F35）: 引用符の外のバックスラッシュの後ろの
+    区切りの文字（\\;・\\&・\\| など）と、引用符で囲んだ区切りの文字だけの語。引用符の中の \\|（grep のパターンなど）は
+    区間を分けないので数えない。"""
+    if _I710_QUOTED_SEP_RE.search(body):
+        return True
+    i, n, q = 0, len(body), None
+    while i < n:
+        c = body[i]
+        if q == "'":
+            q = None if c == "'" else q
+        elif q == '"':
+            if c == "\\":
+                i += 1
+            elif c == '"':
+                q = None
+        elif c == "\\":
+            if i + 1 < n and body[i + 1] in ";&|<>()":
+                return True
+            i += 1
+        elif c in "'\"":
+            q = c
+        i += 1
+    return False
+
+
+_I710_RAW_REDIR_RE = re.compile(r"^(\d*|&)[<>]")
+_I710_QUOTE_CHARS_RE = re.compile(r"[\\'\"]")
+# 前の区間で設定すると、後ろの git・docker の動きを変える環境変数（F6）
+_I710_ENV_NAME_RE = re.compile(r"^(?:GIT_|DOCKER_|COMPOSE_|BUILDKIT_|BUILDX_|SSH_|LD_|XDG_|LESS|HOME$|PATH$|PAGER$|"
+                               r"EDITOR$|VISUAL$|CDPATH$|IFS$|BASH_ENV$|ENV$|PROMPT_COMMAND$|GH_|BROWSER$)")
+_I710_FUNC_PAREN_RE = re.compile(r"[ \t]*\)")   # f() と f () の ( の後ろ（I712 F12）
+
+
+def _i710_assign_name(t: str) -> str:
+    """代入の語（NAME=値・NAME+=値）の名前。"""
+    return t.split("=", 1)[0].rstrip("+")
+
+
+def _i710_cmd_pos(toks: list):
+    """命令の位置（I712 4-1・F15・F16）: 区間の頭の代入（NAME=値・NAME+=値）と振り向けを外し、
+    (命令の語の位置, 代入の語, 振り向け〔(r|w, 行き先)〕) を返す。シェルの書き方の語は呼び出し側が先に外す。"""
+    k, assigns, reds = 0, [], []
+    while k < len(toks):
+        m = _I710_REDIR_RE.match(toks[k])
+        if m:
+            k = _i710_redirect(toks, k, m, reds)
+        elif _I710_ASSIGN_RE.match(toks[k]):
+            assigns.append(toks[k])
+            k += 1
+        else:
+            break
+    return k, assigns, reds
+
+
+def _i710_strip_shell(toks: list) -> list:
+    """区間の頭のかっこ・シェルの書き方の語（F22）と coproc の名前（coproc N { … }・I712 F17）を外した語。"""
+    toks = list(toks)
+    while toks:
+        if toks[0] == "coproc" and len(toks) > 2 and _I710_NAME_RE.match(toks[1]) and toks[2][:1] in ("{", "("):
+            toks = toks[2:]
+        elif toks[0] in _I710_SHELL_WORDS:
+            toks = toks[1:]
+        elif toks[0].startswith("(") and len(toks[0]) > 1:
+            toks[0] = toks[0].lstrip("(")
+        else:
+            break
+    return toks
+
+
+_I710_ENV_SETTERS = frozenset({"export", "declare", "typeset", "local", "readonly"})
+
+
+def _i710_raw_marks(body: str) -> list:
+    """引用符をたどってコマンドの元の字を読み、語に分けた後では見分けられない形の理由を返す: 語の途中のリダイレクト
+    （HEAD>x・F1）・引用符で包んだリダイレクトの印（"0<"。語に分けた後にリダイレクトと読み違える・F3）・ブレース展開
+    （{a,b}・{1..3}。bash が別の語に広げる・F5）・命令の位置の case・function と関数の定義（F7）・引用符・\\ で綴った
+    命令の位置の git・docker・gh の名前（F8。$'…' は入口の _join_continuations が "…" に書き換え済み・I712 F13）。振り向けの行き先の語は
+    命令の位置を変えない（>/dev/null 'g'it・I712 F16）。"""
+    out = set()
+    i, n, q = 0, len(body), None
+    word, quoted, braces = [], [], []
+    head = [True]                                     # 今の語が命令の位置か（区切りの後・代入とシェルの語の後ろ）
+    redir = [False]                                   # 次の語が振り向けの行き先か（I712 F16）
+    coproc = [False]                                  # 前の命令の位置の語が coproc か（後ろの名前も命令の位置・I712 F17）
+
+    def end_word():
+        w = "".join(word)
+        m = _I710_RAW_REDIR_RE.match(w)
+        if m and quoted[len(m.group(1))]:
+            out.add("引用符で包んだリダイレクトの印（語に分けた後に読み違える・F3）")
+        if w and redir[0]:
+            redir[0] = False                          # 振り向けの行き先（命令の位置を変えない）
+        elif w and head[0]:
+            if any(quoted) and os.path.basename(w) in _I710_HEADS:
+                out.add("引用符・\\ で綴った git・docker・gh の名前（F8・I712 F13）")
+            if w in ("case", "function") and not any(quoted):
+                out.add(f"シェルの {w}（中のコマンドの先頭を読めない・F7）")
+            head[0] = (w in _I710_SHELL_WORDS or w in _I710_WRAPPERS or bool(_I710_ASSIGN_RE.match(w))
+                       or coproc[0])
+            coproc[0] = w == "coproc"
+        word.clear()
+        quoted.clear()
+        braces.clear()
+
+    while i < n:
+        c = body[i]
+        if q == "'":
+            if c == "'":
+                q = None
+            else:
+                word.append(c)
+                quoted.append(True)
+        elif q == '"':
+            if c == "\\" and i + 1 < n:
+                i += 1
+                word.append(body[i])
+                quoted.append(True)
+            elif c == '"':
+                q = None
+            else:
+                word.append(c)
+                quoted.append(True)
+        elif c == "\\":
+            if i + 1 < n:
+                i += 1
+                word.append(body[i])
+                quoted.append(True)
+        elif c in "'\"":
+            q = c
+        elif c == "#" and not word:
+            while i < n and body[i] != "\n":
+                i += 1
+            continue
+        elif c.isspace() or c in ";&|()":
+            if c == "(" and _I710_FUNC_PAREN_RE.match(body, i + 1):   # f() と f () の両方（I712 F12）
+                out.add("関数の定義（中のコマンドの先頭を読めない・F7・F12）")
+            end_word()
+            if c in ";&|()\n":
+                head[0] = True
+        elif c in "<>":
+            w = "".join(word)
+            fd = w.isdigit() and not any(quoted)
+            if w and not fd:
+                out.add("語の途中のリダイレクト（空白を空けずに書いた > や <・F1）")
+            if fd:                                    # 2> の 2 は命令の位置の語でない
+                word.clear()
+                quoted.clear()
+                braces.clear()
+            else:
+                end_word()
+            redir[0] = True
+        elif c == "{" and not (i and body[i - 1] == "$"):
+            braces.append(False)
+            word.append(c)
+            quoted.append(False)
+        elif braces and (c == "," or (c == "." and body[i + 1:i + 2] == ".")):
+            braces[-1] = True
+            word.append(c)
+            quoted.append(False)
+        elif c == "}" and braces:
+            if braces.pop():
+                out.add("ブレース展開（{a,b}・{1..3}。bash が別の語に広げる・F5）")
+            word.append(c)
+            quoted.append(False)
+        else:
+            word.append(c)
+            quoted.append(False)
+        i += 1
+    end_word()
+    return sorted(out)
+
+
+def _i710_env_set(toks: list):
+    """区間 toks が、後ろの git・docker の動きを変える環境変数を設定するときの名前（F6）。source・. は何を設定するか
+    読めないので、その語を返す。命令の位置は _i710_cmd_pos で読み（頭の振り向け・NAME+=値）、builtin・command の後ろと
+    eval の中身（語をつないで読み直す）も見る（I712 F14・F15）。"""
+    toks = _i710_strip_shell(toks)
+    k, assigns, _reds = _i710_cmd_pos(toks)
+    names = [_i710_assign_name(t) for t in assigns]
+    toks = toks[k:]
+    while toks and toks[0] in ("builtin", "command"):   # 後ろのオプションは包みの語と同じに外す
+        toks = _wrap_skip(toks[0], toks[1:])
+    k = 0
+    head = toks[0] if toks else None
+    if head == "eval":
+        try:
+            inner = shlex.split(" ".join(toks[k + 1:]), comments=True)
+        except ValueError:
+            return "eval（中身を読めない）"
+        found = _i710_env_set(inner) if inner != toks else None
+        return found or next((x for x in names if _I710_ENV_NAME_RE.match(x)), None)
+    if head in ("source", "."):
+        return head
+    if head in _I710_ENV_SETTERS:
+        names = [_i710_assign_name(t) for t in toks[k + 1:] if not t.startswith("-")]
+    elif head is not None:
+        return None                                   # 前置きの代入だけの命令（X=1 cmd）は前の区間の設定でない
+    return next((x for x in names if _I710_ENV_NAME_RE.match(x)), None)
+
+
+def _i710_spec(flags: str = "", values: str = "", pos=None, kind: str = "r") -> dict:
+    """サブコマンドの許す形。flags は値を取らないオプション、values は値を取るオプション（名前の後ろに = を付けたものは
+    `--名前=値`・`-x値` のくっつけた形だけ値を取り、次の語を値にしない。値を取るかが確かでないものはこちらにする〔次の語を
+    位置引数として確かめる側＝止める側に倒れる〕）。pos は位置引数を確かめる関数 (pos, after, used, ctx) -> 理由 or None。
+    kind は r（読み取り）・w（書き込み）・wp（パスを取る書き込み・4-2b D2 で位置引数のパスを確かめる）・wi（パスを取るが
+    インデックスだけを書く add・reset。作業ツリーのファイルは書かないので、守っているパスは止めず、秘密のパス〔D1〕・変数・
+    ワイルドカードだけを確かめる）。"""
+    vals = values.split()
+    return {"flags": frozenset(flags.split()), "req": frozenset(v for v in vals if not v.endswith("=")),
+            "opt": frozenset(v[:-1] for v in vals if v.endswith("=")), "pos": pos, "kind": kind}
+
+
+# --- ファイルの中身を見る判定（I600 から残す。理由には _I600_TAG を付ける） ---
+def _i600_cwd() -> str:
+    return os.path.realpath(_INPUT.get("cwd") or os.getcwd())
+
+
+@functools.lru_cache(maxsize=None)   # 1 回の起動の中で同じ場所を何度もたどらない（ファイルは判定の間に変わらない）
+def _i600_root(cwd: str):
+    """作業フォルダから上へたどり、最初に .git（フォルダかファイル）がある場所。無ければ None。"""
+    d = cwd
+    while True:
+        if os.path.lexists(os.path.join(d, ".git")):
+            return d
+        # git と同じく、その場所そのものがリポジトリ（bare: HEAD・objects/・refs/、ワークツリーの管理フォルダ:
+        # HEAD・commondir）の形も最上位とみなす（F11・F21）
+        if os.path.isfile(os.path.join(d, "HEAD")) and (
+                os.path.isfile(os.path.join(d, "commondir"))
+                or (os.path.isdir(os.path.join(d, "objects")) and os.path.isdir(os.path.join(d, "refs")))):
+            return d
+        up = os.path.dirname(d)
+        if up == d:
+            return None
+        d = up
+
+
+_WT_RE = re.compile(r"^(?P<p>/.+)/\.claude/worktrees/(?P<name>[^/]+)$")
+_WT_UNDER_RE = re.compile(r"^(?P<w>/.+/\.claude/worktrees/[^/]+)(?:/|$)")
+_I600_TMP_ROOTS = ("/tmp",)   # ホストのパスとして許す一時フォルダ（$TMPDIR は別に足す）
+
+
+def _i600_project(root: str) -> str:
+    """プロジェクトの最上位（primary）。ワークツリー（<primary>/.claude/worktrees/<名前>）なら <primary>。"""
+    m = _WT_RE.match(root)
+    return m.group("p") if m else root
+
+
+def _i600_under(path: str, base: str) -> bool:
+    k, b = _path_key(path), _path_key(base)
+    return k == b or k.startswith(b.rstrip("/") + "/")
+
+
+def _i600_read(path: str):
+    return _read_limited(path, _MAX_SCRIPT_BYTES)
+
+
+def _git_layout_stop(cwd: str, root):
+    """ワークツリーの .git の行き先・管理フォルダの commondir・gitdir が信頼の基準（primary の .git フォルダ）と違えば理由。"""
+    under = _WT_UNDER_RE.match(cwd)
+    if under and (root is None or _path_key(root) != _path_key(under.group("w"))):
+        return "ワークツリーの .git が無い・読めない（上の primary の設定で動く）"
+    if root is None:
+        return None                                   # リポジトリの外（git は失敗する）
+    dot = os.path.join(root, ".git")
+    m = _WT_RE.match(root)
+    if os.path.isdir(dot) and not os.path.islink(dot):
+        return "ワークツリーの .git がフォルダになっている（中の設定・フックが外で動く）" if m else None
+    if not m or os.path.islink(dot):
+        return "ワークツリーの置き場所（<primary>/.claude/worktrees/<名前>）でない・.git がリンク"
+    common = os.path.join(m.group("p"), ".git")
+    text = _i600_read(dot)
+    mm = re.fullmatch(r"gitdir: (?P<g>[^\n]+)\n?", text or "")
+    if not mm or not os.path.isdir(common):
+        return "ワークツリーの .git の中身が gitdir: の 1 行でない・primary の .git フォルダが無い"
+    admin = mm.group("g")
+    if not os.path.isabs(admin):                      # 相対の gitdir: はワークツリーの最上位から解く（F9）
+        admin = os.path.join(root, admin)
+    name = os.path.basename(os.path.normpath(admin))
+    if (not name or name in (".", "..")
+            or _path_key(os.path.realpath(admin)) != _path_key(os.path.realpath(os.path.join(common, "worktrees", name)))):
+        return "ワークツリーの .git が primary の .git/worktrees/ の外を指している"
+    cd = _i600_read(os.path.join(admin, "commondir"))
+    gd = _i600_read(os.path.join(admin, "gitdir"))
+    if (cd or "").strip() != "../..":
+        return "ワークツリーの管理フォルダの commondir が ../.. でない"
+    gdp = (gd or "").strip()
+    if gdp and not os.path.isabs(gdp):
+        gdp = os.path.join(admin, gdp)
+    if gd is None or _path_key(os.path.realpath(gdp)) != _path_key(os.path.realpath(dot)):
+        return "ワークツリーの管理フォルダの gitdir がこのワークツリーを指していない"
+    return None
+
+
+def _git_repo_stop(where: str, project: str):
+    """git が実際に使うリポジトリ（where から上へ探した最上位）が、プロジェクトの primary か、その
+    .claude/worktrees/<名前> のワークツリー（置き場所の確かめを当てる）でなければ理由（F5: 入れ子のリポジトリの
+    .git/config は中から書けて外で効く）。where が無いときは、同じコマンドの前の区間で作れるので止める（F11）。"""
+    if not os.path.isdir(where):
+        return "git の場所（-C の行き先・作業フォルダ）が今は無い（同じコマンドで作るリポジトリの設定を確かめられない）"
+    root = _i600_root(where)
+    why = _git_layout_stop(where, root)
+    if why or root is None:
+        return why
+    if _path_key(_i600_project(root)) != _path_key(project):
+        return "git が使うリポジトリが、プロジェクトの primary・そのワークツリーでない（入れ子のリポジトリの設定が外で動く）"
+    return None
+
+
+def _i600_tmp_roots() -> list:
+    return [*_I600_TMP_ROOTS] + ([os.path.realpath(os.environ["TMPDIR"])] if os.environ.get("TMPDIR") else [])
+
+
+def _i600_outside(p: str, cwd: str, root: str) -> bool:
+    """ホストのパスが作業ツリーの最上位と一時フォルダ（/tmp・$TMPDIR）の外か。確かめられない値も外とみなす。"""
+    if not p or "~" in p or "$" in p or "`" in p:
+        return True
+    ap = os.path.realpath(os.path.join(cwd, p))
+    return not any(_i600_under(ap, a) for a in [root, *_i600_tmp_roots()] if a)
+
+
+def _compose_extends_file(text: str) -> bool:
+    """compose の設定に、別のファイルを読む include（最上位）・extends の file があるか。YAML として読めない・
+    PyYAML が無い・形が思ったものでないときも True（止める側）。"""
+    try:
+        import yaml
+        cfg = yaml.load(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))  # noqa: S506 — 安全な読み方だけ
+    except Exception:  # noqa: BLE001 — 読めなければ止める
+        return True
+    if not isinstance(cfg, dict) or "include" in cfg:
+        return True
+    services = cfg.get("services") or {}
+    if not isinstance(services, dict):
+        return True
+    for svc in services.values():
+        ext = svc.get("extends") if isinstance(svc, dict) else None
+        if ext is None:
+            continue
+        if not isinstance(ext, (dict, str)) or (isinstance(ext, dict) and "file" in ext):
+            return True
+    return False
+
+
+def _compose_files_stop(env_files: list, cwd: str, root: str) -> list:
+    """docker compose が読む設定ファイル・.env の確かめ（作業フォルダ・最上位の別のファイル・include・COMPOSE_）。"""
+    out = []
+    if _path_key(cwd) != _path_key(root):
+        out.append("作業フォルダが作業ツリーの最上位でない（compose は下のフォルダの設定ファイルを先に読む）")
+    try:
+        names = set(os.listdir(root))
+    except OSError:
+        names = set(_COMPOSE_ALT_FILES)                # 一覧を読めなければ止める側
+    for f in _COMPOSE_ALT_FILES:
+        if f in names:
+            out.append(f"最上位に {f} がある（docker-compose.yml の代わり・重ねて読まれる）")
+    # 無いときは見ない（compose は上のフォルダの設定を探す。上はサンドボックスから書けない）
+    main_path = os.path.join(root, "docker-compose.yml")
+    main_yml = _i600_read(main_path)
+    if os.path.lexists(main_path) and (main_yml is None or _compose_extends_file(main_yml)):
+        out.append("docker-compose.yml が読めない・別のファイルを読む include・extends の file がある")
+    for ef in env_files or [".env"]:
+        p = os.path.join(cwd, ef)
+        if env_files and _i600_outside(ef, cwd, root):
+            out.append(f"--env-file が作業ツリーと一時フォルダの外（{ef}）")
+            continue
+        text = _i600_read(p)
+        if text is None:
+            if env_files:
+                out.append(f"--env-file のファイルを読めない（{ef}）")
+            continue
+        if _COMPOSE_ENV_KEY_RE.search(text):
+            out.append(f"{'--env-file のファイル' if env_files else '最上位の .env'}に COMPOSE_ で始まる変数がある"
+                       f"（compose の設定の場所・名前を変える）: {ef}")
+    return [r + _I600_TAG for r in out]
+
+
+def _i600_heredocs_cut(cmd: str) -> str:
+    """ヒアドキュメントの本文を外したコマンド（本文はコマンドでない。読み方は _cut_heredocs と同じ）。"""
+    return re.sub(r"__HEREDOC_\d+__", " ", _cut_heredocs(cmd))
+
+
+# --- パスの確かめ（4-2・4-2b D1〜D3） ---
+def _i710_expand(p: str, base: str):
+    """パスの語を base から解いた実際のパス。先頭の $TMPDIR・${TMPDIR} だけは環境の値に置き換え、ほかの変数・~・
+    バッククォートを含むものは行き先を決められないので None。"""
+    tmp = os.environ.get("TMPDIR")
+    for pre in ("${TMPDIR}", "$TMPDIR"):
+        if tmp and p.startswith(pre) and (len(p) == len(pre) or p[len(pre)] == "/"):
+            p = tmp + p[len(pre):]
+            break
+    if not p or "$" in p or "`" in p or p.startswith("~"):
+        return None
+    return os.path.realpath(os.path.join(base, p))
+
+
+def _i710_protected(ap: str, root: str) -> bool:
+    """4-2b D2: 実際のパス ap が、作業ツリー root の守っているファイル・フォルダ（の下）か。秘密のパスも含める。"""
+    if not _i600_under(ap, root):
+        return _secret_path(ap)
+    rel = ap[len(root.rstrip("/")) + 1:] if _path_key(ap) != _path_key(root) else ""
+    low = rel.lower()
+    return bool(rel) and (low in _I710_PROTECTED_TOP or low.split("/", 1)[0] in _I710_PROTECTED_DIRS
+                          or _secret_path(rel))
+
+
+def _i710_path_bad(p: str, where: str, root: str, whole: bool = False, index_only: bool = False):
+    """4-2b D2: パスを取る書き込みの命令の位置引数 p の理由（無ければ None）。whole は作業ツリーの最上位そのもの
+    （と上）を指す形も止める（パスを取る書き込みの全部・F4）。index_only（add・reset）は守っているパスの代わりに秘密のパスだけを止める（D1）。"""
+    if "$" in p or "`" in p or p.startswith(("~", ":")):
+        return f"パス {p} の行き先を決められない（変数・~・:(…) の指定・4-2b D2）"
+    m = _I710_WILD_RE.search(p)
+    if m:
+        prefix = p[:m.start()]
+        d = os.path.realpath(os.path.join(where, prefix.rsplit("/", 1)[0] or "/")) if "/" in prefix else root
+        if (not _i600_under(d, root) or _path_key(d) == _path_key(root) or _i710_protected(d, root)):
+            return f"ワイルドカードのパス {p}（作業ツリーの最上位・守っているフォルダで広がりうる・4-2b D2）"
+        return None
+    ap = os.path.realpath(os.path.join(where, p))
+    if index_only:
+        return f"秘密のファイル {p}（4-2b D1）" if (_secret_path(p) or _secret_path(ap)) else None
+    if _i710_protected(ap, root):
+        return f"守っているパス {p}（4-2b D2）"
+    if whole and _i600_under(root, ap):
+        return f"作業ツリーの最上位を含むパス {p}"
+    return None
+
+
+def _i710_out_bad(v: str, base: str, root: str, read: bool = False):
+    """4-2 の書き出す先・4-2b D3 の振り向けの行き先・cp のホスト側の理由（read=True は読み込みの元・D1）。
+    作業ツリー root の最上位か一時フォルダの中で、守っているパス（読み込みは秘密のパス）でないものだけ通す。"""
+    if v in ("/dev/null", "-", "/dev/stdout", "/dev/stderr", "/dev/stdin"):
+        return None
+    if _I710_WILD_RE.search(v):
+        return f"{v} にワイルドカード（bash がほかのパスに広げる）"
+    ap = _i710_expand(v, base)
+    if ap is None:
+        return f"{v} の行き先を決められない（変数・~）"
+    if not (_i600_under(ap, root) or any(_i600_under(ap, t) for t in _i600_tmp_roots())):
+        return f"{v} が作業ツリーと一時フォルダの外"
+    if read:
+        return f"{v} は秘密のファイル（4-2b D1）" if (_secret_path(ap) or _secret_path(v)) else None
+    if _i600_under(ap, root) and _i710_protected(ap, root):
+        return f"{v} は守っているパス（4-2b D3）"
+    return None
+
+
+def _i710_redirect(args: list, k: int, m, reds: list) -> int:
+    """args[k] の振り向け（m は _I710_REDIR_RE の当たり）を reds に足し、次の位置を返す。fd への振り向け
+    （2>&1・>&2）・ヒア文字列（<<<）は行き先に数えない。"""
+    op, rest = m.group(2), m.group(3)
+    if not rest:
+        k += 1
+        rest = args[k] if k < len(args) else ""
+    if op == "<<<" or (op in (">&", "<&") and (rest.isdigit() or rest == "-")):
+        return k + 1
+    reds.append(("r" if op in ("<", "<&") else "w", rest))
+    return k + 1
+
+
+def _i710_parse(args: list, spec: dict, reds: list, stop_at_pos: bool = False):
+    """オプションを一覧に照らす。(理由, 位置引数〔-- より前〕, 値〔(名前, 値)〕, -- の後ろ, 残り, 使った名前) を返す。
+    長い形は完全一致（略した書き方は止まる・F31）。短い形はまとめた形・くっつけた値・数の形（-3）を読む。次の語を値に
+    取るとき、その語が - で始まれば（オプションと読み違えうる）止める。stop_at_pos は最初の位置引数で読み終え、そこから
+    後ろを残りとして返す（compose run・exec のサービス名の後ろはコンテナの中のコマンド）。振り向けは reds に足す。"""
+    flags, req, opt = spec["flags"], spec["req"], spec["opt"]
+    pos, vals, used, k = [], [], set(), 0
+
+    def take(name, k):
+        if k + 1 >= len(args):
+            return None, k + 1                        # 最後の語（値を省いた形）。git・docker が受け持つ
+        nv = args[k + 1]
+        if nv.startswith("-") and nv != "-":
+            return f"{name} の値 {nv} が - で始まる（--名前=値 の形で書く）", k
+        vals.append((name, nv))
+        return None, k + 2
+
+    while k < len(args):
+        a = args[k]
+        m = _I710_REDIR_RE.match(a)
+        if m:
+            k = _i710_redirect(args, k, m, reds)
+            continue
+        if a == "--":
+            after, k = [], k + 1
+            while k < len(args):
+                m = _I710_REDIR_RE.match(args[k])
+                if m:
+                    k = _i710_redirect(args, k, m, reds)
+                else:
+                    after.append(args[k])
+                    k += 1
+            return None, pos, vals, after, [], used
+        if a.startswith("--"):
+            name, eq, v = a.partition("=")
+            used.add(name)
+            if name in req:
+                if eq:
+                    vals.append((name, v))
+                    k += 1
+                    continue
+                why, k = take(name, k)
+                if why:
+                    return why, pos, vals, [], [], used
+                continue
+            if name in opt:
+                if eq:
+                    vals.append((name, v))
+                k += 1
+                continue
+            if not eq and name in flags:
+                k += 1
+                continue
+            return f"オプション {name}（一覧に無い）", pos, vals, [], [], used
+        if a.startswith("-") and a != "-":
+            if a in flags or _I710_NUM_RE.match(a):
+                used.add(a)
+                k += 1
+                continue
+            j, nk = 1, k + 1
+            while j < len(a):
+                ch = "-" + a[j]
+                used.add(ch)
+                if ch in req or ch in opt:
+                    rest = a[j + 1:]
+                    if rest:
+                        vals.append((ch, rest))
+                    elif ch in req:
+                        why, nk = take(ch, k)
+                        if why:
+                            return why, pos, vals, [], [], used
+                    break
+                if ch in flags:
+                    j += 1
+                    continue
+                if j > 1 and a[j:].isdigit():          # -M50・-C3 のような、前の文字に付いた数
+                    break
+                return f"オプション {a}（一覧に無い）", pos, vals, [], [], used
+            k = nk
+            continue
+        if stop_at_pos:
+            return None, pos, vals, [], args[k:], used
+        pos.append(a)
+        k += 1
+    return None, pos, vals, [], [], used
+
+
+def _i710_pos_common(pos: list) -> list:
+    """全サブコマンド共通の位置引数（-- より前）の規則: 変数（$・バッククォート）は中身がオプションになりうるので止め、
+    ワイルドカードの語は最初の文字が * ? [ のとき（広げた結果が - で始まりうる）だけ止める（R6）。"""
+    out = []
+    for p in pos:
+        if "$" in p or "`" in p:
+            out.append(f"位置引数に変数（{p}。値はそのまま書く・パスは -- の後ろに書く）")
+        elif p[:1] in ("*", "?", "["):
+            out.append(f"位置引数が {p[:1]} で始まるワイルドカード（{p}）")
+    return out
+
+
+def _i710_reds_bad(reds: list, cwd: str, sess_root: str) -> list:
+    """4-2b D1・D3: 振り向けの行き先（書く）・元（読む）の理由。"""
+    out = []
+    for d, tgt in reds:
+        why = _i710_out_bad(tgt, cwd, sess_root, read=(d == "r"))
+        if why:
+            out.append("振り向けの" + ("元 " if d == "r" else "行き先 ") + why)
+    return out
+
+
+# --- git の位置引数の確かめ（4-2） ---
+def _git_pos_remote(pos, after, used, ctx):
+    """fetch・pull・push・ls-remote: 最初の位置引数は origin だけ（URL・パス・ext::・ほかの名前は止める・V8）。
+    fetch・pull の 2 つ目以降に : があれば止める（取り込みの書き先・F12）。push の送り先は refs/heads/ だけ（F12）。
+    -- の後ろもリモート名・refspec として同じに確かめる（F2）。"""
+    pos = list(pos) + list(after)
+    if pos and pos[0] != "origin":
+        return f"リモート {pos[0]}（origin だけ）"
+    if ctx["sub"] in ("fetch", "pull") and any(":" in p for p in pos[1:]):
+        return "取り込みの書き先（<元>:<先>）"
+    if ctx["sub"] == "push":
+        for p in pos[1:]:
+            dst = p.split(":", 1)[1] if ":" in p else ""
+            if dst.startswith(("remotes/", "origin/")) or (dst.startswith("refs/") and not dst.startswith("refs/heads/")):
+                return f"送り先 {dst}（refs/heads/ だけ）"
+    return None
+
+
+def _git_pos_config(pos, after, used, ctx):
+    """config は読み取りの形だけ（get <名前>・list・--get 系と位置引数 1〜2 個・--list と 0 個・モードなしの 1 個）。"""
+    if after:
+        return "git config の -- の後ろ"
+    if pos[:1] == ["get"]:
+        return None if len(pos) == 2 else "git config get の形"
+    if pos[:1] == ["list"]:
+        return None if len(pos) == 1 else "git config list の形"
+    if used & {"--get", "--get-all", "--get-regexp", "--get-urlmatch"}:
+        return None if 1 <= len(pos) <= 2 else "git config --get の位置引数の数"
+    if used & {"--list", "-l"}:
+        return None if not pos else "git config --list の位置引数"
+    return None if len(pos) == 1 else "git config の書き込み（値を書く形）"
+
+
+def _git_pos_remote_cmd(pos, after, used, ctx):
+    ok = (not pos and not after) or (pos[:1] == ["show"] and len(pos) <= 2 and pos[1:] in ([], ["origin"])) \
+        or pos == ["get-url", "origin"]
+    return None if ok else f"git remote {' '.join(pos[:1])}（-v・show・get-url origin だけ）"
+
+
+_GIT_BRANCH_WRITE = frozenset({"-d", "-D", "--delete", "-m", "-M", "--move", "-c", "-C", "--copy", "-f", "--force",
+                               "--set-upstream-to", "--unset-upstream"})
+# I774: git branch --set-upstream-to= の値（origin/<ブランチ> だけ。.. ・@{ ・変数は止める）
+_GIT_UPSTREAM_RE = re.compile(r"origin/(?!.*\.\.)(?!.*@\{)[A-Za-z0-9._][A-Za-z0-9._/-]*")
+
+
+def _git_pos_branch(pos, after, used, ctx):
+    if used & {"-r", "--remotes", "-a", "--all"} and used & _GIT_BRANCH_WRITE:
+        return "git branch -r の消す・名前を変える・強制（追跡の参照の書き換え）"
+    return None
+
+
+def _git_pos_symref(pos, after, used, ctx):
+    return None if len(pos) <= 1 and not after else "git symbolic-ref の書き込み"
+
+
+def _git_pos_worktree(pos, after, used, ctx):
+    return None if pos == ["list"] and not after else f"git worktree {' '.join(pos[:1])}（list だけ）"
+
+
+def _git_pos_stash(pos, after, used, ctx):
+    if pos[:1] and pos[0] not in ("list", "show", "push", "apply", "drop", "pop"):
+        return f"git stash {pos[0]}（list・show・push・apply・drop・pop だけ）"
+    if not pos or pos[0] == "push":                   # push のパス（-- の後ろを含む・4-2b D2）
+        for p in pos[1:] + after:
+            why = _i710_path_bad(p, ctx["where"], ctx["root"])
+            if why:
+                return why
+    return None
+
+
+def _git_pos_tag(pos, after, used, ctx):
+    return None if not (pos or after) or used & {"-l", "--list"} else "git tag の作る・消す（一覧だけ）"
+
+
+def _git_pos_reflog(pos, after, used, ctx):
+    return f"git reflog {pos[0]}（書き換え）" if pos[:1] and pos[0] in ("expire", "delete", "drop") else None
+
+
+def _git_pos_outside(pos, after, used, ctx):
+    """diff・grep: 作業ツリーの外のパス（git diff は 2 つのパスの片方が外なら外のファイルを読む）と秘密のパスは止める（D1）。"""
+    for p in pos + after:
+        if _secret_path(p) or (ctx["sub"] == "diff" and not _i600_under(os.path.realpath(os.path.join(ctx["where"], p)),
+                                                                          ctx["root"])):
+            return f"git {ctx['sub']} が作業ツリーの外・秘密のファイルを読む（{p}・4-2b D1）"
+    return None
+
+
+# 差分の出し方のオプション（diff・show・log・diff-tree で共通）。値を取るかが確かでないものは = の形だけにする
+_GIT_DIFF_FLAGS = (
+    "-p --patch -s --no-patch --raw --stat --numstat --shortstat --summary --name-only --name-status --compact-summary "
+    "--dirstat --check --exit-code --quiet -w --ignore-all-space -b --ignore-space-change --ignore-space-at-eol "
+    "--ignore-cr-at-eol --ignore-blank-lines -R --no-renames --find-renames --find-copies --full-index --binary "
+    "--no-color --color --word-diff --color-words --patience --histogram --minimal --no-ext-diff --no-textconv -a --text "
+    "--full-diff --cc -m -c --no-prefix --function-context -W --no-indent-heuristic --indent-heuristic -z --relative "
+    "--no-relative --merge-base --combined-all-paths")
+_GIT_DIFF_VALUES = (
+    "--output --diff-filter -U --unified -G -S --word-diff-regex --src-prefix --dst-prefix --stat= --relative= "
+    "--word-diff= --color-moved= --color= --dirstat= -M= -C= --find-renames= --find-copies= --abbrev= --diff-merges= "
+    "--submodule= --ignore-submodules= --stat-width= --stat-count= --stat-name-width= --line-prefix")
+_GIT_LOG_FLAGS = _GIT_DIFF_FLAGS + (
+    " --oneline --all --first-parent --merges --no-merges --graph --decorate --no-decorate --reverse --follow "
+    "--abbrev-commit --no-abbrev-commit --date-order --topo-order --author-date-order --left-right --cherry-pick "
+    "--cherry-mark --cherry --boundary --source --full-history --simplify-by-decoration --walk-reflogs -g --no-walk "
+    "--regexp-ignore-case -i --all-match --invert-grep -E -F --fixed-strings --extended-regexp --basic-regexp -P "
+    "--perl-regexp --branches --remotes --tags --ancestry-path --left-only --right-only --parents --children --not "
+    "--log-size --show-pulls --use-mailmap --no-use-mailmap --no-notes --no-min-parents --no-max-parents "
+    "--relative-date --exclude-first-parent-only")
+_GIT_LOG_VALUES = _GIT_DIFF_VALUES + (
+    " --grep --since --until --after --before --date --author --committer -n --max-count --skip -L --exclude "
+    "--format= --pretty= --branches= --remotes= --tags= --glob= --decorate= --min-parents= --max-parents= "
+    "--since-as-filter= --encoding= --decorate-refs= --decorate-refs-exclude= --no-walk=")
+_GIT_ALLOW = {
+    "add": _i710_spec("-u --update -A --all --no-all --ignore-removal --no-ignore-removal -N --intent-to-add -v "
+                      "--verbose -n --dry-run --renormalize -p --patch --refresh --ignore-errors --ignore-missing "
+                      "--sparse", "--chmod", kind="wi"),
+    "archive": _i710_spec("-v --verbose -l --list", "-o --output --format --prefix", kind="w"),
+    "blame": _i710_spec("-s -w -e -l -t -n -c -p --porcelain --line-porcelain --show-name --show-number --show-email "
+                        "--root --incremental -f -b --minimal --progress --no-progress",
+                        "-L --date --since -M= -C= --abbrev="),
+    "branch": _i710_spec("-r --remotes -a --all --list -l --show-current -v -vv --verbose -q --quiet -d -D --delete -m "
+                         "-M --move -c -C --copy -f --force --no-color --color --ignore-case --omit-empty --no-track "
+                         "--track -t --no-column --unset-upstream", "--contains --no-contains --merged --no-merged --points-at "
+                         "--format --sort --abbrev= --column= --set-upstream-to=", pos=_git_pos_branch, kind="w"),
+    "cat-file": _i710_spec("-t -s -p -e --batch-all-objects --unordered --buffer -Z --allow-unknown-type",
+                           "--batch= --batch-check= --batch-command="),
+    "check-ignore": _i710_spec("-v --verbose -n --non-matching -q --quiet --no-index --stdin -z"),
+    "checkout": _i710_spec("--no-track --track -t --detach -q --quiet -f --force --ours --theirs -m --merge "
+                           "--progress --no-progress --overlay --no-overlay --guess --no-guess",
+                           "-b -B --conflict=", kind="wp"),
+    "cherry-pick": _i710_spec("-n --no-commit --no-edit --edit -e --abort --continue --skip --quit -x --ff "
+                              "--allow-empty --allow-empty-message --keep-redundant-commits -s --signoff",
+                              "-m --mainline", kind="w"),
+    "clean": _i710_spec("-f --force -d -x -X -n --dry-run -q --quiet", "-e --exclude", kind="wp"),
+    "commit": _i710_spec("-q --quiet --no-edit -e --edit -a --all --amend --allow-empty --allow-empty-message -n "
+                         "--no-verify --verify -v --verbose --signoff -s --no-signoff --dry-run --short --porcelain "
+                         "--no-status --status --reset-author --only -o --include -i -z --null --no-gpg-sign",
+                         "-m --message -F --file --author --date --fixup --squash -C -c --reuse-message "
+                         "--reedit-message --cleanup", kind="w"),
+    "config": _i710_spec("--get --get-all --get-regexp --get-urlmatch --list -l --show-origin --show-scope --local "
+                         "--global --system --worktree --name-only -z --null --includes --no-includes --bool --int "
+                         "--path --bool-or-int --expiry-date --all --regexp",
+                         "--type --default --url= --value=", pos=_git_pos_config),
+    "count-objects": _i710_spec("-v --verbose -H --human-readable"),
+    "describe": _i710_spec("--tags --all --always --long --dirty --exact-match --contains --first-parent --broken",
+                           "--abbrev= --match --exclude --dirty= --candidates="),
+    "diff": _i710_spec(_GIT_DIFF_FLAGS + " --cached --staged", _GIT_DIFF_VALUES, pos=_git_pos_outside),
+    "diff-tree": _i710_spec(_GIT_DIFF_FLAGS + " -r -t --root --no-commit-id --stdin -v --always",
+                            _GIT_DIFF_VALUES + " --format= --pretty="),
+    "fetch": _i710_spec("-q --quiet --dry-run --prune -p --all --tags -t --no-tags -n -v --verbose --unshallow "
+                        "--prune-tags -P --force -f --no-write-fetch-head --write-fetch-head --keep -k --append -a "
+                        "--atomic --no-recurse-submodules --progress --no-progress --porcelain",
+                        "--depth --deepen --shallow-since --shallow-exclude -j= --jobs=", pos=_git_pos_remote, kind="w"),
+    "for-each-ref": _i710_spec("-s --shell -p --perl --python --tcl --ignore-case --omit-empty --include-root-refs",
+                               "--format --sort --count --points-at --contains --no-contains --merged --no-merged "
+                               "--exclude"),
+    "grep": _i710_spec("-n --line-number -i --ignore-case -I -w --word-regexp -v --invert-match -l "
+                       "--files-with-matches --name-only -L --files-without-match -c --count -E --extended-regexp -G "
+                       "--basic-regexp -F --fixed-strings -P --perl-regexp --cached --untracked -h -H --full-name "
+                       "--heading --break -o --only-matching -q --quiet --all-match --and --or --not --no-color "
+                       "--color -z --null -a --text --column -W --function-context -p --show-function --recursive -r "
+                       "--no-recursive --exclude-standard", "-e -A -B -C --context --after-context --before-context "
+                       "-m --max-count --max-depth --threads", pos=_git_pos_outside),
+    "help": _i710_spec("-a --all -g --guides --no-external-commands --no-aliases"),
+    "log": _i710_spec(_GIT_LOG_FLAGS, _GIT_LOG_VALUES),
+    "ls-files": _i710_spec("-s --stage --eol --others -o --ignored -i --exclude-standard --directory "
+                           "--no-empty-directory -c --cached -d --deleted -m --modified -u --unmerged -k --killed -z "
+                           "--full-name --error-unmatch -t -v -f --debug --deduplicate --sparse",
+                           "--exclude -x --format --abbrev="),
+    "ls-remote": _i710_spec("--heads --branches --tags -h -b -t --refs -q --quiet --exit-code --symref --get-url",
+                            "--sort", pos=_git_pos_remote),
+    "ls-tree": _i710_spec("--name-only --name-status --object-only -r -d -t -l --long --full-name --full-tree -z",
+                          "--format --abbrev="),
+    "merge": _i710_spec("--no-edit --edit -e --no-commit --commit --ff-only --ff --no-ff --abort --continue --quit "
+                        "--squash --no-squash -q --quiet --stat --no-stat -n -v --verbose --no-verify --verify "
+                        "--allow-unrelated-histories --log --no-log --autostash --no-autostash --signoff --no-signoff",
+                        "-m --message --log=", kind="w"),
+    "merge-base": _i710_spec("--is-ancestor --all -a --octopus --independent --fork-point"),
+    "merge-tree": _i710_spec("--write-tree --name-only --messages --no-messages -z --trivial-merge "
+                             "--allow-unrelated-histories --quiet", "--merge-base", kind="w"),
+    "mv": _i710_spec("-f --force -k -v --verbose -n --dry-run --sparse", kind="wp"),
+    "name-rev": _i710_spec("--name-only --tags --always --all --annotate-stdin --undefined --no-undefined",
+                           "--refs --exclude"),
+    "pull": _i710_spec("--ff-only --no-rebase --rebase --ff --no-ff -q --quiet --no-edit --edit -v --verbose "
+                       "--no-commit --commit --autostash --no-autostash --stat --no-stat -n --prune -p --tags --no-tags "
+                       "--progress --no-progress", "--rebase= --depth", pos=_git_pos_remote, kind="w"),
+    "push": _i710_spec("-u --set-upstream -q --quiet --dry-run -n -f --force --force-if-includes "
+                       "--no-force-if-includes -d --delete --no-verify --verify --tags --follow-tags --no-follow-tags "
+                       "--porcelain -v --verbose --atomic --no-atomic --prune --all --mirror --progress --no-progress",
+                       "--force-with-lease=", pos=_git_pos_remote, kind="w"),
+    "rebase": _i710_spec("--abort --continue --skip --quit -q --quiet -v --verbose --autosquash --no-autosquash "
+                         "--autostash --no-autostash --no-verify --verify --fork-point --no-fork-point --keep-empty "
+                         "--no-keep-empty --root --update-refs --no-update-refs --committer-date-is-author-date "
+                         "--ignore-date --reset-author-date --reapply-cherry-picks --no-reapply-cherry-picks "
+                         "--keep-base --no-ff -f --force-rebase --stat -n --no-stat --signoff",
+                         "--onto --empty=", kind="w"),
+    "reflog": _i710_spec("--all --oneline --stat --date-order --relative-date --abbrev-commit",
+                         "--date --format= --pretty= -n --max-count", pos=_git_pos_reflog),
+    "remote": _i710_spec("-v --verbose -n --push --all", pos=_git_pos_remote_cmd),
+    "reset": _i710_spec("--soft --hard --mixed --merge --keep -q --quiet -p --patch -N --intent-to-add --no-refresh "
+                        "--refresh", kind="wi"),
+    "restore": _i710_spec("--staged -S --worktree -W -q --quiet --ours --theirs -p --patch -m --merge --overlay "
+                          "--no-overlay --progress --no-progress", "-s --source --conflict=", kind="wp"),
+    "rev-list": _i710_spec("--count --all --first-parent --merges --no-merges --left-right --reverse --objects "
+                           "--objects-edge --no-walk --boundary --cherry-pick --cherry-mark --left-only --right-only "
+                           "--topo-order --date-order --ancestry-path --branches --tags --remotes --parents --children "
+                           "--quiet --header --timestamp --abbrev-commit --oneline",
+                           "--since --until -n --max-count --skip --author --grep --format= --max-parents= "
+                           "--min-parents= --abbrev="),
+    "rev-parse": _i710_spec("--show-toplevel --git-dir --git-common-dir --show-prefix --show-cdup "
+                            "--is-inside-work-tree --is-inside-git-dir --is-bare-repository --is-shallow-repository "
+                            "--verify -q --quiet --symbolic --symbolic-full-name --absolute-git-dir "
+                            "--show-superproject-working-tree --sq-quote --sq --revs-only --no-revs --flags --no-flags "
+                            "--all --branches --tags --remotes --local-env-vars --not --shared-index-path "
+                            "--show-ref-format --end-of-options",
+                            "--short= --abbrev-ref= --git-path --default --prefix --path-format= --since= --until= "
+                            "--show-object-format="),
+    "revert": _i710_spec("-n --no-commit --no-edit --edit -e --abort --continue --skip --quit -s --signoff",
+                         "-m --mainline", kind="w"),
+    "rm": _i710_spec("-q --quiet -r --cached -n --dry-run -f --force --ignore-unmatch --sparse", kind="wp"),
+    "shortlog": _i710_spec("-s --summary -n --numbered -e --email --all --no-merges --merges",
+                           "--since --until --group --format="),
+    "show": _i710_spec(_GIT_LOG_FLAGS, _GIT_LOG_VALUES),
+    "show-ref": _i710_spec("--heads --branches --tags --verify -q --quiet -s --hash -d --dereference --head --exists",
+                           "--hash= --abbrev="),
+    "stash": _i710_spec("-u --include-untracked --no-include-untracked -q --quiet -k --keep-index --no-keep-index "
+                        "--staged -S -p --patch --stat --name-only --name-status --index --oneline",
+                        "-m --message --format= --pretty= --date=", pos=_git_pos_stash, kind="w"),
+    "status": _i710_spec("--short -s --porcelain --branch -b --long -v --verbose --show-stash --ahead-behind "
+                         "--no-ahead-behind -z --null --no-renames --renames",
+                         "--porcelain= --untracked-files= -u= --ignored= --ignore-submodules= --find-renames="),
+    "switch": _i710_spec("--detach -q --quiet --no-track --track -t --discard-changes -f --force -m --merge --guess "
+                         "--no-guess -d --progress --no-progress", "-c -C --create --force-create --conflict=",
+                         kind="w"),
+    "symbolic-ref": _i710_spec("--short -q --quiet --no-recurse --recurse", pos=_git_pos_symref),
+    "tag": _i710_spec("-l --list --ignore-case -i --no-column", "--sort --contains --no-contains --points-at --merged "
+                      "--no-merged --format -n=", pos=_git_pos_tag),
+    "version": _i710_spec("--build-options"),
+    "worktree": _i710_spec("--porcelain -v --verbose -z", pos=_git_pos_worktree),
+}
+# 4-2b D4: セッションの作業ツリーでないリポジトリ（primary・ほかのワークツリー）で通す読み取りの命令
+_GIT_READ_SUBS = frozenset({"status", "diff", "log", "show", "rev-parse", "ls-files", "ls-tree", "merge-base",
+                            "rev-list", "reflog", "cat-file", "blame", "describe", "for-each-ref", "show-ref", "grep",
+                            "shortlog", "diff-tree", "name-rev", "check-ignore", "count-objects", "version", "help",
+                            "config", "remote", "tag", "symbolic-ref", "worktree"})
+
+
+def _git_is_read(sub: str, pos: list, used: set, after=()) -> bool:
+    if sub in _GIT_READ_SUBS:
+        return True
+    if sub == "stash":
+        return pos[:1] in (["list"], ["show"])
+    if sub == "branch":
+        return not pos and not after and not used & _GIT_BRANCH_WRITE   # -- の後ろの名前も作る形（F9）
+    return False
+
+
+def _i710_git(t: list, cwd: str, sess_root: str, project: str, repo_done: set) -> list:
+    """git の区間（t[0] が git）の理由。"""
+    i, where = 1, cwd
+    while i < len(t) and t[i].startswith("-"):
+        a = t[i]
+        if a == "-C" or (a.startswith("-C") and len(a) > 2):
+            v = a[2:] if len(a) > 2 else (t[i + 1] if i + 1 < len(t) else "")
+            if not v or "~" in v or "$" in v or "`" in v:
+                return [f"git -C の行き先を確かめられない（{v or '値なし'}）"]
+            where = os.path.realpath(os.path.join(where, v))
+            if not _i600_under(where, project):
+                return ["git -C がプロジェクトの外を指している（一時のリポジトリの git はスクリプトの中で）"]
+            i += 1 if len(a) > 2 else 2
+            continue
+        if a in _GIT_SAFE_GLOBAL:
+            i += 1
+            continue
+        return [f"git の起動のオプション {a.split('=', 1)[0]}（一覧に無い）"]
+    if where not in repo_done:
+        repo_done.add(where)
+        why = _git_repo_stop(where, project)
+        if why:
+            return [why + _I600_TAG]
+    if i >= len(t):
+        return []
+    sub = t[i]
+    spec = _GIT_ALLOW.get(sub)
+    if spec is None:
+        return [f"git {sub}（一覧に無いサブコマンド）"]
+    reds = []
+    why, pos, vals, after, _rest, used = _i710_parse(t[i + 1:], spec, reds)
+    if why:
+        return [f"git {sub} の{why}"]
+    root = _i600_root(where) or where
+    ctx = {"sub": sub, "where": where, "root": root}
+    out = _i710_pos_common(pos) + _i710_reds_bad(reds, cwd, sess_root)
+    if spec["pos"]:
+        why = spec["pos"](pos, after, used, ctx)
+        if why:
+            out.append(why)
+    if spec["kind"] in ("wp", "wi"):
+        for p in pos + after:
+            why = _i710_path_bad(p, where, root, whole=True, index_only=spec["kind"] == "wi")
+            if why:
+                out.append(f"git {sub} の{why}")
+    if sub == "branch" and "--set-upstream-to" in used:        # I774: = の形の値だけ・origin/<ブランチ> だけ
+        ups = [v for name, v in vals if name == "--set-upstream-to"]
+        if not ups or any(not _GIT_UPSTREAM_RE.fullmatch(v) for v in ups) or len(pos) > 1:
+            out.append("git branch --set-upstream-to の値（--set-upstream-to=origin/<ブランチ> の形だけ・I774）")
+    for name, v in vals:
+        if (name == "--output" or (sub == "archive" and name == "-o")):
+            why = _i710_out_bad(v, where, sess_root)
+            if why:
+                out.append(f"git {sub} {name} の行き先 {why}")
+        if sub == "commit" and name in ("-F", "--file"):
+            why = _i710_out_bad(v, where, sess_root, read=True)
+            if why:
+                out.append(f"git commit {name} の {why}")
+    if _path_key(root) != _path_key(sess_root) and not _git_is_read(sub, pos, used, after):
+        out.append(f"セッションの作業ツリーでないリポジトリ（{root}）への git {sub}（読み取りだけ・4-2b D4）")
+    return out
+
+
+# --- docker の一覧（4-3） ---
+def _docker_pos_sub(*subs):
+    def f(pos, after, used, ctx):
+        return None if pos[:1] and pos[0] in subs else f"docker {ctx['sub']} {' '.join(pos[:1])}（{'・'.join(subs)} だけ）"
+    return f
+
+
+_COMPOSE_ALLOW = {
+    "exec": _i710_spec("-T --no-TTY -d --detach", "-e --env -u --user -w --workdir --index"),
+    "run": _i710_spec("--rm --no-deps -T --no-TTY -d --detach --use-aliases --service-ports -i --interactive -P "
+                      "--publish-all --quiet-pull --remove-orphans --build --no-build",
+                      "-e --env --entrypoint -w --workdir -u --user --name -l --label -p --publish"),
+    "ps": _i710_spec("-a --all -q --quiet --services --no-trunc --orphans --no-orphans", "--format --status --filter"),
+    "cp": _i710_spec("-a --archive -L --follow-link", "--index"),
+    "up": _i710_spec("-d --detach --wait --build --no-build --renew-anon-volumes -V --no-deps --force-recreate "
+                     "--no-recreate --remove-orphans --quiet-pull --no-start --abort-on-container-exit "
+                     "--abort-on-container-failure --always-recreate-deps --no-color --no-log-prefix --timestamps",
+                     "--wait-timeout --scale -t --timeout --pull --exit-code-from --attach --no-attach"),
+    "logs": _i710_spec("--no-log-prefix --timestamps -t --no-color -f --follow", "--since --tail -n --until --index"),
+    "port": _i710_spec("", "--index --protocol"),
+    "restart": _i710_spec("--no-deps", "-t --timeout"),
+    "stop": _i710_spec("", "-t --timeout"),
+    "start": _i710_spec("--wait", "--wait-timeout"),
+    "build": _i710_spec("--no-cache --pull -q --quiet --with-dependencies", "--progress"),
+    "config": _i710_spec("--quiet -q --services --volumes --images --profiles --no-interpolate "
+                         "--resolve-image-digests --no-path-resolution --no-normalize --no-consistency", "--format"),
+    "version": _i710_spec("--short", "--format"),
+    "down": _i710_spec("-v --volumes --remove-orphans", "--rmi -t --timeout"),
+    "ls": _i710_spec("-a --all -q --quiet", "--format --filter"),
+    "images": _i710_spec("-q --quiet", "--format"),
+    "top": _i710_spec(),
+    "pause": _i710_spec(),
+    "unpause": _i710_spec(),
+    "kill": _i710_spec("--remove-orphans", "-s --signal"),
+    "rm": _i710_spec("-f --force -s --stop -v --volumes"),
+}
+# compose でない docker（読み取りと、危険操作の判定が受け持つ形だけ。run・exec・build・cp などは止める・grill-me）
+_DOCKER_ALLOW = {
+    "ps": _i710_spec("-a --all -q --quiet --no-trunc -s --size -l --latest", "--format -f --filter -n --last"),
+    "inspect": _i710_spec("-s --size", "--format -f --type"),
+    "images": _i710_spec("-a --all -q --quiet --digests --no-trunc", "--format -f --filter"),
+    "version": _i710_spec("", "--format -f"),
+    "info": _i710_spec("", "--format -f"),
+    "logs": _i710_spec("--timestamps -t -f --follow --details", "--since --tail -n --until"),
+    "volume": _i710_spec("-q --quiet -f --force -a --all", "--format --filter",
+                         pos=_docker_pos_sub("ls", "inspect", "rm", "prune")),
+    "image": _i710_spec("-a --all -q --quiet --no-trunc --digests", "--format -f --filter",
+                        pos=_docker_pos_sub("ls", "inspect")),
+    "network": _i710_spec("-q --quiet --no-trunc", "--format -f --filter", pos=_docker_pos_sub("ls", "inspect")),
+    "system": _i710_spec("-a --all --volumes -f --force -v --verbose", "--format --filter",
+                         pos=_docker_pos_sub("df", "prune")),
+}
+_COMPOSE_PROJECT_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+
+
+def _i710_compose(rest: list, cwd: str, sess_root: str) -> list:
+    """docker compose・docker-compose の区間（rest は compose の後ろの語）の理由。"""
+    env_files, k = [], 0
+    while k < len(rest) and rest[k].startswith("-"):
+        name, eq, v = rest[k].partition("=")
+        if name not in ("--env-file", "--profile", "-p", "--project-name"):
+            return [f"docker compose の起動のオプション {name}（一覧に無い・人の見ていない設定ファイル・場所を読みうる）"]
+        if not eq:
+            if k + 1 >= len(rest):
+                return [f"docker compose {name} の値が無い"]
+            v = rest[k + 1]
+        k += 1 if eq else 2
+        if name in ("-p", "--project-name") and not _COMPOSE_PROJECT_RE.match(v):
+            return [f"docker compose {name} の名前 {v}（小文字・数字・_・- だけ）"]
+        if name == "--env-file":
+            env_files.append(v)
+    out = _compose_files_stop(env_files, cwd, _i600_root(cwd) or cwd)
+    if k >= len(rest):
+        return out
+    sub = rest[k]
+    spec = _COMPOSE_ALLOW.get(sub)
+    if spec is None:
+        return out + [f"docker compose {sub}（一覧に無いサブコマンド）"]
+    reds = []
+    why, pos, _vals, after, remain, _used = _i710_parse(rest[k + 1:], spec, reds, stop_at_pos=sub in ("exec", "run"))
+    if why:
+        return out + [f"docker compose {sub} の{why}"]
+    if remain:                                        # サービス名と、その後ろのコンテナの中のコマンドの振り向け
+        pos = remain[:1]
+        j = 1
+        while j < len(remain):
+            m = _I710_REDIR_RE.match(remain[j])
+            j = _i710_redirect(remain, j, m, reds) if m else j + 1
+    out += _i710_pos_common(pos) + _i710_reds_bad(reds, cwd, sess_root)
+    if sub == "cp":
+        for a in pos + after:
+            if a != "-" and not _is_container_ref(a):
+                why = _i710_out_bad(a, cwd, sess_root)
+                if why:
+                    out.append(f"docker compose cp のホスト側 {why}")
+    return out
+
+
+def _i710_docker(rest: list, cwd: str, sess_root: str) -> list:
+    """docker の区間（rest は docker の後ろの語）の理由。"""
+    k, info = 0, None
+    while k < len(rest) and rest[k].startswith("-"):
+        if rest[k] not in ("--version", "-v", "--help"):
+            return [f"docker の起動のオプション {rest[k].split('=', 1)[0]}（一覧に無い・F13）"]
+        info = info or rest[k]
+        k += 1
+    if info:                                          # --version などの後ろは振り向けだけ（位置引数は止める）
+        reds = []
+        why, pos, _vals, after, _remain, _used = _i710_parse(rest[k:], _i710_spec(), reds)
+        if why or pos or after:
+            return [f"docker {info} の後ろの語（振り向けだけ）"]
+        return _i710_reds_bad(reds, cwd, sess_root)
+    if k >= len(rest):
+        return []
+    if rest[k] == "compose":
+        return _i710_compose(rest[k + 1:], cwd, sess_root)
+    sub = rest[k]
+    spec = _DOCKER_ALLOW.get(sub)
+    if spec is None:
+        return [f"docker {sub}（一覧に無い。docker を直接使う形は読み取りと危険操作の判定が受け持つ形だけ）"]
+    reds = []
+    why, pos, _vals, after, _remain, used = _i710_parse(rest[k + 1:], spec, reds)
+    if why:
+        return [f"docker {sub} の{why}"]
+    out = _i710_pos_common(pos) + _i710_reds_bad(reds, cwd, sess_root)
+    if spec["pos"]:
+        why = spec["pos"](pos, after, used, {"sub": sub})
+        if why:
+            out.append(why)
+    return out
+
+
+# --- I712: gh の一覧（plan_I712.md 4-2・4-2b） ---
+# gh は外で動く（excludedCommands の gh *）。gh は設定の別名（alias set --shell・!）・拡張（extension install）・
+# ブラウザの設定（config set browser と --web・browse）で外のコマンドを動かす（plan_I712.md 調査結果 2 で実測）。
+# 一覧はサブコマンドごとの使ってよいオプション（gh 2.88.1 の --help と突き合わせた）。外のコマンドを動かす
+# （--web・-w・--editor・-e）・作業ツリーを書き換える（--delete-branch・-d）・別のファイルを読む（create の --template・
+# --recover）・通信の行き先を変える（--hostname）・中身を出す（api --verbose）オプションは入れない。GitHub の権限で守る
+# 操作（pr merge・pr review・api の書き込み）は入れる（設計確認メモ）
+_I712_TAG = "（I712）"
+_GH_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_GH_JQ_ENV_RE = re.compile(r"\$ENV|\benv\b")     # 4-2b G2: gh の jq は環境変数（入口が渡す GH_TOKEN）を読める
+_GH_FMT = " -q --jq --json -t --template"        # 出力の形（view・list の -t は --template）
+_GH_BODY = " -b --body -F --body-file"           # 本文（-F は --body-file。値のファイルを確かめる）
+
+
+def _gh(flags: str = "", values: str = "", pos=None, repo: bool = True) -> dict:
+    return _i710_spec(flags + " --help", values + (" -R --repo" if repo else ""), pos=pos)
+
+
+def _gh_pos_repo(pos, after, used, ctx):
+    """repo view の位置引数は OWNER/REPO だけ（ホストの付いた形・URL は止める）。"""
+    bad = [p for p in pos + after if not _GH_REPO_RE.match(p)]
+    return f"gh repo view の位置引数 {bad[0]}（OWNER/REPO だけ）" if bad else None
+
+
+def _gh_pos_api(pos, after, used, ctx):
+    """api の位置引数（エンドポイント）は 1 個まで・URL（://）は止める（外の行き先への通信・調査結果 4）。"""
+    pos = pos + after
+    if len(pos) > 1:
+        return f"gh api の位置引数が {len(pos)} 個（エンドポイント 1 個だけ）"
+    if pos and "://" in pos[0]:
+        return f"gh api の URL {pos[0]}（外の行き先への通信。パスか graphql だけ）"
+    return None
+
+
+_GH_ALLOW = {
+    "issue": {
+        "view": _gh("-c --comments", _GH_FMT),
+        "list": _gh("", "--app -a --assignee -A --author -l --label -L --limit --mention -m --milestone -S --search "
+                        "-s --state" + _GH_FMT),
+        "create": _gh("", "-a --assignee -l --label -m --milestone -p --project -t --title" + _GH_BODY),
+        "edit": _gh("--remove-milestone", "--add-assignee --add-label --add-project -m --milestone --remove-assignee "
+                                          "--remove-label --remove-project -t --title" + _GH_BODY),
+        "comment": _gh("--edit-last --create-if-none", _GH_BODY),
+        "close": _gh("", "-c --comment --duplicate-of -r --reason"),
+        "reopen": _gh("", "-c --comment"),
+        "status": _gh("", _GH_FMT),
+    },
+    "pr": {
+        "view": _gh("-c --comments", _GH_FMT),
+        "list": _gh("-d --draft", "--app -a --assignee -A --author -B --base -H --head -l --label -L --limit -S --search "
+                                  "-s --state" + _GH_FMT),
+        "create": _gh("-d --draft --dry-run -f --fill --fill-first --fill-verbose --no-maintainer-edit",
+                      "-a --assignee -B --base -H --head -l --label -m --milestone -p --project -r --reviewer "
+                      "-t --title" + _GH_BODY),
+        "edit": _gh("--remove-milestone", "--add-assignee --add-label --add-project --add-reviewer -B --base -m "
+                                          "--milestone --remove-assignee --remove-label --remove-project "
+                                          "--remove-reviewer -t --title" + _GH_BODY),
+        "comment": _gh("--edit-last --create-if-none", _GH_BODY),
+        "review": _gh("-a --approve -c --comment -r --request-changes", _GH_BODY),
+        "ready": _gh("--undo"),
+        "checks": _gh("--fail-fast --required --watch", "-i --interval" + _GH_FMT),
+        "diff": _gh("--name-only --patch", "--color -e --exclude"),
+        "merge": _gh("--admin --auto --disable-auto -m --merge -r --rebase -s --squash",
+                     "-A --author-email --match-head-commit -t --subject" + _GH_BODY),
+        "close": _gh("", "-c --comment"),
+        "reopen": _gh("", "-c --comment"),
+        "update-branch": _gh("--rebase"),
+        "status": _gh("-c --conflict-status", _GH_FMT),
+    },
+    "run": {
+        "list": _gh("-a --all", "-b --branch -c --commit --created -e --event -L --limit -s --status -u --user "
+                                "-w --workflow" + _GH_FMT),
+        "view": _gh("--exit-status --log --log-failed -v --verbose", "-a --attempt -j --job" + _GH_FMT),
+        "watch": _gh("--compact --exit-status", "-i --interval"),
+        "rerun": _gh("-d --debug --failed", "-j --job"),
+    },
+    "label": {
+        "list": _gh("", "-L --limit --order -S --search --sort" + _GH_FMT),
+        "create": _gh("-f --force", "-c --color -d --description"),
+        "edit": _gh("", "-c --color -d --description -n --name"),
+    },
+    "repo": {"view": _gh("", "-b --branch" + _GH_FMT, pos=_gh_pos_repo, repo=False)},
+    "search": {
+        "issues": _gh("--archived --include-prs --locked --no-assignee --no-label --no-milestone --no-project",
+                      "--app --assignee --author --closed --commenter --comments --created --interactions --involves "
+                      "--label --language -L --limit --match --mentions --milestone --order --owner --project "
+                      "--reactions --sort --state --team-mentions --updated --visibility" + _GH_FMT),
+        "prs": _gh("--archived --draft --locked --merged --no-assignee --no-label --no-milestone --no-project",
+                   "--app --assignee --author -B --base --checks --closed --commenter --comments --created -H --head "
+                   "--interactions --involves --label --language -L --limit --match --mentions --merged-at "
+                   "--milestone --order --owner --project --reactions --review --review-requested --reviewed-by "
+                   "--sort --state --team-mentions --updated --visibility" + _GH_FMT),
+    },
+    # auth は確認の判定（_cmd_external）が受け持つ形（token・status -t）を入れる。-h は --hostname なので入れない
+    "auth": {"status": _i710_spec("-a --active -t --show-token --help", "--jq --json --template"),
+             "token": _i710_spec("--help", "-u --user")},
+    "secret": {"list": _gh("-u --user", "-a --app -e --env -o --org" + _GH_FMT)},
+    "alias": {"list": _i710_spec("--help")},
+}
+_GH_TOP = {
+    "api": _i710_spec("-i --include --paginate --silent --slurp --help",
+                      "--cache -F --field -H --header --input -q --jq -X --method -p --preview -f --raw-field "
+                      "-t --template", pos=_gh_pos_api),
+    "version": _i710_spec("--help"),
+}
+
+
+def _i712_gh_values(sub: str, vals: list, cwd: str, sess_root: str) -> list:
+    """4-2・4-2b G1・G2: 値の確かめ（読み込むファイル・-R の形・--jq の env）。"""
+    out = []
+    for name, v in vals:
+        if not name.startswith("--") and v.startswith("="):
+            v = v[1:]                                 # gh（pflag）は短い形の -F=値 の = を外して読む（git と違う）
+        if name in ("-R", "--repo") and not all(_GH_REPO_RE.match(x) for x in v.split(",")):
+            out.append(f"gh {sub} {name} {v}（OWNER/REPO だけ。ホストの付いた形は別の行き先に通信する）")
+        if name in ("-q", "--jq") and _GH_JQ_ENV_RE.search(v):
+            out.append(f"gh {sub} {name} の式に env・$ENV（外で動く gh の環境変数〔App の鍵〕を出す・4-2b G2）")
+        path = None
+        if name in ("--body-file", "--input") or (name == "-F" and sub != "api"):
+            path = v
+        elif sub == "api" and name in ("-F", "--field"):
+            fv = v.split("=", 1)[1] if "=" in v else ""
+            path = fv[1:] if fv.startswith("@") else None
+        if path is not None:
+            why = _i710_out_bad(path, cwd, sess_root, read=True)
+            if why:
+                out.append(f"gh {sub} {name} の {why}（外で動く gh が読んで GitHub に出す・4-2b G1）")
+    return out
+
+
+def _i712_gh(rest: list, cwd: str, sess_root: str, project: str, repo_done: set) -> list:
+    """gh の区間（rest は gh の後ろの語）の理由。リポジトリの確かめ（I600）のほかは I712 の印を付ける。"""
+    return [r if _I600_TAG in r else r + _I712_TAG for r in _i712_gh_reasons(rest, cwd, sess_root, project, repo_done)]
+
+
+def _i712_gh_reasons(rest: list, cwd: str, sess_root: str, project: str, repo_done: set) -> list:
+    out = []
+    if cwd not in repo_done:                          # 4-2b G3: gh は作業フォルダで git を外で動かす
+        repo_done.add(cwd)
+        why = _git_repo_stop(cwd, project)
+        if why:
+            out.append(why + "（gh が作業フォルダで外で動かす git）" + _I600_TAG)
+    k, info = 0, None
+    while k < len(rest) and rest[k].startswith("-"):
+        if rest[k] not in ("--version", "--help", "-h"):
+            return out + [f"gh の起動のオプション {rest[k].split('=', 1)[0]}（一覧に無い）"]
+        info = info or rest[k]
+        k += 1
+    if info or (k < len(rest) and rest[k] == "help"):   # --version・--help・help <名前> の後ろは名前と振り向けだけ
+        reds = []
+        why, pos, _vals, after, _remain, _used = _i710_parse(rest[k if info else k + 1:], _i710_spec(), reds)
+        if info and (why or pos or after):
+            return out + [f"gh {info} の後ろの語（振り向けだけ）"]
+        if why:
+            return out + ["gh help の後ろの語（サブコマンドの名前だけ）"]
+        return out + _i710_pos_common(pos + after) + _i710_reds_bad(reds, cwd, sess_root)
+    if k >= len(rest):
+        return out
+    group = rest[k]
+    if group in _GH_TOP:
+        sub, spec, args = group, _GH_TOP[group], rest[k + 1:]
+    elif group in _GH_ALLOW:
+        if k + 1 >= len(rest):
+            return out
+        if rest[k + 1] == "--help":                   # gh <グループ> --help の後ろは振り向けだけ（行き先を確かめる）
+            reds = []
+            why, pos, _vals, after, _remain, _used = _i710_parse(rest[k + 2:], _i710_spec(), reds)
+            if why or pos or after:
+                return out + [f"gh {group} --help の後ろの語（振り向けだけ）"]
+            return out + _i710_reds_bad(reds, cwd, sess_root)
+        sub = f"{group} {rest[k + 1]}"
+        spec = _GH_ALLOW[group].get(rest[k + 1])
+        if spec is None:
+            return out + [f"gh {sub}（一覧に無いサブコマンド）"]
+        args = rest[k + 2:]
+    else:
+        return out + [f"gh {group}（一覧に無いサブコマンド・別名・拡張の名前）"]
+    reds = []
+    why, pos, vals, after, _remain, used = _i710_parse(args, spec, reds)
+    if why:
+        return out + [f"gh {sub} の{why}"]
+    out += _i710_pos_common(pos + after) + _i710_reds_bad(reds, cwd, sess_root)
+    if spec["pos"]:
+        why = spec["pos"](pos, after, used, {"sub": sub})
+        if why:
+            out.append(why)
+    return out + _i712_gh_values(sub, vals, cwd, sess_root)
+
+
+def _allow_reasons(cmd: str) -> list:
+    """I710・I712 の止める理由の一覧（無ければ []）。最上位の区切り（_segments_ops）ごとに、git・docker・gh の区間を
+    一覧に照らす（ヒアドキュメントの本文は外す）。"""
+    plain = _I710_QUOTE_CHARS_RE.sub("", cmd)         # 引用符・\ で綴った名前（'g'it・g\it）も見る（F8）
+    # 判定の名前（basename）は必ずこの語を含む（$'\x67it' は入口で "git" に書き換え済み・I712 F13）
+    if "git" not in plain and "docker" not in plain and "gh" not in plain:
+        return []
+    cwd = _i600_cwd()
+    sess = os.environ.get("CLAUDE_PROJECT_DIR")       # 入れ子のリポジトリに cd していても、基準はセッションの最上位
+    sess = os.path.realpath(sess) if sess else cwd
+    sess_root = _i600_root(sess) or sess
+    project = _i600_project(sess_root)
+    body = _i600_heredocs_cut(cmd)
+    out = []
+    has_gd = bool(_I710_HEAD_RE.search(body) or _I710_HEAD_RE.search(_I710_QUOTE_CHARS_RE.sub("", body)))
+    if has_gd and _i710_split_marks(body):
+        out.append("区切りの印（\\; などや、引用符で囲んだ ; & |）と git・docker・gh が同じ呼び出しにある（区間を読み違えうる・F35）")
+    if has_gd:
+        out += [f"{why}と git・docker・gh が同じ呼び出しにある" for why in _i710_raw_marks(body)]
+    repo_done, prev_gd = set(), False
+    for toks, op in _segments_ops(body):
+        toks = _i710_strip_shell(toks)                # 先頭のかっこ・シェルの書き方の語（F22・I712 F17）
+        while toks and toks[-1] in (")", "}"):
+            toks = toks[:-1]
+        if toks and toks[-1].endswith(")"):
+            toks[-1] = toks[-1].rstrip(")")
+        gd = False
+        env = _i710_env_set(toks) if has_gd else None
+        if env:
+            out.append(f"git・docker・gh と同じ呼び出しで {env} を設定している（環境変数は git・docker・gh の動きを変える・"
+                       "別の呼び出しにする・F6）")
+        if toks and prev_gd and _I710_REDIR_RE.match(toks[0]):   # git … &> 行き先（& で区間が分かれる）
+            reds = []
+            _i710_redirect(toks, 0, _I710_REDIR_RE.match(toks[0]), reds)
+            out += _i710_reds_bad(reds, cwd, sess_root)
+        k, assigns, pre_reds = _i710_cmd_pos(toks)    # 頭の代入（+= を含む）と振り向け（I712 F15・F16）
+        if k < len(toks):
+            head = os.path.basename(toks[k])
+            if head in _I710_WRAPPERS:
+                inner = _wrap_skip(head, toks[k + 1:])
+                if inner:   # time GIT_DIR=x git・time >/dev/null git（包みの語の後ろの代入・振り向け・F30・I712）
+                    inner = inner[_i710_cmd_pos(inner)[0]:]
+                heads = [os.path.basename(inner[0])] if inner else [os.path.basename(x) for x in toks[k + 1:]]
+                if any(h in _I710_HEADS for h in heads):
+                    out.append(f"{head} の後ろの git・docker・gh（包みの語を付けずに単体で流す）")
+            elif head in _I710_HEADS:
+                gd = op == "&"
+                out += _i710_reds_bad(pre_reds, cwd, sess_root)
+                if assigns:
+                    first = _i710_assign_name(assigns[0])
+                    out.append("前置きの代入つきの docker は使わない。値は前置きでなく、上書きのファイルを "
+                               "--env-file .env --env-file <ファイル> で重ねて渡す" if head in _DOCKER_CLIS else
+                               f"前置きの代入（{first}）つきの gh（中で動いて鍵を読めない。値は引数で渡す）{_I712_TAG}"
+                               if head == "gh" else
+                               f"前置きの代入（{first}）つきの git（環境変数は git の起動のオプションと同じ働き）")
+                elif head in _I710_GIT_HEADS:
+                    out += _i710_git(toks[k:], cwd, sess_root, project, repo_done)
+                elif head == "docker-compose":
+                    out += _i710_compose(toks[k + 1:], cwd, sess_root)
+                elif head == "gh":
+                    out += _i712_gh(toks[k + 1:], cwd, sess_root, project, repo_done)
+                else:
+                    out += _i710_docker(toks[k + 1:], cwd, sess_root)
+        prev_gd = gd
+    return list(dict.fromkeys(out))
 
 # --- I174: 危険操作・外部送信・秘密情報・コンテナ内操作の判定 ---
 # 方針（plan_I174.md 0 章・0-9）:
@@ -1161,6 +2479,10 @@ def _code_ast(code: str):
                 and (_ast_dotted(node.func.value).endswith("os.environ")
                      or _ast_dotted(node.func.value) in v.environ_names):
             v.setdefault_environ.add(id(node.func.value))
+        # I774: os.environ[…] = …（代入の左辺）は書き込みで、秘密情報の参照ではない
+        if isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Store) \
+                and (_ast_dotted(node.value).endswith("os.environ") or _ast_dotted(node.value) in v.environ_names):
+            v.setdefault_environ.add(id(node.value))
     v.visit(tree)
     uniq = lambda xs: tuple(dict.fromkeys(xs))
     return True, uniq(v.danger), uniq(v.external), uniq(v.unknown), v.imports_app
@@ -1974,6 +3296,15 @@ def _django_sub(toks: list):
             opts, pos = _getopt("python", toks[i + 1:])   # python の読み方は表で 1 つに（I463）
             if opts[-1:] == [("-m", "django")]:
                 return (pos[0], pos[1:]) if pos else ("", [])
+            # python が動かすのは -c のコード・-m のモジュール・最初の位置引数。manage.py でなければ管理コマンドでない
+            # （python -c '<コード>' manage.py … を管理コマンドと読むと、-c のコードが読まれない・I725）
+            if pos and os.path.basename(pos[0]) == "manage.py" and not any(n in ("-c", "-m") for n, _v in opts):
+                return (pos[1], pos[2:]) if len(pos) > 1 else ("", [])
+            # python 自身が別のものを動かすと分かる形（-c のコード・-m のモジュール・manage.py でない .py）だけ、
+            # 管理コマンドでないと結論する（-c のコードが読まれなくなるため・I725 F22）。それ以外（包みの語・python 風の語・
+            # 値など。uv run -p python3.12 env python manage.py …）は、変更前と同じく後ろを探し続ける（I725 F24・F31）
+            if any(n in ("-c", "-m") for n, _v in opts) or (pos and pos[0].endswith(".py")):
+                return None
     return None
 
 def _python_code_raw(c: dict):
@@ -2064,6 +3395,62 @@ def _risky_git_cfg(key: str, val: str) -> bool:
         return v in ("false", "no", "off", "0", "")             # 空の値も偽
     return False
 
+# I725: Python のコードの判定（_code_findings）の理由のうち、DB・Redis のデータの操作のもの（文の頭）。ここに無い理由
+# （ファイルの削除など）は今までどおり危険な操作
+_DB_CODE_KINDS = ("データ削除", "QuerySet の一括更新", "一括更新", "キャッシュ（Redis）の全消去", "ループでの一括操作",
+                  "管理コマンドによる", "文字列中の破壊的 SQL")
+# I725: DB・Redis のデータの操作がある呼び出しで、コンテナの中の確認（_container_risky）の危ない語から除く語
+# psql・dbshell からシェルのコマンドを動かせる書き方（バックスラッシュのメタコマンド・COPY … PROGRAM・-o/--output の
+# 値の | ＝出力をシェルに渡す・I725 F32）。あれば DB の操作の語を
+# 除かない（シェルの中の削除の語まで外れるため・I725 F27。粗い文字の規則で、無害なメタコマンドも確認の側に倒す）
+_PSQL_SHELL_RE = re.compile(r"\\[!A-Za-z]|\bprogram\b|(?:^|\s)(?:-o|--output)(?:\s*=?\s*|\s+)['\"]?\|", re.I)
+_DB_RISKY_WORDS = ("truncate", "drop", "delete", "flush", ".update(", "bulk_update")
+
+
+# I774: 同じ呼び出しでリンクを作る・動かす形（セキュリティ設計レビューの D1）。判定の時点に無いリンクを作ってから消す形を外す
+# fix-loop 2 回目: 呼び出し全体が rm の単純コマンド 1 つだけか（$TMPDIR・${TMPDIR} を除いた残りが rm で始まり、並べる・包む・
+# 展開の文字が無い。前置きの TMPDIR=… も rm で始まらないので外れる）。rm の前に何も動かないので、同じ呼び出しでリンクを作る・TMPDIR を変える形がまとめて外れる（語の一覧で外さない）
+_I774_TMPDIR_REF_RE = re.compile(r"\$\{TMPDIR\}|\$TMPDIR(?![A-Za-z0-9_])")
+_I774_ONLY_RM_RE = re.compile(r"\s*rm\s[^;&|<>`$(){}\n'\\]*")   # ' と \ は $TMPDIR を展開させない（fix-loop 3 回目の F11）
+_I774_TMPDIR_RE = re.compile(r"^\$(?:TMPDIR|\{TMPDIR\})(/.+)$")
+_I774_UNSURE_CHARS_RE = re.compile(r"[$`*?\[\]{}~\\]")
+
+
+def _input_command() -> str:
+    """フックに渡された Bash のコマンドの文字（無ければ空）。"""
+    return ((_INPUT.get("tool_input") or {}).get("command") or "") if isinstance(_INPUT, dict) else ""
+
+
+def _rm_temp_only(c: dict) -> bool:
+    """I774（plan_I774.md 4-2 の 2）: rm -r の消す先が全部、一時の場所を決まった書き方で指すなら True（危険操作にしない）。
+    表に挙げた形だけを通す: ホストの /tmp/ の下の 2 段より深いパスか $TMPDIR/…・${TMPDIR}/…（rm はいつもサンドボックスの中で
+    動き、/tmp で書けるのは /tmp/claude と $TMPDIR だけ）。親のフォルダの行き先（realpath）も /tmp/ の下。変数（$TMPDIR のほか）・
+    ワイルドカード・~・.. の部分・末尾の /・find・xargs の形、呼び出し全体が rm 1 つだけでない形、
+    コンテナの中（前の呼び出しで作ったリンクを確かめられない・fix-loop 1 回目の F7）は今までどおり危険操作。"""
+    if c["ctr"] or c.get("via_find") or c.get("via_xargs"):
+        return False
+    rest = _I774_TMPDIR_REF_RE.sub("", _input_command())
+    if not _I774_ONLY_RM_RE.fullmatch(rest):
+        return False
+    args = c["toks"][1:]
+    dd = args.index("--") if "--" in args else len(args)          # -- の後ろは全部ファイル名（F8）
+    targets = [a for a in args[:dd] if not a.startswith("-")] + args[dd + 1:]
+    if not targets:
+        return False
+    tmp_root = f"/tmp/claude-{os.getuid()}"
+    for t in targets:
+        m = _I774_TMPDIR_RE.match(t)
+        p = tmp_root + m.group(1) if m else t
+        if _I774_UNSURE_CHARS_RE.search(p) or p.endswith(("/", "/.")) or ".." in p.split("/"):   # .. は F9
+            return False
+        n = posixpath.normpath(p)
+        if len(n.split("/")) < 4 or not n.startswith("/tmp/"):
+            return False
+        if not (os.path.realpath(os.path.dirname(n)) + "/").startswith("/tmp/"):
+            return False
+    return True
+
+
 def _cmd_danger(c: dict) -> list:
     """単純コマンドの危険操作の理由（DANGER_OK=1 で人の承認）。"""
     toks = c["toks"]
@@ -2071,7 +3458,7 @@ def _cmd_danger(c: dict) -> list:
         return []
     head = os.path.basename(toks[0])
     r = []
-    if _is_rm_rf(toks):
+    if _is_rm_rf(toks) and not _rm_temp_only(c):
         r.append("rm -rf requires DANGER_OK=1")
     elif head == "rm" and (c.get("via_find") or c.get("via_xargs")):
         r.append("find -exec rm / xargs rm（find -delete と同じ一括削除）requires DANGER_OK=1")
@@ -2119,13 +3506,18 @@ def _cmd_danger(c: dict) -> list:
         # -d / -x が無くても、追跡済みのディレクトリの中の追跡されていないファイル（未コミットの記録等）は消える
         if sub == "clean" and _has_short(args, "f", "--force") and not _has_short(args, "n", "--dry-run"):
             r.append("追跡されていないファイルの削除（git clean -f）requires DANGER_OK=1")
+    # I725: DB・Redis のデータの操作（compose の down -v・rm -v・DB と Redis のコマンド・Python のコードの DB の操作）は、
+    # 場所によらず承認なし（ユーザーの判断 2026-12-10）。危険な操作の理由（r）に入れず、初めから c["dbops"] に入れる（コンテナの中の
+    # 危ない語の確認で、DB の操作の語を除くのに使う）。docker volume rm|prune・system prune --volumes は compose の
+    # プロジェクトに閉じないので、今までどおり危険な操作
+    dbops = []
     dp = c.get("docker")
     if dp:
         subs, args = dp["subs"], dp["args"]
         if subs[:2] == ["compose", "down"] and _has_short(args, "v", "--volumes"):
-            r.append("docker compose down -v/--volumes requires DANGER_OK=1")
+            dbops.append("docker compose down -v/--volumes")
         if subs[:2] == ["compose", "rm"] and _has_short(args, "v", "--volumes"):
-            r.append("ボリュームごと削除（docker compose rm -v）requires DANGER_OK=1")
+            dbops.append("ボリュームごと削除（docker compose rm -v）")
         if subs[:1] == ["volume"] and args[:1] and args[0] in ("rm", "remove", "prune"):   # remove は rm の別名
             r.append(f"ボリュームの削除（docker volume {args[0]}）requires DANGER_OK=1")
         if subs[:1] == ["system"] and args[:1] == ["prune"] and "--volumes" in args:
@@ -2135,39 +3527,44 @@ def _cmd_danger(c: dict) -> list:
         sub, args = dj
         pos = [a for a in args if not a.startswith("-")]
         if sub in ("flush", "sqlflush", "reset_db"):
-            r.append(f"DB 全消去（{sub}）requires DANGER_OK=1")
+            dbops.append(f"DB 全消去（{sub}）")
         elif sub == "loaddata":
-            r.append("既存データの上書き（loaddata）requires DANGER_OK=1")
+            dbops.append("既存データの上書き（loaddata）")
         elif sub == "migrate":
             vals = {args[k + 1] for k, a in enumerate(args[:-1]) if a in ("--database", "--settings",
                                                                           "--pythonpath", "-v", "--verbosity")}
             if len([a for a in pos if a not in vals]) >= 2:
-                r.append("マイグレーションの巻き戻し（migrate <app> <移動先>）requires DANGER_OK=1")
+                dbops.append("マイグレーションの巻き戻し（migrate <app> <移動先>）")
         elif sub == "seed_e2e" and "--flush" in args:
-            r.append("DB 全消去（seed_e2e --flush）requires DANGER_OK=1")
+            dbops.append("DB 全消去（seed_e2e --flush）")
         elif sub == "dbshell":
             sql = _sql_of(c)
             if (sql is not None and _sql_is_destructive(sql)) or c["stdin"] or c["piped"]:
-                r.append("dbshell での破壊的 SQL・流し込み requires DANGER_OK=1")
+                dbops.append("dbshell での破壊的 SQL・流し込み")
     if head == "psql":
         sql = _sql_of(c)
         if sql is not None and _sql_is_destructive(sql):
-            r.append("destructive SQL requires DANGER_OK=1")
+            dbops.append("destructive SQL")
         if _opt_values(toks[1:], ("-f", "--file"), cmd="psql") or c["stdin"] or c["piped"]:
-            r.append("ダンプ・SQL ファイルの流し込み（psql -f / < / パイプ）requires DANGER_OK=1")
+            dbops.append("ダンプ・SQL ファイルの流し込み（psql -f / < / パイプ）")
     if head == "dropdb":
-        r.append("データベースの削除（dropdb）requires DANGER_OK=1")
+        dbops.append("データベースの削除（dropdb）")
     if head == "pg_restore" and _has_short(toks[1:], "c", "--clean"):
-        r.append("既存データを消して復元（pg_restore --clean）requires DANGER_OK=1")
+        dbops.append("既存データを消して復元（pg_restore --clean）")
     if head == "redis-cli":
         text = " ".join(toks[1:] + [c["heredoc"] or "", c["herestr"] or ""])
         if re.search(r"\bflush(all|db)\b", text, re.I):
-            r.append("Redis の全消去（FLUSHALL/FLUSHDB）requires DANGER_OK=1")
+            dbops.append("Redis の全消去（FLUSHALL/FLUSHDB）")
     if head == "find" and "-delete" in toks:
         r.append("find -delete requires DANGER_OK=1")
     f = _code_findings(c)
     if f:
-        r += [f"{why} requires DANGER_OK=1" for why in f[1]]
+        for why in f[1]:
+            if why.startswith(_DB_CODE_KINDS):
+                dbops.append(why)
+            else:
+                r.append(f"{why} requires DANGER_OK=1")
+    c["dbops"] = dbops
     return r
 
 def _grep_recursive_secret(c: dict) -> bool:
@@ -2206,8 +3603,94 @@ def _walk_shallow(top: str, depth: int):
 _PS_VALUE_OPT_RE = re.compile(r"-[A-Za-z]*[CGOUgopqstu]|[OUopqt]|--(sort|format|pid|ppid|user|group|tty|sid|cols|rows)")
 
 
+# --- I762: サンドボックスの中で動く単純コマンドの「秘密情報の表示」の確認は外す ---
+# 秘密のファイルはサンドボックスの読み取りの拒否が読ませず、外への通信は許した宛先だけなので、見張りの確認は二重の守りだった
+# （ユーザーの判断・docs/issues/closed/I762.md）。新しい秘密のファイルは Read(**/<名前>) を足さないと守られない（danger-ops.md）。
+# 外す理由は今ある文の形の一覧（許す形）。一覧に無い理由（gh のトークン・docker・git の表示）は残る。
+# I774: 外部への送信の理由も外す。サンドボックスの中はどこにもつながらず（sandbox.network の allowedDomains: []・
+# strictAllowlist）、中のコードから docker のソケットにも届かない（plan_I774.md 調査結果 2・10）。sandbox.network の宛先・
+# excludedCommands を広げる計画では、送信の枝を戻すかを計画に書く（docs/runbooks/danger-ops.md・セキュリティ設計レビューの D2）
+_SANDBOX_COVERED_RE = re.compile(r"(秘密情報ファイルの読み出し(（< で流し込み）)?|"
+                                 r"環境変数（秘密情報を含む）の表示|秘密の環境変数の展開|秘密情報ファイル（\.env 等）の読み出し|"
+                                 r"秘密情報（[^）]*）の参照|秘密情報（[^）]*で設定をまとめて参照）|"
+                                 # I774: 外部への送信（_CODE_EXTERNAL・_CodeVisitor・_cmd_external_reasons の文の形）
+                                 r"メール送信(（[^）]*）)?|メール送信・OpenAI への送信を伴う API( のパス| の呼び出し（curl）|（reverse\('[^）]*）)|"
+                                 r"celery タスク(の起動|の実行|関数の直接実行)(（[^）]*）)?|学習リマインダー送信タスク|"
+                                 r"登録 API（確認メールを送信）|パスワード再設定依頼 API（メールを送信）|"
+                                 r"OpenAI への送信(（generate_ai_problems）)?|外部への通信(（import [\w.]+）)?|"
+                                 r"外部コマンドの実行(（[^）]*）)?|設定の表示（diffsettings は秘密情報を含む）)$")
+
+
+# 外で動く型の語（excludedCommands の git・gh・docker・docker-compose）が呼び出しのどこかにあるか（I762 F1）
+_OUTSIDE_WORD_RE = re.compile(r"(?<![\w.-])(?:" + "|".join(re.escape(h) for h in _I710_HEADS) + r")(?![\w.-])")
+
+
+# I774: 区間の頭にあっても命令でない閉じの語（{ …; }・if …; fi などの後ろ）
+_I774_CLOSE_WORDS = frozenset({"}", ")", "fi", "done", "esac", ";;"})
+
+
+# I766: 外の側に数える先頭の語（外の型・後ろの語が外の型でありうる包みの語。包みの語は I710 の表を使う）
+_LEAVE_HEADS = frozenset(_I710_HEADS) | _I710_WRAPPERS
+
+
+def _invocation_may_leave() -> bool:
+    """Bash の呼び出し全体がサンドボックスの外で動きうるなら True（I762 F1）。外に出るのは呼び出しの全部のコマンドが
+    excludedCommands の型のときで、そのときは `<( )`・`$( )` の中のコマンドも外で動く。
+    I766: 外の型の語か起動役が文字のどこかにあるだけでは決めない。最上位のコマンド（$( )・バッククォートの中身は別の列に
+    分かれる）に、前置きの代入を除いた先頭の語が外の型でも包みの語でも起動役でもないものが 1 つでもあれば、呼び出し全体が
+    サンドボックスの中で動く（公式・docs/runbooks/danger-ops.md「外に出すコマンドの書き方」）。決められない形
+    （<( )・>( ) は読み解きで別のコマンドに分かれる・読み解きの失敗・読みきれない書き方）は外とみなす（確認を残す側）"""
+    cmd = _input_command()
+    return _cmd_may_leave(cmd)
+
+
+@functools.lru_cache(maxsize=8)
+def _cmd_may_leave(cmd: str) -> bool:
+    """_invocation_may_leave の本体（呼び出しの文字だけで決まるので、単純コマンドごとに読み解き直さない）"""
+    if not (_OUTSIDE_WORD_RE.search(cmd) or _LAUNCH_RE.search(cmd)):
+        return False
+    if re.search(r"[<>]\(", cmd):
+        return True
+    try:
+        tops, _subs = _raw_commands(_join_continuations(cmd), False, False)
+    except Exception:  # noqa: BLE001 — 読み解けなければ外とみなす
+        return True
+    for c in tops:
+        if c["note"]:
+            return True
+        # I774（一覧 I766 F3）: 先頭のかっこ・if・then などは I710 と同じく読み飛ばし、閉じの語だけの区間は数えない
+        toks = _i710_strip_shell(c["toks"])
+        while toks and toks[0] in _I774_CLOSE_WORDS:
+            toks = toks[1:]
+        i = 0
+        while i < len(toks) and _I710_ASSIGN_RE.match(toks[i]):
+            i += 1
+        if i < len(toks) and os.path.basename(toks[i]) not in _LEAVE_HEADS \
+                and not _LAUNCH_RE.search(" ".join(toks[i:])):
+            return False
+    return True
+
+
+
+
+def _in_sandbox(c: dict) -> bool:
+    """単純コマンドがサンドボックスの中で動くなら True（I762）。外に出しうる形（excludedCommands の git・gh・docker・
+    docker-compose と起動役・コンテナの中）は False。呼び出し全体が外で動きうるときは、どの単純コマンドも False"""
+    toks = c["toks"]
+    return bool(toks) and not (c["ctr"] or c.get("docker") or os.path.basename(toks[0]) in _I710_HEADS
+                               or _LAUNCH_RE.search(" ".join(toks)) or _invocation_may_leave())
+
+
 def _cmd_external(c: dict) -> list:
-    """単純コマンドの外部送信・秘密情報の理由（人の確認）。"""
+    """単純コマンドの外部送信・秘密情報の理由（人の確認）。サンドボックスの中で動くなら秘密の表示の理由を除く（I762）。"""
+    r = _cmd_external_reasons(c)
+    if _in_sandbox(c):
+        r = [x for x in r if not _SANDBOX_COVERED_RE.match(x)]
+    return r
+
+
+def _cmd_external_reasons(c: dict) -> list:
+    """単純コマンドの外部送信・秘密情報の理由（I762 の除外の前）。"""
     toks = c["toks"]
     if not toks:
         return []
@@ -2251,7 +3734,7 @@ def _cmd_external(c: dict) -> list:
         r.append("秘密情報ファイルの表示（git）")
     if c["stdin"] and _secret_path(c["stdin"]):
         r.append("秘密情報ファイルの読み出し（< で流し込み）")
-    if head in ("grep",) and _grep_recursive_secret(c):
+    if head in ("grep",) and not _in_sandbox(c) and _grep_recursive_secret(c):   # I762: 中では理由ごと外すので探さない
         r.append("秘密情報ファイルを含むディレクトリの再帰検索（grep -r。--include で絞るか rg を使う）")
     # 環境変数をまとめて表示する形（I444。ホストとコンテナで同じ）。env はコマンドを包むときは読み解きで外れるので、
     # 先頭に残った env は引数によらず表示（env -u X・env FOO=1・env -0）。ps は BSD 形式の e（英字だけの引数で、
@@ -2322,6 +3805,8 @@ _RISKY_WORDS = (
     # (B) 消す・壊す（後ろ 4 つは、見張りの例外の経路で docker compose down -v 等を取りこぼさないため）
     "rm", "rmdir", "unlink", "rmtree", "remove(", "truncate", "drop", "delete", "flush", "destroy", "wipe",
     "shred", "mkfs", "dd", ".update(", "bulk_update", "down", "volume", "prune", "kill",
+    # I774（#766 F5）: rm の語の境目に当たらない、ほかの言語の削除の名前（rmSync・FileUtils.rm_rf・rimraf など）
+    "rmsync", "rm_rf", "rm_r", "rimraf", "unlinksync", "rmdirsync", "remove_dir", "remove_entry",
     # (A) GitHub
     "git", "gh", "push",
     # (C) 外部への送信・秘密情報
@@ -2331,7 +3816,7 @@ _RISKY_WORDS = (
     "dumpdata", "pg_dump", "pg_read",   # DB の中身をまとめて出す・DB のコンテナのファイルを読む（(C) 個人情報・秘密）
 )
 # 英数字で終わる短い語は、後ろも語の切れ目のときだけ当たる（dd が add に、git が digit に当たらないように）
-_RISKY_SHORT = frozenset(("rm", "dd", "git", "gh", "nc", "ssh", "scp", "down", "kill"))
+_RISKY_SHORT = frozenset(("rm", "dd", "git", "gh", "nc", "ssh", "scp", "down", "kill", "rm_r"))
 
 
 def _word_re(w: str, short: bool) -> str:
@@ -2370,34 +3855,103 @@ def _read_limited(path: str, limit: int):
 
 
 _CTR_SCRATCH = "/tmp/"   # コンテナの中で書いてよい場所（/app/ は手元の backend/・frontend/ に bind mount されている）
-_CP_READ_LIMIT = 1024 * 1024
 # 書き出し先を値で受ける形（pytest --junitxml=/app/r.xml）。粗い判定で、よく使う読む場所の指定だけ除く（I454・I463 F6）
 _OPT_READ_PATH = ("rootdir", "confcutdir", "cov", "cov-config", "ignore", "ignore-glob", "deselect")
 _OPT_PATH_RE = re.compile(r"--(?!(?:" + "|".join(map(re.escape, _OPT_READ_PATH)) + r")=)[\w-]+=/")
 
 
-def _container_risky(c: dict, text: str) -> list:
-    """I200: コンテナ内の単純コマンドを確認にする理由（無ければ []）。環境変数の表示は _cmd_external が見る（I444）。
-    /tmp/ 以外へ書き込むとき（リダイレクト・_write_targets・`--opt=/絶対パス` の値）は常に確認（I454）。危ない語が当たっても
-    通す形（_container_safe）でなければ、コマンドの語・ヒアドキュメント・here-string・読める Python コードの危ない語も見る。
-    パイプ・標準入力・読みきれない書き方では、流し込まれる中身が見えないので、コマンド全体の文字列も見る。"""
+def _container_risky(c: dict, text: str, skip: tuple = ()) -> list:
+    """I200→I766: コンテナ内の単純コマンドを確認にする理由（無ければ []）。環境変数・秘密の表示は _cmd_external が見る（I444）。
+    I766（設計確認メモ・2026-12-15）: 語の一致ではなく、その操作が何をするかで見る。見える操作は、/tmp/ の外への書き込み・削除・
+    秘密のファイル（.env 等）を引数に取る操作・外への通信のコマンド・DB のコンテナのファイルの読み出しだけを確認にする。
+    語の判定（_RISKY_WORDS）は、見張りが中身を読めないコード（標準入力・パイプで受け取るコード・psql のシェル・読みきれない
+    書き方・構文として読めない Python）にだけ残す。中身が見えないので、名前が入るだけの語も除かない（F2）。"""
     reasons = []
-    vals = [a.split("=", 1)[1] for a in c["toks"][1:] if _OPT_PATH_RE.match(a)]
+    toks = c["toks"]
+    head = os.path.basename(toks[0]) if toks else ""
+    vals = [a.split("=", 1)[1] for a in toks[1:] if _OPT_PATH_RE.match(a)]
+    dels = [a for a in toks[1:] if not a.startswith("-")] if head in _CTR_DELETE_HEADS else []
     if any(not _in_scratch(t) for t in c["write_to"] + _write_targets(c["toks"]) + vals):
         reasons.append("コンテナの /tmp/ 以外への書き込み")
+    if any(not _in_scratch(t) for t in dels):
+        reasons.append("コンテナの /tmp/ 以外の削除")
+    if any(_secret_path(t) for t in toks[1:] + c["write_to"]):       # .env は git で戻せない（計画レビューの Warning 1）
+        reasons.append("コンテナの中の秘密のファイル（.env 等）を引数に取る操作")
     if _container_safe(c):
         return reasons
-    parts = [" ".join(c["toks"]), c["heredoc"] or "", c["herestr"] or ""]
+    if head in _CTR_NET_HEADS:
+        reasons.append(f"コンテナの中の外への通信（{head}）")
+    visible = "\n".join([" ".join(toks), c["heredoc"] or "", c["herestr"] or ""])
+    if _PG_READ_RE.search(visible):
+        reasons.append("DB のコンテナのファイルの読み出し（pg_read_file）")
+    if _ctr_code_unseen(c, head, visible, text):
+        # 呼び出し全体の文字から docker compose run の --rm（片付けのオプション）を除いてから語を見る（rm と読まない）
+        # I774（#766 F6）: 呼び出し全体の文字は、コードをパイプ・標準入力で受け取るか読みきれない書き方のときだけ足す
+        # （ホスト側のほかのコマンドの語で確認にしない）
+        fed = bool(c["piped"] or c["stdin"]) or c["note"] not in (None, "コンテナ内のコマンドが無い")
+        body = re.sub(r"(?<!\S)--rm(?!\S)", " ", visible + ("\n" + text if fed else ""))
+        found = [w for w in _risky_words(body) if w not in skip]   # 中身が見えないので名前の語も除かない（F2）
+        if found:
+            reasons.append("危ない語: " + "・".join(found))
+    return reasons
+
+
+# I766: コンテナの中の削除のコマンド（オプションでない引数を消す先とみる）・外への通信のコマンド・中身の見えないコードでも
+# 語の判定から除く語（名前が入るだけ・設計確認メモで外すと決めた語）
+_CTR_DELETE_HEADS = ("rm", "rmdir", "unlink", "truncate")
+_CTR_NET_HEADS = ("curl", "wget", "nc", "ncat", "netcat", "socat", "ssh", "scp", "sftp", "rsync", "ftp", "telnet")
+# I766 F4: 引数をコードとして動かさない道具（引数は見えるので、書き込み・削除・秘密のファイル・通信の形で判定する）。
+# ここに無い先頭の語（node・perl・ash・lua・sed・awk・find・npx など）は、中身の見えないコードとして語の判定を残す
+# （表に足し忘れても確認が増える側に倒れる）。表に入れるのは、どの書き方でも外部のコマンド・コードを動かさない道具だけ
+# （rg --pre・sort --compress-program があるので rg・sort は入れない）。git は表に入れず、読むだけの形（_ctr_git_read）だけ通す。
+# chmod・chown・mkdir・touch は変更前も語に当たらず通っていた形（計画書 R5）。pip は入れる: 動かすのはパッケージの中のコード
+# （引数の語では読めない）で、語の判定はパッケージの名前（requests・urllib3）に当たるだけだった（設計確認メモ・計画書 R4）
+_CTR_PLAIN_HEADS = frozenset({
+    "ls", "cat", "head", "tail", "wc", "grep", "egrep", "fgrep", "echo", "printf", "true", "false", "test",
+    "stat", "file", "du", "df", "ps", "id", "whoami", "which", "kill", "sleep", "date", "mkdir", "touch", "cp", "mv",
+    "ln", "chmod", "chown", "uniq", "cut", "tr", "diff", "cmp", "tee", "basename", "dirname", "realpath",
+    "readlink", "pip", "pip3", "redis-cli", "pg_dump", *_CTR_DELETE_HEADS, *_CTR_NET_HEADS})
+# I766 F9: コンテナの中の git で通す形（許す形の一覧）。最初の引数が読むだけのサブコマンドで、外部のコマンド・書き出しに
+# つながるオプションが無いときだけ。git -c … status のように前にオプションがある形は一覧に当たらず確認の側
+_CTR_GIT_READ_SUBS = frozenset({"status", "log", "diff", "show", "branch", "rev-parse", "ls-files", "blame", "describe",
+                                "shortlog"})
+_CTR_GIT_RISKY_OPTS = ("--output", "--ext-diff", "--textconv", "--exec")
+_CTR_GIT_BRANCH_READ = frozenset({"-a", "--all", "-r", "--remotes", "-v", "-vv", "--verbose", "--list", "--show-current",
+                                  "--no-color"})
+_PG_READ_RE = re.compile(r"\bpg_read_(?:binary_)?file\b", re.I)
+
+
+def _ctr_code_unseen(c: dict, head: str, visible: str, text: str) -> bool:
+    """I766: コンテナの中の単純コマンドが、見張りが中身を読めないコードを動かすか（そのときだけ語の判定を残す）。
+    見張りが中身を読めるのは Python のコードと psql の SQL だけなので、それ以外の先頭の語（node・perl・ash・lua など。
+    処理系を表で挙げると表の外が素通しになる・review-gate の F1・F4）はすべて中身の見えないコードに数える。Python・psql でも、
+    psql のシェル（_PSQL_SHELL_RE・I725 の F27・F32）・読みきれない書き方（コマンドが無い docker compose run は既定の
+    コマンドを動かすので除く）・パイプや標準入力でコードを受け取るのに読めない・読んだ Python が構文として読めないときは見えない。"""
+    toks = c["toks"]
+    fed = bool(c["piped"] or c["stdin"])
+    if (head == "psql" or (_django_sub(toks) or [""])[0] == "dbshell") \
+            and _PSQL_SHELL_RE.search(visible + ("\n" + text if fed else "")):
+        return True
+    if c["note"] == "コンテナ内のコマンドが無い":   # I774（#766 F6）: 既定のコマンドは docker-compose.yml（人の承認を経る）
+        return False
+    if c["note"] is not None:
+        return True
+    if head == "git":
+        if len(toks) > 1 and toks[1] == "branch":        # I774（一覧 I766 F10）: 読むだけのオプションの形だけ
+            return not all(t in _CTR_GIT_BRANCH_READ for t in toks[2:])
+        return not (len(toks) > 1 and toks[1] in _CTR_GIT_READ_SUBS
+                    and not any(t.startswith(_CTR_GIT_RISKY_OPTS) for t in toks[2:]))
+    if head in _CTR_PLAIN_HEADS:
+        return False
+    if not (_PYTHON_RE.match(head) or head == "psql"):
+        return True
     try:
         code = _python_code_raw(c)
-    except Exception:  # noqa: BLE001 — 読めなければ語の判定だけにする（コード全体の文字列は parts に入っている）
-        code = None
+    except Exception:  # noqa: BLE001 — 読めなければ中身の見えないコードとして扱う
+        return True
     if isinstance(code, str):
-        parts.append(code)
-    if c["piped"] or c["stdin"] or c["note"]:
-        parts.append(text)
-    found = _risky_words("\n".join(parts))
-    return reasons + (["危ない語: " + "・".join(found)] if found else [])
+        return not _code_ast(code)[0]
+    return fed
 
 
 def _in_scratch(path: str) -> bool:
@@ -2416,23 +3970,15 @@ def _is_container_ref(arg: str) -> bool:
 
 def _docker_cp_in_risky(args: list) -> list:
     """I200 5-3: ホスト→コンテナの docker cp を確認にする理由（無ければ []）。取り出し（コンテナ→ホスト）は
-    _cmd_external が扱うのでここでは見ない。コピー先が /tmp/ 以外・コピー元の中身に危ない語・中身を読めないとき。"""
+    _cmd_external が扱うのでここでは見ない。コピー先が /tmp/ 以外のときだけ（コピー元の中身は I766 から見ない）。"""
     pos = _docker_cp_positional(args)
     if len(pos) < 2:
         return ["コピーの向きを読めない"]
     src, dst = pos[0], pos[-1]
     if _is_container_ref(src):
         return []
-    reasons = []
     dst_path = dst.split(":", 1)[1] if _is_container_ref(dst) else dst
-    if not _in_scratch(dst_path):
-        reasons.append("コンテナの /tmp/ 以外への書き込み")
-    body = _read_limited(src, _CP_READ_LIMIT)
-    if body is None:
-        reasons.append("コピー元の中身を読めない")
-    elif _risky_words(body):
-        reasons.append("コピー元の中身の危ない語: " + "・".join(_risky_words(body)))
-    return reasons
+    return [] if _in_scratch(dst_path) else ["コンテナの /tmp/ 以外への書き込み"]
 
 
 # --- I200 5-4: ワークフローと pre-commit の設定の編集は、前と後の中身を比べて、語が増えた（減った）ときだけ確認 ---
@@ -2615,7 +4161,7 @@ def _analyze(text: str) -> dict:
         res["external"] += e
         # I200: コンテナ内の操作は、/tmp/ 以外への書き込みと、危ない語が当たっても通す形（_container_safe）以外の危ない語で確認
         if c["compose"] and not d and not e:
-            why = _container_risky(c, text)
+            why = _container_risky(c, text, _DB_RISKY_WORDS if c.get("dbops") and not _PSQL_SHELL_RE.search(text) else ())
             if why:
                 res["container"].append(_describe(c) + "（" + "／".join(why) + "）")
         dp = c.get("docker")
@@ -2715,6 +4261,30 @@ def _safety_net(text: str) -> dict:
 def _revert_reason(target: str) -> str:
     return (f"git checkout/restore would discard uncommitted changes in '{target}'. "
             f"Edit で戻すか、どうしても必要なら DANGER_OK=1 を前置してください。")
+
+# I725: DANGER_OK=1 の承認で、前置きを外した形に付け替えてよい最初の語（DANGER_OK を読まないもの）
+_DANGER_OK_STRIP_HEADS = ("docker", "docker-compose", "git", "gh")
+
+
+def _rewritable_danger_ok(pcmd: str) -> bool:
+    """DANGER_OK=1 を外したコマンド pcmd を、そのまま実行させてよいか（最初の語が _DANGER_OK_STRIP_HEADS のとき）。
+    DANGER_OK を自分で読むもの（wt-remove.sh など）は外さない。"""
+    m = re.match(r"\s*(\S+)", pcmd)
+    return bool(m) and os.path.basename(m.group(1)) in _DANGER_OK_STRIP_HEADS
+
+
+def _danger_gate(pcmd: str, raw: str, reasons: list, danger_ok: bool):
+    """危険な操作の理由があるときの扱い（精密判定と安全網で共通・I174）。DANGER_OK=1 なら確認、無ければ止める。
+    DANGER_OK=1 のときは、docker・git・gh の前置きを外した形を実行させる（外に出す型に当てる・I725）。"""
+    global _REWRITE
+    if not reasons:
+        return
+    if danger_ok:
+        if _REWRITE is None and _rewritable_danger_ok(pcmd):
+            _REWRITE = pcmd
+        _ask("DANGER_OK=1 付きの危険操作です。内容を確認して承認してください: " + " / ".join(reasons))
+    _block(reasons[0], raw)
+
 
 def _danger_reasons(pcmd: str) -> list:
     """DANGER_OK=1 で人の承認に切り替わる危険操作の理由を集める（該当なしは []）。
@@ -2909,6 +4479,17 @@ def main():
     # DANGER_OK=1 の前置で見逃さないため。DANGER_OK=1 の扱いは danger_ok で別に決める）。
     # 読み解き（_analyze）は改行を保ったコマンドで行う（ヒアドキュメントの本文と区切りを失わないため）。
     pcmd = re.sub(r"^\s*DANGER_OK=1[ \t]+", "", raw)
+    # I710・I712: git・docker・gh のコマンドは、すべて許す形の一覧に照らす（I600 のファイルの中身を見る判定を含む。
+    # DANGER_OK=1 でも外さない）。判定に失敗したときは、git・docker・gh の語があれば止める側に倒す
+    try:
+        i710 = _allow_reasons(pcmd)
+    except Exception as e:  # noqa: BLE001
+        i710 = [f"判定に失敗した（{type(e).__name__}）"] if re.search(r"\b(git|docker|docker-compose|gh)\b", pcmd) else []
+    if i710:
+        _block("許す形の一覧に無い git・docker・gh の形です" + _I710_DOC + ": " + " / ".join(i710)
+               + "。値は変数でなくそのまま書く・パスは -- の後ろに書く・git・docker・gh は単体で流す（前置きの代入・time などの"
+               "包みの語を付けない）。一時のリポジトリの git はスクリプトの中（bash <ファイル>）で、一覧に無い操作が要るときは"
+               "人が ! で流してください", raw)
     # I430: Bash での別のワークツリー・primary への書き込みは、公式のサンドボックス（.claude/settings.json の sandbox。
     # 作業ディレクトリの外と .claude/worktrees/ には書けない）が止める。見張りの判定は消した（docs/runbooks/danger-ops.md）
 
@@ -2925,11 +4506,8 @@ def main():
 
     # 危険操作（danger-ops.md）。I174: DANGER_OK=1 は素通しではなく人の承認（ask）に切り替える。
     # settings.json の ask ルールに頼らず、決定論的に人の承認を求める（CLAUDE.md 絶対ルール 4）。
-    reasons = _danger_reasons(pcmd)
-    if reasons:
-        if danger_ok:
-            _ask("DANGER_OK=1 付きの危険操作です。内容を確認して承認してください: " + " / ".join(reasons))
-        _block(reasons[0], raw)
+    # I725: DANGER_OK=1 の承認では、docker・git・gh の前置きを外した形を実行させる（外に出す型に当てる）
+    _danger_gate(pcmd, raw, _danger_reasons(pcmd), danger_ok)
 
     # I430: fork の PR の取り込み（gh pr checkout・gh co）は .claude/settings.json の deny が、マージ・承認は GitHub の
     # ブランチ保護が止める。見張りの判定は消した
@@ -2939,11 +4517,11 @@ def main():
     if external:
         _ask("外部への送信・秘密情報の表示を伴う操作です。確認してください: " + " / ".join(external))
 
-    # I174→I200: コンテナ内の操作は、危ない語が当たっても通す形（_container_safe）に入らず、危ない語か /tmp/ 以外への書き込みがあるときだけ確認
+    # I174→I200→I766: コンテナ内の操作は、/tmp/ 以外への書き込み・削除・秘密のファイル・外への通信・中身の見えないコードの危ない語で確認（_container_risky）
     # （docker compose cp のホスト→コンテナも同じ基準）
     if an["container"]:
-        _ask("コンテナ内の操作・コンテナへのコピーに、危ない語か /tmp/ 以外への書き込みがあります。"
-             "確認してください: " + " / ".join(an["container"]))
+        _ask("コンテナ内の操作・コンテナへのコピーに、/tmp/ 以外への書き込み・削除、外への通信、または中身の見えないコードの"
+             "危ない語があります。確認してください: " + " / ".join(an["container"]))
 
     # I174 0-15: 場所・対象が 1 つに決まらない、未コミットの変更を消しうる git の操作は確認
     if an["git_unsure"]:
@@ -2962,10 +4540,7 @@ def main():
         _pass()
     if net["hard"]:
         _block(net["hard"], raw)
-    if net["danger"]:
-        if danger_ok:
-            _ask("DANGER_OK=1 付きの危険操作です。内容を確認して承認してください: " + " / ".join(net["danger"]))
-        _block(net["danger"][0], raw)
+    _danger_gate(pcmd, raw, net["danger"], danger_ok)
     if net["external"] or net["container"] or net["git_unsure"] or net["remote_ask"]:
         _ask("見張りが読み落としかけた書き方の中に、確認が必要な操作があります: "
              + " / ".join(net["external"] + net["container"] + net["git_unsure"] + net["remote_ask"]))

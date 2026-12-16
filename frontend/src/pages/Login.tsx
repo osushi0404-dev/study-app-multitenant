@@ -19,6 +19,7 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 
 import { useAuth } from '../contexts/AuthContext';
+import { SIGNUP_PATH } from '../constants/routes';
 import { PASSKEY_UNSUPPORTED } from '../utils/passkeyErrors';
 import { safeNextPath, SESSION_EXPIRED_REASON } from '../utils/redirect';
 import { describeError } from '../services/api';
@@ -200,9 +201,9 @@ const Login: React.FC = () => {
                 </Typography>
               </Link>
 
-              <Link to="/register" style={{ textDecoration: 'none' }}>
+              <Link to={SIGNUP_PATH} style={{ textDecoration: 'none' }}>
                 <Typography variant="body2" color="primary">
-                  アカウントをお持ちでない方はこちら
+                  使い始める
                 </Typography>
               </Link>
             </Box>

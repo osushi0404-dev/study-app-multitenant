@@ -28,14 +28,22 @@ class OrganizationCategory(models.Model):
 
 
 class OrganizationQuerySet(models.QuerySet):
-    def invitable(self):
-        """招待リンク（/register/<slug>）で引き当ててよい組織（I539）
+    def shared_personal(self):
+        """共有の「個人用」組織（#666 の「まずの形」。I668 の片付けで開発の DB から消す）
 
-        本人ひとりの組織（is_individual）と共有の personal 組織は外す。種類（type）の既定が
-        personal なので、種類だけでは外さない（種類を指定せずに作った招待用の組織がある）
+        種類（type）の既定が personal なので、種類だけでは見分けない（種類を指定せずに作った組織がある）
         """
-        return self.filter(is_active=True, is_individual=False).exclude(
-            type=Organization.TYPE_PERSONAL, slug=Organization.SHARED_PERSONAL_SLUG)
+        return self.filter(type=Organization.TYPE_PERSONAL, slug=Organization.SHARED_PERSONAL_SLUG)
+
+    def invitable(self):
+        """メンバーを招いて管理できる組織（User.can_manage_members が使う・I539・I636）
+
+        共有の personal 組織は外す。共有の組織は I668 の片付けで開発の DB から消すが、片付けを流さない DB
+        （勉強用のワークツリーなど）に中身のあるものが残りうるので外し続ける。
+        「公式」の組織（is_official）も外す（I665。メンバーはひとりで使う人で、招いて迎えない・I734）
+        """
+        return self.filter(is_active=True, is_official=False).exclude(
+            pk__in=self.model.objects.shared_personal())
 
 
 class Organization(models.Model):
@@ -66,12 +74,13 @@ class Organization(models.Model):
         verbose_name='組織タイプ'
     )
     is_active = models.BooleanField(default=True, verbose_name='有効')
-    # db_default: 列を知らない古いコード（戻した後）が組織を作っても DB が False を入れる（I539）
-    is_individual = models.BooleanField(
+    # サービスが用意する公式の科目・問題を置く組織（全体で 1 つだけ・設計書 9.2・I665）。
+    # ひとりで使う人はこの組織の一般のメンバー（role='user'）になり、自分の組織として科目・問題を読む（I734）
+    is_official = models.BooleanField(
         default=False,
         db_default=False,
-        verbose_name='本人ひとりの組織',
-        help_text='会員登録で作った、その利用者だけの組織（招待で入れない）',
+        verbose_name='公式の組織',
+        help_text='サービスが用意する公式の科目・問題を置く組織（全体で 1 つだけ）',
     )
     category = models.ForeignKey(
         'OrganizationCategory',
@@ -88,6 +97,19 @@ class Organization(models.Model):
         db_table = 'organizations'
         indexes = [
             models.Index(fields=['slug']),
+        ]
+        constraints = [
+            # 公式の組織は全体で 1 つだけ（I665・AC5）
+            models.UniqueConstraint(
+                fields=['is_official'], condition=models.Q(is_official=True),
+                name='unique_official_organization'),
+            # 公式の組織は止めない（常に有効）。止めるとメンバー全員のパスキーが消え、
+            # ひとりで使う人全員が使えなくなる（I737 F2）
+            models.CheckConstraint(
+                condition=models.Q(is_official=False) | models.Q(is_active=True),
+                name='official_organization_always_active',
+                violation_error_message='公式の組織は無効にできません',
+            ),
         ]
 
     def __str__(self):
@@ -116,6 +138,12 @@ class UserManager(BaseUserManager):
             raise ValueError('Superuser must have is_superuser=True.')
 
         return self.create_user(email, user_id, password, **extra_fields)
+
+
+# 本人の退会ができない理由（I759）。API の判定（account_deletion.withdraw・IsWithdrawableAccount）と
+# 画面の出し分けが同じ値を使う
+WITHDRAWAL_BLOCK_STAFF = 'staff'
+WITHDRAWAL_BLOCK_LAST_ADMIN = 'last_admin'
 
 
 class User(AbstractBaseUser, PermissionsMixin):
@@ -179,11 +207,58 @@ class User(AbstractBaseUser, PermissionsMixin):
     def can_manage_members(self) -> bool:
         """メンバー管理（I620）を使えるか。権限（IsOrgMemberManager）と画面（/api/auth/me/）が同じこれを読む（I636）
 
-        組織の条件は招待の引き当て（I539）と同じ OrganizationQuerySet.invitable() の 1 か所だけに書く
+        組織の条件は OrganizationQuerySet.invitable() の 1 か所だけに書く（招待の引き当て〔I539〕は I668 で撤去した）
         """
         if self.role != 'admin' or self.organization_id is None:
             return False
         return Organization.objects.invitable().filter(pk=self.organization_id).exists()
+
+    @property
+    def can_view_members(self) -> bool:
+        """メンバーの一覧を見られるか（I734）。管理できる組織の管理者と、有効な「公式」の組織の管理者（見るだけ）
+
+        権限（IsOrgMemberViewer）と画面（/api/auth/me/）が同じこれを読む
+        """
+        if self.can_manage_members:
+            return True
+        return (self.role == 'admin' and self.organization_id is not None
+                and self.organization.is_official and self.organization.is_active)
+
+    @property
+    def is_individual_user(self) -> bool:
+        """ひとりで使う人か（「公式」の組織の一般のメンバー・I734）
+
+        組織の有効・無効は見ない（公式の組織を止めても、ひとりで使う人であることは変わらない）
+        """
+        return (self.role == 'user' and self.organization_id is not None
+                and self.organization.is_official)
+
+    @property
+    def is_org_admin(self) -> bool:
+        """組織に属する管理者か（退会の最後の管理者の判定・I759）"""
+        return self.role == 'admin' and self.organization_id is not None
+
+    @property
+    def is_operator(self) -> bool:
+        """運営のアカウントか（is_staff・is_superuser）。退会できない・メンバーとして扱えない（I759）"""
+        return self.is_staff or self.is_superuser
+
+    def other_org_admins_q(self) -> models.Q:
+        """同じ組織のほかの有効な管理者（運営のアカウントは数えない）。退会の最後の管理者の判定（I759）
+
+        組織の無い人には使わない（organization_id=None が「組織の無い管理者」全員に当たる）
+        """
+        return (models.Q(organization_id=self.organization_id, role='admin', is_active=True,
+                         is_staff=False, is_superuser=False) & ~models.Q(pk=self.pk))
+
+    @property
+    def withdrawal_block(self) -> str | None:
+        """本人の退会ができない理由（I759）。'staff'（運営）・'last_admin'（ほかに管理者がいない）・None（できる）"""
+        if self.is_operator:
+            return WITHDRAWAL_BLOCK_STAFF
+        if self.is_org_admin and not User.objects.filter(self.other_org_admins_q()).exists():
+            return WITHDRAWAL_BLOCK_LAST_ADMIN
+        return None
 
     # パスワードの誤りでかけるロック（ログインとパスキーの本人確認で同じ・I619）
     LOCK_THRESHOLD = 5
@@ -287,12 +362,16 @@ class WebAuthnChallenge(models.Model):
         LOGIN = 'login'
         REAUTH = 'reauth'
         LINK_REGISTER = 'link_register'  # 登録用リンクからの登録（I620）。ログイン済みの登録と混ぜない
+        SIGNUP = 'signup'  # /signup の登録（I666）。利用者はまだいない（user は null）
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     purpose = models.CharField(max_length=16, choices=Purpose.choices)
     # CASCADE: 利用者を消したら、その人の未使用の challenge も要らない。ログイン用は null（まだ誰か分からない）
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True, related_name='+')
     challenge = models.BinaryField()
+    # /signup の入力（I666・purpose='signup' の行だけが持つ）。options で確かめた値を complete で使い、
+    # 画面から送り直させない。中身は accounts.signup の signup_options が作る
+    signup_data = models.JSONField(null=True, blank=True)
     expires_at = models.DateTimeField()
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -370,7 +449,7 @@ class StudyStreak(models.Model):
 
     def update_streak(self, study_date=None):
         if study_date is None:
-            study_date = timezone.now().date()
+            study_date = timezone.localdate()
 
         if self.last_study_date is None:
             # First study session

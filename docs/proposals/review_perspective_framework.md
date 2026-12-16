@@ -64,7 +64,7 @@ I043 でレビューの「構造」（停止条件・重大度区分・高リス
 **不足している確認項目**:
 - 依存ライブラリの保守状況・既知脆弱性（pip-audit / npm audit の観点として明示）
 - lock file・バージョン固定・CI/CD の秘密情報管理
-- レート制限・ブルートフォース対策が必要な箇所にあるか
+- レート制限・ブルートフォース対策が必要な箇所にあるか（アプリのイシューでは後に回してよい・`docs/runbooks/plan-writing-rules.md`「範囲は幹を先に」）
 - 監査ログが必要な操作に記録があるか
 - SSRF・Path Traversal・Open Redirect（OWASP Top10 に含まれるが現行で明示なし）
 - Cookie・CORS・HTTPS・セキュリティヘッダー設定

@@ -208,7 +208,21 @@ const CODE_RULES = {
       "ignoreRestSiblings": true
     }
   ],
-  "@typescript-eslint/no-useless-constructor": "warn"
+  "@typescript-eslint/no-useless-constructor": "warn",
+  // アイコンを 1 つずつのファイルから既定の読み込みで読むと、Vite 8 の開発のサーバー・本番のビルドでは部品でなく
+  // 入れ物（{ __esModule, default }）になり、描くときに画面ごと落ちる（package.json の "type": "module"・I776）。
+  // @mui/material/* は ESM のファイルに解決されるので止めない
+  "no-restricted-imports": [
+    "error",
+    {
+      "patterns": [
+        {
+          "group": ["@mui/icons-material/*"],
+          "message": "アイコンは import { Close as CloseIcon } from '@mui/icons-material' の形で読んでください（1 つずつのファイルの既定の読み込みは画面が落ちる・I776）"
+        }
+      ]
+    }
+  ]
 };
 
 // CRA のテストの上書き（testing-library。jest/* は入れていない）
