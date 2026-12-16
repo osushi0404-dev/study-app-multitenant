@@ -6,7 +6,7 @@
 
 1) **背景/目的**: 下に `### 調査結果` を置く。まず原因の概要を平易に 1〜2 文（非技術者でも分かる言葉）、次に詳細（起きる流れ・技術的な背景・なぜ起きたか・問題の箇所を ファイル:行 で）
 2) **受け入れ条件**: 何ができたら OK か。手段（見る範囲・触るファイル）でなく結果（どの場合でも〜しない・〜が表示される）で書く。手段で書くと、レビュー役が「AC の文言どおり」で止まり、目的の穴が通る（I486）
-3) **影響範囲**（Backend/Frontend/DB/Config）。依存のファイル（`requirements*.txt`・`package*.json`）を変えるときは、Dockerfile のインストール対象・`docker-compose.yml` のビルドターゲットへの波及も書く（依存の検査の道具と基準の正は `docs/runbooks/pre-commit.md`・`docs/runbooks/dependency-audit.md`）
+3) **影響範囲**（Backend/Frontend/DB/Config）。依存のファイル（`requirements*.txt`・`package*.json`）を変えるときは、Dockerfile のインストール対象・`docker-compose.yml` のビルドターゲットへの波及も書く（依存の既知の脆弱性〔新しい依存も上げた依存も〕と検査の重大度は CI と pre-commit が毎回判定するので、計画に写さない。基準の正は `docs/runbooks/pre-commit.md`・`docs/runbooks/dependency-audit.md`）
 4) **変更点一覧**: 下に `### 修正アプローチ`（全体の方針を日本語で）を置き、項目ごとに「何を達成するか」を言葉で書いてから、ファイル・関数・コード例を書く
 5) **実装手順**（ステップ）
    - ファイル削除・サービス停止を伴うときは「実装後にサービス再起動が必要」と書く
