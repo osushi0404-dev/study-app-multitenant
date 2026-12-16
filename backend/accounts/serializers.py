@@ -5,7 +5,11 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.validators import RegexValidator
 from django.db import transaction
-from .models import Organization, OrganizationCategory, Passkey, User, UserSettings, StudyStreak
+from problems.serializers import MAX_SELECTABLE_SUBJECTS, TOO_MANY_SUBJECTS, AvailableSubjectSerializer
+from .models import (
+    WITHDRAWAL_BLOCK_LAST_ADMIN, WITHDRAWAL_BLOCK_STAFF,
+    Organization, OrganizationCategory, Passkey, User, UserSettings, StudyStreak,
+)
 from .services import (
     SIGNUP_DUPLICATE_EMAIL,
     SIGNUP_DUPLICATE_USER_ID,
@@ -193,6 +197,9 @@ class UserSerializer(serializers.ModelSerializer):
     can_view_members = serializers.BooleanField(read_only=True)
     # ひとりで使う人か（「公式」の組織の一般のメンバー。画面が、公式の科目が無いときの文を出し分ける・I734）
     is_individual_user = serializers.BooleanField(read_only=True)
+    # 退会できない理由（画面が退会の欄を出し分ける。API の判定と同じ・I759）
+    withdrawal_block = serializers.ChoiceField(
+        choices=[WITHDRAWAL_BLOCK_STAFF, WITHDRAWAL_BLOCK_LAST_ADMIN], allow_null=True, read_only=True)
 
     class Meta:
         model = User
@@ -201,11 +208,12 @@ class UserSerializer(serializers.ModelSerializer):
             'is_email_verified', 'is_staff', 'is_superuser',
             'last_login', 'created_at',
             'organization_name', 'can_manage_members', 'can_view_members', 'is_individual_user',
+            'withdrawal_block',
         )
         read_only_fields = (
             'id', 'user_id', 'role', 'is_staff', 'is_superuser',
             'last_login', 'created_at', 'organization_name', 'can_manage_members',
-            'can_view_members', 'is_individual_user',
+            'can_view_members', 'is_individual_user', 'withdrawal_block',
         )
 
 
@@ -252,6 +260,15 @@ class MemberCreateSerializer(serializers.Serializer):
         return value
 
 
+class MemberRoleSerializer(serializers.Serializer):
+    """役割の変更（I758）。受け取るのは role だけ（組織・有効などは受け取らない）"""
+    role = serializers.ChoiceField(
+        choices=User.ROLE_CHOICES,
+        error_messages={'required': '役割を指定してください',
+                        'null': '役割を指定してください',
+                        'invalid_choice': '役割は admin か user で指定してください'})
+
+
 class RegistrationLinkIssuedSerializer(serializers.Serializer):
     url = serializers.CharField()
     expires_at = serializers.DateTimeField()
@@ -266,11 +283,20 @@ class RegistrationLinkOptionsSerializer(serializers.Serializer):
     challenge_id = serializers.UUIDField()
     options = serializers.DictField()
     user_id = serializers.CharField()
+    # 設定画面の「学ぶ科目」と同じ形（I744）。ログインの前に出すので、名前と説明だけ
+    subjects = AvailableSubjectSerializer(
+        many=True, allow_null=True,
+        help_text='初めての登録で選べる、その人の組織の科目（名前の順）。作り直しのリンクでは null')
 
 
 class RegistrationLinkCompleteSerializer(RegistrationLinkTokenSerializer):
     challenge_id = serializers.UUIDField()
     credential = serializers.DictField()
+    # 形と上限だけを確かめる。0 件・自組織かは、初めての登録かで変わるのでサービスが決める（I744）
+    subject_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1), required=False, default=list,
+        max_length=MAX_SELECTABLE_SUBJECTS, error_messages={'max_length': TOO_MANY_SUBJECTS},
+        help_text='初めての登録で学ぶ科目にする科目の番号。作り直しのリンクでは使わない')
 
 
 class AdminUserSerializer(serializers.ModelSerializer):

@@ -20,9 +20,11 @@ CONTRACT_PATHS = frozenset({
     '/api/auth/passkeys/reauth/',
     # I620: メンバー管理と登録用リンク
     '/api/members/',
+    '/api/members/{id}/',  # I757: 組織から外す
     '/api/members/{id}/passkeys/',
     '/api/members/{id}/passkeys/{passkey_id}/',
     '/api/members/{id}/registration-link/',
+    '/api/members/{id}/role/',  # I758: 役割を変える
     '/api/auth/registration-links/options/',
     '/api/auth/registration-links/complete/',
     # I666: /signup の登録
@@ -32,6 +34,9 @@ CONTRACT_PATHS = frozenset({
     # I678: 組織の情報の編集と、組織の管理者の「はじめにすること」
     '/api/organization/',
     '/api/dashboard/getting-started/',
+    # I541: 科目の更新・削除・削除で消える件数
+    '/api/subjects/{id}/',
+    '/api/subjects/{id}/deletion-summary/',
 })
 
 

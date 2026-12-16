@@ -41,7 +41,7 @@ const mockApi = {
 vi.mock('../../services/member.service', () => ({
   MEMBERS_BASE: '/api/members/',
   ADMIN_USERS_BASE: '/api/admin/users/',
-  memberService: { list: vi.fn(), create: vi.fn() },
+  memberService: { list: vi.fn(), create: vi.fn(), remove: vi.fn(), changeRole: vi.fn() },
   credentialApi: vi.fn(() => mockApi),
 }));
 
@@ -93,6 +93,26 @@ const confirmWithPassword = async () => {
 const rowOf = (userId: string) =>
   screen.findByRole('row', { name: (accessibleName) => accessibleName.startsWith(`${userId} `) });
 
+// 行の［その他の操作］（⋮）を開いて項目を選ぶ（I757 の［組織から外す］・I758 の役割の変更）
+const moreButtonOf = async (userId: string) =>
+  within(await rowOf(userId)).getByRole('button', { name: `${userId} さんのその他の操作` });
+// メニューを開いて項目の名前を確かめ、Escape で閉じる
+const chooseMenuItems = async (
+  user: ReturnType<typeof userEvent.setup>, userId: string, check: (items: string[]) => void,
+) => {
+  await user.click(await moreButtonOf(userId));
+  const menu = await screen.findByRole('menu');
+  check(within(menu).getAllByRole('menuitem').map((item) => item.textContent ?? ''));
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+};
+const chooseFromMenu = async (user: ReturnType<typeof userEvent.setup>, userId: string, item: string) => {
+  await user.click(await moreButtonOf(userId));
+  await user.click(await screen.findByRole('menuitem', { name: item }));
+};
+
+const READ_ONLY_NOTE = 'このページは見るだけです。メンバーの学習の記録は表示されません。';
+
 describe('MemberManagement', () => {
   beforeEach(() => {
     mockUser = { id: 'viewer-1', role: 'admin', can_manage_members: true, can_view_members: true };
@@ -107,11 +127,21 @@ describe('MemberManagement', () => {
       { id: 'pk-1', name: '会社の PC', created_at: '2026-11-20T00:00:00Z', last_used_at: null },
     ]));
     mockApi.deletePasskey.mockResolvedValue(undefined);
+    members.remove.mockResolvedValue(undefined);
+    members.changeRole.mockResolvedValue({ ...TARO, role: 'admin' });
   });
 
   // user-event 14 の userEvent.setup() は navigator.clipboard を自分の代わりの物に替える（読み取り専用）。
   // そのため setup() の後に、その代わりの物の writeText を差し替える
   const stubClipboardWrite = () => vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+
+  // ---------------------------------------------- I737 TC-12: 管理できる管理者 ----
+  it('I737 TC-12: 管理できる管理者の見出しは「メンバー管理」のままで、見るだけの説明を出さない', async () => {
+    mountPage();
+    expect(screen.getByRole('heading', { level: 1, name: 'メンバー管理' })).toBeInTheDocument();
+    expect(await screen.findByText('taro')).toBeInTheDocument();
+    expect(screen.queryByText(READ_ONLY_NOTE)).not.toBeInTheDocument();
+  });
 
   // ------------------------------------------------------------- TC-20 ----
   it('TC-20: 行の中身・自分の行・キャッシュのキーに見ている人が入る', async () => {
@@ -164,20 +194,24 @@ describe('MemberManagement', () => {
   describe('I734 TC-22: 公式の組織の管理者（見るだけ）', () => {
     const SOLO: Member = { ...SELF, id: 'm-9', user_id: 'solo1', email: 'solo1@example.com', role: 'user', is_self: false };
     const NO_MAIL: Member = { ...SELF, id: 'm-8', user_id: 'nomail', email: null, role: 'user', is_self: false };
+    // I737 TC-10: メールアドレスが空文字の人も「—」にする（F4）
+    const EMPTY_MAIL: Member = { ...SELF, id: 'm-7', user_id: 'emptymail', email: '', role: 'user', is_self: false };
 
     beforeEach(() => {
       mockUser = { id: 'op-admin', role: 'admin', can_manage_members: false, can_view_members: true };
     });
 
     it('ユーザーID・メールアドレス・役割だけの表を出し、操作の入口を出さない', async () => {
-      members.list.mockResolvedValue(page([SOLO, NO_MAIL]));
+      members.list.mockResolvedValue(page([SOLO, NO_MAIL, EMPTY_MAIL]));
       mountPage();
-      expect(screen.getByRole('heading', { name: 'メンバー管理' })).toBeInTheDocument();
+      // I737 TC-10: 見るだけのときは見出しを「メンバー一覧」にし、見るだけであることを説明する（F9）
+      expect(screen.getByRole('heading', { level: 1, name: 'メンバー一覧' })).toBeInTheDocument();
+      expect(screen.getByText(READ_ONLY_NOTE)).toBeInTheDocument();
       const table = await screen.findByRole('table', { name: 'メンバーの一覧' });
       const headers = within(table).getAllByRole('columnheader').map((cell) => cell.textContent);
       expect(headers).toEqual(['ユーザーID', 'メールアドレス', '役割']);
       expect(within(table).getByText('solo1@example.com')).toBeInTheDocument();
-      expect(within(table).getByText('—')).toBeInTheDocument();
+      expect(within(table).getAllByText('—')).toHaveLength(2);
       expect(screen.queryByRole('button', { name: 'メンバーを追加' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: '登録用リンク' })).not.toBeInTheDocument();
       expect(within(table).queryByText('操作')).not.toBeInTheDocument();
@@ -411,5 +445,195 @@ describe('MemberManagement', () => {
     await user.click(within(await rowOf('taro')).getByRole('button', { name: 'パスキー' }));
     const dialog = await screen.findByRole('dialog', { name: '『taro』のパスキー' });
     expect(await within(dialog).findByText('パスキーはまだありません')).toBeInTheDocument();
+  });
+
+  // ------------------------------------------------- I757: 組織から外す ----
+  describe('I757: 組織から外す', () => {
+    const REMOVE_TITLE = 'taro さんを組織から外しますか？';
+    const REMOVE_BODY = 'この人のアカウントと学習の記録が消えます。元に戻せません。作った科目と問題は組織に残ります。';
+
+    it('TC-12: 自分以外の行の［その他の操作］に［組織から外す］を出し、自分の行には［その他の操作］を出さない', async () => {
+      const user = userEvent.setup();
+      mountPage();
+      for (const userId of ['taro', 'hanako']) {
+        expect(within(await rowOf(userId)).queryByRole('button', { name: '外す' })).not.toBeInTheDocument();
+        await chooseMenuItems(user, userId, (items) => expect(items).toContain('組織から外す'));
+      }
+      const self = await rowOf('admin_self');
+      expect(within(self).queryByRole('button', { name: /その他の操作/ })).not.toBeInTheDocument();
+      expect(within(self).getByText('（自分は操作できません）')).toBeInTheDocument();
+    });
+
+    it('TC-13: 確認 → 本人確認 → 外す → 知らせ・一覧の読み直し', async () => {
+      const user = userEvent.setup();
+      mountPage();
+      await chooseFromMenu(user, 'taro', '組織から外す');
+      const dialog = await screen.findByRole('dialog', { name: REMOVE_TITLE });
+      expect(within(dialog).getByText(REMOVE_BODY)).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'やめる' })).toBeInTheDocument();
+      const listCalls = members.list.mock.calls.length;
+      await user.click(within(dialog).getByRole('button', { name: '外す' }));
+      await confirmWithPassword();
+      await waitFor(() => expect(members.remove).toHaveBeenCalledWith('reauth-1', 'm-1'));
+      expect(members.remove).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('taro さんを組織から外しました'));
+      await waitFor(() => expect(members.list.mock.calls.length).toBeGreaterThan(listCalls));
+    });
+
+    it('TC-14: ［やめる］では何もしない', async () => {
+      const user = userEvent.setup();
+      mountPage();
+      await chooseFromMenu(user, 'taro', '組織から外す');
+      const dialog = await screen.findByRole('dialog', { name: REMOVE_TITLE });
+      await user.click(within(dialog).getByRole('button', { name: 'やめる' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: REMOVE_TITLE })).not.toBeInTheDocument());
+      expect(screen.queryByRole('dialog', { name: '本人の確認' })).not.toBeInTheDocument();
+      expect(members.remove).not.toHaveBeenCalled();
+    });
+
+    it('TC-15: サーバーの 400 はその文を出す', async () => {
+      const user = userEvent.setup();
+      const SELF_TEXT = '自分あてには操作できません。ほかの管理者か運営に依頼してください';
+      members.remove.mockRejectedValueOnce(axiosError(400, { error: { sub_message: SELF_TEXT } }));
+      mountPage();
+      await chooseFromMenu(user, 'taro', '組織から外す');
+      await user.click(within(await screen.findByRole('dialog', { name: REMOVE_TITLE })).getByRole('button', { name: '外す' }));
+      await confirmWithPassword();
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(SELF_TEXT));
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    // 本人確認の印は画面の中で使い回すので、取り消しは新しい画面（印の無い状態）で確かめる
+    it('TC-15: 本人確認を取り消すと何もしない', async () => {
+      const user = userEvent.setup();
+      mountPage();
+      await chooseFromMenu(user, 'taro', '組織から外す');
+      await user.click(within(await screen.findByRole('dialog', { name: REMOVE_TITLE })).getByRole('button', { name: '外す' }));
+      const reauthDialog = await screen.findByRole('dialog', { name: '本人の確認' });
+      await user.click(within(reauthDialog).getByRole('button', { name: 'キャンセル' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: '本人の確認' })).not.toBeInTheDocument());
+      expect(members.remove).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+  });
+
+  // ------------------------------------- I758: 管理者にする・メンバーに戻す ----
+  describe('I758: 管理者にする・メンバーに戻す', () => {
+    const PROMOTE_TITLE = 'taro さんを管理者にしますか？';
+    const PROMOTE_BODY = '管理者は、問題・科目・メンバーを管理できます。ほかの人を組織から外すこともできます。';
+    const DEMOTE_TITLE = 'hanako さんをメンバーに戻しますか？';
+    const DEMOTE_BODY = '問題・科目・メンバーの管理ができなくなります。アカウントと学習の記録はそのまま残ります。';
+
+    it('TC-12: 役割でメニューの項目を出し分け、［組織から外す］を最後に置く。自分の行には出さない', async () => {
+      const user = userEvent.setup();
+      mountPage();
+      for (const label of ['管理者にする', 'メンバーに戻す', '外す']) {
+        expect(within(await rowOf('taro')).queryByRole('button', { name: label })).not.toBeInTheDocument();
+      }
+      await chooseMenuItems(user, 'taro', (items) => expect(items).toEqual(['管理者にする', '組織から外す']));
+      await chooseMenuItems(user, 'hanako', (items) => expect(items).toEqual(['メンバーに戻す', '組織から外す']));
+      const self = await rowOf('admin_self');
+      expect(within(self).queryByRole('button', { name: /その他の操作/ })).not.toBeInTheDocument();
+      expect(within(self).getByText('（自分は操作できません）')).toBeInTheDocument();
+    });
+
+    it('TC-13: 管理者にする: 確認 → 本人確認 → 変更 → 知らせ・一覧の読み直し', async () => {
+      const user = userEvent.setup();
+      mountPage();
+      await chooseFromMenu(user, 'taro', '管理者にする');
+      const dialog = await screen.findByRole('dialog', { name: PROMOTE_TITLE });
+      expect(within(dialog).getByText(PROMOTE_BODY)).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'やめる' })).toBeInTheDocument();
+      const listCalls = members.list.mock.calls.length;
+      await user.click(within(dialog).getByRole('button', { name: '管理者にする' }));
+      await confirmWithPassword();
+      await waitFor(() => expect(members.changeRole).toHaveBeenCalledWith('reauth-1', 'm-1', 'admin'));
+      expect(members.changeRole).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('taro さんを管理者にしました'));
+      await waitFor(() => expect(members.list.mock.calls.length).toBeGreaterThan(listCalls));
+    });
+
+    it('TC-13b: メンバーに戻す: 確認 → 本人確認 → 変更 → 知らせ', async () => {
+      const user = userEvent.setup();
+      members.changeRole.mockResolvedValueOnce({ ...HANAKO, role: 'user' });
+      mountPage();
+      await chooseFromMenu(user, 'hanako', 'メンバーに戻す');
+      const dialog = await screen.findByRole('dialog', { name: DEMOTE_TITLE });
+      expect(within(dialog).getByText(DEMOTE_BODY)).toBeInTheDocument();
+      await user.click(within(dialog).getByRole('button', { name: 'メンバーに戻す' }));
+      await confirmWithPassword();
+      await waitFor(() => expect(members.changeRole).toHaveBeenCalledWith('reauth-1', 'm-2', 'user'));
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('hanako さんをメンバーに戻しました'));
+    });
+
+    it('TC-14: ［やめる］では何もしない', async () => {
+      const user = userEvent.setup();
+      mountPage();
+      await chooseFromMenu(user, 'taro', '管理者にする');
+      const dialog = await screen.findByRole('dialog', { name: PROMOTE_TITLE });
+      await user.click(within(dialog).getByRole('button', { name: 'やめる' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: PROMOTE_TITLE })).not.toBeInTheDocument());
+      expect(screen.queryByRole('dialog', { name: '本人の確認' })).not.toBeInTheDocument();
+      expect(members.changeRole).not.toHaveBeenCalled();
+      await waitFor(async () => expect(await moreButtonOf('taro')).toHaveFocus());
+    });
+
+    it('TC-15: サーバーの 400 はその文を出す', async () => {
+      const user = userEvent.setup();
+      const SELF_TEXT = '自分あてには操作できません。ほかの管理者か運営に依頼してください';
+      members.changeRole.mockRejectedValueOnce(axiosError(400, { error: { sub_message: SELF_TEXT } }));
+      mountPage();
+      await chooseFromMenu(user, 'taro', '管理者にする');
+      await user.click(within(await screen.findByRole('dialog', { name: PROMOTE_TITLE }))
+        .getByRole('button', { name: '管理者にする' }));
+      await confirmWithPassword();
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(SELF_TEXT));
+      expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it('TC-15: 本人確認を取り消すと何もしない', async () => {
+      const user = userEvent.setup();
+      mountPage();
+      await chooseFromMenu(user, 'taro', '管理者にする');
+      await user.click(within(await screen.findByRole('dialog', { name: PROMOTE_TITLE }))
+        .getByRole('button', { name: '管理者にする' }));
+      const reauthDialog = await screen.findByRole('dialog', { name: '本人の確認' });
+      await user.click(within(reauthDialog).getByRole('button', { name: 'キャンセル' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: '本人の確認' })).not.toBeInTheDocument());
+      expect(members.changeRole).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('TC-16: 知らせはサーバーの応答の役割で決める（レビュー F3）', async () => {
+      const user = userEvent.setup();
+      members.changeRole.mockResolvedValueOnce({ ...TARO, role: 'user' });
+      mountPage();
+      await chooseFromMenu(user, 'taro', '管理者にする');
+      await user.click(within(await screen.findByRole('dialog', { name: PROMOTE_TITLE }))
+        .getByRole('button', { name: '管理者にする' }));
+      await confirmWithPassword();
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('taro さんをメンバーに戻しました'));
+      expect(toast.success).not.toHaveBeenCalledWith('taro さんを管理者にしました');
+    });
+
+    it('TC-17: 処理の間はメニューの項目だけを押せなくし、フォーカスは［その他の操作］に戻る', async () => {
+      const user = userEvent.setup();
+      let finish: (member: Member) => void = () => undefined;
+      members.changeRole.mockImplementationOnce(() => new Promise<Member>((resolve) => { finish = resolve; }));
+      mountPage();
+      await chooseFromMenu(user, 'taro', '管理者にする');
+      await user.click(within(await screen.findByRole('dialog', { name: PROMOTE_TITLE }))
+        .getByRole('button', { name: '管理者にする' }));
+      await confirmWithPassword();
+      await waitFor(() => expect(members.changeRole).toHaveBeenCalledTimes(1));
+      const more = await moreButtonOf('taro');
+      await waitFor(() => expect(more).toHaveFocus());
+      expect(more).toBeEnabled();
+      await user.click(more);
+      expect(await screen.findByRole('menuitem', { name: '管理者にする' })).toHaveAttribute('aria-disabled', 'true');
+      await user.keyboard('{Escape}');
+      finish({ ...TARO, role: 'admin' });
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('taro さんを管理者にしました'));
+    });
   });
 });

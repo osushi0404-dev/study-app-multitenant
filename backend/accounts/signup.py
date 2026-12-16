@@ -15,6 +15,8 @@ import uuid
 from django.db import IntegrityError, transaction
 from rest_framework import serializers
 
+from problems.services.user_subject_service import add_org_subjects_to_user
+
 from . import passkeys
 from .models import Organization, OrganizationCategory, User, WebAuthnChallenge
 from .services import (
@@ -121,6 +123,9 @@ def complete_signup(*, challenge_id: uuid.UUID, credential: dict, user_agent: st
             organization = _official_organization_or_error()
             role = 'user'
         user = _create_user(data=data, organization=organization, role=role)
+        if data['kind'] == KIND_INDIVIDUAL:
+            # ひとりで使う人は、登録の時点で公式の組織の科目を全部学ぶ科目に入れる（I543）
+            add_org_subjects_to_user(user=user)
         passkeys.verify_and_create_passkey(
             user=user, challenge=bytes(row.challenge), credential=credential, user_agent=user_agent)
     logger.info('signup completed user_id=%s organization_id=%s kind=%s', user.pk, organization.pk, data['kind'])

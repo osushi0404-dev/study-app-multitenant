@@ -50,7 +50,6 @@ const problem = (id: string) => ({
   difficulty: 'easy',
   problem_type: 'multiple_choice',
   total_problems_in_subject: 2,
-  is_review_mode: false,
   choices: [
     { id: `${id}-a`, text: '選択肢A' },
     { id: `${id}-b`, text: '選択肢B' },

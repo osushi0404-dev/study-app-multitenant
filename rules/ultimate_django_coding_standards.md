@@ -158,7 +158,8 @@
 
 - `USE_TZ = True`・`TIME_ZONE = "Asia/Tokyo"` のまま使う。DB には aware な日時を保存する
 - 「今日」は `timezone.localdate()`、今の時刻は `timezone.now()` で取る。`date.today()`・`datetime.now()`・`datetime.utcnow()` は使わない（由来: #481。日本時間の 0〜9 時に日付が 1 日ずれる）
-- 日時を日付に変えるときは、先に `timezone.localtime()` で日本時間にしてから `.date()` を取る
+- 日時を日付に変えるときは、先に `timezone.localtime()` で日本時間にしてから `.date()` を取る（`timezone.localdate(<日時>)` と同じ）。`timezone.now().date()` は UTC の日付になるので使わない
+- 機械で止める（I481）: Ruff の `DTZ`（`backend/pyproject.toml`。`date.today()`・時間帯の無い `datetime.now()`・`strptime` など）と、`core/tests/test_I481_local_date.py`（Ruff が見ない `.now(...).date()` を構文木で探す）。`now = timezone.now()` と行を分けて `now.date()` と書く形は止まらないので、レビューで見る
 - 参照: https://docs.djangoproject.com/en/5.2/topics/i18n/timezones/
 
 ## 10. 認証・認可・セキュリティ
@@ -222,7 +223,7 @@ def add(items: list[str] | None = None) -> list[str]:
 
 ## 15. 自動で止める範囲／レビューで見る範囲
 
-自動で止める（pre-commit と CI）: Ruff・bandit・pip-audit・`makemigrations --check`・OpenAPI と画面の型の食い違い（I493）。対象と止める水準は `docs/runbooks/pre-commit.md`・`docs/runbooks/dependency-audit.md` と各設定ファイルが正。この規約の決まりのうち機械で止められるもの（§9 の日付・§11 の f-string・§14 の可変の既定値と `print` など）を Ruff の規則で止めるのは §16 のイシュー。書いた内容と実際の設定の食い違いの点検は #520。
+自動で止める（pre-commit と CI）: Ruff・bandit・pip-audit・`makemigrations --check`・OpenAPI と画面の型の食い違い（I493）・§9 の日付（Ruff の `DTZ` と `core/tests/test_I481_local_date.py`・I481）。対象と止める水準は `docs/runbooks/pre-commit.md`・`docs/runbooks/dependency-audit.md` と各設定ファイルが正。この規約の決まりのうち機械で止められるもの（§11 の f-string・§14 の可変の既定値と `print` など）を Ruff の規則で止めるのは §16 のイシュー。書いた内容と実際の設定の食い違いの点検は #520。
 
 レビューで見る（計画レビュー役・コードレビュー役）: §5 の組織の境界・§6 の権限と応答の項目・§7 の層の分け方・§8 の N+1・§9 の日付・§11 のログの中身・§13 のテストの有無。
 
@@ -240,6 +241,5 @@ def add(items: list[str] | None = None) -> list[str]:
 | Content-Security-Policy が無い（§10） | #558 |
 | リフレッシュトークンを本文で返している（§10） | #553 |
 | ログアウトの後もリフレッシュトークンが使える（§10） | #501 |
-| 「今日」を `date.today()` などで決めている箇所（§9） | #481 |
 | クエリの値を検証せずに変換している箇所（§6） | #479 |
-| 機械で止められる決まり（§3・§7・§9・§10・§11・§14）が Ruff・pytest・CI で止まっていない（§15） | #563 |
+| 機械で止められる決まり（§3・§7・§10・§11・§14）が Ruff・pytest・CI で止まっていない（§15） | #563 |

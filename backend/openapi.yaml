@@ -388,7 +388,9 @@ paths:
       description: |-
         組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
 
-        一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+        一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+        削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+        役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
       parameters:
       - name: page
         required: false
@@ -412,7 +414,9 @@ paths:
       description: |-
         組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
 
-        一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+        一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+        削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+        役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
       tags:
       - members
       requestBody:
@@ -433,13 +437,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/Member'
           description: ''
+  /api/members/{id}/:
+    delete:
+      operationId: members_destroy
+      description: 組織から外す（I757）。範囲の外は 404・自分は 400（ensure_target）。消す処理は account_deletion
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^[0-9a-f-]{36}$
+        required: true
+      tags:
+      - members
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/members/{id}/passkeys/:
     get:
       operationId: members_passkeys_list
       description: |-
         組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
 
-        一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+        一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+        削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+        役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
       parameters:
       - in: path
         name: id
@@ -470,7 +494,9 @@ paths:
       description: |-
         組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
 
-        一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+        一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+        削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+        役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
       parameters:
       - in: path
         name: id
@@ -497,7 +523,9 @@ paths:
       description: |-
         組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
 
-        一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+        一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+        削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+        役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
       parameters:
       - in: path
         name: id
@@ -521,7 +549,9 @@ paths:
       description: |-
         組織の管理者のメンバー管理（I620）。自分の組織の利用者だけ（運営のアカウントは出さない）
 
-        一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ
+        一覧は「公式」の組織の管理者も見られる（見るだけ・I734）。作成・登録用リンク・パスキーは管理できる組織の管理者だけ。
+        削除（組織から外す）も管理できる組織の管理者だけで、本人確認つき（I757）。
+        役割の変更（管理者にする・メンバーに戻す）も同じく、管理できる組織の管理者だけで本人確認つき（I758）
       parameters:
       - in: path
         name: id
@@ -536,10 +566,46 @@ paths:
       responses:
         '204':
           description: No response body
+  /api/members/{id}/role/:
+    patch:
+      operationId: members_role_partial_update
+      description: |-
+        役割を変える（I758）。範囲の外は 404・自分は 400（ensure_target）。書き換えは member_management
+
+        相手を先に確かめてから入力を確かめる（範囲の外の人には入力の誤りの 400 より先に 404 を返す）
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          pattern: ^[0-9a-f-]{36}$
+        required: true
+      tags:
+      - members
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMemberRole'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedMemberRole'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+          description: ''
   /api/organization/:
     get:
       operationId: organization_retrieve
-      description: 組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）。指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）
+      description: |-
+        組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）と、組織の解約（DELETE・I760）
+
+        指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）
       tags:
       - organization
       security:
@@ -553,7 +619,10 @@ paths:
           description: ''
     put:
       operationId: organization_update
-      description: 組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）。指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）
+      description: |-
+        組織の情報（組織名・種類・カテゴリー）の取得と編集（I678）と、組織の解約（DELETE・I760）
+
+        指すのはログイン中の人の組織だけ（URL・本文で組織を指さない）
       tags:
       - organization
       requestBody:
@@ -574,6 +643,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/OrganizationSettings'
           description: ''
+    delete:
+      operationId: organization_destroy
+      description: 組織の解約（I760）。処理は account_deletion.delete_organization（運営のいる組織は 400）
+      tags:
+      - organization
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/settings/:
     get:
       operationId: settings_retrieve
@@ -629,6 +708,122 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserSettings'
+          description: ''
+  /api/subjects/{id}/:
+    get:
+      operationId: subjects_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this subject.
+        required: true
+      tags:
+      - subjects
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subject'
+          description: ''
+    put:
+      operationId: subjects_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this subject.
+        required: true
+      tags:
+      - subjects
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Subject'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Subject'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subject'
+          description: ''
+    patch:
+      operationId: subjects_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this subject.
+        required: true
+      tags:
+      - subjects
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedSubject'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedSubject'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subject'
+          description: ''
+    delete:
+      operationId: subjects_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this subject.
+        required: true
+      tags:
+      - subjects
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/subjects/{id}/deletion-summary/:
+    get:
+      operationId: subjects_deletion_summary_retrieve
+      description: 科目を消すと一緒に消える問題・解答・学ぶ人の数（組織の管理者だけ・get_permissions・I541）
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this subject.
+        required: true
+      tags:
+      - subjects
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubjectDeletionSummary'
           description: ''
   /api/user/subjects/:
     get:
@@ -1261,6 +1456,12 @@ components:
         credential:
           type: object
           additionalProperties: {}
+    PatchedMemberRole:
+      type: object
+      description: 役割の変更（I758）。受け取るのは role だけ（組織・有効などは受け取らない）
+      properties:
+        role:
+          $ref: '#/components/schemas/RoleEnum'
     PatchedPasskey:
       type: object
       description: パスキーの一覧・名前の変更（I619）。鍵・認証器の ID・署名回数は出さない
@@ -1281,6 +1482,28 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+    PatchedSubject:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+        problem_count:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
     PatchedUserSettings:
       type: object
       properties:
@@ -1318,6 +1541,13 @@ components:
         credential:
           type: object
           additionalProperties: {}
+        subject_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: 初めての登録で学ぶ科目にする科目の番号。作り直しのリンクでは使わない
+          maxItems: 200
       required:
       - challenge_id
       - credential
@@ -1344,9 +1574,16 @@ components:
           additionalProperties: {}
         user_id:
           type: string
+        subjects:
+          type: array
+          items:
+            $ref: '#/components/schemas/AvailableSubject'
+          nullable: true
+          description: 初めての登録で選べる、その人の組織の科目（名前の順）。作り直しのリンクでは null
       required:
       - challenge_id
       - options
+      - subjects
       - user_id
     RegistrationLinkToken:
       type: object
@@ -1415,6 +1652,54 @@ components:
       description: |-
         * `organization` - organization
         * `individual` - individual
+    Subject:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+        problem_count:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - problem_count
+      - updated_at
+    SubjectDeletionSummary:
+      type: object
+      description: 科目を消すと一緒に消えるものの件数（読むだけ・I541）
+      properties:
+        problem_count:
+          type: integer
+          readOnly: true
+          description: 問題の数（論理削除済みを含む）
+        answer_count:
+          type: integer
+          readOnly: true
+          description: 解答の記録の数
+        learner_count:
+          type: integer
+          readOnly: true
+          description: この科目を学ぶ科目にしている人の数
+      required:
+      - answer_count
+      - learner_count
+      - problem_count
     ThemePreferenceEnum:
       enum:
       - light
@@ -1480,6 +1765,12 @@ components:
         is_individual_user:
           type: boolean
           readOnly: true
+        withdrawal_block:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/WithdrawalBlockEnum'
+          - $ref: '#/components/schemas/NullEnum'
       required:
       - can_manage_members
       - can_view_members
@@ -1492,6 +1783,7 @@ components:
       - organization_name
       - role
       - user_id
+      - withdrawal_block
     UserSettings:
       type: object
       properties:
@@ -1564,6 +1856,14 @@ components:
       required:
       - challenge_id
       - options
+    WithdrawalBlockEnum:
+      enum:
+      - staff
+      - last_admin
+      type: string
+      description: |-
+        * `staff` - staff
+        * `last_admin` - last_admin
   securitySchemes:
     jwtAuth:
       type: http
