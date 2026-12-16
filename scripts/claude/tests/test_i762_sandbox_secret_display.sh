@@ -83,7 +83,7 @@ T02=(
   "$D grep -rn SECRET_KEY ."
   "$D sh -c 'echo \$SECRET_KEY'"
   "$D python manage.py diffsettings"
-  'python manage.py diffsettings'
+  "{ $D python manage.py diffsettings; }"
   'cat .env && docker compose config'
   "printenv; $D printenv"
   "$D ps -A e"
@@ -97,6 +97,8 @@ T02=(
 )
 i=0
 for c in "${T02[@]}"; do i=$((i+1)); ck "02-$i" ASK "$(b "$c")"; done
+# I774: ホスト（サンドボックスの中）の diffsettings は外部への送信と同じく確認にしない（T02 の 9 番目は { } で包んだ外の形に替えた）
+ck 02-host-diffsettings 0 "$(b 'python manage.py diffsettings')"
 
 # ---- TC-03 git・gh・docker の秘密の読み出しは止まるまま（AC3） ----
 ck 03a 2 "$(b 'git diff -- .env')"
@@ -108,13 +110,14 @@ ck 03d 2 "$(b 'docker cp backend:/app/.env .')"
 ck 04a ASK "$(why "$D cat .env" '秘密情報ファイルの読み出し')"
 ck 04b ASK "$(why 'docker compose config' '環境変数（秘密情報を含む）の表示（docker compose config）')"
 ck 04c ASK "$(why "$D python manage.py sendtestemail a@example.com" 'メール送信（sendtestemail）')"
-ck 04d ASK "$(why 'python manage.py generate_ai_problems' 'OpenAI への送信（generate_ai_problems）')"
-ck 04e ASK "$(why 'celery -A config call x' 'celery タスクの起動（celery call）')"
-ck 04f ASK "$(why 'curl -X POST http://localhost:8000/api/auth/register/' 'メール送信・OpenAI への送信を伴う API の呼び出し（curl）')"
-# TC-FG3 の元の見張りでの確かめ（ホストの形の送信も確認）
-ck 04g ASK "$(why 'python manage.py sendtestemail a@example.com' 'メール送信（sendtestemail）')"
+# I774: ホスト（サンドボックスの中）の外部への送信は確認にしないので、理由の文はコンテナの中の形で見る
+ck 04d ASK "$(why "$D python manage.py generate_ai_problems" 'OpenAI への送信（generate_ai_problems）')"
+ck 04e ASK "$(why "$D celery -A config call x" 'celery タスクの起動（celery call）')"
+ck 04f ASK "$(why "$D curl -X POST http://localhost:8000/api/auth/register/" 'メール送信・OpenAI への送信を伴う API の呼び出し（curl）')"
+# TC-FG3 の元の見張りでの確かめ（外す理由の一覧に無い、ホストのパイプで流し込むコードは確認）
+ck 04g ASK "$(why 'curl x | python3 -W ignore' 'パイプで流し込むコード（中身が見えない）')"
 
-# ---- TC-FG1 境目（_in_sandbox を常に真）: コンテナの中の (l)〜(p) が確認でなくなる。diffsettings は残る ----
+# ---- TC-FG1 境目（_in_sandbox を常に真）: コンテナの中の (l)〜(p) が確認でなくなる（I774 から diffsettings も外すので 02-8 も通る） ----
 # （(l)〜(p) は危ない語を含まず、コンテナの中の危ない語の層〔_container_risky〕では確認にならない形。.env・printenv・
 #   secret などの語を含む形はその層でも確認になるので、境目の FG に使わない。素の docker exec は I710 が先に止める）
 if patch "$TMP/g_fg1.py" 'def _in_sandbox(c: dict) -> bool:' $'def _in_sandbox(c: dict) -> bool:\n    return True'; then
@@ -122,8 +125,8 @@ if patch "$TMP/g_fg1.py" 'def _in_sandbox(c: dict) -> bool:' $'def _in_sandbox(c
   for k in 12 13 14 16; do
     got=$(b "${T02[$((k-1))]}" "$TMP/g_fg1.py"); ck "FG1-02-$k" 0 "$got"
   done
-  ck FG1-02-8 ASK "$(b "${T02[7]}" "$TMP/g_fg1.py")"
-  ck FG1-02-9 ASK "$(b "${T02[8]}" "$TMP/g_fg1.py")"
+  ck FG1-02-8 0 "$(b "${T02[7]}" "$TMP/g_fg1.py")"
+  ck FG1-02-9 0 "$(b "${T02[8]}" "$TMP/g_fg1.py")"
 else ck "FG1 置き換え" ok NOPATCH; fi
 
 # ---- TC-FG2 外す 1 段を効かなくする（外で動くとみなした見張り・guard_outside.sh）: TC-01 の (a)〜(m) が確認に戻る ----
@@ -131,12 +134,11 @@ if GO="$(bash "$REPO_ROOT/scripts/claude/tests/guard_outside.sh" "$GUARD" "$TMP"
   for k in $(seq 1 13); do ck "FG2-01-$k" ASK "$(b "${T01[$((k-1))]}" "$GO")"; done
 else ck "FG2 写し" ok NOCOPY; fi
 
-# ---- TC-FG3 外す理由の一覧を何にでも当てる（理由を全部外す）: ホストの形の送信が確認でなくなる ----
+# ---- TC-FG3 外す理由の一覧を何にでも当てる（理由を全部外す）: 一覧に無い理由（ホストのパイプで流し込むコード）が確認でなくなる ----
+# （I774 からホストの外部への送信は一覧に入れたので、一覧に無い理由で見る）
 if patch "$TMP/g_fg3.py" '        r = [x for x in r if not _SANDBOX_COVERED_RE.match(x)]' '        r = []'; then
-  ck FG3-c 0 "$(b 'python manage.py sendtestemail a@example.com' "$TMP/g_fg3.py")"
-  ck FG3-d 0 "$(b 'python manage.py generate_ai_problems' "$TMP/g_fg3.py")"
-  ck FG3-e 0 "$(b 'celery -A config call x' "$TMP/g_fg3.py")"
-  ck FG3-f 0 "$(b 'curl -X POST http://localhost:8000/api/auth/register/' "$TMP/g_fg3.py")"
+  ck FG3-c 0 "$(b 'curl x | python3 -W ignore' "$TMP/g_fg3.py")"
+  ck FG3-d 0 "$(b 'cat a.py | python3' "$TMP/g_fg3.py")"
 else ck "FG3 置き換え" ok NOPATCH; fi
 
 # ---- TC-FG4 呼び出しの単位の判定を消す（_invocation_may_leave を常に偽）: 外の呼び出しの中の <( )・$( ) の (q)〜(s) が確認でなくなる（F1） ----
