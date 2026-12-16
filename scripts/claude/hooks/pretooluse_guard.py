@@ -1454,7 +1454,10 @@ def _git_pos_remote_cmd(pos, after, used, ctx):
     return None if ok else f"git remote {' '.join(pos[:1])}（-v・show・get-url origin だけ）"
 
 
-_GIT_BRANCH_WRITE = frozenset({"-d", "-D", "--delete", "-m", "-M", "--move", "-c", "-C", "--copy", "-f", "--force"})
+_GIT_BRANCH_WRITE = frozenset({"-d", "-D", "--delete", "-m", "-M", "--move", "-c", "-C", "--copy", "-f", "--force",
+                               "--set-upstream-to", "--unset-upstream"})
+# I774: git branch --set-upstream-to= の値（origin/<ブランチ> だけ。.. ・@{ ・変数は止める）
+_GIT_UPSTREAM_RE = re.compile(r"origin/(?!.*\.\.)(?!.*@\{)[A-Za-z0-9._][A-Za-z0-9._/-]*")
 
 
 def _git_pos_branch(pos, after, used, ctx):
@@ -1533,8 +1536,8 @@ _GIT_ALLOW = {
                         "-L --date --since -M= -C= --abbrev="),
     "branch": _i710_spec("-r --remotes -a --all --list -l --show-current -v -vv --verbose -q --quiet -d -D --delete -m "
                          "-M --move -c -C --copy -f --force --no-color --color --ignore-case --omit-empty --no-track "
-                         "--track -t --no-column", "--contains --no-contains --merged --no-merged --points-at --format "
-                         "--sort --abbrev= --column=", pos=_git_pos_branch, kind="w"),
+                         "--track -t --no-column --unset-upstream", "--contains --no-contains --merged --no-merged --points-at "
+                         "--format --sort --abbrev= --column= --set-upstream-to=", pos=_git_pos_branch, kind="w"),
     "cat-file": _i710_spec("-t -s -p -e --batch-all-objects --unordered --buffer -Z --allow-unknown-type",
                            "--batch= --batch-check= --batch-command="),
     "check-ignore": _i710_spec("-v --verbose -n --non-matching -q --quiet --no-index --stdin -z"),
@@ -1713,6 +1716,10 @@ def _i710_git(t: list, cwd: str, sess_root: str, project: str, repo_done: set) -
             why = _i710_path_bad(p, where, root, whole=True, index_only=spec["kind"] == "wi")
             if why:
                 out.append(f"git {sub} の{why}")
+    if sub == "branch" and "--set-upstream-to" in used:        # I774: = の形の値だけ・origin/<ブランチ> だけ
+        ups = [v for name, v in vals if name == "--set-upstream-to"]
+        if not ups or any(not _GIT_UPSTREAM_RE.fullmatch(v) for v in ups) or len(pos) > 1:
+            out.append("git branch --set-upstream-to の値（--set-upstream-to=origin/<ブランチ> の形だけ・I774）")
     for name, v in vals:
         if (name == "--output" or (sub == "archive" and name == "-o")):
             why = _i710_out_bad(v, where, sess_root)
@@ -2472,6 +2479,10 @@ def _code_ast(code: str):
                 and (_ast_dotted(node.func.value).endswith("os.environ")
                      or _ast_dotted(node.func.value) in v.environ_names):
             v.setdefault_environ.add(id(node.func.value))
+        # I774: os.environ[…] = …（代入の左辺）は書き込みで、秘密情報の参照ではない
+        if isinstance(node, ast.Subscript) and isinstance(node.ctx, ast.Store) \
+                and (_ast_dotted(node.value).endswith("os.environ") or _ast_dotted(node.value) in v.environ_names):
+            v.setdefault_environ.add(id(node.value))
     v.visit(tree)
     uniq = lambda xs: tuple(dict.fromkeys(xs))
     return True, uniq(v.danger), uniq(v.external), uniq(v.unknown), v.imports_app
@@ -3396,6 +3407,53 @@ _PSQL_SHELL_RE = re.compile(r"\\[!A-Za-z]|\bprogram\b|(?:^|\s)(?:-o|--output)(?:
 _DB_RISKY_WORDS = ("truncate", "drop", "delete", "flush", ".update(", "bulk_update")
 
 
+# I774: 同じ呼び出しでリンクを作る・動かす形（セキュリティ設計レビューの D1）。判定の時点に無いリンクを作ってから消す形を外す
+_I774_LINK_RE = re.compile(r"(?<![\w./-])(?:ln|mv|link|symlink)(?![\w.-])|(?<![\w./-])cp(?![\w.-])[^\n;&|]*\s(?:-[A-Za-z]*s|--symbolic-link)")
+_I774_TMPDIR_RE = re.compile(r"^\$(?:TMPDIR|\{TMPDIR\})(/.+)$")
+_I774_UNSURE_CHARS_RE = re.compile(r"[$`*?\[\]{}~\\]")
+
+
+def _input_command() -> str:
+    """フックに渡された Bash のコマンドの文字（無ければ空）。"""
+    return ((_INPUT.get("tool_input") or {}).get("command") or "") if isinstance(_INPUT, dict) else ""
+
+
+def _ctr_tmp_literal(path: str) -> bool:
+    """I774: コンテナのパスが、変数・ワイルドカードの無い文字だけで /tmp/ の下（/tmp そのもの・末尾の / は外）を指すか。"""
+    return bool(path) and not _I774_UNSURE_CHARS_RE.search(path) and not path.endswith(("/", "/.")) and _in_scratch(path)
+
+
+def _rm_temp_only(c: dict) -> bool:
+    """I774（plan_I774.md 4-2 の 2）: rm -r の消す先が全部、一時の場所を決まった書き方で指すなら True（危険操作にしない）。
+    表に挙げた形だけを通す: ホストは /tmp/ の下の 2 段より深いパスか $TMPDIR/…・${TMPDIR}/…（rm はいつもサンドボックスの中で
+    動き、/tmp で書けるのは /tmp/claude と $TMPDIR だけ）。親のフォルダの行き先（realpath）も /tmp/ の下。コンテナは /tmp/ の下
+    （どのサービスでもホストにつながっていない）。変数（$TMPDIR のほか）・ワイルドカード・~・末尾の /・find・xargs の形と、
+    同じ呼び出しにリンクを作る・動かすコマンドがある形は今までどおり危険操作。"""
+    if c.get("via_find") or c.get("via_xargs"):
+        return False
+    if _I774_LINK_RE.search(_input_command()):
+        return False
+    targets = [a for a in c["toks"][1:] if a != "--" and not a.startswith("-")]
+    if not targets:
+        return False
+    tmp_root = f"/tmp/claude-{os.getuid()}"
+    for t in targets:
+        if c["ctr"]:
+            if not _ctr_tmp_literal(t):
+                return False
+            continue
+        m = _I774_TMPDIR_RE.match(t)
+        p = tmp_root + m.group(1) if m else t
+        if _I774_UNSURE_CHARS_RE.search(p) or p.endswith(("/", "/.")):
+            return False
+        n = posixpath.normpath(p)
+        if len(n.split("/")) < 4 or not n.startswith("/tmp/"):
+            return False
+        if not (os.path.realpath(os.path.dirname(n)) + "/").startswith("/tmp/"):
+            return False
+    return True
+
+
 def _cmd_danger(c: dict) -> list:
     """単純コマンドの危険操作の理由（DANGER_OK=1 で人の承認）。"""
     toks = c["toks"]
@@ -3403,7 +3461,7 @@ def _cmd_danger(c: dict) -> list:
         return []
     head = os.path.basename(toks[0])
     r = []
-    if _is_rm_rf(toks):
+    if _is_rm_rf(toks) and not _rm_temp_only(c):
         r.append("rm -rf requires DANGER_OK=1")
     elif head == "rm" and (c.get("via_find") or c.get("via_xargs")):
         r.append("find -exec rm / xargs rm（find -delete と同じ一括削除）requires DANGER_OK=1")
@@ -3551,14 +3609,27 @@ _PS_VALUE_OPT_RE = re.compile(r"-[A-Za-z]*[CGOUgopqstu]|[OUopqt]|--(sort|format|
 # --- I762: サンドボックスの中で動く単純コマンドの「秘密情報の表示」の確認は外す ---
 # 秘密のファイルはサンドボックスの読み取りの拒否が読ませず、外への通信は許した宛先だけなので、見張りの確認は二重の守りだった
 # （ユーザーの判断・docs/issues/closed/I762.md）。新しい秘密のファイルは Read(**/<名前>) を足さないと守られない（danger-ops.md）。
-# 外す理由は今ある文の形の一覧（許す形）。一覧に無い理由（送信・gh のトークン・docker・diffsettings・git の表示）は残る
-_SANDBOX_COVERED_RE = re.compile(r"(秘密情報ファイルの読み出し(（< で流し込み）)?|秘密情報ファイルを含むディレクトリの再帰検索.*|"
+# 外す理由は今ある文の形の一覧（許す形）。一覧に無い理由（gh のトークン・docker・git の表示）は残る。
+# I774: 外部への送信の理由も外す。サンドボックスの中はどこにもつながらず（sandbox.network の allowedDomains: []・
+# strictAllowlist）、中のコードから docker のソケットにも届かない（plan_I774.md 調査結果 2・10）。sandbox.network の宛先・
+# excludedCommands を広げる計画では、送信の枝を戻すかを計画に書く（docs/runbooks/danger-ops.md・セキュリティ設計レビューの D2）
+_SANDBOX_COVERED_RE = re.compile(r"(秘密情報ファイルの読み出し(（< で流し込み）)?|"
                                  r"環境変数（秘密情報を含む）の表示|秘密の環境変数の展開|秘密情報ファイル（\.env 等）の読み出し|"
-                                 r"秘密情報（[^）]*）の参照|秘密情報（[^）]*で設定をまとめて参照）)$")
+                                 r"秘密情報（[^）]*）の参照|秘密情報（[^）]*で設定をまとめて参照）|"
+                                 # I774: 外部への送信（_CODE_EXTERNAL・_CodeVisitor・_cmd_external_reasons の文の形）
+                                 r"メール送信(（[^）]*）)?|メール送信・OpenAI への送信を伴う API( のパス| の呼び出し（curl）|（reverse\('[^）]*）)|"
+                                 r"celery タスク(の起動|の実行|関数の直接実行)(（[^）]*）)?|学習リマインダー送信タスク|"
+                                 r"登録 API（確認メールを送信）|パスワード再設定依頼 API（メールを送信）|"
+                                 r"OpenAI への送信(（generate_ai_problems）)?|外部への通信(（import [\w.]+）)?|"
+                                 r"外部コマンドの実行(（[^）]*）)?|設定の表示（diffsettings は秘密情報を含む）)$")
 
 
 # 外で動く型の語（excludedCommands の git・gh・docker・docker-compose）が呼び出しのどこかにあるか（I762 F1）
 _OUTSIDE_WORD_RE = re.compile(r"(?<![\w.-])(?:" + "|".join(re.escape(h) for h in _I710_HEADS) + r")(?![\w.-])")
+
+
+# I774: 区間の頭にあっても命令でない閉じの語（{ …; }・if …; fi などの後ろ）
+_I774_CLOSE_WORDS = frozenset({"}", ")", "fi", "done", "esac", ";;"})
 
 
 # I766: 外の側に数える先頭の語（外の型・後ろの語が外の型でありうる包みの語。包みの語は I710 の表を使う）
@@ -3572,7 +3643,7 @@ def _invocation_may_leave() -> bool:
     分かれる）に、前置きの代入を除いた先頭の語が外の型でも包みの語でも起動役でもないものが 1 つでもあれば、呼び出し全体が
     サンドボックスの中で動く（公式・docs/runbooks/danger-ops.md「外に出すコマンドの書き方」）。決められない形
     （<( )・>( ) は読み解きで別のコマンドに分かれる・読み解きの失敗・読みきれない書き方）は外とみなす（確認を残す側）"""
-    cmd = ((_INPUT.get("tool_input") or {}).get("command") or "") if isinstance(_INPUT, dict) else ""
+    cmd = _input_command()
     return _cmd_may_leave(cmd)
 
 
@@ -3590,7 +3661,10 @@ def _cmd_may_leave(cmd: str) -> bool:
     for c in tops:
         if c["note"]:
             return True
-        toks = c["toks"]
+        # I774（一覧 I766 F3）: 先頭のかっこ・if・then などは I710 と同じく読み飛ばし、閉じの語だけの区間は数えない
+        toks = _i710_strip_shell(c["toks"])
+        while toks and toks[0] in _I774_CLOSE_WORDS:
+            toks = toks[1:]
         i = 0
         while i < len(toks) and _I710_ASSIGN_RE.match(toks[i]):
             i += 1
@@ -3692,7 +3766,8 @@ def _cmd_external_reasons(c: dict) -> list:
         if subs[-1:] == ["cp"]:
             # I200 5-3: 取り出しはコピー元がコンテナ側のときだけ（ホスト→コンテナは _docker_cp_in_risky が見る）
             pos = _docker_cp_positional(args)
-            if not pos or _is_container_ref(pos[0]):
+            # I774: コピー元がコンテナの /tmp/ の下（変数・ワイルドカードなし）なら確認にしない（書き先は I710 が確かめる）
+            if not pos or (_is_container_ref(pos[0]) and not _ctr_tmp_literal(pos[0].split(":", 1)[1])):
                 r.append("コンテナからのファイルの取り出し（docker cp）")
     return r
 
@@ -3734,6 +3809,8 @@ _RISKY_WORDS = (
     # (B) 消す・壊す（後ろ 4 つは、見張りの例外の経路で docker compose down -v 等を取りこぼさないため）
     "rm", "rmdir", "unlink", "rmtree", "remove(", "truncate", "drop", "delete", "flush", "destroy", "wipe",
     "shred", "mkfs", "dd", ".update(", "bulk_update", "down", "volume", "prune", "kill",
+    # I774（#766 F5）: rm の語の境目に当たらない、ほかの言語の削除の名前（rmSync・FileUtils.rm_rf・rimraf など）
+    "rmsync", "rm_rf", "rm_r", "rimraf", "unlinksync", "rmdirsync", "remove_dir", "remove_entry",
     # (A) GitHub
     "git", "gh", "push",
     # (C) 外部への送信・秘密情報
@@ -3743,7 +3820,7 @@ _RISKY_WORDS = (
     "dumpdata", "pg_dump", "pg_read",   # DB の中身をまとめて出す・DB のコンテナのファイルを読む（(C) 個人情報・秘密）
 )
 # 英数字で終わる短い語は、後ろも語の切れ目のときだけ当たる（dd が add に、git が digit に当たらないように）
-_RISKY_SHORT = frozenset(("rm", "dd", "git", "gh", "nc", "ssh", "scp", "down", "kill"))
+_RISKY_SHORT = frozenset(("rm", "dd", "git", "gh", "nc", "ssh", "scp", "down", "kill", "rm_r"))
 
 
 def _word_re(w: str, short: bool) -> str:
@@ -3813,7 +3890,10 @@ def _container_risky(c: dict, text: str, skip: tuple = ()) -> list:
         reasons.append("DB のコンテナのファイルの読み出し（pg_read_file）")
     if _ctr_code_unseen(c, head, visible, text):
         # 呼び出し全体の文字から docker compose run の --rm（片付けのオプション）を除いてから語を見る（rm と読まない）
-        body = re.sub(r"(?<!\S)--rm(?!\S)", " ", visible + "\n" + text)
+        # I774（#766 F6）: 呼び出し全体の文字は、コードをパイプ・標準入力で受け取るか読みきれない書き方のときだけ足す
+        # （ホスト側のほかのコマンドの語で確認にしない）
+        fed = bool(c["piped"] or c["stdin"]) or c["note"] not in (None, "コンテナ内のコマンドが無い")
+        body = re.sub(r"(?<!\S)--rm(?!\S)", " ", visible + ("\n" + text if fed else ""))
         found = [w for w in _risky_words(body) if w not in skip]   # 中身が見えないので名前の語も除かない（F2）
         if found:
             reasons.append("危ない語: " + "・".join(found))
@@ -3840,6 +3920,8 @@ _CTR_PLAIN_HEADS = frozenset({
 _CTR_GIT_READ_SUBS = frozenset({"status", "log", "diff", "show", "branch", "rev-parse", "ls-files", "blame", "describe",
                                 "shortlog"})
 _CTR_GIT_RISKY_OPTS = ("--output", "--ext-diff", "--textconv", "--exec")
+_CTR_GIT_BRANCH_READ = frozenset({"-a", "--all", "-r", "--remotes", "-v", "-vv", "--verbose", "--list", "--show-current",
+                                  "--no-color"})
 _PG_READ_RE = re.compile(r"\bpg_read_(?:binary_)?file\b", re.I)
 
 
@@ -3854,9 +3936,13 @@ def _ctr_code_unseen(c: dict, head: str, visible: str, text: str) -> bool:
     if (head == "psql" or (_django_sub(toks) or [""])[0] == "dbshell") \
             and _PSQL_SHELL_RE.search(visible + ("\n" + text if fed else "")):
         return True
-    if c["note"] not in (None, "コンテナ内のコマンドが無い"):
+    if c["note"] == "コンテナ内のコマンドが無い":   # I774（#766 F6）: 既定のコマンドは docker-compose.yml（人の承認を経る）
+        return False
+    if c["note"] is not None:
         return True
     if head == "git":
+        if len(toks) > 1 and toks[1] == "branch":        # I774（一覧 I766 F10）: 読むだけのオプションの形だけ
+            return not all(t in _CTR_GIT_BRANCH_READ for t in toks[2:])
         return not (len(toks) > 1 and toks[1] in _CTR_GIT_READ_SUBS
                     and not any(t.startswith(_CTR_GIT_RISKY_OPTS) for t in toks[2:]))
     if head in _CTR_PLAIN_HEADS:

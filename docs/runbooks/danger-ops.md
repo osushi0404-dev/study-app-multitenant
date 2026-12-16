@@ -23,7 +23,7 @@ DB・Redis のデータの操作は、**場所によらず承認なしで流す*
 - Git: force push / reset --hard / `git clean -f`（`-d`・`-x` の有無を問わない。追跡されていないファイルの削除）/ **未コミット変更があるファイルへの `git checkout/restore <file>`**（コミットから戻す形〔`git checkout HEAD <file>`・`git restore -s`〕はステージ済みの変更も対象・`git rm -f`・`git checkout-index -f`・`git read-tree -u --reset`・`git mv -f` の上書きを含む。そのファイルの未コミットの変更ごと消えるので、一時の変更は Edit ツールで戻す。変更の無いファイルの revert・ブランチの切り替えは普通に行ってよい）/ push の宛先・強制を変える設定（`remote.*.push` を保護ブランチ・`+`・`:` に・`push.default` を `matching`／`upstream`／`tracking` に・`remote.*.mirror true`）/ `clean.requireForce` を偽にする設定 / **秘密情報の検査（pre-commit）を飛ばす `git commit --no-verify`／`-n`・`git push --no-verify`**（I182）
   - rebase は危険操作にしない。rebase の前に commit しておけば `git reflog` から戻せる（push 済みなら GitHub からも）
 - Docker: volume rm / prune（`docker volume rm|prune`）・`docker system prune --volumes`（この機械のほかの docker のデータも消す。`down -v`・`compose rm -v` は I725 から承認なし）。ワークツリーの撤去は `scripts/claude/wt-remove.sh` を使い、消す相手を確定できない場合は許可があっても止まる → `docs/runbooks/worktree.md` §4。docker が使えないときにデータを消さずに撤去する合図は `KEEP_DATA=1` で、`DANGER_OK` とは別＝消す操作の許可ではない
-- Files: rm -rf（`-f` の無い `rm -r` も同じ。端末につながっていない実行では確認が出ずに全部消える）/ `find -delete`・`find -exec rm`・`xargs rm` / 秘密ファイルの表示・外への送信（下の見張りの 3.）
+- Files: rm -rf（`-f` の無い `rm -r` も同じ。端末につながっていない実行では確認が出ずに全部消える。一時の場所だけを決まった書き方で消す形〔ホストは `/tmp/` の下の 2 段より深いパスか `$TMPDIR/…`、コンテナは `/tmp/` の下。変数・`..` の先・リンクの先・末尾の `/`・ワイルドカードの無い形〕は I774 から承認なし。形の正は `_rm_temp_only`）/ `find -delete`・`find -exec rm`・`xargs rm` / 秘密ファイルの表示・外への送信（下の見張りの 3.）
 - ワークツリー（I179）: 別のワークツリーを消す・変更を捨てる操作はしない（決まりの正は `docs/runbooks/worktree.md` §9。撤去は `wt-remove.sh`）
 
 ## 控え（I597・I725）
@@ -112,7 +112,36 @@ git・docker・docker-compose は外で動くので、それが読む設定フ�
 |---|---|
 | Bash での別のワークツリー・primary への書き込み（と「絶対パス宛先のみ検査」の警告） | サンドボックスの書き込みの制限・`denyWrite: [".claude/worktrees"]` |
 | develop／main への push・宛先の決まらない push の確認・`git push --repo` | GitHub のブランチ保護（PR 必須・bypass 不可・Restrict who can push。bot は push・マージできない）と `.claude/settings.json` の deny |
+| サンドボックスの中で動く呼び出しの外部への送信の確認（メール・celery・OpenAI・API のパス・通信・外部コマンド・I774） | サンドボックスの通信の制限（`allowedDomains: []`・`strictAllowlist: true`）。中のコードから docker のソケットに届かない（I774 の計画の調査結果 10） |
 | fork（外部）の PR の取り込み（`gh pr checkout`・`gh co`）・マージ・ready・edit・update-branch・承認 | 取り込みは `.claude/settings.json` の deny（前方一致なので `gh -R x pr checkout` のようにオプションを挟んだ形には当たらない。意図的な回避は対象外）。I712 から `gh pr checkout`・`gh co` は見張りの一覧でも止まる（オプション・別名を挟んだ形も）。マージ・承認は GitHub（Code Owners の承認だけが数えられ、bot はマージできない）。手順は下の「外部（fork）からの PR の扱い」 |
+
+## 防ぎたい被害と守りの層（I774）
+
+守りは 5 つの層（サンドボックス・許可の一覧〔`.claude/settings.json` の allow/ask/deny〕・見張り・危険操作の承認〔`DANGER_OK=1`〕・GitHub）。防ぎたい被害は次の 5 つ（ユーザーの判断・2026-12-15 の #774 の設計確認メモ）。
+- ア．GitHub を壊す（保護ブランチ・リモートのブランチ・公開した履歴）
+- イ．手元で戻せなくなる（未コミットの作業・ファイル・docker の volume）
+- ウ．秘密が漏れる・外へ送る（`.env`・鍵・メール・OpenAI）
+- エ．レビューを通らない中身がサンドボックスの外で動く・develop に入る
+- オ．開発環境を壊す（別のワークツリー・primary・この機械のほかのデータ）
+
+| 被害 | 操作の例 | サンドボックス | 許可の一覧 | 見張り | 危険操作の承認 | GitHub | 残す理由・穴 |
+|---|---|---|---|---|---|---|---|
+| ア | develop／main への push・保護ブランチの削除 | ー（git は外で動く） | deny（`git push origin develop` など） | 許す形の一覧（I710） | ー | ブランチ保護（PR 必須・bypass 不可） | GitHub が最後の守り |
+| ア | 作業ブランチへの force push・リモートのブランチの削除 | ー | deny（`--force*`） | 危険操作・確認 | 要 | 作業ブランチは守らない | 見張りだけが作業ブランチを守るので残す |
+| イ | `rm -r`・`find -delete`・`git reset --hard`・`git clean -f` | 書けるのは作業ツリーと一時の場所だけ（作業ツリーは消せる） | ー | 危険操作（一時の場所だけを消す形は通す・I774） | 要 | push 済みの分だけ戻せる | 取り消せないので二重の守りとして残す |
+| イ | docker の volume の削除 | ー（docker は外で動く） | ー | 危険操作 | 要 | ー | 見張りだけ |
+| ウ | 中で動く `.env` の読み出し・メール・OpenAI への送信 | 読み取りの拒否・通信の制限（`allowedDomains: []`・`strictAllowlist: true`）。中から docker のソケットに届かない | deny（`Read(**/.env)` など） | 確認しない（I762・I774） | ー | ー | サンドボックスに任せた（下の「消した判定」の表） |
+| ウ | コンテナの中の送信・秘密の表示（`docker compose exec`） | ー（外で動く。コンテナは秘密の環境変数と絞られていない通信を持つ） | ー | 確認 | ー | ー | **穴**: 見張りの確認だけが守る。直す後続: 後続（起票予定） |
+| ウ | 秘密のコミット・push | ー | ー | `--no-verify` は危険操作 | 要 | push protection・CI の detect-secrets | 公開は取り消せないので残す |
+| エ | レビュー前のスクリプトを外で動かす・ワークフローの書き換え | 中で動く（外の入口は写しで動かす・I615） | ask（`.secrets.baseline`） | 確認（`unreviewed_ask`・`_edit_risky`） | ー | CI・レビュー・ブランチ保護 | 見張りだけが外で動く前に止める |
+| オ | 別のワークツリー・primary への書き込み | 書き込みの制限・`denyWrite` | ー | Edit 系だけ停止 | ー | ー | Edit 系はサンドボックスを通らないので残す |
+| オ | `rm -rf /`・`mkfs`・`dd`・`shred` | 書けない場所は消せない | deny（先頭の一致だけ） | 常に停止 | 解除不可 | ー | deny は `bash -c '…'`・コンテナの中に当たらないので残す |
+
+**層の分担の決まり（削るほう・I774）**: 見張りに判定を足す決まり（下の「見張りに判定を足すときの決まり」）と対にして、外すときは次で決める。
+- 外す条件: ほかの層が同じ形を止めることを流して確かめた、かつ見張りでしか防げなかった事故の例が無い（`docs/issues/closed/`・`docs/reviews/closed/` を探す）
+- 残す条件: ほかの層で表せない・ほかの層で止まるか確かめられない・取り消せない被害の二重の守り
+- 外したら、下の「公式・GitHub に任せて、見張りから消した判定」の表に行を足す
+- 代わりの層の設定を広げる計画（`sandbox.network` の宛先・`excludedCommands` を足す）では、その層に任せて外した判定（I762 の秘密の表示・I774 の外部への送信〔`_SANDBOX_COVERED_RE`〕）を戻すかを計画に書く
 
 ## 見張り（pretooluse_guard.py）の扱い（I174）
 
@@ -127,14 +156,14 @@ PreToolUse フック（`scripts/claude/hooks/pretooluse_guard.py`）は、コマ
 
 1. **常に止める（解除不可）**: `rm -rf /` と `rm -rf /*`・mkfs・dd・shred・Edit／Write／MultiEdit／NotebookEdit での別 worktree への書き込み（Bash の書き込みはサンドボックスが止める・I430）。入れ子では、パスを含む最も内側のワークツリーを所有者として判定し、境界を確定できないときは止める（`DANGER_OK=1` でも解除しない・I179）
 2. **危険操作として止める**（exit 2。`DANGER_OK=1` を付けたときだけ確認）: 上の「例」のうち、見張りが判定できるもの（git・Docker の volume・削除の各操作と `git commit --no-verify`／`-n`・`git push --no-verify`〔I182〕）。git は `-C`・`cd` の先・`--git-dir`・`GIT_DIR=` の場所で判定する。場所が 1 つに決まらない・戻す対象が読めない、うえにその場所に変更があるときは、推測で通さず確認にする（いちばんありそうな場所で危険に当たれば停止のまま）。判定のために git を実行するのはこのリポジトリとその worktree の中だけで、判定するコマンドの `-c` 等の設定は使わない。ホスト・`docker exec`・`docker compose exec|run`・`docker-compose` のどれで実行しても同じ
-3. **人の確認**: 外部への送信（メール送信・celery タスクの起動・登録 API とパスワード再設定依頼 API・OpenAI）と、サンドボックスの外で動く形の秘密情報の表示（コンテナの中の `.env` 等の読み出し・環境変数をまとめて表示する形〔代表: `printenv`・コマンドを包まない `env`・引数なしの `export`。形の正は `_cmd_external`・I444〕・`docker compose config`・`docker inspect`・gh の鍵を出す形・`manage.py diffsettings`〔ホストでも確認〕）、**リモートブランチの削除**（`git push --delete`・`-d`・`<remote> :<ブランチ>`・`--prune`。I182）
-4. **`docker compose exec|run` の中の操作**（I200→I766）: 確認にするのは、(a) コンテナの `/tmp/` 以外への書き込み（形の正は `_write_targets`・I454）、(b) `/tmp/` 以外の削除（`rm`・`rmdir`・`unlink`・`truncate`。相対パスは外とみなす）、(c) 秘密のファイル（`.env` など。git で戻せない）を引数・書き先に取る操作、(d) 外への通信のコマンド（`curl`・`wget`・`nc`・`ssh` など）、(e) DB のコンテナのファイルの読み出し（`pg_read_file`）、(f) 見張りが中身を読めないコードの危ない語（上の「確認を出す基準」の最後の項）だけ。テスト・lint・読み取りの `manage.py`・ローカル宛ての `curl` など（形の正は `_container_safe`・I444）は (d)〜(f) を見ない。形の正は `_container_risky`。`/tmp/` の中かは `..` を正規化して見る。`docker compose cp` は、取り出しは 3. の確認、送り込みはコピー先が `/tmp/` 以外のときだけ確認（コピー元の中身の語は見ない。動かすときの判定が見る・I766）。素の `docker exec|run` は 2. と 3. の列挙だけで判定する
+3. **人の確認**: サンドボックスの外で動く形の外部への送信（メール送信・celery タスクの起動・登録 API とパスワード再設定依頼 API・OpenAI。中で動く形は I774 から確認しない）と、サンドボックスの外で動く形の秘密情報の表示（コンテナの中の `.env` 等の読み出し・環境変数をまとめて表示する形〔代表: `printenv`・コマンドを包まない `env`・引数なしの `export`。形の正は `_cmd_external`・I444〕・`docker compose config`・`docker inspect`・gh の鍵を出す形・`manage.py diffsettings`〔ホストでも確認〕）、**リモートブランチの削除**（`git push --delete`・`-d`・`<remote> :<ブランチ>`・`--prune`。I182）
+4. **`docker compose exec|run` の中の操作**（I200→I766）: 確認にするのは、(a) コンテナの `/tmp/` 以外への書き込み（形の正は `_write_targets`・I454）、(b) `/tmp/` 以外の削除（`rm`・`rmdir`・`unlink`・`truncate`。相対パスは外とみなす）、(c) 秘密のファイル（`.env` など。git で戻せない）を引数・書き先に取る操作、(d) 外への通信のコマンド（`curl`・`wget`・`nc`・`ssh` など）、(e) DB のコンテナのファイルの読み出し（`pg_read_file`）、(f) 見張りが中身を読めないコードの危ない語（上の「確認を出す基準」の最後の項）だけ。テスト・lint・読み取りの `manage.py`・ローカル宛ての `curl` など（形の正は `_container_safe`・I444）は (d)〜(f) を見ない。Python の `os.environ[…] = …`（代入）は秘密の参照に数えない（I774）。形の正は `_container_risky`。`/tmp/` の中かは `..` を正規化して見る。`docker compose cp` は、取り出しは 3. の確認（コピー元がコンテナの `/tmp/` の下なら確認しない・I774）、送り込みはコピー先が `/tmp/` 以外のときだけ確認（コピー元の中身の語は見ない。動かすときの判定が見る・I766）。素の `docker exec|run` は 2. と 3. の列挙だけで判定する
 5. **安全網（最後の層）**: 上の判定が読み落とした書き方（`function f { … }` の本体・`coproc`・`<( )` の中 など）でも、コマンドの位置ごとに上の判定をかけ直す（1. は止める・2. は止める・3.／4. は確認）。読み取りが代替経路に落ちた形は、危ない語があるときだけ確認（I200）
 
 - **見張りが失敗したとき（I182・I200）**: 判定中の例外とメモリの上限（512MB）超えは、Bash のコマンドなら**危ない語があるときだけ確認**、無ければ通す（停止の操作の代表語〔`rm`・`git`・`down`・`volume`・`drop` など〕も語に入れてある）。Edit 系・MCP・コマンドを取り出せないときは**確認**。**20 秒**を超えた・起動できない・異常終了した（exit 0/2 以外）ときは、`.claude/settings.json` のフック設定（`"timeout": 20`・`"onFailure": "block"`。Claude Code の公式の仕組み）で**停止**する。見張りが起動できない（構文の誤り等）と Edit まで止まり、Claude が見張りを直せない。そのときはユーザーが端末で `! git restore scripts/claude/hooks/pretooluse_guard.py` を実行して戻す（`!` はツールを通らないのでフックが動かない）
 - **編集の確認（I200）**: ワークフロー（`.github/workflows/**`）と pre-commit の設定（`.pre-commit-config.yaml`）の Edit／Write／MultiEdit は、見張りが書き換えの前と後の中身を比べ、秘密情報・権限・外部送信に関わる語や、検査を弱める語が**増えた**ときだけ確認にする（語の正は見張り。action の版の書き換え・フックの追加は通る）。`.secrets.baseline` は `.claude/settings.json` の `ask`。Dockerfile・`frontend/nginx.conf`・依存のファイル・マイグレーション・`backend/init-db.sql`・`.github/dependabot.yml`・`docker-compose.yml` は確認なし（git で戻せ、CI の監査・レビューで捕まる）
 - **見張りを直したら、コミットの前に 4 種類のテストを流す**: `bash scripts/claude/tests/test_guard_bash_oracle.sh` と `bash scripts/claude/tests/test_guard_bash_oracle_2.sh`（本物の bash との突き合わせ。CI の組に分けるため前半・後半の 2 本にした・I733。両方流す）・`bash scripts/claude/tests/test_pretooluse_guard_matrix.sh`（危険な操作 × 書き方の総当たり）・`bash scripts/claude/tests/test_guard_corpus_diff.sh`（過去の作業コマンドで、新しく確認・停止になったものが記録の 1% を超えないか。手元の作業記録を `~/.cache/claude-guard-corpus/` に抜き出して使い、リポジトリには入れない）・`bash scripts/claude/tests/test_guard_must_stop_cases.sh`（止めるべき形の一覧 `scripts/claude/tests/guard_must_stop_cases.txt` で、変更前より弱い判定が無いか。CI でも流れる・I463）。止める形を足したとき・取りこぼしを直したときは、その形を一覧に足す
-- **サンドボックスの中の秘密の表示（I762）**: サンドボックスの中で動くコマンド（先頭の語が git・gh・docker・docker-compose でなく、コンテナの中でも起動役〔`unreviewed.py run`〕でもない単純コマンド。呼び出しの最上位のコマンドに、前置きの代入を除いた先頭の語が外の型〔git・gh・docker・docker-compose〕でも包みの語〔`timeout`・`env`・`xargs` など〕でも起動役でもないものが 1 つでもあれば、呼び出し全体が中で動く〔上の「外に出すコマンドの書き方」〕。`<( )`・`>( )` を含む呼び出しと読みきれない書き方は外とみなす・I766。文字のどこかに git などの語があるだけでは外とみなさない）の秘密の表示（`.env` 等の読み出し・`grep -r`・`<` の流し込み・環境変数の表示と展開・Python のコードの秘密の参照）は確認にしない。秘密のファイルはサンドボックスの読み取りの拒否（下の deny がサンドボックスにも入る）が読ませず、外への通信は許した宛先だけ（`sandbox.network`）。見張りの確認は二重の守りで、流れを止めるだけだった（ユーザーの判断・2026-12-12）。外で動く形と外部への送信の確認は残す
+- **サンドボックスの中の秘密の表示（I762）**: サンドボックスの中で動くコマンド（先頭の語が git・gh・docker・docker-compose でなく、コンテナの中でも起動役〔`unreviewed.py run`〕でもない単純コマンド。呼び出しの最上位のコマンドに、前置きの代入を除いた先頭の語が外の型〔git・gh・docker・docker-compose〕でも包みの語〔`timeout`・`env`・`xargs` など〕でも起動役でもないものが 1 つでもあれば、呼び出し全体が中で動く〔上の「外に出すコマンドの書き方」〕。`<( )`・`>( )` を含む呼び出しと読みきれない書き方は外とみなす・I766。文字のどこかに git などの語があるだけでは外とみなさない）の秘密の表示（`.env` 等の読み出し・`grep -r`・`<` の流し込み・環境変数の表示と展開・Python のコードの秘密の参照）は確認にしない。秘密のファイルはサンドボックスの読み取りの拒否（下の deny がサンドボックスにも入る）が読ませず、外への通信は許した宛先だけ（`sandbox.network`）。見張りの確認は二重の守りで、流れを止めるだけだった（ユーザーの判断・2026-12-12）。外部への送信の確認も、中で動く形は I774 から確認にしない（通信の制限が止める）。外で動く形の確認は残す
 - **新しい秘密を置くとき**: I762 から、サンドボックスの中の読み出しを止めるのは deny だけになった（見張りは確認しない）。名前を足さないと、中のコマンドで承認も拒否もなく読める。`.claude/settings.json` の deny に名前を足す（`Read(**/<名前>)`・`Edit(**/<名前>)`。Read・Edit の deny は Bash の `cat` などの読み出し・振り向けにも効く〔公式 permissions〕）。リポジトリの外に置くときは `sandbox.filesystem.denyRead` にも場所を足す（I430 で GitHub App の鍵が読めたのを確かめた）。deny は実在する秘密ファイルの名前（`.env`・`.env.e2e`・`.env.local`・`.env.*.local`）に絞ってある（`.env.example` 等の編集を妨げないため）。`scripts/claude/tests/test_settings_permissions.sh` の期待値と、見張りの `_SECRET_PATH_RE`（`pretooluse_guard.py`）に当たるかも合わせる
 - **`DANGER_OK=1` を付けても人の承認**: 見張りは承認画面を出す。Claude が自分で `DANGER_OK=1` を付けて通すことはできない（ユーザーの明示の承認を技術的に強制する）。`DANGER_OK=1` が効くのはコマンドの先頭に書いたときだけで、`bash -c 'DANGER_OK=1 …'` のように入れ子の中に書いても解除にならず止まる。最初のコマンドが docker・docker-compose・git・gh のときは、見張りが実行するコマンドを `DANGER_OK=1` を外した形に付け替える（`updatedInput`・I725）。外に出す型（`excludedCommands`）に当たり、承認の後にサンドボックスの外で動く（前置きのままだと中で動いて `.env`・鍵を読めず失敗した・I668）。`DANGER_OK` を自分で読むスクリプト（`wt-remove.sh` など）は付け替えない
 - **見張りが判定しないもの**: ホストで実行するシェルスクリプトの中身・コードを経由しない大量更新・secrets のうち上の 3. に当たらない操作（ファイルの編集は settings.json の deny で拒否）・ふだんの `migrate`（前進）で未適用の破壊的マイグレーションが走ること（マイグレーションは PR でレビューし、コンテナ起動時にも自動で走る）・素の `docker exec|run` の中の列挙外の操作。これらは計画書と人の承認で管理する。見張りの脅威モデルは「事故」で、意図的な回避は対象外
@@ -144,6 +173,7 @@ PreToolUse フック（`scripts/claude/hooks/pretooluse_guard.py`）は、コマ
   3. レビューで見張りへの意図的な回避（普通の書き方の事故では起きない形）の指摘が出たら、Low として一覧（`docs/reviews/backlog/`）に回すだけにし、後続のイシューにしない
 - **見張りを避ける書き方を使わない**: 変数・`eval "$VAR"`・base64 などで命令を組み立てる形、コンテナの中で作ったファイルを実行する形は、見張りが中身を判定できない（`docker compose cp` で送ったファイルの中身も、I766 から見張りは見ない）。危険操作や外部送信をこうした書き方で行わない（判定できない部分は auto mode の判断が第 2 層になる）
 - **確認を残す理由（I766）**: I766 の見直し（2026-11-15〜12-15 の 1 か月の作業のコマンド約 25,000 件）で、次の確認は画面を出した回数が 0 回だったが、外すと「開発環境を壊す」か「秘密が外に出る」につながるので残す。`git_unsure`（未コミットの作業を消しうる git の操作）・`remote_ask`（手元に無いブランチの push 済みの作業を戻せなくする）・`_ask_if_risky` と読みきれない書き方（`an["unsure"]`）・安全網（見張りが中身を読めないときは止める側に倒す）・`unreviewed_ask`（レビュー前のスクリプトをサンドボックスの外で動かす）・`_edit_risky`（秘密が外に出うるワークフローの書き換え・秘密の検査を弱める書き換え）。出ていたのは、コンテナの中の語の確認（91 回→I766 で約 10 回）と外部への送信・秘密の表示（64 回→約 28 回）だった
+- **重なりがあるが残す判定（I774）**: `rm -rf /`・`mkfs`・`dd`・`shred` の停止（deny は先頭の一致だけで、`bash -c '…'`・コンテナの中の形に当たらない）・`git commit --no-verify`（push protection・CI の detect-secrets と重なるが、秘密の公開は取り消せない）・`git push --force`（deny とブランチ保護は develop／main だけで、作業ブランチを守らない）
 
 ## GitHub から復旧できる範囲（I182）
 

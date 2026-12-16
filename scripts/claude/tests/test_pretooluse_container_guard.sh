@@ -80,7 +80,7 @@ ckp "A20 shell call_command flush" "$M shell -c \"from django.core.management im
 ckp "A21 shell 文字列の SQL"       "$M shell -c \"from django.db import connection; connection.cursor().execute('DELETE FROM problems_problem')\""
 ckd "A22 compose run rm-rf"        "docker-compose run --rm backend $RM /app/tmp"
 ckd "A23 相対 rm-rf"               "$RM node_modules/.cache"
-ckd "A24 絶対 rm-rf（解除可）"     "$RM /tmp/claude-1000/xyz"
+ckd "A24 絶対 rm-rf（解除可）"     "$RM /var/tmp/xyz"   # I774: /tmp/claude-1000/ の下は一時の場所なので通す（_rm_temp_only）
 ckp "A25 docker exec psql"         'docker exec study-app-multitenant-db-1 psql -U postgres -c "DROP DATABASE learning_app;"'
 ckp "A26 docker exec flush"        'docker exec study-app-multitenant-backend-1 python manage.py flush --noinput'
 ckp "A27 docker exec redis"        'docker exec study-app-multitenant-redis-1 redis-cli FLUSHALL'

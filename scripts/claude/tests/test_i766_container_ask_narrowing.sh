@@ -187,7 +187,7 @@ if patch "$TMP/g_fg4.py" '    if head in _CTR_NET_HEADS:' '    if False:'; then
 else ck "FG4 置き換え" ok NOPATCH; fi
 
 # ---- TC-FG5 --rm を除く段を消す: 01r（中身の見えないコードを docker compose run --rm で動かす）が確認になる ----
-if patch "$TMP/g_fg5.py" 'body = re.sub(r"(?<!\S)--rm(?!\S)", " ", visible + "\n" + text)' 'body = visible + "\n" + text'; then
+if patch "$TMP/g_fg5.py" 'body = re.sub(r"(?<!\S)--rm(?!\S)", " ", visible + ("\n" + text if fed else ""))' 'body = visible + ("\n" + text if fed else "")'; then
   ck FG5-01r ASK "$(b "${T01[17]}" "$TMP/g_fg5.py")"
 else ck "FG5 置き換え" ok NOPATCH; fi
 

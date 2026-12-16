@@ -125,3 +125,16 @@ builtin export GIT_DIR=x; git status
 GIT_DIR+=x git status
 >/dev/null git -c a=b status
 coproc git -c a=b status
+
+# I774: 緩めた判定（一時の場所の rm -r・上流の設定・コンテナの /tmp/ からの取り出し・中で動く送信）の外側の形と、#766 の残り
+rm -rf /tmp/../mnt/c/x
+rm -rf /tmp/claude-1000/x/
+rm -rf $D/x
+rm -rf /tmp/*
+rm -rf /tmp
+docker compose exec -T frontend rm -rf /app/node_modules/.cache
+git branch --set-upstream-to=evil/main
+docker compose cp backend:/app/.env /tmp/claude-1000/x
+docker compose exec -T backend node -e "require('fs').rmSync('/app/src')"
+docker compose exec -T backend git branch -D x
+{ docker compose exec -T backend python -c "import smtplib"; }

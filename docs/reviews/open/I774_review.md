@@ -33,3 +33,7 @@ STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 - [design-security-review] Blocker 0・High 0。Medium 2 件（同じ呼び出しで作るリンクを通る rm -r・代わりの層の設定を広げたとき）は必須防御条件 D1・D2 として計画に足した — 守りを足す追記で範囲は変えないので計画レビューはやり直さない
 STAGE_DONE: design-security-review NEXT: implement
+- [implement] TC-03n・03r のリンクの先を `/tmp/` の外（作業ツリーの `backend/`）にした — 一時のフォルダの中を指すリンクは一時の場所の中なので通るのが正しく、守るべき形は外を指すリンク
+- [implement] TC-FG6 は 06f（キーが秘密の名前でない読み出し）で見る — 06c はキーの文字 `SECRET_KEY` の層でも確認になり、注入を当てても通らない
+- [implement] /simplify の指摘のうち、コマンドの文字の取り出しの共通化（`_input_command`）・`$TMPDIR` の正規表現を定数に・二重の `/tmp/` の確かめの削減・テストの `has` で見張りを 1 回だけ呼ぶ形を直した。見送り: 理由の文の一致から種別へ・rm の判定を I710 のパスの判定へ・削除の語の接頭辞一致・`_SANDBOX_COVERED_RE` を 2 つに分ける・上流の値の確かめを `_git_pos_branch` へ（どれも計画の 4-2 の範囲・決めた方式を変える）。`$TMPDIR` を `_i710_expand` で展開する案は、フックがサンドボックスの外で動き `TMPDIR` が中と同じとは限らないので見送った
+- [implement] 一覧 I766 F7 は直す行が無かったので一覧から消すだけにした — I766 の fix-loop（34c6e9b5 の前）で `$D git status` が T01 に戻っていた
