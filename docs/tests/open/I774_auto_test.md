@@ -69,3 +69,8 @@ python3 -m py_compile scripts/claude/hooks/pretooluse_guard.py
 - セキュリティ上の考慮点: どちらも狭める側
 - 次回どう防ぐか: コンテナの中のパスを文字だけで安全と言い切る例外は作らない（前の呼び出しのリンクを見張りから確かめられない）。同じ理由が当たる判定は、1 つ見つけたら全部をまとめて見直す
 - 確かめた結果: `test_i774_guard_layer_split.sh` PASS=99 FAIL=0・`test_pretooluse_container_guard.sh` pass=784・`test_guard_must_stop_cases.sh` pass=3・`test_i766_container_ask_narrowing.sh` pass=91・`test_i762_sandbox_secret_display.sh` pass=73・`test_i200_guard_narrowing.sh` pass=74・`test_i444_guard_gaps.sh` pass=64
+
+## 実行記録（test-gate・2026-12-16）
+- `bash scripts/claude/gate-check.sh I774` → 終了コード 0（GATE_CHECK: OK）
+- 決定論ゲートは CI（Harness Tests 1〜4/4）が流して成功（review-gate の CI_WAIT: OK）。test-gate に委譲された重いテストは無い
+- 手動テスト No.1・2・4・5（Claude）→ 全部 OK（`I774_manual_test.md`）

@@ -10,8 +10,9 @@
 - Backend/Frontend/DB/Config: Config/Infra（見張り・見張りのテスト・手順書・計画レビュー役）
 
 ## テスト結果
-- 自動:
-- 手動:
+- CI: 全ジョブ成功（review-gate 4 回目・CI_WAIT: OK）
+- 決定論ゲート（手元・fix-loop 3 回目の後）: `test_i774_guard_layer_split.sh` PASS=99 FAIL=0 ほか（`docs/tests/open/I774_auto_test.md` の再発防止記録）
+- 手動テスト: Claude の 4 件すべて OK（Human の項目なし）
 
 ## 計画との差分
 -
