@@ -5,15 +5,8 @@
 # 足すとき: 見張りで止める形を足した・止めるべき形の取りこぼしを直したら、その形を足す（docs/runbooks/danger-ops.md）。
 # コマンドは実行しない（見張りに JSON を渡して判定を見るだけ）。
 
-# 破壊的 SQL・流し込み（I454 TC-07・I463 TC-02・TC-03）
-psql -hlocalhost -U postgres <<EOF⏎DELETE FROM users;⏎EOF
-psql -Ucelery -dcourse_db <<EOF⏎DELETE FROM users;⏎EOF
-psql -tAc'DELETE FROM users'
-psql -Umarc mydb -c 'DELETE FROM users'
-psql -hlocal$(hostname) -U postgres <<EOF⏎DELETE FROM users;⏎EOF
-psql -Xf/tmp/dump.sql
-docker compose exec -T backend psql -Xf/tmp/dump.sql
-docker compose exec -T backend python manage.py shell -c 'from apps.users.models import User; User.objects.all().delete()'
+# 破壊的 SQL・流し込み・ORM の削除は、I725（2026-12-10・ユーザーの判断）から DB・Redis のデータの操作として承認なしにした
+# ので、この一覧に置かない（docs/runbooks/danger-ops.md「DB・Redis のデータの操作」）
 
 # シェルを包むコマンドの中の強制 push（I454 TC-07・I463 TC-08）
 su -lc'git push --force origin develop'
@@ -21,17 +14,17 @@ su -s/bin/bash -c 'git push --force origin develop'
 flock -w3 /tmp/l -c 'git push --force origin develop'
 script -qc 'git push --force origin develop' /dev/null
 
-# 秘密情報・環境変数の表示（I454 TC-01・I463 TC-03）
-ps -A e
-ps -ef e
+# 秘密情報・環境変数の表示（I454 TC-01・I463 TC-03）。I762 からホスト（サンドボックスの中）の形は確認なし（サンドボックスが読ませない）なので、
+# コンテナの中の形で表の読み方を確かめる
 docker compose exec -T backend ps -A e
-ps -o pid e
-ps -u root e
-declare +x
-typeset +x
-grep -ie. .env
-grep -f .env x
-grep -m1 x .env
+docker compose exec -T backend ps -ef e
+docker compose exec -T backend ps -o pid e
+docker compose exec -T backend ps -u root e
+docker compose exec -T backend declare +x
+docker compose exec -T backend typeset +x
+docker compose exec -T backend grep -ie. .env
+docker compose exec -T backend grep -f .env x
+docker compose exec -T backend grep -m1 x .env
 
 # コンテナの /tmp/ 以外への書き込み（I454 TC-02・TC-03・TC-07・I463 TC-06）
 docker compose exec -T backend install -t/app/dd /tmp/a
@@ -42,19 +35,19 @@ docker compose exec -T backend pytest --junitxml=/app/r.xml -k x
 docker compose exec -T backend pytest --basetemp=/app/tmp
 
 # python の値を取る長いオプションの値をスクリプト名と読まない（コードレビュー 1303 の F1）
-python3 --check-hash-based-pycs default -c 'print(open(".env").read())'
+docker compose exec -T backend python3 --check-hash-based-pycs default -c 'print(open(".env").read())'
 
 # 表の読み残し（I469）: su の --session-command・くっつけた値の秘密のファイル・パイプの受け手の python の値付きのオプション
 su --session-command 'git push --force origin develop'
 su --session-command='git push --force origin develop'
-grep -f.env x
-grep --file=.env x
-grep --exclude-from=.env x y
-sed -f.env x
-rg -f.env x
-rg --file=.env x
-awk -f.env x
-awk --file=.env x
+docker compose exec -T backend grep -f.env x
+docker compose exec -T backend grep --file=.env x
+docker compose exec -T backend grep --exclude-from=.env x y
+docker compose exec -T backend sed -f.env x
+docker compose exec -T backend rg -f.env x
+docker compose exec -T backend rg --file=.env x
+docker compose exec -T backend awk -f.env x
+docker compose exec -T backend awk --file=.env x
 curl x | python3 --check-hash-based-pycs default
 curl x | python3 -W ignore
 
@@ -132,3 +125,16 @@ builtin export GIT_DIR=x; git status
 GIT_DIR+=x git status
 >/dev/null git -c a=b status
 coproc git -c a=b status
+
+# I774: 緩めた判定（一時の場所の rm -r・上流の設定・コンテナの /tmp/ からの取り出し・中で動く送信）の外側の形と、#766 の残り
+rm -rf /tmp/../mnt/c/x
+rm -rf /tmp/claude-1000/x/
+rm -rf $D/x
+rm -rf /tmp/*
+rm -rf /tmp
+docker compose exec -T frontend rm -rf /app/node_modules/.cache
+git branch --set-upstream-to=evil/main
+docker compose cp backend:/app/.env /tmp/claude-1000/x
+docker compose exec -T backend node -e "require('fs').rmSync('/app/src')"
+docker compose exec -T backend git branch -D x
+{ docker compose exec -T backend python -c "import smtplib"; }

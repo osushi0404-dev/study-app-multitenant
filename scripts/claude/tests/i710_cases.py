@@ -176,7 +176,7 @@ G1 = ["git status --short", "git diff --stat origin/develop...HEAD", "git add -u
 G2 = ["git init", "git clone https://x/y z", "git submodule foreach id", "git bisect run id", "git difftool -x id",
       "git filter-branch", "git update-ref refs/x HEAD", "git replace a b", "git co main"]
 G3 = ["git fetch --upload-pack=x origin", "git ls-remote --upload-pack=x origin", "git rebase -x id HEAD~1",
-      "git rebase --exec id HEAD~1", "git grep -Oid foo", "git branch --set-upstream-to=origin/x",
+      "git rebase --exec id HEAD~1", "git grep -Oid foo", "git branch -u origin/x",
       "git diff --ext-diff", "git push --receive-pack=x origin x"]
 G4 = ["git status --porc", "git fetch --upload-pa=x origin", "git log --form=%h"]
 G5 = ["git -c core.pager=cat status", "git --git-dir=x status", "git --exec-path=x status", "git --bare status",
@@ -302,7 +302,7 @@ def asks(root, command, **kw):
 
 def d_flow(guard):
     ok = all(asks(R, c, guard=guard) for c in ["DANGER_OK=1 git push --force origin feature/x",
-                                               "DANGER_OK=1 git reset --hard HEAD", "DANGER_OK=1 docker compose down -v",
+                                               "DANGER_OK=1 git reset --hard HEAD", "DANGER_OK=1 docker volume prune -f",  # I725: down -v は承認なしになったので替えた
                                                "git push origin --delete feature/x"])
     rc, _out, err = run(R, "git push --force origin feature/x", guard=guard)
     return ok and rc == 2 and "I710" not in err

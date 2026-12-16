@@ -185,7 +185,7 @@ class ErrorTracker:
         """エラー統計を更新"""
         try:
             # 今日のエラーカウント
-            today = timezone.now().date().isoformat()
+            today = timezone.localdate().isoformat()
             cache_key = f"error_count_{today}"
 
             current_count = cache.get(cache_key, 0)
@@ -212,8 +212,9 @@ class ErrorTracker:
                 'total_errors': 0
             }
 
+            today = timezone.localdate()
             for i in range(days):
-                date = (timezone.now().date() - timedelta(days=i)).isoformat()
+                date = (today - timedelta(days=i)).isoformat()
                 daily_count = cache.get(f"error_count_{date}", 0)
                 summary['daily_counts'][date] = daily_count
                 summary['total_errors'] += daily_count
@@ -259,7 +260,7 @@ class RequestMonitor:
     def _update_slow_request_stats(request_data: Dict):
         """遅いリクエストの統計を更新"""
         try:
-            today = timezone.now().date().isoformat()
+            today = timezone.localdate().isoformat()
             cache_key = f"slow_requests_{today}"
 
             current_count = cache.get(cache_key, 0)
@@ -391,7 +392,7 @@ class UserActivityMonitor:
     def _update_activity_stats(user_id: str, activity_type: str):
         """アクティビティ統計を更新"""
         try:
-            today = timezone.now().date().isoformat()
+            today = timezone.localdate().isoformat()
 
             # ユーザー別日次アクティビティ
             user_key = f"user_activity_{user_id}_{today}"
