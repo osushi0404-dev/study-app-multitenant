@@ -69,9 +69,13 @@
 - [retro] 改善案: 是正 0・予防 0。見送り 4 件（理由は「## 振り返り」の見送り）
 - [retro] #798 に I773 の効き目の測定の 1 件目の値をコメントした（計画 1・review-gate 1・fix-loop 0・約 25 分）— #798 は I773 の後の 3 件の値で着手を決めるため
 
+- [close] develop への追従のスクリプト（pr-base-sync.sh）はブランチで部品（code-review.sh）を変えたため exit 75（ユーザーの `!` が要る）。代わりに `git merge-base --is-ancestor origin/develop HEAD` で遅れていないことを確かめて進めた（mergeStateStatus=BLOCKED・承認待ち）。最後の確認（final）はユーザーに `!` で流してもらう — 入口を変えた PR の決まり（I615）
+- [close] DB の控え backup_I799_before_* を消した
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
