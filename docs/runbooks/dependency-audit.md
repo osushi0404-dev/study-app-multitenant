@@ -83,7 +83,17 @@ backend の依存は、間接の依存まで全部の版とハッシュを固定
 |---|---|---|
 | minor・patch のまとめ／セキュリティの修正（major でも） | CI が緑 | イシュー → 計画の流れを通さず、ユーザーがマージする（自動マージは使わない） |
 | 同上 | CI が赤 | マージしない。Claude が issue-bootstrap で直すイシューを立てる（タイトルに PR 番号。セキュリティの修正なら優先度を上げる） |
-| major（セキュリティの修正以外） | どちらでも | マージしない。Claude が issue-bootstrap でイシューを立て、通常の流れで扱う（PR は通知として開いたまま置き、イシューの対応で置き換わったら閉じる） |
+| major（セキュリティの修正以外） | どちらでも | マージしない。Claude が issue-bootstrap でイシューを立て（同じ系統は 1 本にまとめる。例: GitHub Actions の major・MUI）、PR にイシューの番号をコメントして閉じる。同じ系統のイシューが開いていれば、新しく立てずにそのイシューに PR の番号をコメントして閉じる |
+
+- major の PR を開いたまま置かない理由（I784）: 開いている本数が減らず、下の「気づき方」の本数で新しい PR に気づけなくなる。閉じるときに `@dependabot ignore` は使わない（GitHub の見えない場所に保存され、イシューを片付けた後に戻し忘れる）。同じ major の次の版の PR はまた届くので、上の表のとおり閉じる
+- セキュリティの修正の見分け方: PR の題・本文・ラベルに security の印があるか、`gh api repos/{owner}/{repo}/dependabot/alerts` で開いた通知の対象の依存か。App に読む権限が無く失敗したら、毎日の依存監査（`gh run list --workflow=dependency-audit.yml`）の最新の結果が緑なら、今の版の pip・npm に既知の穴は無いとみなす
+
+### 気づき方と片付け方（I784）
+- 気づく場面: 作業の始めの表示（`scripts/claude/hooks/sessionstart_context.py`）の `開いている Dependabot の PR: N 本（#…）` の行。番号だけを出す（題名は出さない）
+- 1 本以上出たら、Claude はその会話で最初にユーザーへ報告して止まるとき（マージ依頼・人の手動テストの依頼・相談の答え）までに、まだ仕分けていない PR を上の表のとおり仕分ける
+- マージを頼んだ PR が開いたまま残っていたら、報告の最後に `マージ待ちの Dependabot の PR: #a #b` の 1 行を添えて頼み直す（ほかの依頼と混ぜず、1 行だけ）
+- CI の結果が古い PR（最後のコミットが develop の大きな変更より前・30 日を超えたもの）は、マージを頼む前に今の develop で CI を流し直す: 30 日以内は `@dependabot rebase`、30 日を超えたものは `@dependabot recreate` を PR にコメントする
+- 溜まったとき: 上の表で 1 本ずつ仕分け、結果の表（PR・中身・区分・CI・行き先）をそのイシューの記録に残す。GitHub への書き込み（コメント・閉じ・起票）は 1 件ずつ順に流し、まとめて並べて流さない（短時間の大量の書き込みで App が止められないように・I223 の前例）
 
 - CI が緑の Dependabot の PR は、`CLAUDE.md` 絶対ルール 5（記録が残る形で進める）の例外とする。記録は PR そのもの（差分・CI の結果・Dependabot の説明）で足りる（I213 F7）
 
@@ -97,6 +107,8 @@ backend の依存は、間接の依存まで全部の版とハッシュを固定
 - action はコミットの SHA で書き、行末に版を書く（例: `actions/checkout@<40 桁の SHA> # v4.4.0`）。Dependabot は SHA と版のコメントを一緒に上げる（W1 が止める）
 - 土台イメージは「タグ＋指紋」で書く（例: `python:3.11-slim@sha256:<64 桁>`）。Dependabot は指紋の更新を PR にする（I1 が止める）。指紋は `docker buildx imagetools inspect <タグ>` の `Digest:` の値。OS の修正を急ぐときは、この値で手で上げてよい
 - 例外: CI のワークフローの `services:` のイメージ（`ci.yml` の postgres・redis）は指紋で固定しない。Dependabot はワークフローの services を更新しないので、固定すると更新が届かず古いまま止まる。CI の services は毎回使い捨てで secrets を持たないので、タグのまま毎回新しいものを取る。残るリスク: タグが乗っ取られると、そのイメージが CI（develop・main への push でも動く）の中で動く。CI は最上位で `contents: read` だけなので、書き込みの権限は持たない（I213 F10・受け入れ）
+
+- pre-commit のフックの `rev` はタグのまま書く（I784・I213 F2）。pre-commit の Dependabot は公式の説明（dependabot-core の `pre_commit`）で「開発中」とあり、SHA と行末の版（`# frozen: v0.17.6`）の書き方を上げられるかの説明が無い。上げられないまま SHA にすると版上げの PR が来なくなり、古い版で止まったことに気づけない（タグの付け替えの危険より大きい）。公式の説明が出たら見直す
 
 ### 止まったときに見る場所
 - PR が来ない: Settings → Advanced Security の「Dependabot alerts」「Dependabot security updates」が On か（I213 の原因はここが無効だったこと）。Actions の「Dependabot Updates」の実行記録（対象ごとの成否とエラーの文言）

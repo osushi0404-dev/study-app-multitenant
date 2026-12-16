@@ -24,6 +24,9 @@ import sys
 
 TIMEOUT_SEC = 5
 PR_LIMIT = 5
+DEPENDABOT_LIMIT = 100  # I784: 開いている Dependabot の PR を取る上限（当たったら「以上」と出す）
+DEPENDABOT_SHOW = 30    # I784: 行に並べる番号の上限（超えたら …）
+DEPENDABOT_GUIDE = "docs/runbooks/dependency-audit.md「届いた PR の通し方」"
 UNAVAILABLE = "取得できませんでした"
 ISSUE_ID = re.compile(r"\b(I[0-9]{3,})\b", re.ASCII)  # PR は「fix: I178 …」の形なので先頭に限らず最初の 1 つ
 DATE = re.compile(r"^([0-9]{4}-[0-9]{2}-[0-9]{2})", re.ASCII)
@@ -81,8 +84,22 @@ def _date(item: dict) -> str:
     return match.group(1) if match else "-"
 
 
+def _dependabot_line(prs: list | None) -> str:
+    """I784: 開いている Dependabot の PR の本数と番号の行。題名は受け取っても出さない。"""
+    head = "開いている Dependabot の PR: "
+    if prs is None:
+        return head + UNAVAILABLE
+    if not prs:
+        return head + "0 本"
+    count = f"{len(prs)} 本以上" if len(prs) >= DEPENDABOT_LIMIT else f"{len(prs)} 本"
+    numbers = " ".join(_number(p) if isinstance(p, dict) else "#-" for p in prs[:DEPENDABOT_SHOW])
+    more = " …" if len(prs) > DEPENDABOT_SHOW else ""
+    return f"{head}{count}（{numbers}{more}）→ 受け取り方は {DEPENDABOT_GUIDE}"
+
+
 def format_context(branch: str | None, dirty: int | None,
-                   prs: list | None, latest_issue: dict | None) -> str:
+                   prs: list | None, latest_issue: dict | None,
+                   dependabot: list | None = None) -> str:
     """表示用の文字列を作る。GitHub の値は番号・日付・I### だけに絞る。"""
     lines = ["[sessionstart] 作業の状態（GitHub の値は番号と I### だけを出し、タイトルの文章は出していない）"]
     lines.append(f"branch: {branch or UNAVAILABLE}")
@@ -98,6 +115,7 @@ def format_context(branch: str | None, dirty: int | None,
         lines.append("GitHub の最新イシュー: なし")
     else:
         lines.append(f"GitHub の最新イシュー: {_number(latest_issue)} {_issue_id(latest_issue)}")
+    lines.append(_dependabot_line(dependabot))
     return "\n".join(lines)
 
 
@@ -216,7 +234,9 @@ def collect() -> str:
         latest = None  # 取れなかった・形が壊れている
     else:
         latest = issues[0] if issues else {}  # 0 件なら「なし」
-    text = format_context(branch, dirty, prs, latest)  # 既存の行を先に組み立てておく（primary の失敗で失わない）
+    dependabot = _gh_json(["pr", "list", "--author", "app/dependabot", "--state", "open",
+                           "--limit", str(DEPENDABOT_LIMIT), "--json", "number"])
+    text = format_context(branch, dirty, prs, latest, dependabot)  # 既存の行を先に組み立てておく（primary の失敗で失わない）
     try:
         return text + "\n" + primary_line_and_spawn()
     except Exception:  # noqa: BLE001 — primary の行の失敗で既存の行を失わない
