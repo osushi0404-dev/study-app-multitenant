@@ -25,3 +25,4 @@
 - [plan] 効き目の確かめは常設の手順にせず後続 B のイシューにした — 支えを減らすイシューで決まりを足さない
 - [plan] git push の後に上流の設定が .git/config の lock（File exists）で書けなかった — push は成功しており、上流は push のたびに指定するので進める（ほかのワークツリーの lock なので触らない）
 - [plan] DB の控えを取った（backup_I773_before_20261217_012742.sql）
+STAGE_DONE: plan NEXT: plan-review
