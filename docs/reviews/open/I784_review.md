@@ -65,3 +65,5 @@ STAGE_DONE: plan NEXT: plan-review
 - [plan-review] Warning 4 件は計画書に反映し、再レビューはしない — 方式・範囲・受け入れ条件を変えない追記だけ（計画変更記録）
 
 STAGE_DONE: plan-review NEXT: implement
+
+STAGE_DONE: implement NEXT: review-gate
