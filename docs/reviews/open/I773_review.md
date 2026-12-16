@@ -55,3 +55,4 @@ STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 - [review-gate] 1 回目: CI OK・高リスク No・止める指摘 F2（AC4「消さずに移す」と、検査の重大度の基準・依存の脆弱性の確かめを移さず消したことの食い違い）で HIGH。F1（retro 2) の書き出しで残余リスク処遇が飛ばされうる）は止めない指摘で台帳に残る
 STAGE_DONE: review-gate NEXT: fix-loop
+- [fix-loop] 1 回目: 案 A（AC4・手動テスト No.3 の「残っている場所」を正の手順書と CI に広げ、照合の表に 2 項目の行を足す）で直した — 診断レビュー PASS（docs/reviews/I773_fix_diagnosis_review_20261217_0156.md）。基準を写すと pre-commit.md と食い違う。AC を変えたので計画レビューを流し直した（OK・高リスク No）
