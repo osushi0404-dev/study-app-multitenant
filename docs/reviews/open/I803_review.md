@@ -25,5 +25,10 @@
 - [plan] 新しいスクリプトを作らず `pr-base-sync.sh` にモードを足す — 外で動く一覧（起動役）を変えずに済む
 - [plan-review] Warning（読み直しの UNKNOWN）は計画に足して直し、再レビューはしない — 止まる側に倒す追記だけで方式・範囲・受け入れ条件を変えない。Warning（M1 はマージ後の実測）は計画どおり close で報告する
 
+- [implement] /simplify の指摘のうち、読み直しの分岐の写し・`get_head`/`get_status` の重複・gh の呼び出しの重複・`merged` の位置・試験の集計と後始末の重複を直した — 振る舞いを変えずに短くなる
+- [implement] /simplify の指摘「`final` にも CI の後の読み直しを入れ、`dependabot` と 1 つのループにまとめる」は見送った — `final` の振る舞いを変えないと計画で決めた（受け入れ条件 5）。`final` は自分の PR で、CI の途中で develop が進めばマージの画面で BEHIND が出てユーザーが気づける。retro で後続にするかを決める
+- [implement] /simplify の指摘「`run_case` と `run_dep` を 1 つにまとめる」は集計（`tally`）だけ共有し、残りは見送った — 引数の形が違い、まとめると既存の 26 ケースの書き換えが要る
+- [implement] `run_wait_ci` の一時ファイルの片付けは `trap … EXIT` にした（`RETURN` は関数の外にも残るため）。bash が TERM で止められても EXIT の後始末が流れることを手元で確かめた
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement

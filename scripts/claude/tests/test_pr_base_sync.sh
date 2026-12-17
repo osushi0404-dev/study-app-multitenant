@@ -1,5 +1,5 @@
 #!/bin/bash
-# I113 決定論テスト: pr-base-sync.sh の分岐網羅（T1〜T26）
+# I113 決定論テスト: pr-base-sync.sh の分岐網羅（T1〜T26）。I803: dependabot（D1〜D13）・merged（M1〜M3）・wait_ci の比べる相手（W1）
 # 実 GitHub / 実 git に依存せず、gh・git・sleep のスタブを PATH 先頭に挿して全分岐を検証する。
 # テスト対象は TARGET_SCRIPT で差し替え可能。失敗の注入 FG1・FG2 は、壊した写しを CASE_SCRIPT で 1 ケースずつ流す。
 # I530: final の CI 待ちは code-review.sh の wait_ci（同じフォルダの code-review.sh を読む）。
@@ -19,7 +19,18 @@ mkdir -p "$STUB_DIR"
 # pr checks は --json の有無とも CHECKS_FILE（`<bucket>\t<name>` の行）を返す（wait_ci の --jq の結果と同じ形）
 cat > "$STUB_DIR/gh" <<'EOF'
 #!/bin/bash
+# I803: GH_LOG があれば呼び出しを書く（dependabot・merged のケースだけ）
+[ -n "${GH_LOG:-}" ] && echo "gh $*" >> "$GH_LOG"
+# I803: キューのファイルから 1 行返す（残り 1 行になったら以後その値を返し続ける）
+pop() {
+  if [ "$(wc -l < "$1")" -gt 1 ]; then
+    head -1 "$1"; tail -n +2 "$1" > "$1.tmp"; mv "$1.tmp" "$1"
+  else
+    head -1 "$1"
+  fi
+}
 case "$*" in
+  "pr update-branch "*) [ "${UPDATE_FAIL:-0}" = "1" ] && exit 1; exit 0 ;;
   *isCrossRepository*)
     # I146: cross-repo 判定。GH_FAIL_CROSS=1 で照会失敗（T19）。
     [ "${GH_FAIL_CROSS:-0}" = "1" ] && exit 1
@@ -33,17 +44,13 @@ case "$*" in
     ;;
   *mergeStateStatus*)
     [ "${GH_FAIL:-0}" = "1" ] && exit 1
-    if [ "$(wc -l < "$STATE_FILE")" -gt 1 ]; then
-      head -1 "$STATE_FILE"
-      tail -n +2 "$STATE_FILE" > "$STATE_FILE.tmp"
-      mv "$STATE_FILE.tmp" "$STATE_FILE"
-    else
-      head -1 "$STATE_FILE"
-    fi
-    ;;
+    pop "$STATE_FILE" ;;
+  *"--json state "*) pop "$PRSTATE_FILE" ;;
+  *"--json author,state "*) printf '%s %s\n' "${AUTHOR_VALUE-app/dependabot}" "$(pop "$PRSTATE_FILE")" ;;
   *baseRefName*) echo "develop" ;;
   *"--json number"*) echo "42" ;;
-  *headRefOid*) printf '%s\n' "${PR_HEAD-$FAKE_HEAD}" ;;
+  *headRefOid*)
+    if [ -n "${HEAD_FILE:-}" ]; then pop "$HEAD_FILE"; else printf '%s\n' "${PR_HEAD-$FAKE_HEAD}"; fi ;;
   *checks*) cat "$CHECKS_FILE" ;;
   *) exit 0 ;;
 esac
@@ -73,6 +80,15 @@ NG=0
 
 # run_case <名前> <mode> <状態キュー(カンマ区切り)> <checks内容> <MERGE_FAIL> <GH_FAIL> <LOOP_MAX> <期待exit>
 # 実行後、直近の GIT_LOG は $LAST_LOG、出力は $LAST_OUT で参照できる（副作用・出力のアサーション用）
+# tally <名前> <実際の exit> <期待の exit>: ケースの合否を数える（run_case・run_dep 共通）
+tally() {
+  if [ "$2" -eq "$3" ]; then
+    echo "OK: $1 (exit=$2)"; PASS=$((PASS+1))
+  else
+    echo "NG: $1 (expect=$3 actual=$2)"; NG=$((NG+1))
+  fi
+}
+
 run_case() {
   local name="$1" mode="$2" states="$3" checks="$4" merge_fail="$5" gh_fail="$6" loop_max="$7" expect="$8"
   local state_file="$WORK/state.$name" checks_file="$WORK/checks.$name" rc
@@ -88,25 +104,19 @@ run_case() {
     PBS_RETRY_INTERVAL=0 CI_WAIT_TIMEOUT=1 CI_POLL_INTERVAL=1 PBS_LOOP_MAX="$loop_max" \
     PATH="$STUB_DIR:$PATH" timeout 60 bash "${CASE_SCRIPT:-$TARGET_SCRIPT}" "$mode" 219 > "$LAST_OUT" 2>&1
   rc=$?
-  if [ "$rc" -eq "$expect" ]; then
-    echo "OK: $name (exit=$rc)"
-    PASS=$((PASS+1))
-  else
-    echo "NG: $name (expect=$expect actual=$rc)"
-    NG=$((NG+1))
-  fi
+  tally "$name" "$rc" "$expect"
 }
 
-# 副作用アサーション: 直近ケースの GIT_LOG に対する grep（あり/なし）
+# 副作用アサーション: 直近ケースの GIT_LOG（3 つ目の引数でほかのファイル）に対する grep（あり/なし）
 log_has() {
-  if grep -qF -- "$1" "$LAST_LOG"; then
+  if grep -qF -- "$1" "${3:-$LAST_LOG}"; then
     echo "OK: $2"; PASS=$((PASS+1))
   else
     echo "NG: $2"; NG=$((NG+1))
   fi
 }
 log_not() {
-  if grep -qF -- "$1" "$LAST_LOG"; then
+  if grep -qF -- "$1" "${3:-$LAST_LOG}"; then
     echo "NG: $2"; NG=$((NG+1))
   else
     echo "OK: $2"; PASS=$((PASS+1))
@@ -197,9 +207,87 @@ if FG=$(fg_copy FG2 '/^ *CLEAN|HAS_HOOKS)/s/run_wait_ci; //'); then
   CASE_SCRIPT="$FG" run_case "FG2 CLEAN で待たない写しは T24 の入力で合格してしまう" final "CLEAN" "$CHECKS_NONE" 0 0 3 0
 else echo "NG: FG2 の壊し方が効かない"; NG=$((NG+1)); fi
 
+# --- I803: dependabot・merged ---
+# run_dep <名前> <mode> <状態キュー> <最新のコミットのキュー> <PR の state のキュー> <checks> <LOOP_MAX> <期待exit> [PR 番号（既定 219・"-" で省く）]
+# 環境で AUTHOR_VALUE・UPDATE_FAIL・CROSS_VALUE を渡せる。gh の呼び出しは $LAST_GHLOG に残る
+run_dep() {
+  local name="$1" mode="$2" states="$3" heads="$4" prstates="$5" checks="$6" loop_max="$7" expect="$8" pr="${9:-219}"
+  local d="$WORK/dep.$name" rc
+  mkdir -p "$d"
+  echo "$states" | tr ',' '\n' > "$d/state"
+  echo "$heads" | tr ',' '\n' > "$d/head"
+  echo "$prstates" | tr ',' '\n' > "$d/prstate"
+  if [ -n "$checks" ]; then printf '%b\n' "$checks" > "$d/checks"; else : > "$d/checks"; fi
+  LAST_LOG="$d/gitlog"; LAST_OUT="$d/out"; LAST_GHLOG="$d/ghlog"
+  : > "$LAST_LOG"; : > "$LAST_GHLOG"
+  local args=("$mode"); [ "$pr" = "-" ] || args+=("$pr")
+  STATE_FILE="$d/state" HEAD_FILE="$d/head" PRSTATE_FILE="$d/prstate" CHECKS_FILE="$d/checks" \
+    GIT_LOG="$LAST_LOG" GH_LOG="$LAST_GHLOG" GH_FAIL=0 MERGE_FAIL=0 \
+    AUTHOR_VALUE="${AUTHOR_VALUE-app/dependabot}" UPDATE_FAIL="${UPDATE_FAIL:-0}" \
+    CROSS_VALUE="${CROSS_VALUE-false}" GH_FAIL_CROSS=0 CI_WORKFLOWS="$WF" \
+    PBS_RETRY_INTERVAL=0 PBS_RETRY_MAX=2 PBS_HEAD_WAIT_MAX=3 CI_WAIT_TIMEOUT=1 CI_POLL_INTERVAL=1 PBS_LOOP_MAX="$loop_max" \
+    MERGED_WAIT_TIMEOUT=2 MERGED_POLL_INTERVAL=1 \
+    PATH="$STUB_DIR:$PATH" timeout 60 bash "${CASE_SCRIPT:-$TARGET_SCRIPT}" "${args[@]}" > "$LAST_OUT" 2>&1
+  rc=$?
+  tally "$name" "$rc" "$expect"
+}
+
+run_dep "D1 取り込み不要・CI 緑=合格"            dependabot "BLOCKED"               "a"     "OPEN" "$CHECKS_GREEN" 3 0
+log_not "pr update-branch" "D1 update-branch を呼ばない" "$LAST_GHLOG"
+out_has  "✅ #219 はマージしてよい"                 "D1 出力に マージしてよい"
+run_dep "D2 BEHIND→取り込み→緑=合格"            dependabot "BEHIND,BLOCKED"        "a,b"   "OPEN" "$CHECKS_GREEN" 3 0
+if [ "$(grep -cF "pr update-branch 219" "$LAST_GHLOG")" -eq 1 ]; then echo "OK: D2 update-branch を 1 回呼ぶ"; PASS=$((PASS+1)); else echo "NG: D2 update-branch を 1 回呼ぶ"; NG=$((NG+1)); fi
+run_dep "D3 CI 赤=STOP"                         dependabot "BLOCKED"               "a"     "OPEN" "$CHECKS_FAIL"  3 1
+run_dep "D4 CI の途中で develop が進む=STOP"     dependabot "BLOCKED,BEHIND"        "a"     "OPEN" "$CHECKS_GREEN" 0 1
+run_dep "D5 CI の途中で最新のコミットが変わる=STOP" dependabot "BLOCKED"            "a,a,c" "OPEN" "$CHECKS_GREEN" 0 1
+run_dep "D5b 変わった後は新しいコミットで待ち直して合格" dependabot "BLOCKED"       "a,a,c" "OPEN" "$CHECKS_GREEN" 3 0
+out_has  "↻ CI の途中で状態が変わりました"         "D5b 出力に待ち直しの行"
+run_dep "D6 DIRTY=STOP"                         dependabot "DIRTY"                 "a"     "OPEN" "$CHECKS_GREEN" 3 1
+out_has  "@dependabot recreate"                    "D6 出力に recreate の案内"
+AUTHOR_VALUE=osushi0404-claude run_dep "D7 Dependabot 以外=STOP" dependabot "BEHIND,BLOCKED" "a,b" "OPEN" "$CHECKS_GREEN" 3 1
+log_not "pr update-branch" "D7 update-branch を呼ばない" "$LAST_GHLOG"
+run_dep "D8 閉じた PR=STOP"                     dependabot "BEHIND"                "a,b"   "CLOSED" "$CHECKS_GREEN" 3 1
+log_not "pr update-branch" "D8 update-branch を呼ばない" "$LAST_GHLOG"
+UPDATE_FAIL=1 run_dep "D9 取り込みに失敗=STOP"   dependabot "BEHIND"                "a,b"   "OPEN" "$CHECKS_GREEN" 3 1
+run_dep "D10 取り込んでも最新のコミットが変わらない=STOP" dependabot "BEHIND"       "a"     "OPEN" "$CHECKS_GREEN" 3 1
+run_dep "D11 番号なし=STOP"                     dependabot "BLOCKED"               "a"     "OPEN" "$CHECKS_GREEN" 3 1 -
+log_not "gh " "D11 gh を呼ばない" "$LAST_GHLOG"
+CROSS_VALUE=true run_dep "D12 fork=STOP"        dependabot "BEHIND"                "a,b"   "OPEN" "$CHECKS_GREEN" 3 1
+log_not "pr update-branch" "D12 update-branch を呼ばない" "$LAST_GHLOG"
+run_dep "D13 読み直しで UNKNOWN が続く=合格を出さない" dependabot "BLOCKED,UNKNOWN" "a"     "OPEN" "$CHECKS_GREEN" 3 2
+run_dep "M1 マージされた"                       merged     "BLOCKED"               "a"     "OPEN,MERGED" "" 3 0
+run_dep "M2 閉じられた"                         merged     "BLOCKED"               "a"     "CLOSED"      "" 3 1
+run_dep "M3 待ちの上限"                         merged     "BLOCKED"               "a"     "OPEN"        "" 3 3
+
+# W1: wait_ci の 2 つ目の引数（比べるコミット）。手元の HEAD が PR と同じでも、渡したコミットと違えば NOT_PUSHED
+w1() {   # w1 <比べるコミット> → wait_ci の終了コード
+  printf '%b\n' "$CHECKS_GREEN" > "$WORK/w1.checks"
+  # shellcheck disable=SC2016  # 単一引用符の中は子の bash が展開する
+  CHECKS_FILE="$WORK/w1.checks" GIT_LOG="$WORK/w1.gitlog" CI_WORKFLOWS="$WF" CI_WAIT_TIMEOUT=1 CI_POLL_INTERVAL=1 \
+    PR_HEAD="$FAKE_HEAD" REVIEW_LIB_SOURCE_ONLY=1 PATH="$STUB_DIR:$PATH" \
+    bash -c '. "$1" || exit 9; wait_ci 219 "$2"' _ "$(dirname "$TARGET_SCRIPT")/code-review.sh" "$1" > "$WORK/w1.out" 2>&1
+}
+if w1 "other-commit"; then echo "NG: W1 違うコミットを渡して合格した"; NG=$((NG+1))
+elif grep -q 'CI_WAIT: NOT_PUSHED' "$WORK/w1.out"; then echo "OK: W1 違うコミットを渡すと NOT_PUSHED"; PASS=$((PASS+1))
+else echo "NG: W1 NOT_PUSHED が出ない"; NG=$((NG+1)); fi
+if w1 "$FAKE_HEAD"; then echo "OK: W1 同じコミットを渡すと合格"; PASS=$((PASS+1))
+else echo "NG: W1 同じコミットで合格しない"; NG=$((NG+1)); fi
+
+# --- I803 失敗の注入 ---
+# FG3: CI の合格の後に状態と最新のコミットを読み直さず、そのまま合格にする写しは、D4・D5 の入力で合格してしまう
+# shellcheck disable=SC2016  # sed の式の文字どおり
+if FG=$(fg_copy FG3 's/run_wait_ci "\$H"; PASSED="\$H"/run_wait_ci "$H"; exit 0/'); then
+  CASE_SCRIPT="$FG" run_dep "FG3 読み直しなしの写しは D4 の入力で合格してしまう" dependabot "BLOCKED,BEHIND" "a"     "OPEN" "$CHECKS_GREEN" 0 0
+  CASE_SCRIPT="$FG" run_dep "FG3 読み直しなしの写しは D5 の入力で合格してしまう" dependabot "BLOCKED"        "a,a,c" "OPEN" "$CHECKS_GREEN" 0 0
+else echo "NG: FG3 の壊し方が効かない"; NG=$((NG+1)); fi
+# FG4: 作者の確かめを消した写しは、D7 の入力で update-branch まで進む
+if FG=$(fg_copy FG4 '/= "app\/dependabot" \]/d'); then
+  AUTHOR_VALUE=osushi0404-claude CASE_SCRIPT="$FG" run_dep "FG4 作者の確かめなしの写しは D7 の入力で合格してしまう" dependabot "BEHIND,BLOCKED" "a,b" "OPEN" "$CHECKS_GREEN" 3 0
+else echo "NG: FG4 の壊し方が効かない"; NG=$((NG+1)); fi
+
 echo "---"
 if [ "$NG" -gt 0 ]; then
   echo "RESULT: NG (${NG} 件 / pass ${PASS})"
   exit 1
 fi
-echo "RESULT: OK (26 cases, ${PASS} assertions)"
+echo "RESULT: OK (26+20 cases, ${PASS} assertions)"
