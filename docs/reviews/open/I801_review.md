@@ -10,8 +10,8 @@
 - Backend/Frontend/DB/Config: なし（一覧の文書と記録だけ）
 
 ## テスト結果
-- 自動: なし（計画書 6）
-- 手動:
+- 自動: なし（計画書 6）。CI は成功（review-gate の CI_WAIT: OK）
+- 手動: No.1〜No.3・No.5（Claude）は OK。No.4（Human）は結果待ち
 
 ## 計画との差分
 - なし
