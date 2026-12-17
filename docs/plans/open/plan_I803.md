@@ -62,7 +62,7 @@
      - `BEHIND`: `gh pr update-branch <番号>` を流し（失敗は exit 1）、PR の最新のコミットが前の値から変わるまで `RETRY_INTERVAL` 秒ごとに最大 `HEAD_WAIT_MAX`（既定 24＝2 分）回待つ（変わらなければ exit 1）。回数を 1 つ数えて先頭へ
      - `DIRTY`: 「取り込めない。ユーザーに PR へ `@dependabot recreate` のコメントを頼む」と出して exit 1
      - `DRAFT`・未知の値: exit 1。`UNKNOWN`: exit 2
-     - `BLOCKED`・`UNSTABLE`・`CLEAN`・`HAS_HOOKS`: その時点の PR の最新のコミットを読み、`run_wait_ci <番号> <そのコミット>` で CI を待つ。合格したら、もう一度状態と最新のコミットを読み、BEHIND でなく最新のコミットが待った相手と同じなら `✅ #<番号> はマージしてよい（develop を取り込み済み・CI 全部緑）` を出して exit 0。BEHIND か最新のコミットが変わっていれば回数を 1 つ数えて先頭へ（CI の途中で develop が進んだ場合）
+     - `BLOCKED`・`UNSTABLE`・`CLEAN`・`HAS_HOOKS`: その時点の PR の最新のコミットを読み、`run_wait_ci <番号> <そのコミット>` で CI を待つ。合格したら、もう一度状態（`resolve_status`。UNKNOWN が続けば exit 2・取得の失敗は exit 1。どちらも合格を出さない）と最新のコミットを読み、BEHIND でなく最新のコミットが待った相手と同じなら `✅ #<番号> はマージしてよい（develop を取り込み済み・CI 全部緑）` を出して exit 0。BEHIND か最新のコミットが変わっていれば回数を 1 つ数えて先頭へ（CI の途中で develop が進んだ場合）
   3. 回数を超えたら「develop が進み続けている」と出して exit 1
 - **`merged <番号>`**（終了コード: 0=マージされた／1=マージされずに閉じられた・取得の失敗／3=待ちの上限）:
   - `gh pr view <番号> --json state -q .state` を `MERGED_POLL_INTERVAL`（既定 30 秒）ごとに読み、`MERGED` なら exit 0、`CLOSED` なら exit 1、`OPEN` なら待つ。`MERGED_WAIT_TIMEOUT`（既定 3600 秒）を超えたら exit 3。取得の失敗・空値・ほかの値は exit 1
@@ -88,6 +88,7 @@
 | D10 取り込んでも最新のコミットが変わらない | 状態 BEHIND・最新のコミット a のまま | exit 1 |
 | D11 番号なし | `dependabot` だけ | exit 1・gh を呼ばない |
 | D12 fork | `isCrossRepository` true | exit 1 |
+| D13 CI の後の読み直しで UNKNOWN が続く | 状態 BLOCKED,UNKNOWN…・CI 緑 | exit 2（合格を出さない） |
 | M1 マージされた | state OPEN,MERGED | exit 0 |
 | M2 閉じられた | state CLOSED | exit 1 |
 | M3 待ちの上限 | state OPEN のまま・上限を小さく | exit 3 |
@@ -115,7 +116,7 @@
 
 ## 6. テスト計画
 ### 自動
-- `bash scripts/claude/tests/test_pr_base_sync.sh`（TC-01。D1〜D12・M1〜M3・W1 と FG3・FG4 を足す。CI の Harness Tests でも流れる）
+- `bash scripts/claude/tests/test_pr_base_sync.sh`（TC-01。D1〜D13・M1〜M3・W1 と FG3・FG4 を足す。CI の Harness Tests でも流れる）
 - 手順書の文言はテストにしない（plan-writing-rules「決定論テストの対象の選び方」）
 ### 手動
 - `docs/tests/open/I803_manual_test.md`（TC-M1: 本物の Dependabot の PR に `dependabot` モードを流す。マージ前は入口を変えているので 75 になるため、マージ後の実測とする）
@@ -167,9 +168,12 @@ Danger Ops（有無）:
 ## 必ず確かめる項目（高リスク時の敵対的レビューが判定に使う）
 | 項目 | 観点 | 確かめ方 | 内容 |
 |---|---|---|---|
-| V1 | 1 | 読んで可 | `dependabot` が exit 0 を出すのは、作者が Dependabot・取り込み済み（BEHIND でない）・合格を出す時点の最新のコミットに対して CI が全部緑のときだけ（TC-01 の D1〜D12・FG3・FG4） |
+| V1 | 1 | 読んで可 | `dependabot` が exit 0 を出すのは、作者が Dependabot・取り込み済み（BEHIND でない）・合格を出す時点の最新のコミットに対して CI が全部緑のときだけ（TC-01 の D1〜D13・FG3・FG4） |
 | V2 | 2 | 読んで可 | 足した試験が false-green でない（FG3・FG4 の壊した写しで NG になる・TC-01） |
 | V3 | 3 | 読んで可 | `wait_ci`・`run_wait_ci` の変更で `sync`・`final`・code-review の CI 待ちの振る舞いが変わらない（2 つ目の引数を省いた呼び出しは今と同じ・T1〜T26） |
 
 ## 計画変更記録
--
+- 2026-12-18 plan-review: 計画書の記載: 合格の前の読み直しで UNKNOWN の扱いが無い → 採った方法: 読み直しも `resolve_status` で読み、UNKNOWN が続けば exit 2・取得の失敗は exit 1（合格を出さない）。D13 を足す — 理由: 計画レビューの Warning。止まる側に倒す。計画レビューのやり直し: 不要（findings への対応の追記だけ）
+
+## レビュー結果
+- [20261218_0248 判定: ✅ 完了](../../reviews/I803_plan_review_20261218_0248.md)
