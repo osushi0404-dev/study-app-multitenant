@@ -10,8 +10,8 @@
 - Backend/Frontend/DB/Config: ハーネスのスクリプト（`pr-base-sync.sh`・`code-review.sh` の `wait_ci`）と手順書だけ
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: `test_pr_base_sync.sh` OK（26+20 ケース・72 件）・CI 全部緑
+- 手動: M1（本物の Dependabot の PR での実測）はマージ後に行う
 
 ## 計画との差分
 - なし
@@ -29,6 +29,8 @@
 - [implement] /simplify の指摘「`final` にも CI の後の読み直しを入れ、`dependabot` と 1 つのループにまとめる」は見送った — `final` の振る舞いを変えないと計画で決めた（受け入れ条件 5）。`final` は自分の PR で、CI の途中で develop が進めばマージの画面で BEHIND が出てユーザーが気づける。retro で後続にするかを決める
 - [implement] /simplify の指摘「`run_case` と `run_dep` を 1 つにまとめる」は集計（`tally`）だけ共有し、残りは見送った — 引数の形が違い、まとめると既存の 26 ケースの書き換えが要る
 - [implement] `run_wait_ci` の一時ファイルの片付けは `trap … EXIT` にした（`RETURN` は関数の外にも残るため）。bash が TERM で止められても EXIT の後始末が流れることを手元で確かめた
+
+- [test-gate] gate-check の dirty はユーザーの未追跡のメモ（docs/proposals/simple_pattern_check_20261212.md・この会話より前からある）だった。一時的に scratchpad へ移して確かめ、すぐ元の場所へ戻した — ユーザーのファイルを消さず・コミットせず
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
