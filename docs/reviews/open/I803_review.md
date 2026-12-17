@@ -23,3 +23,4 @@
 - [plan] DB の控えを取らなかった — `docker compose ps` がサンドボックスの中で `.env` を読めず失敗した。このイシューは DB・Redis を触らない
 - [plan] `git push -u` の上流の設定だけが `.git/config.lock` で書けなかった — push は成功。以後は `git push origin <ブランチ>` で送る（ロックは前からある返事待ちのもので触らない）
 - [plan] 新しいスクリプトを作らず `pr-base-sync.sh` にモードを足す — 外で動く一覧（起動役）を変えずに済む
+STAGE_DONE: plan NEXT: plan-review
