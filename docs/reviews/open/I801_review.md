@@ -22,3 +22,4 @@
 ## 自律判断の記録
 - [plan] 控えを取った（backup_I801_before_20261218_023603.sql）
 - [plan] `git push -u` の上流の設定が `.git/config.lock`（12-09 からある読み取り専用の空のファイル）で書けなかった。push そのものは成功。消すのはファイルの削除で承認制なので触らず、以後の push は `git push origin feature/I801-bp-article-harness-audit` の形にする — 上流が無くても push の宛先を明示すれば動く
+STAGE_DONE: plan NEXT: plan-review
