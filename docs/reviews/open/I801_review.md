@@ -29,3 +29,4 @@
 - [implement] /simplify は呼んだが、4 つの見直し役は起こさなかった — 差分は文書（一覧と記録）だけで、再利用・効率・深さの観点が当たるコードが無いため。一覧の中の重複（記事の要約がイシューと一覧の両方にある）は、一覧を自己完結させるために残した
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
+STAGE_DONE: implement NEXT: review-gate
