@@ -27,6 +27,8 @@
 - [implement] 守りの違う点 6 つ（2-2・2-4・3-4・3-5・4-2・4-3）は既存のイシューに当たらないので、#805 を起票した — #786 は I774 のレビューの残りで範囲が違い、#787 は docker に絞っているため
 - [implement] 8-4（人のレビューの数をリスクで変える）は見送りにした — 公開の個人のリポジトリで、ユーザーの承認がマージの唯一の守りのため
 - [implement] /simplify は呼んだが、4 つの見直し役は起こさなかった — 差分は文書（一覧と記録）だけで、再利用・効率・深さの観点が当たるコードが無いため。一覧の中の重複（記事の要約がイシューと一覧の両方にある）は、一覧を自己完結させるために残した
+- [review-gate] コードレビュー OK（CI 成功・高リスクでない・敵対的レビューは不要）
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
