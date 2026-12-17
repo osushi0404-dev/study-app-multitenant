@@ -24,3 +24,4 @@
 - [plan] `git push -u` の上流の設定が `.git/config.lock`（12-09 からある読み取り専用の空のファイル）で書けなかった。push そのものは成功。消すのはファイルの削除で承認制なので触らず、以後の push は `git push origin feature/I801-bp-article-harness-audit` の形にする — 上流が無くても push の宛先を明示すれば動く
 - [plan-review] 計画レビュー OK（高リスク No）。Warning 3・Info 1 を直した（起票の時点・差分の範囲の TC・No.4 の対象・No.3 の終了コード）。方式・範囲・受け入れ条件は変えないので再レビューしない — findings への追記だけのため
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: implement
