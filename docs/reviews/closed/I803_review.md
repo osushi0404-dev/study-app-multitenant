@@ -61,9 +61,14 @@
 - [retro] 改善案「grill-me で、別イシューにすると決める前に設定ファイルを読む」: 見送り — grill-me の手順 2（コードベースを読む）に既にあり、起票の前に自分で気づいて手戻りが無かった
 - [retro] 改善案「DB の控えの確かめ（docker compose ps）をつながずに流す」: 見送り — 見張りの決まり（外に出すコマンドは単体で流す）が既にある。`| head` をつないだ自分の書き方の誤りで、このイシューは DB を触らないので実害なし
 
+- [close] base 追従（step 0）の `pr-base-sync.sh sync` は、このブランチで入口を変えているので 75 になった（計画 R5）。`gh pr view 804 --json mergeStateStatus` で BLOCKED（BEHIND でない）を確かめ、取り込みは要らないと判断した — sync は BEHIND のときだけ取り込むので、結果は同じ
+- [close] gate-check の dirty はユーザーの未追跡のメモ（docs/proposals/simple_pattern_check_20261212.md）。test-gate と同じく一時的に移して確かめ、すぐ戻した
+- [close] 最後の確認（`pr-base-sync.sh final`）も 75 になるので、ユーザーに `!` で 1 回流してもらう（計画 R5）
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
