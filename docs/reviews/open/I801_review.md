@@ -12,7 +12,7 @@
 
 ## テスト結果
 - 自動: なし（計画書 6）。CI は成功（review-gate の CI_WAIT: OK）
-- 手動: No.1〜No.3・No.5（Claude）は OK（2 回）。No.4（Human）は develop の値を確かめた（main と 10-1 は未確認で残し、#805・#798 で確かめる）
+- 手動: No.1〜No.3・No.5（Claude）は OK（3 回）。No.4（Human）は develop と main の値を確かめた（10-1 は未確認で残し、#798 で確かめる）
 
 ## 計画との差分
 - なし
@@ -78,6 +78,7 @@
 - [close] マージ依頼の後に、ユーザーが main のブランチ保護の画面を返信した。一覧の「未確認（main）」を確かめた値に直すため、記録を open に戻して fix-loop に戻す — 手で確かめる項目は結果を書く受け入れ条件のため（close の 5.5 の戻し方と同じ）
 - [fix-loop] 2 回目: 診断レビュー PASS の案 A で、main の値を一覧に書いた。F8 は main を確かめて解消したので軽い指摘の一覧から消した
 - [review-gate] 3 回目の差分のレビュー OK（main の値の反映）
+- [test-gate] 3 回目: Claude の分を流し直して OK。No.4 は返信の結果を使い、依頼し直さない
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
@@ -92,3 +93,4 @@ STAGE_DONE: close NEXT: merge
 STAGE_DONE: close NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro
