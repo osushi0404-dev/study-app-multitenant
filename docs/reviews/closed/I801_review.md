@@ -4,7 +4,8 @@
 - 記事の 10 領域の勧めとハーネスの照合の一覧（`docs/proposals/I801_bp_article_audit.md`）を作る
 
 ## 変更点
--
+- `docs/proposals/I801_bp_article_audit.md`（新規）: 照合の一覧
+- 違う点を #805（起票）・#798・#641・#787・#594 に振り分けた
 
 ## 影響範囲
 - Backend/Frontend/DB/Config: なし（一覧の文書と記録だけ）
@@ -73,6 +74,7 @@
 - [retro] 計画の後に回した項目: 5 行に分け、#805・#798・#641・#787・#594 にコメントで同梱した（#805 は I801 で起票）
 - [retro] I773 の効き目の測定の 2 件目として、I801 のレビューの回数と push の回数を #798 にコメントした
 - [retro] 改善案: 新規起票 0・同梱 0（判定の誤りはレビューが捕まえ済み）。見送り 2（test-gate から一覧を書けない決まり・.git/config.lock）— 理由は振り返りの見送りの節
+- [close] develop を取り込んだ（I803 の記録など）。gate-check は OK（取り込んだ後も、レビュー済みのコミットの後は記録の場所だけ）
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
@@ -83,3 +85,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
