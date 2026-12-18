@@ -236,7 +236,9 @@ PY
 # 自分の上限で止まるより先に待ちをやめないよう、30 分＋3 分（登録・順番待ちの分）。実測は 6〜11 分（PR #495 で 10 分 56 秒）
 CI_WAIT_TIMEOUT_DEFAULT=1980
 # CI 待ち。CI_WAIT_TIMEOUT 秒（既定 CI_WAIT_TIMEOUT_DEFAULT）まで CI_POLL_INTERVAL 秒（既定 15）ごとに見る。
-# - PR の最新のコミット（headRefOid）が手元の HEAD と違う → 手元のコミットを CI が見ていない（CI_WAIT: NOT_PUSHED・失敗）
+# 使い方: wait_ci <PR番号> [比べるコミット]。比べるコミットを省くと手元の HEAD。I803: 手元に無いブランチの PR（Dependabot）は
+# pr-base-sync.sh dependabot が PR の最新のコミットを渡す
+# - PR の最新のコミット（headRefOid）が比べるコミットと違う → そのコミットを CI が見ていない（CI_WAIT: NOT_PUSHED・失敗）
 # - fail か cancel が 1 つでもある → 失敗
 # - PR で動くワークフローのジョブ（expected_ci_jobs）が全部、pass か skipping で出そろったときだけ成功。
 #   チェックがまだ無い・一部しか登録されていない（push 直後）・ジョブ名を読めない・gh が失敗した → 待つ（時間切れで止まる）
@@ -244,7 +246,7 @@ CI_WAIT_TIMEOUT_DEFAULT=1980
 wait_ci() {
   local pr="$1" timeout_s="${CI_WAIT_TIMEOUT:-$CI_WAIT_TIMEOUT_DEFAULT}" interval="${CI_POLL_INTERVAL:-15}" elapsed=0
   local head pr_head checks expected name state missing
-  head=$(git rev-parse HEAD)
+  head="${2:-$(git rev-parse HEAD)}"
   pr_head=$(gh pr view "$pr" --json headRefOid -q .headRefOid 2>/dev/null || true)
   if [ "$pr_head" != "$head" ]; then
     echo "⛔ PR の最新のコミット（${pr_head:-取得できず}）が手元の HEAD（${head}）と違います。push してから実行してください。"
@@ -901,6 +903,8 @@ elif mode == "update":
     # update <full|delta> <前の記録|""> <今回のレビュー> <行の塊の一覧（delta_hunks）> [<ブランチが変えたファイルの一覧>]
     review_kind, prev, cur, hunk_file = sys.argv[2:6]
     branch_files = read_lines(sys.argv[6]) if len(sys.argv) > 6 else []
+    # I799: 受け付ける番号の一覧（任意）。受け入れ条件の見直しの回は、開いた STOP=ac: の番号だけを台帳に入れる
+    only = set(read_lines(sys.argv[7])) if len(sys.argv) > 7 else None
     led = read_ledger(prev) if review_kind == "delta" else {}
     # 差分のレビューの入力に見せた指摘: 止める指摘（書き直す）と「台帳の残り」（止めない open の指摘。直ったときだけ
     # resolved と書いてよい・I202 台帳の限界）。台帳の残りの番号の行の扱いは下のループの中（I207）
@@ -912,6 +916,9 @@ elif mode == "update":
         p, s, e = l.rsplit("\t", 2)   # 後ろの 2 列が行番号（パスにタブが入っても落ちない・I205 F11）
         hunks.setdefault(p.casefold(), []).append((int(s), int(e)))
     findings = read_findings(cur)
+    if only is not None:
+        # 番号の振り直しより前に絞る（一覧の外の行が振り直した番号で入り込まないように）
+        findings = [g for g in findings if g[0] in only]
     # 振り直し先は、前の台帳と今回のレビューの番号のどちらとも重ならない番号から振る（I206 F1: 合流を防ぐ）
     next_id = max([int(k[1:]) for k in led] + [int(g[0][1:]) for g in findings] or [0]) + 1
     def scope_of(path, line, stop):
@@ -989,6 +996,12 @@ elif mode == "blocking":
     for fid in sorted(led, key=lambda x: int(x[1:])):
         if blocking(led[fid]):
             print(ledger_line(fid, led[fid]))
+elif mode == "ac_open":
+    # I799: 止める指摘のうち STOP=ac: の LEDGER 行（受け入れ条件の見直しの対象。止める判定と同じ blocking() で選ぶ）
+    led = read_ledger(sys.argv[2])
+    for fid in sorted(led, key=lambda x: int(x[1:])):
+        if blocking(led[fid]) and led[fid][4].startswith("ac:"):
+            print(ledger_line(fid, led[fid]))
 elif mode == "open":
     # 台帳の残り（STATUS=open で止めない指摘）の LEDGER 行（差分のレビューの入力・I202 台帳の限界）
     led = read_ledger(sys.argv[2])
@@ -1048,6 +1061,8 @@ ledger_update() { python3 -I -c "$_LEDGER_PY" update "$@"; }
 ledger_verdict() { python3 -I -c "$_LEDGER_PY" verdict "$1"; }
 # 止める指摘（合否と同じ規則）の LEDGER 行だけを出す
 ledger_blocking() { python3 -I -c "$_LEDGER_PY" blocking "$1"; }
+# I799: 止める指摘のうち STOP=ac: の LEDGER 行を出す（受け入れ条件の見直しの対象。番号は 2 列目）
+ledger_ac_open() { python3 -I -c "$_LEDGER_PY" ac_open "$1"; }
 # 台帳の残り（open で止めない指摘）の LEDGER 行だけを出す（I202）
 ledger_open_rest() { python3 -I -c "$_LEDGER_PY" open "$1"; }
 # open の指摘の振り分け（I208）: <issue|backlog> <台帳のファイル>。種類の誤りは 2
@@ -1270,6 +1285,25 @@ if [ "$REVIEW_KIND" = "delta" ]; then
     NO_DELTA=1; echo "起点の後に記録の場所の外は変わっていないため、レビュー役は呼ばずに台帳を引き継ぎます。"
   fi
 fi
+# I799: 受け入れ条件の見直し。記録の場所の外が変わっていなくても、計画書かイシューの写し（受け入れ条件がある・どちらも記録の場所）が
+# 変わり、台帳に開いた STOP=ac: の止める指摘があれば、レビュー役にその指摘だけを見直させる（組み込みのレビューは動かさない）。
+# 台帳に入れるのはその番号の行だけ（LEDGER_ONLY。ほかの指摘・新しい指摘はレビュー役が何を書いても台帳を変えない）
+AC_RECHECK=0; AC_DOC_PATHS=(); LEDGER_ONLY=(); AC_LINES=""; AC_IDS_LIST=""
+if [ "$NO_DELTA" = "1" ] && [ -n "$PREV_LEDGER_FILE" ]; then
+  [ -n "$PLAN_FILE" ] && AC_DOC_PATHS+=("$PLAN_FILE")
+  AC_DOC_PATHS+=("$ISSUE_FILE")
+  AC_DOCS=$(git -c core.quotePath=false diff --name-only "$SINCE" HEAD -- "${AC_DOC_PATHS[@]}") || { echo "⛔ 計画書・イシューの差分を取れません（起点 ${SINCE}）"; exit 1; }
+  if [ -n "$AC_DOCS" ]; then
+    AC_LINES=$(ledger_ac_open "$PREV_LEDGER_FILE") || { echo "⛔ 台帳の受け入れ条件の指摘を読めません"; exit 1; }
+  fi
+  if [ -n "$AC_LINES" ] && [ -n "$AC_DOCS" ]; then
+    AC_RECHECK=1
+    printf '%s\n' "$AC_LINES" | cut -d' ' -f2 > "$OFFICIAL_DIR/ac_ids"
+    AC_IDS_LIST=$(paste -sd' ' "$OFFICIAL_DIR/ac_ids")
+    LEDGER_ONLY=("$OFFICIAL_DIR/ac_ids")
+    echo "ただし、受け入れ条件の止める指摘（${AC_IDS_LIST}）があり計画書・イシューが変わったので、レビュー役にその指摘だけを見直させます。"
+  fi
+fi
 # レビュー役に見せるファイル（差分のレビュー）: 範囲 ∪ 取り消したファイル。取り消したファイル＝起点の時点でブランチが変えていて、
 # 起点の後に変わり、今は範囲に無いもの（develop の中身に戻した・消した。範囲から外れるので、別に足さないと差分が見えない・
 # I202 review-gate 2 周目 F11）。develop の取り込みだけで変わったファイルは入らない。行の塊・台帳の SCOPE には使わない
@@ -1282,6 +1316,8 @@ if [ "$REVIEW_KIND" = "delta" ]; then
       | LC_ALL=C comm -23 - <(LC_ALL=C sort "$SCOPE_FILE")
   } | sed '/^$/d' > "$SHOWN_FILES_FILE" || { echo "⛔ 差分のレビューで見せるファイルの一覧を作れません（起点 ${SINCE}）"; exit 1; }
 fi
+# I799: 受け入れ条件の見直しの回に見せるのは、計画書・イシューの写しの差分だけ
+if [ "$AC_RECHECK" = "1" ]; then printf '%s\n' "$AC_DOCS" > "$SHOWN_FILES_FILE"; fi
 
 # git 情報取得（最大 100KB、|| true で SIGPIPE による pipefail を抑制）。差分のレビューは見せるファイルの起点からの差分だけ
 if [ "$REVIEW_KIND" = "delta" ]; then
@@ -1370,6 +1406,9 @@ if [ -n "$AUTO_TEST_FILE" ]; then
 fi
 # I593: 審査の版とテストを弱めうる差分を証跡（記録）に残す
 GATE_EVIDENCE+="- 審査の版: ${REVIEWER_SOURCE_NOTE}"$'\n'
+if [ "$AC_RECHECK" = "1" ]; then
+  GATE_EVIDENCE+="- 受け入れ条件の見直し（I799）: 記録の場所だけの直しで、計画書・イシューが変わり、開いた STOP=ac（${AC_IDS_LIST}）をレビュー役が見直した（ほかの指摘は台帳に入れない）"$'\n'
+fi
 GATE_EVIDENCE+="- テストを弱めうる差分（ブランチ全体・I593）:"$'\n'"$(printf '%s\n' "$WEAKENING" | sed 's/^/  - /')"$'\n'
 
 # 組み込みのレビューの終わりを待って結果を受け取る（それぞれ OFFICIAL_REVIEW_TIMEOUT で止まる）
@@ -1399,7 +1438,13 @@ $(cat "$ISSUE_FILE")
 $([ -n "$PLAN_FILE" ] && cat "$PLAN_FILE" || echo "(計画書なし)")
 
 ### レビューの種類（I197 §4.8）
-$(if [ "$REVIEW_KIND" = "delta" ]; then
+$(if [ "$AC_RECHECK" = "1" ]; then
+  printf '受け入れ条件の見直し（記録の場所だけの直し・台帳の %s 周目）。見るのは下の「git diff」（起点 %s から HEAD までの、計画書・イシューの差分）と、次の止める指摘（STOP=ac）が直ったかだけ。\n' "$LEDGER_N" "$SINCE"
+  printf '下の止める指摘のすべてについて、FINDING 行を同じ id で書き直す（STATUS=resolved か open）。ほかの指摘・新しい指摘は書いても台帳に入らない（スクリプトが番号で絞る）。\n'
+  printf '\n#### 止める指摘（前の周まで・見直すのはこれだけ）\n'
+  printf '%s\n' "$AC_LINES"
+  printf '\n#### 見せるファイル（計画書・イシューの写し）\n'; cat "$SHOWN_FILES_FILE"
+elif [ "$REVIEW_KIND" = "delta" ]; then
   printf '差分のレビュー（台帳の %s 周目）。見るのは下の「git diff」（起点 %s から HEAD までの、直した差分）と、次の「止める指摘（前の周まで）」が直ったかだけ。\n' "$LEDGER_N" "$SINCE"
   printf '下の止める指摘のすべてについて、FINDING 行を同じ id で書き直す（STATUS=resolved か open）。新しい指摘は続きの番号で書く（差分の外で見つけたものも書いてよいが、止めるかどうかはスクリプトが FILE・LINE・STOP・再現の欄と変更の種類から決める）。\n'
   MAX_ID=$(grep -oE '^LEDGER: F[0-9]+' "$PREV_LEDGER_FILE" | grep -oE '[0-9]+' | sort -n | tail -1 || true)
@@ -1447,7 +1492,7 @@ ${OFFICIAL_SECURITY}"
 REVIEW_RC=0
 REVIEW_IN="$OFFICIAL_DIR/reviewer_in.txt"; REVIEW_LOG="$OFFICIAL_DIR/reviewer.jsonl"
 printf '%s' "$CONTEXT" > "$REVIEW_IN"
-if [ "$NO_DELTA" = "1" ]; then
+if [ "$NO_DELTA" = "1" ] && [ "$AC_RECHECK" = "0" ]; then
   # 範囲が空: レビュー役は呼ばない（FINDING 行の無い本文で、台帳は前の周のまま引き継がれる・I202）
   REVIEW="# コードレビュー [${ISSUE}]（差分なし）
 
@@ -1492,7 +1537,7 @@ printf '%s\n' "$REVIEW_CLEAN" > "$REVIEW_FILE"
 
 # I197 §4.8: 台帳（累積）と合否。レビュー役が正常に終わり FINDING 行を読めたときだけ台帳の周に数える
 LEDGER_FILE="$OFFICIAL_DIR/ledger"
-if [ "$REVIEW_OK" = "1" ] && ledger_update "$REVIEW_KIND" "${PREV_LEDGER_FILE:-}" "$REVIEW_FILE" "$HUNKS_FILE" "$BRANCH_OWN_FILE" > "$LEDGER_FILE"; then
+if [ "$REVIEW_OK" = "1" ] && ledger_update "$REVIEW_KIND" "${PREV_LEDGER_FILE:-}" "$REVIEW_FILE" "$HUNKS_FILE" "$BRANCH_OWN_FILE" "${LEDGER_ONLY[@]}" > "$LEDGER_FILE"; then
   LEDGER_VERDICT=$(ledger_verdict "$LEDGER_FILE")
   # 累積の台帳と台帳の周を本文の後ろに足す（正常に終わった周だけ。失敗した周は台帳に入れない）。
   # I205: 止める指摘（スクリプトが決めた）も書く。fix-loop が直すのはこの節の指摘だけ
