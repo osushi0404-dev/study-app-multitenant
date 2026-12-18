@@ -36,3 +36,6 @@ STAGE_DONE: design-security-review NEXT: implement
 - [plan-review] 3 回目は HIGHRISK（Blocker なし）。Warning（TC の表の整理・4-4 の古い説明）は直した。メモ Q6（Edit も禁止）と違う点は close の報告でユーザーに明示する
 
 STAGE_DONE: plan-review NEXT: design-security-review
+- [design-security-review] 2 回目（範囲に db-backup.sh --remove を足した後）: Blocker なし。--remove の削除の範囲を Medium の必須防御条件として足した
+
+STAGE_DONE: design-security-review NEXT: implement

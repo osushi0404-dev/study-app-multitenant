@@ -191,6 +191,7 @@ Danger Ops（有無）:
 | Low | 機密情報 | Read の deny は `grep -r`・Python などで避けられる（公式 permissions の注意） | サンドボックスの読み取りの拒否（Read の deny が入る）が中のコマンドを止める。外で動くのは git・gh・docker と起動役だけ（R4・受け入れ） |
 | Low | 機密情報 | `credentials.envVars` の一覧に無い鍵の環境変数を後から置くと、中のコマンドから見える | 必須防御条件: `docs/runbooks/danger-ops.md`「新しい秘密を置くとき」に、鍵の環境変数を置くときは `sandbox.credentials.envVars` に名前を足す、を書く（4-7） |
 | Low | セキュリティ設定ミス | 利用者の設定に貼るときに JSON を壊すと、Claude Code が利用者の設定を読めない | 必須防御条件: 貼る前に写しを取り（手動テスト 7）、貼った後に Claude が `python3 -m json.tool` で形を確かめる |
+| Medium | ファイル操作 | `db-backup.sh --remove`（サンドボックスの外で動く削除・4-6b）が、名前の形の誤り（`..`・`*`・空）で、ほかのイシューの控えや作業ツリーの外のファイルを消す | 必須防御条件: 名前は今の取る側と同じ正規表現（英数字・`_`・`-` の 1〜64 文字）だけを受け、誤りは 2 で何も消さない。消すのは作業ツリーの最上位（`git rev-parse --show-toplevel`）の `backup_<名前>_*.sql`・`backup_partial_*.sql` だけで、`find -maxdepth 1` か同じ形のグロブに限る。TC-02 と FG（範囲を広げた写しが不合格）で固定する |
 | Low | 認証・認可 | `gh pr merge` の deny は `gh api …/merge` で避けられる | 最後の守りはブランチ保護（Restrict who can push・承認 1 件）。deny は事故を止める層（受け入れ） |
 | なし | マルチテナント・入力検証・ファイル操作・外部通信・依存ライブラリ | アプリのコード・依存・通信先を変えない | なし |
 
