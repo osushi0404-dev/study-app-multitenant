@@ -35,6 +35,7 @@ develop・main で共通（I178）。表の並びは GitHub の設定画面（cl
 | Require status checks to pass before merging | **ON** |
 | Require branches to be up to date before merging | **ON** |
 | Required status checks | §2 の一覧 |
+| Require conversation resolution before merging | **ON**（I805。PR の会話が残っているとマージできない。今はレビューの指摘を PR の会話に出していないので止まる場面は少ないが、外の人の指摘や GitHub のレビューの会話を見落とさないため） |
 | Do not allow bypassing the above settings | **ON** |
 | Restrict who can push to matching branches | **ON**（`oshui0404` のみ） |
 | Restrict pushes that create matching branches | **ON**（既定のまま） |
@@ -132,6 +133,9 @@ E2E Tests (Playwright)
 - チェックボックスをオン
 - **Require branches to be up to date before merging** をオン
 - **Status checks that are required** の検索ボックスに §2 の各ジョブ名を入力して追加
+
+**Require conversation resolution before merging**:
+- チェックボックスをオン（I805）
 
 **Do not allow bypassing the above settings**:
 - チェックボックスをオン（管理者も対象）

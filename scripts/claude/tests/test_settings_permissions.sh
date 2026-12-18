@@ -9,10 +9,13 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 SETTINGS="$REPO_ROOT/.claude/settings.json"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
+# I805: 判定と後退の写しの両方が使う一覧（片方だけ足して、後退の確かめが漏れないように 1 か所に置く）
+export I805_NOT_ALLOW='["Bash(rm *)", "Bash(git push *)", "Bash(git push)", "Bash(gh issue *)", "Bash(git commit *)", "Bash(docker compose exec *)", "Bash(docker compose run *)", "Bash(docker-compose exec *)", "Bash(psql *)", "Bash(git rebase *)"]'
+export I805_DENY='["Read(**/backup_*.sql)", "Read(**/e2e/.auth/**)", "Read(**/backend/logs/**)", "Read(~/.ssh/**)", "Bash(git stash drop *)", "Bash(git stash clear *)", "Bash(gh pr merge *)"]'
 
 # 判定本体: 引数の settings.json が I174 の期待どおりなら exit 0、違えば理由を出して exit 1
 cat > "$TMP/check.py" <<'PY'
-import json, sys
+import json, os, sys
 full = json.load(open(sys.argv[1], encoding="utf-8"))
 p = full["permissions"]
 allow, ask, deny = p.get("allow", []), p.get("ask", []), p.get("deny", [])
@@ -88,15 +91,18 @@ for x in guard_hooks:
 for wide in ("Bash(*)", "Bash", "Bash(docker *)", "Bash(docker compose *)", "Bash(docker-compose *)"):
     if wide in allow:
         errs.append(f"allow に広すぎる {wide} がある")
-# I182: ローカルで直せるファイル操作は allow（rm -r 等の危険操作は見張りが止める）。
-# I200: 確認は (A) GitHub の破壊・(B) 復旧できない状態・(C) 秘密や個人情報の流出だけ。ask は秘密の検査の基準の
-# ファイル（.secrets.baseline）だけにし、コンテナ内の操作・rebase・psql・ワークフローと pre-commit の設定の編集は
-# allow に置いて見張りが判定する（git push * と同じ形。docs/plans/open/plan_I200.md 5-5）
-to_allow = ["Bash(rm *)", "Bash(mv *)", "Bash(cp *)", "Bash(chmod *)", "Bash(chown *)",
-            "Bash(docker compose exec *)", "Bash(docker compose run *)", "Bash(docker compose cp *)",
-            "Bash(docker-compose exec *)", "Bash(docker-compose run *)", "Bash(docker-compose cp *)",
-            "Bash(git rebase *)", "Bash(psql *)",
-            "Edit(.github/workflows/**)", "Edit(.github/dependabot.yml)"]
+# I805: 状態を変えるコマンドの allow は自動モードの審査（classifier）を素通りさせる（公式 permission-modes）ので置かない。
+# 戻すと承認の画面が減るだけで誰も気づかない（I182・I200 の「allow に置いて見張りが判定する」から変えた・plan_I805.md 4-1）
+for r in json.loads(os.environ["I805_NOT_ALLOW"]):
+    if r in allow:
+        errs.append(f"allow に {r} がある（自動モードの審査を素通りする・I805）")
+if sb.get("autoAllowBashIfSandboxed") is True:
+    errs.append("sandbox.autoAllowBashIfSandboxed が true（サンドボックスの中のコマンドが審査なしで通る・I805）")
+env_deny = {e.get("name") for e in ((sb.get("credentials") or {}).get("envVars") or []) if e.get("mode") == "deny"}
+if "VSCODE_GIT_IPC_AUTH_TOKEN" not in env_deny:
+    errs.append("sandbox.credentials.envVars に VSCODE_GIT_IPC_AUTH_TOKEN の deny が無い（I805）")
+# I200: ワークフローの編集は allow に置き、見張りの編集の確認（_edit_risky）が判定する
+to_allow = ["Edit(.github/workflows/**)", "Edit(.github/dependabot.yml)"]
 # I600: git commit・docker compose が外で読む設定（pre-commit・compose）は、書くたびに人が見る（ask。auto モードでも
 # 明示の ask は人に出る・allow から外すだけでは作業フォルダの中の編集が自動で通る）
 keep_ask = ["Edit(.secrets.baseline)", "Edit(.pre-commit-config.yaml)", "Edit(docker-compose.yml)"]
@@ -113,11 +119,6 @@ for r in keep_ask:
 for r in removed:
     if r in ask or r in allow:
         errs.append(f"外したはずの {r} が残っている")
-# I200: docker compose exec の行は、全体を見張りに任せる Bash(docker compose exec *) だけ（コマンドを固定した行は重複）
-exec_ok = ["Bash(docker compose exec *)", "Bash(docker-compose exec *)"]
-if any(e.startswith(("Bash(docker compose exec", "Bash(docker-compose exec")) and not (e in exec_ok and e in allow)
-       for e in allow + ask):
-    errs.append("docker compose exec 系の行が Bash(docker compose exec *) 以外にある（重複・ask への置き直し）")
 if any(e.startswith(("Write(", "NotebookEdit(", "MultiEdit(")) for e in allow + ask + deny):
     errs.append("効かない Write(...)・NotebookEdit(...)・MultiEdit(...) ルールが残っている（公式は Edit(...) だけを見る）")
 for r in ["Read(**/.env)", "Read(**/.env.e2e)", "Edit(**/.env)", "Edit(**/.env.e2e)",
@@ -125,7 +126,9 @@ for r in ["Read(**/.env)", "Read(**/.env.e2e)", "Edit(**/.env)", "Edit(**/.env.e
           "Read(**/secrets/**)", "Edit(**/secrets/**)", "Read(**/*.pem)", "Edit(**/*.pem)",
           "Read(**/*.key)", "Edit(**/*.key)",
           # I430: fork の PR の取り込みは deny（見張りの判定を消した）
-          "Bash(gh pr checkout *)", "Bash(gh co *)"]:
+          "Bash(gh pr checkout *)", "Bash(gh co *)",
+          # I805: git が無視する秘密のファイル・ホームの鍵・取り消せない操作
+          *json.loads(os.environ["I805_DENY"])]:
     if r not in deny:
         errs.append(f"deny に {r} が無い")
 if any(e.startswith(("Read(./.env", "Edit(./.env")) for e in deny):
@@ -146,7 +149,7 @@ ck "S1 実体の settings.json が期待どおり" 0 "$(run_check "$SETTINGS")"
 
 # 偽合格の防止: 後退を注入した複製は不合格になる
 python3 - "$SETTINGS" "$TMP" <<'PY'
-import json, sys, copy
+import json, os, sys, copy
 src, tmp = sys.argv[1], sys.argv[2]
 base = json.load(open(src, encoding="utf-8"))
 def write_full(name, mut):
@@ -155,14 +158,16 @@ def write_full(name, mut):
     json.dump(d, open(f"{tmp}/{name}.json", "w", encoding="utf-8"))
 def write(name, mut):
     write_full(name, lambda d: mut(d["permissions"]))
-write("rm_back_to_ask", lambda p: (p["allow"].remove("Bash(rm *)"), p["ask"].append("Bash(rm *)")))
-write("psql_back_to_ask", lambda p: (p["allow"].remove("Bash(psql *)"), p["ask"].append("Bash(psql *)")))
-write("chmod_nowhere", lambda p: p["allow"].remove("Bash(chmod *)"))
+# I805: 審査を素通りさせる allow を戻す・自動の許可を戻す・鍵の環境変数の隠しを外す・deny を抜く
+for i, r in enumerate(json.loads(os.environ["I805_NOT_ALLOW"])):
+    write(f"i805_allow_{i}", lambda p, r=r: p["allow"].append(r))
+write_full("i805_autoallow", lambda d: d["sandbox"].__setitem__("autoAllowBashIfSandboxed", True))
+write_full("i805_envvar", lambda d: d["sandbox"]["credentials"].__setitem__("envVars",
+           [e for e in d["sandbox"]["credentials"]["envVars"] if e["name"] != "VSCODE_GIT_IPC_AUTH_TOKEN"]))
+for i, r in enumerate(json.loads(os.environ["I805_DENY"])):
+    write(f"i805_deny_{i}", lambda p, r=r: p["deny"].remove(r))
 write("no_baseline_ask", lambda p: p["ask"].remove("Edit(.secrets.baseline)"))
 write("write_rule_ask", lambda p: p["ask"].append("Write(.github/workflows/**)"))
-write("exec_back", lambda p: (p["allow"].remove("Bash(docker compose exec *)"), p["ask"].append("Bash(docker compose exec *)")))
-write("exec_allow_wide", lambda p: p["allow"].append("Bash(docker compose exec frontend npm run *)"))
-write("exec_ok_in_ask", lambda p: p["ask"].append("Bash(docker compose exec frontend npm run lint)"))
 write("write_back", lambda p: p["deny"].append("Write(./.env)"))
 write("env_root_only", lambda p: (p["deny"].remove("Read(**/.env)"), p["deny"].append("Read(./.env)")))
 write("allow_bash_star", lambda p: p["allow"].append("Bash(*)"))
@@ -215,14 +220,16 @@ for i, v in enumerate(base["sandbox"]["filesystem"]["denyRead"]):
 write("no_deny_gh_checkout", lambda p: p["deny"].remove("Bash(gh pr checkout *)"))
 write("no_deny_gh_co", lambda p: p["deny"].remove("Bash(gh co *)"))
 PY
-ck "S2 rm を allow から ask へ戻すと不合格"   1 "$(run_check "$TMP/rm_back_to_ask.json")"
-ck "S2a psql を allow から ask へ戻すと不合格"  1 "$(run_check "$TMP/psql_back_to_ask.json")"
-ck "S2b chmod を allow から外すと不合格"       1 "$(run_check "$TMP/chmod_nowhere.json")"
+# I805 TC-01: allow を 5 つ・deny を 7 つ 1 つずつ戻す／抜く、自動の許可・鍵の環境変数の隠しを戻すと、どれも不合格
+n805=0
+for f in "$TMP"/i805_*.json; do
+  [ -e "$f" ] || continue
+  n805=$((n805+1))
+  ck "S28 $(basename "$f" .json) は不合格（I805）" 1 "$(run_check "$f")"
+done
+ck "S28 I805 の後退の写しの数（allow・deny の一覧と自動の許可・鍵の環境変数）" "$(python3 -c 'import json, os; print(len(json.loads(os.environ["I805_NOT_ALLOW"])) + len(json.loads(os.environ["I805_DENY"])) + 2)')" "$n805"
 ck "S14 ask から Edit(.secrets.baseline) を消すと不合格" 1 "$(run_check "$TMP/no_baseline_ask.json")"
 ck "S15 ask に Write(...) を足すと不合格"      1 "$(run_check "$TMP/write_rule_ask.json")"
-ck "S3 exec を allow から ask へ戻すと不合格"  1 "$(run_check "$TMP/exec_back.json")"
-ck "S3a allow に重複の exec（npm run *）を足すと不合格" 1 "$(run_check "$TMP/exec_allow_wide.json")"
-ck "S3b exec の行を ask に置くと不合格"        1 "$(run_check "$TMP/exec_ok_in_ask.json")"
 ck "S4 Write(...) を戻すと不合格"             1 "$(run_check "$TMP/write_back.json")"
 ck "S5 .env の deny をルート固定に戻すと不合格" 1 "$(run_check "$TMP/env_root_only.json")"
 ck "S6 allow に Bash(*) を足すと不合格"      1 "$(run_check "$TMP/allow_bash_star.json")"

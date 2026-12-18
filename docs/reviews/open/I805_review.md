@@ -39,3 +39,5 @@ STAGE_DONE: plan-review NEXT: design-security-review
 - [design-security-review] 2 回目（範囲に db-backup.sh --remove を足した後）: Blocker なし。--remove の削除の範囲を Medium の必須防御条件として足した
 
 STAGE_DONE: design-security-review NEXT: implement
+- [implement] /simplify の指摘: db-backup.sh の名前の確かめを valid_name に 1 つにし、根を 1 回だけ求め、--remove は 1 回の rm と専用の失敗の文に直した。test_settings_permissions.sh の I805 の一覧を判定と後退の写しで共有し数を一覧から出す形にした。close のスキルから一度きりの 75 の案内を消した（この close だけの手順は計画書 4-6b にある）
+- [implement] /simplify で見送った指摘: 控えを作業ツリーの外の専用の場所に置く・古い控えを自動で消す（設計の変更で範囲外。retro で起票を検討）・名前なしの控え（人の道具 scripts/db_backup.sh だけが作る）を --remove で消せない（Claude は名前つきだけを作る）・取っている最中の backup_partial を消しうる（同じワークツリーで取ると消すを同時にしない）・check.py を 1 回の起動にまとめる（1 秒未満）

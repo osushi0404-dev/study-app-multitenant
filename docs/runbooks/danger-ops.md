@@ -34,17 +34,19 @@ DB・Redis のデータの操作は、**場所によらず承認なしで流す*
 - `bash scripts/db_backup.sh` は人の道具（中で同じ入口を呼ぶ）。Claude から流すとサンドボックスの中で `.env` が読めず止まる
 - 出力: 今いるワークツリーの直下の `backup_<名前>_<日時>.sql`。`.gitignore` の `backup_*.sql` で git から外れる。`umask 077` で作る（`/mnt/c` の drvfs では権限が付かない）
 - 入口の確かめ: `pg_dump` の終了コードが 0・空でない・完了の行 `-- PostgreSQL database dump complete` がある・先頭近くに `\restrict <鍵>` があれば最後の空でない行が同じ鍵の `\unrestrict <鍵>`。どれかが駄目なら、控えのファイル（一時の `backup_partial_*.sql` を含む）を残さず非 0 で止まる
-- 戻すのは `psql -v ON_ERROR_STOP=1 -U postgres <DB 名> < backup_*.sql`（I725 から承認なし）
-- 控えは DB の中身の写しなので、close で消す（`rm -f backup_I<番号>_*.sql backup_partial_*.sql`。消すのは自分が作った控えと、強制終了などで残りうる `backup_partial_*.sql` だけ）
+- 控えは Claude が読めない（I805。`.claude/settings.json` の deny `Read(**/backup_*.sql)` がサンドボックスにも入る。中身が文脈と外への送信に入らないように）。中のコマンドからは読めず、中の `rm` でも消せない（`Device or resource busy`）
+- 戻すのは、控えを DB のコンテナに運んでから `psql -f`（I725 から承認なし・I805 で替えた。振り向けの `< backup_*.sql` は呼び出し全体がサンドボックスの中で動き、控えを読めない）: `docker compose cp backup_<名前>_<日時>.sql db:/tmp/restore.sql` → `docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres <DB 名> -f /tmp/restore.sql` → `docker compose exec -T db rm /tmp/restore.sql`。コンテナの中で控えを表示しない（`cat` などで中身が文脈に入る）
+- 控えは DB の中身の写しなので、close で消す: `bash scripts/claude/db-backup.sh --remove I<番号>`（外で動く入口。消すのは `backup_I<番号>_*.sql` と、強制終了などで残りうる `backup_partial_*.sql` だけ・I805）
 - コンテナの中に写しを作る回り道（`pg_dump -f /tmp/…` → `docker compose cp`）はしない
 
 ## サンドボックス（第 1 層・I430）
 
-Bash のコマンドは、Claude Code の公式のサンドボックス（`.claude/settings.json` の `sandbox`・https://code.claude.com/docs/en/sandboxing.md ）の中で動く。サンドボックスの中のコマンドは承認なしで通るが、次の範囲に閉じ込められる。見張りは、公式と GitHub で止まらない漏れだけを見る（下の「見張りの扱い」）。
+Bash のコマンドは、Claude Code の公式のサンドボックス（`.claude/settings.json` の `sandbox`・https://code.claude.com/docs/en/sandboxing.md ）の中で動き、次の範囲に閉じ込められる。サンドボックスの中のコマンドも自動では許可しない（`autoAllowBashIfSandboxed: false`・I805）: 自動モードでは審査（classifier）に回り、通常モードでは allow に無いコマンドに承認の画面が出る。見張りは、公式と GitHub で止まらない漏れだけを見る（下の「見張りの扱い」）。
 
 - **書き込み**: 作業ディレクトリの下と一時ディレクトリだけ（リンクされたワークツリーでは共有の `.git` も。`hooks/`・`config` は不可）。`.claude/worktrees/` は `denyWrite` で書けない（primary のセッションから他のワークツリーを守る）。設定ファイル（`.claude/` の settings・`.mcp.json`）は Claude Code が書き込みを拒む
 - **読み取り**: ほぼ全体。ただし `.claude/settings.json` の Read の deny の場所（`.env` など）と、`sandbox.filesystem.denyRead` の場所（GitHub App の鍵 `~/.config/github-app`・鍵の控え `~/.cache/github-app`）は読めない
 - **通信**: どこにもつながらない（`allowedDomains: []`・`strictAllowlist: true`）
+- **鍵の環境変数**: `sandbox.credentials.envVars` の名前（`VSCODE_GIT_IPC_AUTH_TOKEN` など）は中のコマンドから見えない（I805）。外に出すコマンド（git・gh・docker）には効かないので、git の資格情報の受け渡しは壊れない
 - **外での再実行はしない**（`allowUnsandboxedCommands: false`）。道具（bubblewrap・socat）が無いと Claude Code が起動しない（`failIfUnavailable: true`。入れ方は `docs/runbooks/onboarding.md`）
 - **外に出すコマンド**（`excludedCommands`）: `docker`・`docker-compose`・`gh`・`git`・`python3 .claude/hooks/unreviewed.py run *`（スクリプトの起動役・I599）。中では動かないものだけ（docker は両立しない・gh と git は鍵の控えを読み書きする・git は設定ファイルの違うブランチへの切り替えで `.claude/settings.json` を書き換える・起動役が動かすスクリプトはレビュー役の `claude -p` と gh を使う）。外に出したコマンドも、許可の設定・見張り・auto モードの判定役が今までどおり見る
   - **外に出す一覧に一般のインタプリタ・シェル（`bash *`・`sh *`・`python3 *` など）を足さない**（書いたファイルを外で動かせる。`scripts/claude/tests/test_settings_permissions.sh` が止める）
@@ -128,7 +130,7 @@ git・docker・docker-compose は外で動くので、それが読む設定フ�
 |---|---|---|---|---|---|---|---|
 | ア | develop／main への push・保護ブランチの削除 | ー（git は外で動く） | deny（`git push origin develop` など） | 許す形の一覧（I710） | ー | ブランチ保護（PR 必須・bypass 不可） | GitHub が最後の守り |
 | ア | 作業ブランチへの force push・リモートのブランチの削除 | ー | deny（`--force*`） | 危険操作・確認 | 要 | 作業ブランチは守らない | 見張りだけが作業ブランチを守るので残す |
-| イ | `rm -r`・`find -delete`・`git reset --hard`・`git clean -f` | 書けるのは作業ツリーと一時の場所だけ（作業ツリーは消せる） | ー | 危険操作（ホストで一時の場所だけを消す形は通す・I774） | 要 | push 済みの分だけ戻せる | 取り消せないので二重の守りとして残す |
+| イ | `rm -r`・`find -delete`・`git reset --hard`・`git clean -f` | 書けるのは作業ツリーと一時の場所だけ（作業ツリーは消せる） | allow に無い（自動モードの審査に回る・I805） | 危険操作（ホストで一時の場所だけを消す形は通す・I774） | 要 | push 済みの分だけ戻せる | 取り消せないので二重の守りとして残す |
 | イ | docker の volume の削除 | ー（docker は外で動く） | ー | 危険操作 | 要 | ー | 見張りだけ |
 | ウ | 中で動く `.env` の読み出し・メール・OpenAI への送信 | 読み取りの拒否・通信の制限（`allowedDomains: []`・`strictAllowlist: true`）。中から docker のソケットに届かない | deny（`Read(**/.env)` など） | 確認しない（I762・I774） | ー | ー | サンドボックスに任せた（下の「消した判定」の表） |
 | ウ | コンテナの中の送信・秘密の表示（`docker compose exec`） | ー（外で動く。コンテナは秘密の環境変数と絞られていない通信を持つ） | ー | 確認 | ー | ー | **穴**: 見張りの確認だけが守る。直す後続: #787 |
@@ -142,6 +144,45 @@ git・docker・docker-compose は外で動くので、それが読む設定フ�
 - 残す条件: ほかの層で表せない・ほかの層で止まるか確かめられない・取り消せない被害の二重の守り
 - 外したら、下の「公式・GitHub に任せて、見張りから消した判定」の表に行を足す
 - 代わりの層の設定を広げる計画（`sandbox.network` の宛先・`excludedCommands` を足す）では、その層に任せて外した判定（I762 の秘密の表示・I774 の外部への送信〔`_SANDBOX_COVERED_RE`〕）を戻すかを計画に書く
+
+## 記事「Rethinking Claude Code best practices」との照合（I805）
+
+I801 の照合（`docs/proposals/I801_bp_article_audit.md`）で記事と違った守りの 11 点の扱い（2026-12-18・設計確認メモはイシュー #805）。方針: BP と開発効率の両方で最善にし、記事の勧めに合わせるべきものは影響が大きくても直す。
+
+| No | 項目 | 扱い | 理由・場所 |
+|---|---|---|---|
+| 1 | 自動モードの審査を素通りさせる広い allow（`rm`・`git push`・`gh issue`・`psql`・`docker compose exec` など） | 直した | allow に当たるコマンドは審査を通らずに即決する（公式 permission-modes）。状態を変えるものを消し、読むだけ（`ls`・`git status`・`gh pr view` など）を残した。Edit の allow は自動モードでは効き方が変わらないので残した |
+| 2 | `autoAllowBashIfSandboxed` | 直した（`false`） | サンドボックスの中で未コミットの作業を消す操作も審査に回す。自動モードで増えるのは待ち時間だけ |
+| 3 | `autoMode.classifyAllShell` | 今のまま（入れない） | 記事でも任意。1・2 の後に審査を通らないのは読むだけの allow だけで、入れても守りは増えず待ち時間だけ増える |
+| 4 | ホームの鍵の Read の禁止 | 直した | リポジトリの deny（`Read(~/.ssh/**)` など 8 つ）と、利用者の設定に貼る行（下の「利用者の設定に貼る行」） |
+| 5 | 鍵の環境変数 | 直した | `sandbox.credentials.envVars` |
+| 6 | git が無視する秘密のファイル | 直した（Read だけ） | `Read(**/backup_*.sql)`・`Read(**/e2e/.auth/**)`・`Read(**/backend/logs/**)`。Edit の deny は入れない（設計確認メモの「Edit も」と違う。Edit の deny はサンドボックスの書き込みの拒否にも入り、控えの片付けを止める。漏れを防ぐ目的は Read で満たす）。控えの消し方・戻し方は上の「控え」 |
+| 7 | `git stash drop`・`git stash clear` | 直した（deny） | 取り消せない。見張りは変えていない |
+| 8 | フックと確かめのスクリプトの編集の禁止 | 今のまま | フックは `.claude/hooks/reviewed-hook.sh` が develop から分かれた時点の写しで動かし、審査の入口も写しの版（`docs/runbooks/review-rules.md`）なので、作業の中で書き換えてもマージまで効かない。deny を足すとハーネスのイシューが進められない |
+| 9 | `gh pr merge` | 直した（deny） | 今まではブランチ保護の 1 層だけだった |
+| 10 | ブランチ保護の「Require conversation resolution before merging」 | 直した（develop・main で ON・ユーザーが画面で操作） | `docs/runbooks/branch-protection-setup.md` §1 |
+| 11 | main に CODEOWNERS が無い | 今のまま | main から作ったブランチには CI が無く、CODEOWNERS だけを入れる PR はマージできない（`branch-protection-setup.md`「main の制約」）。最初の develop → main の PR で解消する。それまでは承認 1 件必須とマージできるのはユーザーだけで守る |
+
+### 利用者の設定に貼る行（I805・ユーザーが行う）
+
+Claude は利用者の設定（`~/.claude/settings.json`）に書けない（Claude Code が保護し、サンドボックスの書き込みの禁止にも当たる）。ほかのリポジトリのセッションでもホームの鍵を Read ツールで読ませないため、ユーザーが貼る。
+1. 写しを取る: `! cp ~/.claude/settings.json ~/.claude/settings.json.bak_I805`
+2. `permissions.deny` に次を足す（`permissions` が無ければ作る）:
+   ```json
+   "permissions": {
+     "deny": [
+       "Read(~/.ssh/**)",
+       "Read(~/.aws/**)",
+       "Read(~/.config/gcloud/**)",
+       "Read(~/.azure/**)",
+       "Read(~/.gnupg/**)",
+       "Read(~/.config/github-app/**)",
+       "Read(~/.cache/github-app/**)",
+       "Read(~/.claude/.credentials.json)"
+     ]
+   }
+   ```
+3. 戻すときは `! cp ~/.claude/settings.json.bak_I805 ~/.claude/settings.json`
 
 ## 見張り（pretooluse_guard.py）の扱い（I174）
 
@@ -164,6 +205,8 @@ PreToolUse フック（`scripts/claude/hooks/pretooluse_guard.py`）は、コマ
 - **編集の確認（I200）**: ワークフロー（`.github/workflows/**`）と pre-commit の設定（`.pre-commit-config.yaml`）の Edit／Write／MultiEdit は、見張りが書き換えの前と後の中身を比べ、秘密情報・権限・外部送信に関わる語や、検査を弱める語が**増えた**ときだけ確認にする（語の正は見張り。action の版の書き換え・フックの追加は通る）。`.secrets.baseline` は `.claude/settings.json` の `ask`。Dockerfile・`frontend/nginx.conf`・依存のファイル・マイグレーション・`backend/init-db.sql`・`.github/dependabot.yml`・`docker-compose.yml` は確認なし（git で戻せ、CI の監査・レビューで捕まる）
 - **見張りを直したら、コミットの前に 4 種類のテストを流す**: `bash scripts/claude/tests/test_guard_bash_oracle.sh` と `bash scripts/claude/tests/test_guard_bash_oracle_2.sh`（本物の bash との突き合わせ。CI の組に分けるため前半・後半の 2 本にした・I733。両方流す）・`bash scripts/claude/tests/test_pretooluse_guard_matrix.sh`（危険な操作 × 書き方の総当たり）・`bash scripts/claude/tests/test_guard_corpus_diff.sh`（過去の作業コマンドで、新しく確認・停止になったものが記録の 1% を超えないか。手元の作業記録を `~/.cache/claude-guard-corpus/` に抜き出して使い、リポジトリには入れない）・`bash scripts/claude/tests/test_guard_must_stop_cases.sh`（止めるべき形の一覧 `scripts/claude/tests/guard_must_stop_cases.txt` で、変更前より弱い判定が無いか。CI でも流れる・I463）。止める形を足したとき・取りこぼしを直したときは、その形を一覧に足す
 - **サンドボックスの中の秘密の表示（I762）**: サンドボックスの中で動くコマンド（先頭の語が git・gh・docker・docker-compose でなく、コンテナの中でも起動役〔`unreviewed.py run`〕でもない単純コマンド。呼び出しの最上位のコマンドに、前置きの代入を除いた先頭の語が外の型〔git・gh・docker・docker-compose〕でも包みの語〔`timeout`・`env`・`xargs` など〕でも起動役でもないものが 1 つでもあれば、呼び出し全体が中で動く〔上の「外に出すコマンドの書き方」〕。`<( )`・`>( )` を含む呼び出しと読みきれない書き方は外とみなす・I766。文字のどこかに git などの語があるだけでは外とみなさない）の秘密の表示（`.env` 等の読み出し・`grep -r`・`<` の流し込み・環境変数の表示と展開・Python のコードの秘密の参照）は確認にしない。秘密のファイルはサンドボックスの読み取りの拒否（下の deny がサンドボックスにも入る）が読ませず、外への通信は許した宛先だけ（`sandbox.network`）。見張りの確認は二重の守りで、流れを止めるだけだった（ユーザーの判断・2026-12-12）。外部への送信の確認も、中で動く形は I774 から確認にしない（通信の制限が止める）。外で動く形の確認は残す
+- **鍵の環境変数を置くとき（I805）**: `.claude/settings.json` の `sandbox.credentials.envVars` に `{"name": "<名前>", "mode": "deny"}` を足す（足さないと中のコマンドから見える）
+- **git が無視するファイルの秘密を探すとき（I805）**: `git ls-files --others --ignored --exclude-standard --directory` で一覧を出し、秘密・個人の情報を含むもの（DB の控え・ログインの状態・ログなど）に Read の deny を足す。Edit の deny は足さない（サンドボックスの書き込みの拒否にも入り、消す・書き直す流れを止める）
 - **新しい秘密を置くとき**: I762 から、サンドボックスの中の読み出しを止めるのは deny だけになった（見張りは確認しない）。名前を足さないと、中のコマンドで承認も拒否もなく読める。`.claude/settings.json` の deny に名前を足す（`Read(**/<名前>)`・`Edit(**/<名前>)`。Read・Edit の deny は Bash の `cat` などの読み出し・振り向けにも効く〔公式 permissions〕）。リポジトリの外に置くときは `sandbox.filesystem.denyRead` にも場所を足す（I430 で GitHub App の鍵が読めたのを確かめた）。deny は実在する秘密ファイルの名前（`.env`・`.env.e2e`・`.env.local`・`.env.*.local`）に絞ってある（`.env.example` 等の編集を妨げないため）。`scripts/claude/tests/test_settings_permissions.sh` の期待値と、見張りの `_SECRET_PATH_RE`（`pretooluse_guard.py`）に当たるかも合わせる
 - **`DANGER_OK=1` を付けても人の承認**: 見張りは承認画面を出す。Claude が自分で `DANGER_OK=1` を付けて通すことはできない（ユーザーの明示の承認を技術的に強制する）。`DANGER_OK=1` が効くのはコマンドの先頭に書いたときだけで、`bash -c 'DANGER_OK=1 …'` のように入れ子の中に書いても解除にならず止まる。最初のコマンドが docker・docker-compose・git・gh のときは、見張りが実行するコマンドを `DANGER_OK=1` を外した形に付け替える（`updatedInput`・I725）。外に出す型（`excludedCommands`）に当たり、承認の後にサンドボックスの外で動く（前置きのままだと中で動いて `.env`・鍵を読めず失敗した・I668）。`DANGER_OK` を自分で読むスクリプト（`wt-remove.sh` など）は付け替えない
 - **見張りが判定しないもの**: ホストで実行するシェルスクリプトの中身・コードを経由しない大量更新・secrets のうち上の 3. に当たらない操作（ファイルの編集は settings.json の deny で拒否）・ふだんの `migrate`（前進）で未適用の破壊的マイグレーションが走ること（マイグレーションは PR でレビューし、コンテナ起動時にも自動で走る）・素の `docker exec|run` の中の列挙外の操作。これらは計画書と人の承認で管理する。見張りの脅威モデルは「事故」で、意図的な回避は対象外
