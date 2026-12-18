@@ -35,6 +35,11 @@
 
 - [implement] 見張りの部分（試しのセッションの判定・入口・実験役の手順）を I813（#813）に分けて起票した — ユーザーの指示「見張りは後で」と進め方の委任。計画の範囲と受け入れ条件を直したので計画レビューをやり直す
 
+- [plan-review] 分けた後の計画レビュー: 2 回目は BLOCKER（後に回す項目の表が壊れていた）→ 直して 3 回目は HIGHRISK（Blocker なし）。Warning 3 件（--auto のエラーを 0 と読まない・手動テスト 1 の突き合わせの相手・イシューの写しの実装対象）は直し、再レビューはしない — 方式・範囲・受け入れ条件を変えないため
+- [design-security-review] 分けた後の範囲で見直し、新しいリスクなし（Blocker・High 0）
+
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement

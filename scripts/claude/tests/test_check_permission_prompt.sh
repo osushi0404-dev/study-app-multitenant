@@ -105,6 +105,7 @@ ck "06b-5 リポジトリの外の書き先は断る" "2 2 no" "$rc1 $rc2 $([ -e
 cp "$REPO_ROOT/README.md" "$TMP/same.txt"
 ck "06b-6 既にあり中身が同じなら判定に進む" 0 "$( { init; use Write "$(write_in "$REPO_ROOT/README.md")"; res false; done_ok; } | run w6 write README.md "$TMP/same.txt")"
 
+ck "R14 自動モードで拒否の記録が無いエラーの結果→2（0 にしない）" 2 "$( { init auto; use Bash "$(bash_in "$CMD")"; res_txt "blocked by the classifier"; done_ok; } | run r14 --auto bash "$CMD")"
 # R13（I809）: --auto で claude に --permission-mode auto を渡す（なしでは manual）
 a13="$TMP/args13.txt"; { init auto; use Bash "$(bash_in "$CMD")"; res false; done_ok; } > "$TMP/r13.jsonl"
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > %q\ncat %q\n' "$a13" "$TMP/r13.jsonl" > "$TMP/fake13.sh"; chmod +x "$TMP/fake13.sh"

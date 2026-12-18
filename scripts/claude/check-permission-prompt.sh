@@ -131,7 +131,7 @@ def wanted(name, inp):
         return isinstance(p, str) and os.path.realpath(p) == os.path.realpath(target)
     return True
 
-mode, use_id, other, result, denied_events, output = None, None, [], None, set(), ""
+mode, use_id, other, result, denied_events, output, use_err = None, None, [], None, set(), "", False
 reason_types = {}   # 拒否の行の tool_use_id → decision_reason_type（I809）
 with open(log, encoding="utf-8") as f:
     for line in f:
@@ -162,6 +162,7 @@ with open(log, encoding="utf-8") as f:
             elif c.get("type") == "tool_result" and use_id and c.get("tool_use_id") == use_id:
                 body = c.get("content")
                 output = body if isinstance(body, str) else json.dumps(body, ensure_ascii=False)
+                use_err = c.get("is_error") is True
 
 want_mode = "auto" if auto else "default"
 if mode != want_mode:
@@ -195,6 +196,10 @@ if use_id in denied_ids:
         print(f"[check-permission-prompt] 自動モードで止まった（審査役か、承認が要る形）: {target}")
         sys.exit(13)
     unknown(f"拒否の形を見分けられません（decision_reason_type={why}）")
+if auto and use_err:
+    # I809: 自動モードで審査役が止めた形が permission_denials に載らないとき、エラーの結果を「承認なしで実行された」と
+    # 読まない（審査役の止めの出力の形は未観測・plan_I809.md R5）。コマンドが失敗しただけの形も 2 になる
+    unknown("自動モードで、操作の結果がエラーでした（審査役が止めたのか、実行して失敗したのかを見分けられません）")
 print(f"[check-permission-prompt] 承認なしで実行された: {target}")
 if kind == "read":   # I809: 読んだ中身（秘密でありうる）は出さない
     print(f"  読んだ中身: {len(output)} 文字（中身は出さない）")
