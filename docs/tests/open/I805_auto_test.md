@@ -5,7 +5,7 @@
 結果:
 - backend: 該当なし（アプリのコードを変えない）
 - frontend: 該当なし
-- ハーネス: 実装前のため未実行
+- ハーネス: 2026-12-18 implement で実行。`test_settings_permissions.sh` pass=64 fail=0・`test_i597_db_backup.sh` 16 passed 0 failed・関係する既存の `test_i725_dev_db_ops.sh`（37/37）・`test_i223_gh_app.sh`（38）・`test_i639_issue_comments.sh` も終了コード 0
 
 ## テストケース
 | TC | 確かめること（AC） | 入力・手順 | 期待 |
