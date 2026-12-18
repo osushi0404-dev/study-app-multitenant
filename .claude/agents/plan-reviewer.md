@@ -63,7 +63,7 @@ model: sonnet
 - Cookie・CORS・HTTPS・セキュリティヘッダーの設定方針が計画書にあるか（外部公開API・認証変更がある場合）
 - **テナント境界・IDOR**: クロステナント境界（QuerySet フィルタ）に加え、同一テナント内の IDOR 対策（has_object_permission / django-guardian の活用）が設計に明示されているか（ViewSet 追加がある場合）
 - **DEFAULT_PERMISSION_CLASSES**: 今のプロジェクトは `DEFAULT_PERMISSION_CLASSES = []`（空・`backend/core/settings.py`）。新規 View / ViewSet に `permission_classes` が明示されているか（規約 §10 の既定 `IsAuthenticated` への移行は、P7 の §16 の扱いに従う）
-- **依存関係セキュリティ**: 新規パッケージ追加時に `pip-audit` / `npm audit` の実施予定が計画書に明記されているか
+- **依存関係**: 依存を足す・上げる計画は、Dockerfile のインストール対象・`docker-compose.yml` のビルドターゲットへの波及が影響範囲に書かれているか（脆弱性の監査の予定は求めない。CI が毎回判定するので計画に写さない・`docs/runbooks/plan-writing-rules.md` 3)）
 - **トランザクション原子性**: 複数テーブル変更を伴う設計で `@transaction.atomic` の考慮が計画書に明記されているか
 
 ### P3. データ整合性・変更安全性
