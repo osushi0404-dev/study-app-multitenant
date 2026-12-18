@@ -92,6 +92,7 @@ git・docker・docker-compose は外で動くので、それが読む設定フ�
 - 一覧に無いコマンドとのつなぎ（`&&`・`;`・`|`。例: `git checkout X && npm …`・`gh … | head`）
 - 振り向け（`>`・`>>`）・`$(…)`・`cd`
 - 前置きの代入（`X=1 bash scripts/claude/…`）
+- 起動役に付け替える形（`bash scripts/claude/<名前> …`）で、引数を英数字以外（`-`・`.`・`/` など）で区切った語が、外に出す型 `python3 .claude/hooks/unreviewed.py run *` の語（`python3`・`claude`・`hooks`・`unreviewed`・`py`・`run`）と大文字小文字を問わず一致するとき。例: 指示の文の `run`・`Claude Code`、`--settings .claude/settings.json`、`/tmp/claude-1000/…` の場所、`--dry-run`。公式の文書には無く、I809 で観測した Claude Code 本体の動き（版で変わりうる）。起動役は終了コード 4（中で動いている）で終わる。直し方: 指示の文は言い換える（run → execute など）。ファイルは語を含まない場所に置く
 
 中で動くと、`gh` は App の鍵が読めず失敗する（「鍵を受け取れません」）。`git` の切り替えは `.claude/settings.json` だけが古く残り（`error: unable to unlink old '.claude/settings.json'`）、作業ツリーの確かめが DIRTY になる。
 
