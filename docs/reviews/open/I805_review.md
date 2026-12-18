@@ -93,3 +93,5 @@ STAGE_DONE: human-test NEXT: retro
 - [retro] 台帳の残り: F1・F2 は docs/reviews/backlog/I805.md（Low・再現なし）。後続イシューに回す行は 0 件
 - [retro] 計画の後に回した項目 2 件: どちらも #809（新規起票）
 - [retro] 改善案の振り分け: P1・P2 は #809 で起票・C1 はこのイシューで直した・見送り 3 件は上に理由。敵対的レビューの Low 2 件も #809 に同梱
+
+STAGE_DONE: retro NEXT: close
