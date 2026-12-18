@@ -61,9 +61,9 @@
 | 6-4 | 6 | フックと確かめのスクリプトを編集の禁止で守る | 編集の禁止（deny）は無く、`scripts/claude/` と `.github/workflows/` の編集は許可されている。審査の入口・レビュー役・決まりはブランチが分かれた時点の写しの版で動くので、ブランチの書き換えは審査に効かない（補い） | 違う | `.claude/settings.json:13`・`.claude/settings.json:76`・`docs/runbooks/review-rules.md:88` | #805 に同梱（retro でコメント。deny を足すか、写しで足りるとするかを決める） |
 | 7-1 | 7 | CI を条件で飛ばさない。デプロイの秘密を渡さない | develop・main への PR と push で必ず動き、権限は読み取りだけ。まとめのジョブは `if: always()` | 合っている | `.github/workflows/ci.yml:3`・`.github/workflows/ci.yml:10`・`.github/workflows/ci.yml:262` | — |
 | 7-2 | 7 | 合否を決めるファイル（`.github/`・`.claude/`・確かめのスクリプトなど）を全部 CODEOWNERS に入れる | `*` で全ファイルを管理者に | 合っている | `.github/CODEOWNERS:5` | — |
-| 7-3 | 7 | ブランチ保護: PR 必須・CI のジョブを名前で必須・code owner の承認・最新のブランチ・古い承認の取り消し・管理者にも適用 | develop は全部 ON で、必須のジョブは手順書の一覧の 9 つと同じ（2026-12-18 にユーザーが画面で確かめた）。main は未確認 | 合っている | `docs/runbooks/branch-protection-setup.md:31`・`docs/runbooks/branch-protection-setup.md:78` | main は未確認で残す → #805 で確かめる |
-| 7-4 | 7 | 会話の解決（Require conversation resolution）を必須にする | develop は OFF（2026-12-18 にユーザーが画面で確かめた）。手順書にも項目が無い | 違う | `docs/runbooks/branch-protection-setup.md:31` | #805 に同梱（retro でコメント。レビューの指摘を PR のコメントの会話で出していないので、ON にする意味があるかも含めて決める） |
-| 7-5 | 7 | bypass の一覧から自分を外す | develop は「Do not allow bypassing」が ON（2026-12-18 にユーザーが画面で確かめた） | 合っている | `docs/runbooks/branch-protection-setup.md:38` | — |
+| 7-3 | 7 | ブランチ保護: PR 必須・CI のジョブを名前で必須・code owner の承認・最新のブランチ・古い承認の取り消し・管理者にも適用 | develop・main とも全部 ON で、必須のジョブは手順書の一覧の 9 つと同じ（2026-12-18 にユーザーが画面で確かめた） | 合っている | `docs/runbooks/branch-protection-setup.md:31`・`docs/runbooks/branch-protection-setup.md:78` | — |
+| 7-4 | 7 | 会話の解決（Require conversation resolution）を必須にする | develop・main とも OFF（2026-12-18 にユーザーが画面で確かめた）。手順書にも項目が無い | 違う | `docs/runbooks/branch-protection-setup.md:31` | #805 に同梱（retro でコメント。レビューの指摘を PR のコメントの会話で出していないので、ON にする意味があるかも含めて決める） |
+| 7-5 | 7 | bypass の一覧から自分を外す | develop・main とも「Do not allow bypassing」が ON（2026-12-18 にユーザーが画面で確かめた） | 合っている | `docs/runbooks/branch-protection-setup.md:38` | — |
 | 7-6 | 7 | デプロイの鍵は既定のブランチだけが使える環境に置く | デプロイが無い | 当てはまらない | `.github/workflows/ci.yml:10` | デプロイの仕組みが無いため（本番の環境を作るときに扱う） |
 | 7-7 | 7 | Auto-fix をコメントでデプロイが動く所で使わない | Auto-fix を使っていない | 当てはまらない | `docs/runbooks/workflow.md:62` | GitHub への書き込みは決まった時点だけで、PR のコメントで動く仕組みは無い |
 | 7-8 | 7 | 失敗するテストの PR がマージできないことを試す | ブランチ保護の効き目の確かめ方が手順書にある | 合っている | `docs/runbooks/branch-protection-setup.md:170` | — |
@@ -84,7 +84,7 @@
 
 | 行き先 | 項目 |
 |---|---|
-| #805（I801 で起票・守りの差） | 2-2・2-4・3-4・3-5・3-7・4-2・4-3・6-4・7-4（と 7-3 の main の確かめ） |
+| #805（I801 で起票・守りの差） | 2-2・2-4・3-4・3-5・3-7・4-2・4-3・6-4・7-4 |
 | #798（レビューの流れ） | 1-7・6-1・6-3・8-2・8-3（と 10-1 の確かめ） |
 | #641（スキルと指示の見直し） | 1-4・1-5 |
 | #787（docker のつなぎ目） | 4-4 |
@@ -93,11 +93,11 @@
 
 ## 手で確かめた項目と結果
 
-2026-12-18 にユーザーが develop のブランチ保護の画面の写しを返信した（手動テスト No.4）。main と 10-1 は返信が無かったので未確認で残す。
+2026-12-18 にユーザーが develop と main のブランチ保護の画面の写しを返信した（手動テスト No.4。main は後から返信）。10-1 は返信が無かったので未確認で残す。
 
 | No | 確かめること | 結果 |
 |---|---|---|
-| 7-3 | develop・main の保護: Require a pull request・Required approvals 1・Dismiss stale approvals・Require review from Code Owners・Require status checks（必須のジョブ名）・Require branches to be up to date・管理者にも適用 | develop: すべて ON・承認 1・必須のジョブは Backend Lint & Security・Backend Tests・Frontend Lint & Security・Frontend Tests・Frontend Type Check・Harness Tests・Frontend Production Build・API Types Up To Date・E2E Tests (Playwright) の 9 つ（手順書の一覧と同じ）。Require approval of the most recent reviewable push は OFF。Restrict who can push は ON（1 人）。main: 未確認で残す（#805） |
-| 7-4 | Require conversation resolution before merging | develop: OFF |
-| 7-5 | Do not allow bypassing the above settings（bypass の一覧が空か） | develop: ON |
+| 7-3 | develop・main の保護: Require a pull request・Required approvals 1・Dismiss stale approvals・Require review from Code Owners・Require status checks（必須のジョブ名）・Require branches to be up to date・管理者にも適用 | develop: すべて ON・承認 1・必須のジョブは Backend Lint & Security・Backend Tests・Frontend Lint & Security・Frontend Tests・Frontend Type Check・Harness Tests・Frontend Production Build・API Types Up To Date・E2E Tests (Playwright) の 9 つ（手順書の一覧と同じ）。Require approval of the most recent reviewable push は OFF。Restrict who can push は ON（1 人）。main: develop と同じ（承認 1・必須のジョブも同じ 9 つ）。ほかに Allow force pushes OFF・Allow deletions OFF |
+| 7-4 | Require conversation resolution before merging | develop・main: OFF |
+| 7-5 | Do not allow bypassing the above settings（bypass の一覧が空か） | develop・main: ON |
 | 10-1 | 使っている Claude のプランと、利用の上限（使いすぎの上限）の設定 | 未確認で残す（#798） |
