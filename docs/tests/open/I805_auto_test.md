@@ -33,3 +33,10 @@ TC-10〜12 は実機でしか観測できない挙動（新しいセッション
 bash scripts/claude/tests/test_settings_permissions.sh
 bash scripts/claude/tests/test_i597_db_backup.sh
 ```
+
+## 再発防止（fix-loop・2026-12-18）
+- なぜ失敗したか: allow から消した行（e2e の実行・frontend の exec）を、既存の test_i187_frontend_verify_config.sh が「あるはず」と確かめていた。設定を確かめる既存のテストを全部探さずに test_settings_permissions.sh だけを直した
+- 何を変えたか: test_i187 の ⑤b を「e2e の実行の許可が allow に無い」に反転し、⑤b''（allow に一致するはず）を消した
+- セキュリティ: allow を減らす向き（守りが強まる）を固定する。戻すと ⑤b が落ちる
+- 次回どう防ぐか: 設定の行を足す・消すときは、その行の文字列で scripts/claude/tests/ を grep して期待しているテストを全部直す（今回 grep で 2 本だけと確かめた）
+- 確かめた結果: test_i187_frontend_verify_config.sh pass=14 fail=0・test_settings_permissions.sh 終了コード 0

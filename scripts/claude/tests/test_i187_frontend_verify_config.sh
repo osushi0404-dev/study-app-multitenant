@@ -86,8 +86,9 @@ ck("⑤a docker compose port が allow にある", "Bash(docker compose port *)"
 # e2e の実行（既定コマンドと npx playwright test）。I600: 回数制限を切る前置きの形（RATELIMIT_ENABLE=false docker …）は
 # サンドボックスの外に出ず失敗するので許可から外し、見張りが止める（--env-file を重ねる形にする・frontend-verify.md）
 E2E_ALLOW = [f"Bash(docker compose --profile e2e run --rm e2e{tail})" for tail in ("", " npx playwright test *")]
-missing5 = [r for r in E2E_ALLOW if r not in allow]
-ck(f"⑤b e2e サービスの実行（既定コマンドと npx playwright test）が allow にある（無い: {missing5}）", not missing5)
+# I805: e2e の実行は自動モードの審査に回す（allow は審査を素通りさせる・plan_I805.md 4-1）。allow に戻さない
+back5 = [r for r in E2E_ALLOW if r in allow]
+ck(f"⑤b e2e サービスの実行の許可が allow に無い（I805・あった: {back5}）", not back5)
 pre_allow = [r for r in allow if r.startswith("Bash(RATELIMIT_ENABLE=")]
 ck(f"⑤b0 前置きの形の e2e の許可が無い（I600・あった: {pre_allow}）", not pre_allow)
 # 見張りは npm test・npx jest・e2e-init などを判断せずに通すため、これらに一致する許可は置かない（敵対的レビュー 1・2 周目）。
@@ -116,17 +117,6 @@ I200_RULES = {"Bash(docker compose exec *)", "Bash(docker compose run *)",
               "Bash(docker-compose exec *)", "Bash(docker-compose run *)"}
 hit5 = [(c, allowed(c)) for c in MUST_ASK if allowed(c) and allowed(c) not in I200_RULES]
 ck(f"⑤b' e2e・e2e-init の npm test・npx jest・migrate などに一致する許可は I200 の行だけ（ほかの一致: {hit5[:3]}）", not hit5)
-MUST_ALLOW = [
-    "docker compose --profile e2e run --rm e2e",
-    "docker compose --profile e2e run --rm e2e npx playwright test tests/auth.spec.ts --retries=0",
-]
-# 画面確認の前に毎回流す型チェック・lint も承認なしで通す（/test で承認画面が出ることがわかった・計画変更記録 4）
-MUST_ALLOW += [
-    f"docker compose exec{t} frontend npm run {s}"
-    for t in ("", " -T") for s in ("typecheck", "lint")
-]
-miss5 = [c for c in MUST_ALLOW if not allowed(c)]
-ck(f"⑤b'' 既定コマンド・npx playwright test・frontend の typecheck/lint は許可に一致する（不一致: {miss5}）", not miss5)
 # exec の許可は frontend の typecheck・lint の完全一致だけ。許可の書き方ではなく、exec での代表のコマンドに
 # 一致する許可が無いかで判定する（`Bash(docker compose exec *)` のような frontend を含まない広い許可も捕まえる・敵対的レビュー 3 周目）
 EXEC_MUST_ASK = [

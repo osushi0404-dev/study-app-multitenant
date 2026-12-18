@@ -46,3 +46,4 @@ STAGE_DONE: implement NEXT: review-gate
 - [review-gate] CI の Harness Tests 1/4 が test_i187_frontend_verify_config.sh の ⑤b・⑤b'' で失敗（今回 allow から外した e2e の実行と frontend の exec を「あるはず」と確かめていた）。fix-loop で直す
 
 STAGE_DONE: review-gate NEXT: fix-loop
+- [fix-loop] 案 A（I187 のテストの期待を反転）で直した — 計画どおり allow を減らした向きを固定する。案 B（allow に戻す）は設計確認メモに反する
