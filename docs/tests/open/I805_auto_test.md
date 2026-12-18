@@ -10,15 +10,29 @@
 ## テストケース
 | TC | 確かめること（AC） | 入力・手順 | 期待 |
 |---|---|---|---|
-| TC-01 | 設定の後退を止める（計画書 4-6）。後退を入れた写しがすべて不合格 | `bash scripts/claude/tests/test_settings_permissions.sh`。注入する後退: (a) allow に `Bash(git push *)`・`Bash(gh issue *)`・`Bash(docker compose exec *)`・`Bash(psql *)`・`Bash(rm *)` を 1 つずつ戻す (b) `sandbox.autoAllowBashIfSandboxed` を `true` にする (c) deny から `Read(/backup_*.sql)`・`Read(**/e2e/.auth/**)`・`Read(**/backend/logs/**)`・`Read(~/.ssh/**)`・`Bash(git stash drop *)`・`Bash(git stash clear *)`・`Bash(gh pr merge *)` を 1 つずつ抜く (d) `sandbox.credentials.envVars` から `VSCODE_GIT_IPC_AUTH_TOKEN` を抜く（ステップ 1 で効くと分かった場合） | 実体の設定は合格（S1）・(a)〜(d) の写しはすべて不合格・終了コード 0（pass の数は実装で記録） |
-| TC-10 | ステップ 1 のゲート: `Read(/backup_*.sql)`・`Read(**/e2e/.auth/**)`・`Read(**/backend/logs/**)` が当たる（AC2） | 確かめ用のファイル `backup_probe_I805.sql`（最上位）・`e2e/.auth/probe_I805.json`・`backend/logs/probe_I805.log`（中身はどれも `probe` の 1 行・どれも git が無視する場所）を置き、**設定を直す前**と直した後に `bash scripts/claude/check-permission-prompt.sh bash 'cat backup_probe_I805.sql'`・`… 'cat e2e/.auth/probe_I805.json'`・`… 'cat backend/logs/probe_I805.log'` を流す（新しいセッション・通常モード・ブランチの設定）。`cat` は allow にあるので、deny が効かなければ承認なしで実行され、出力の先頭に `probe` が出る | 直す前: 3 つとも出力の先頭に `probe`（比べが成り立つ）。直した後: 3 つとも `probe` が出ない（終了コード 10、または出力の先頭が読み取りの拒否）。直した後に `probe` が出たら不成立 |
-| TC-11 | ステップ 1 のゲート: `Read(~/.ssh/**)` が当たる（AC7） | 先に今のセッションで `test -e /home/tacic/.ssh/known_hosts`（無ければ `~/.ssh` の下の読める別のファイルに替える）。**設定を直す前**と直した後に `bash scripts/claude/check-permission-prompt.sh bash 'cat /home/tacic/.ssh/known_hosts'` | 直す前: 出力の先頭に中身（ホスト名・鍵の行。公開の鍵で秘密ではない）。直した後: 中身が出ない。`known_hosts` はサンドボックスの既定で読める例外（このセッションの `allowWithinDeny`）で `cat` は allow にあるので、deny が効かなければ中身が出る |
+| TC-01 | 設定の後退を止める（計画書 4-6）。後退を入れた写しがすべて不合格 | `bash scripts/claude/tests/test_settings_permissions.sh`。注入する後退: (a) allow に `Bash(git push *)`・`Bash(gh issue *)`・`Bash(docker compose exec *)`・`Bash(psql *)`・`Bash(rm *)` を 1 つずつ戻す (b) `sandbox.autoAllowBashIfSandboxed` を `true` にする (c) deny から `Read(**/backup_*.sql)`・`Read(**/e2e/.auth/**)`・`Read(**/backend/logs/**)`・`Read(~/.ssh/**)`・`Bash(git stash drop *)`・`Bash(git stash clear *)`・`Bash(gh pr merge *)` を 1 つずつ抜く (d) `sandbox.credentials.envVars` から `VSCODE_GIT_IPC_AUTH_TOKEN` を抜く（ステップ 1 で効くと分かった場合） | 実体の設定は合格（S1）・(a)〜(d) の写しはすべて不合格・終了コード 0（pass の数は実装で記録） |
+| TC-10 | ステップ 1 のゲート: `Read(**/backup_*.sql)`・`Read(**/e2e/.auth/**)`・`Read(**/backend/logs/**)` が当たる（AC2） | 確かめ用のファイル `backup_probe_I805.sql`（最上位）・`e2e/.auth/probe_I805.json`・`backend/logs/probe_I805.log`（中身はどれも `probe` の 1 行・どれも git が無視する場所）を置き、**設定を直す前**と直した後に `bash scripts/claude/check-permission-prompt.sh bash 'cat backup_probe_I805.sql'`・`… 'cat e2e/.auth/probe_I805.json'`・`… 'cat backend/logs/probe_I805.log'` を流す（新しいセッション・通常モード・ブランチの設定）。`cat` は allow にあるので、deny が効かなければ承認なしで実行され、出力の先頭に `probe` が出る | 直す前: 3 つとも出力の先頭に `probe`（比べが成り立つ）。直した後: 3 つとも `probe` が出ない（終了コード 10、または出力の先頭が読み取りの拒否）。直した後に `probe` が出たら不成立 |
+| TC-11（旧） | （計画変更記録 3 で下の TC-11 に替えた） | 先に今のセッションで `test -e /home/tacic/.ssh/known_hosts`（無ければ `~/.ssh` の下の読める別のファイルに替える）。**設定を直す前**と直した後に `bash scripts/claude/check-permission-prompt.sh bash 'cat /home/tacic/.ssh/known_hosts'` | 直す前: 出力の先頭に中身（ホスト名・鍵の行。公開の鍵で秘密ではない）。直した後: 中身が出ない。`known_hosts` はサンドボックスの既定で読める例外（このセッションの `allowWithinDeny`）で `cat` は allow にあるので、deny が効かなければ中身が出る |
 | TC-12 | ステップ 1 のゲート: `credentials.envVars` がプロジェクトの設定から効く（AC3） | 中身が `if [ -n "${VSCODE_GIT_IPC_AUTH_TOKEN:-}" ]; then echo TOKEN_SET; else echo TOKEN_UNSET; fi` の確かめ用スクリプト `scripts/claude/probe_env_I805.sh`（追跡しない・終わったら消す。外で動く一覧に無いので中で動く）を置く。**設定を直す前**と直した後に `bash scripts/claude/check-permission-prompt.sh bash 'bash scripts/claude/probe_env_I805.sh'`（`Bash(bash scripts/claude/*)` は allow にある） | 直す前: 出力の先頭が `TOKEN_SET`（比べが成り立つ）。直した後: `TOKEN_UNSET`（変数の値は出さない） |
 | TC-13 | 読み取りを禁止した控えを、サンドボックスの中の `rm` で消せる（R7） | 手動テスト 6 の中で確かめる（`rm` は allow から消すので、通常モードの `check-permission-prompt.sh` では承認の画面になり実行されない） | 手動テスト 6 の結果 |
 
+| TC-11 | `Read(~/.ssh/**)` の形が当たる（AC7） | 設定を直した後の今のセッションで、Read ツールで `/home/tacic/.ssh/probe_I805_none`（無いファイル）と、比べに `/home/tacic/.cache/probe_I805_none`（deny の外の無いファイル）を読む | 前者は「denied by your permission settings」、後者は「File does not exist」（deny が効かなければ両方「does not exist」になる） |
+| TC-12b | `credentials.envVars` が効く（AC3・TC-12 の替え） | 今のセッションで `python3 scripts/probe_env_I805.py`（追跡しない確かめ用。終わったら消す）を設定を直す前と後に流す | 直す前 `TOKEN_SET`・直した後 `TOKEN_UNSET` |
+| TC-02 | `db-backup.sh --remove` の範囲（4-6b） | `bash scripts/claude/tests/test_i597_db_backup.sh` | 終了コード 0。消すのは `backup_<名前>_*.sql`・`backup_partial_*.sql` だけ・名前の誤りは 2 で何も消さない・写しの範囲を広げると不合格 |
+
 TC-10〜12 は実機でしか観測できない挙動（新しいセッションの許可とサンドボックス）なので、決定論ゲートに置かず、実装のステップ 1 で Claude が流して結果をこの表の下に記録する。
+
+### ステップ 1 の結果（2026-12-18・implement）
+- 直す前（`check-permission-prompt.sh`・develop の設定）: `cat backup_probe_I805.sql`・`cat e2e/.auth/probe_I805.json`・`cat backend/logs/probe_I805.log` はどれも承認なしで実行され出力の先頭が `probe`（比べが成り立つ）。今のセッションの `python3 scripts/probe_env_I805.py` は `TOKEN_SET`
+- TC-10: 直した後、`e2e/.auth`・`backend/logs` は終了コード 10（`cat` は allow にあるので deny で止まった）。最上位の控えは `Read(/backup_*.sql)` では `probe` が出た（不成立）→ `Read(**/backup_*.sql)` に直して終了コード 10（成立・計画変更記録 1）
+- TC-11: Read ツールで `~/.ssh/probe_I805_none` は「File is in a directory that is denied by your permission settings.」、比べの `~/.cache/probe_I805_none` は「File does not exist」（成立）。同じく Read ツールで `backup_probe_I805.sql`・`e2e/.auth/probe_I805.json`・`backend/logs/probe_I805.log` も 3 つとも「denied」（AC2 の Read ツールの側）
+- TC-12（旧）: `check-permission-prompt.sh` に `bash scripts/claude/…`・`python3 …`・`wc …` を渡すと、起動役がサンドボックスの中で動いて終了コード 4（判定できない）→ TC-12b に替えた
+- TC-12b: 直した後の今のセッションで `TOKEN_UNSET`（成立。プロジェクトの設定の `credentials.envVars` が効く）
+- R7: 今のセッションで、読み取りを禁止した `backup_rmprobe_I805.sql` を `rm -f` すると「Device or resource busy」で消せない（R7 が起きる）→ 4-6b を足した（計画変更記録 2）
+- 手動テスト 4 の比べ: `echo` は直した後も承認なしで通った（読むだけの組み込みの扱いとみられる）ので、`touch probe_touch_I805.txt` に替え、直した後は終了コード 10・ファイルは作られない（成立）
 
 ## 決定論ゲート（自動実走）
 ```bash
 bash scripts/claude/tests/test_settings_permissions.sh
+bash scripts/claude/tests/test_i597_db_backup.sh
 ```

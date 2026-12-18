@@ -32,3 +32,4 @@ STAGE_DONE: plan-review NEXT: design-security-review
 - [design-security-review] Blocker なし（Medium 2・Low 4）。Medium の 2 件は禁止事項と手動テスト 4・9 の確かめ方で対処し、計画の範囲は変えない
 
 STAGE_DONE: design-security-review NEXT: implement
+- [implement] ステップ 1 のゲートで、控えの deny の形（/ 始まり→**/）と、控えを中の rm で消せないこと（R7）が分かったので、計画を直して計画レビューをやり直す — 計画変更記録 1〜3
