@@ -77,6 +77,7 @@
 - [close] develop を取り込んだ（I803 の記録など）。gate-check は OK（取り込んだ後も、レビュー済みのコミットの後は記録の場所だけ）
 - [close] マージ依頼の後に、ユーザーが main のブランチ保護の画面を返信した。一覧の「未確認（main）」を確かめた値に直すため、記録を open に戻して fix-loop に戻す — 手で確かめる項目は結果を書く受け入れ条件のため（close の 5.5 の戻し方と同じ）
 - [fix-loop] 2 回目: 診断レビュー PASS の案 A で、main の値を一覧に書いた。F8 は main を確かめて解消したので軽い指摘の一覧から消した
+- [review-gate] 3 回目の差分のレビュー OK（main の値の反映）
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
@@ -90,3 +91,4 @@ STAGE_DONE: retro NEXT: close
 STAGE_DONE: close NEXT: merge
 STAGE_DONE: close NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
