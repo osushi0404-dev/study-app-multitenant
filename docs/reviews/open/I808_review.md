@@ -24,6 +24,9 @@
 - [plan] 結果の正を記録ファイルに置き、各イシューへのコメントは retro で投稿する — GitHub への書き込みの時点の決まり（`docs/runbooks/workflow.md`）に合わせるため
 - [plan] 規約（rules/ の 2 つ）は、アプリのコードを変えないので当たる節が無い — 計画の調査結果 5
 - [plan-review] 計画レビュー OK。Warning 2 件は計画書に追記で対応し、再レビューはしない — 方式・範囲・受け入れ条件を変えないため
+- [implement] /simplify の 4 つのレビュー役は起こさなかった — 差分が記録の文書（Markdown）だけで、コードの重複・効率・深さの観点が当たらないため
+- [implement] 道具の調査の結果、入れる道具は無し。計画変更記録・計画レビューのやり直しは不要 — 計画のステップ 6 の「入れるものが出たら」に当たらないため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
+STAGE_DONE: implement NEXT: review-gate
