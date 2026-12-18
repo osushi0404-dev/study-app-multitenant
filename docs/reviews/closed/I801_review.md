@@ -80,6 +80,7 @@
 - [review-gate] 3 回目の差分のレビュー OK（main の値の反映）
 - [test-gate] 3 回目: Claude の分を流し直して OK。No.4 は返信の結果を使い、依頼し直さない
 - [retro] 2 回目: main を確かめたことを #805 にコメントした。計画の後に回す項目の表から「main の保護の確かめ」を消した。新しい改善案は無し（人に複数の画面を頼むときの受け取り方は再発防止記録に書いた。返信が足りないのはその場で分かり、手戻りは 1 周だけだったので、決まりは足さない）
+- [close] 2 回目: develop の取り込みを確かめ、gate-check OK の後に記録を closed へ移した
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
@@ -96,3 +97,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
