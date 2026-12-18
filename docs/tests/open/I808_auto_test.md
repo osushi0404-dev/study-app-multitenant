@@ -19,3 +19,6 @@
 - セキュリティ上の考慮点: なし
 - 次回どう防ぐか: レビューを通す成果物（文書でも）は記録の場所の外に置く。retro で、仕組み側の見直しの要否を判断する
 - 確かめた結果: 決定論のテストは無い。直しは次の review-gate の差分のレビューが見る
+
+## 実行記録
+- 2026-12-18 test-gate: 決定論ゲートの宣言なし・委譲された heavy なテストなし。CI（ci.yml・e2e.yml）は review-gate で成功を確認済み（REVIEWED_COMMIT 26ac7284）。`bash scripts/claude/gate-check.sh I808` exit 0

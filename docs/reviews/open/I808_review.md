@@ -11,10 +11,11 @@
 
 ## テスト結果
 - 自動: 決定論のテストは作らない（`docs/tests/open/I808_auto_test.md`）
-- 手動:
+- 手動: No.1〜3 すべて OK（Claude・2026-12-18）。Human の項目なし
+- CI: 成功（review-gate で確認）
 
 ## 計画との差分
-- なし
+- あり: 成果物の置き場所を docs/reviews/open/ から docs/proposals/ に変えた（fix-loop・計画変更記録）
 
 ## ロールバック
 - 記録ファイルを revert する。各イシューへのコメントは訂正のコメントを足す
@@ -29,6 +30,8 @@
 - [fix-loop] F2（科目を作るの誤り）を案 A で直した。同じ原因の「組織の情報を直す」も直し、件数を数え直した（F1 の件数の誤りもこれで解消） — 同じ原因の誤りを retro でコメントしないため。F3・F4 は止める指摘ではないので fix-loop では直さず、retro でコメントの前に直す
 - [fix-loop] 成果物を docs/proposals/ に移した（案 A） — 記録の場所の中の直しを差分のレビューが見ず、F2 が閉じないため
 - [fix-loop] 止める指摘ではない台帳の F3（#443 の数字）・F4（#429 の理由の矛盾）も直した — 移した後は retro が記録の場所の外を書けず、各イシューに投稿するコメントの誤りを直せる最後の段階がここになるため（止める指摘だけを直す決まりからの逸脱）
+- [test-gate] gate-check の dirty は、作業の前からあるユーザーのメモ（docs/proposals/simple_pattern_check_20261212.md・未追跡）だった。確かめの間だけスクラッチパッドへ移し、終わったら戻した（中身は触っていない） — このメモの扱いの前例（I757・I759）に合わせた
+- [test-gate] 手動テスト No.3 の期待結果に docs/proposals/ の成果物を足した（台帳の F5） — fix-loop で置き場所を変えた計画変更記録に合わせるため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
