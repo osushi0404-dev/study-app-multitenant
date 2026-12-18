@@ -114,9 +114,28 @@ s8() {  # 人の包み: 失敗で非 0・0 個、成功で 0・1 個・案内の
   [ "$RC" = 0 ] && [ "$(count "$r")" = 1 ] && grep -q 'Google Drive' "$r/out"
 }
 s9() { run "$1" fail scripts/claude/db-backup.sh t; grep -qF 'bash scripts/claude/db-backup.sh <名前>' "$1/out"; }
+# I805（plan_I805.md 4-6b・TC-02）: --remove はその名前の控えと一時のファイルだけを消す
+s10() {
+  local r="$1"
+  : > "$r/backup_I1_20261218_000000.sql"; : > "$r/backup_I1_20261218_000001.sql"
+  : > "$r/backup_partial_abc123.sql"; : > "$r/backup_I12_20261218_000000.sql"
+  : > "$r/backup_I1x_20261218_000000.sql"; : > "$r/backup_20261218_000000.sql"; mkdir -p "$r/sub"; : > "$r/sub/backup_I1_20261218_000000.sql"
+  run "$r" ok scripts/claude/db-backup.sh --remove I1
+  [ "$RC" = 0 ] && [ ! -s "$r/docker.log" ] || return 1
+  [ ! -e "$r/backup_I1_20261218_000000.sql" ] && [ ! -e "$r/backup_I1_20261218_000001.sql" ] && [ ! -e "$r/backup_partial_abc123.sql" ] || return 1
+  [ -e "$r/backup_I12_20261218_000000.sql" ] && [ -e "$r/backup_I1x_20261218_000000.sql" ] && [ -e "$r/backup_20261218_000000.sql" ] &&
+    [ -e "$r/sub/backup_I1_20261218_000000.sql" ] && grep -q '✅ 控えを消しました: 3 件' "$r/out"
+}
+bad_remove() {  # <根> <引数...>: 2 で終わり、何も消さない
+  local r="$1"; shift
+  : > "$r/backup_I1_20261218_000000.sql"; : > "$r/backup_partial_abc123.sql"
+  run "$r" ok scripts/claude/db-backup.sh --remove "$@"
+  [ "$RC" = 2 ] && [ "$(count "$r")" = 2 ]
+}
+s11() { bad_remove "$1" '*' && bad_remove "$1" '' && bad_remove "$1" ../x && bad_remove "$1" && bad_remove "$1" I1 extra; }
 
 # 判定ごとに新しい写しを使う（前の判定のファイルが数に混ざらないように）
-for s in s1 s2 s3 s4 s5 s6 s7 s8 s9; do
+for s in s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11; do
   ck "$s" yes "$(yn "$s" "$(make_repo "$s")")"
 done
 
@@ -133,6 +152,14 @@ docker compose exec -T db pg_dump -U postgres learning_app > "$OUTPUT"
 echo "このファイルをGoogle Drive等に保存して他のPCと共有してください。"
 EOF
 ck "FG3 人の包みを今の形に戻すと S8 が不合格" no "$(yn s8 "$R")"
+
+R=$(make_repo fg4); sed -i 's/"backup_${2}_"\*.sql/backup_*.sql/' "$R/scripts/claude/db-backup.sh"
+ck "FG4 --remove の範囲を backup_*.sql に広げると S10（ほかの控えを残す）が不合格" no "$(yn s10 "$R")"
+R=$(make_repo fg5)
+# sed の式の $ は写しの文字そのもの（展開しない）
+# shellcheck disable=SC2016
+sed -i 's/if \[ \$# -ne 2 \] || ! valid_name "\$2"; then usage; fi/:/' "$R/scripts/claude/db-backup.sh"
+ck "FG5 --remove の名前の確かめを外すと S11（誤りは何も消さない）が不合格" no "$(yn s11 "$R")"
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
