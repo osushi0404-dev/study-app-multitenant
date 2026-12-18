@@ -4,7 +4,7 @@
 - CI 全体を 4 つの観点で洗い出し、既存の個別イシュー 13 件を振り分ける（記録: `docs/proposals/I808_ci_inventory.md`）
 
 ## 変更点
-- `docs/proposals/I808_ci_inventory.md`（新規）: E2E が守る操作（足りない操作は高 2・中 4・低 5）・3 種のテストの重なり（無駄な重なりなし）・ジョブごとの時間（CI 中央値 286 秒・E2E 206 秒）・止め方（必須 9 件・E2E は必須済み）・13 件の振り分け（閉じる 2〔#576・#443〕・まとめる 2〔#606・#739〕・残す 9）・道具の調査（入れるもの無し）
+- `docs/proposals/I808_ci_inventory.md`（新規）: E2E が守る操作（足りない操作は高 3・中 3・低 5）・3 種のテストの重なり（無駄な重なりなし）・ジョブごとの時間（CI 中央値 286 秒・E2E 206 秒）・止め方（必須 9 件・E2E は必須済み）・13 件の振り分け（閉じる 2〔#576・#443〕・まとめる 2〔#606・#739〕・残す 9）・道具の調査（入れるもの無し）
 
 ## 影響範囲
 - Backend/Frontend/DB/Config: なし（記録だけ）
@@ -87,3 +87,4 @@ STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
 STAGE_DONE: close NEXT: merge
 STAGE_DONE: close NEXT: fix-loop
+STAGE_DONE: fix-loop NEXT: review-gate
