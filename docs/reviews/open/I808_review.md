@@ -74,6 +74,7 @@
 - [retro] 見送り: E2E が守る操作をテスト名で判断した件 — 1 回目のコードレビューで捕まり、fix-loop で直した（2.7 の問 2）
 
 - [close] 記録の確認（gate-check）の間だけ、ユーザーの未追跡のメモ（docs/proposals/simple_pattern_check_20261212.md）を移して戻した — test-gate と同じ扱い
+- [close] マージ依頼の後、ユーザーの BP の確認で「問題を作る・直す・消すの優先度は、計画書の書き方の決まり『範囲は幹を先に』の幹（組織の管理者が作る）に当たるので高にすべき」と指摘し、ユーザーが高に直すよう指示した（2026-12-18）。記録を open に戻し、fix-loop で直す — 人の手動テストの NG と同じ扱い
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
@@ -85,3 +86,4 @@ STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
 STAGE_DONE: close NEXT: merge
+STAGE_DONE: close NEXT: fix-loop

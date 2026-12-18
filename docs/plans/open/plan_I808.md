@@ -103,5 +103,5 @@ Danger Ops:
 - 2026-12-18 plan-review: 計画レビューの Warning 2 件（#576 のコメントの書き方・一覧の 5 行の拾い先）に合わせ、ステップ 4 と 9 の一覧の行を書き足した — 理由: 指摘への対応の追記だけ。計画レビューのやり直し: 不要
 
 ## レビュー結果
-- [20261218_1613 判定: ✅ 完了](../../reviews/closed/I808_plan_review_20261218_1613.md)
+- [20261218_1613 判定: ✅ 完了](../../reviews/I808_plan_review_20261218_1613.md)
 - 2026-12-18 fix-loop: 計画書の記載: [結果の正を `docs/reviews/open/I808_ci_inventory.md` に置く] → 採った方法: `docs/proposals/I808_ci_inventory.md` に移した — 理由: 記録の場所（docs/reviews/ など）の中の直しは、review-gate の差分のレビューが見ないため（F2 の直しが確かめられなかった）。前例 `docs/proposals/I801_bp_article_audit.md`。計画レビューのやり直し: 不要（置き場所だけで、方式・範囲・受け入れ条件は変えない）
