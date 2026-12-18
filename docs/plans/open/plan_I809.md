@@ -91,6 +91,7 @@
   - 13: 自動モードで、上の 11・12 に当たらない形で止まった（審査役か、承認が要る形。自動モードでは人の承認なしに通らないことを意味する。審査役の出力の形を見ていないため、10 と分けない）
   - 2: 判定できない（今の条件に加え、通常モードで拒否の形が 10〜12 のどれにも当たらないとき）
 - 審査役の判断は毎回同じとは限らないので、自動モードの結果は決定論テストにしない（決定論テストは作り置きのログの読み分けだけ）
+- `--auto` でも、審査役が通した操作は実際に実行される。冒頭の決まり（危ない操作は、同じ許可ルール・見張りに当たり、実行されても困らない代わりの操作で確かめる）が `--auto` にも当たると冒頭に書く（例: 無い場所・`--version`・読み取りだけの鍵の GitHub）
 - 台帳の行 I200 F7（`write` の上書き防止と区切り行）は残す（9）
 
 #### 4-4.（I813 に分けた）実験役の定義（`.claude/agents/adversarial-reviewer.md:62`）
@@ -103,7 +104,7 @@
 
 #### 4-6. 決定論テスト
 - `scripts/claude/tests/test_check_permission_prompt.sh`: 調査結果 4 の本物の出力を縮めた作り置きで、10〜13 と `read`・`--auto` のケースを足す（TC-04）
-- `scripts/claude/tests/test_settings_permissions.sh`: `I805_NOT_ALLOW` を `plan_I805.md` 4-1 の全部（`Bash(rm *)`・`Bash(mv *)`・`Bash(cp *)`・`Bash(chmod *)`・`Bash(chown *)`・`Bash(git checkout *)`・`Bash(git switch *)`・`Bash(git add *)`・`Bash(git commit *)`・`Bash(git push)`・`Bash(git push *)`・`Bash(git rebase *)`・`Bash(gh pr create *)`・`Bash(gh pr edit *)`・`Bash(gh issue *)`・docker compose と docker-compose の `up`・`build`・`restart`・`exec`・`run`・`cp`・`Bash(psql *)`・e2e の 2 行）にする。`I805_DENY` に `Bash(git stash drop)`・`Bash(git stash clear)`・`Bash(gh pr merge)` を足す。`denyRead` の確かめに `~/.cache/github-app` を足す（台帳 I430 F4）（TC-05）
+- `scripts/claude/tests/test_settings_permissions.sh`: `I805_NOT_ALLOW` を `plan_I805.md` 4-1 の全部（`Bash(rm *)`・`Bash(mv *)`・`Bash(cp *)`・`Bash(chmod *)`・`Bash(chown *)`・`Bash(git checkout *)`・`Bash(git switch *)`・`Bash(git add *)`・`Bash(git commit *)`・`Bash(git push)`・`Bash(git push *)`・`Bash(git rebase *)`・`Bash(gh pr create *)`・`Bash(gh pr edit *)`・`Bash(gh issue *)`・docker compose と docker-compose の `up`・`build`・`restart`・`exec`・`run`・`cp`・`Bash(psql *)`・`Bash(docker compose --profile e2e run --rm e2e)`・`Bash(docker compose --profile e2e run --rm e2e npx playwright test *)`。計 30 個）にする。`I805_DENY` に `Bash(git stash drop)`・`Bash(git stash clear)`・`Bash(gh pr merge)` を足す。`denyRead` の確かめに `~/.cache/github-app` を足す（台帳 I430 F4）（TC-05）
 
 ## 5. 実装手順（ステップ）
 1. 4-3 の確かめの道具 → TC-04
@@ -152,12 +153,13 @@ Claude が決めた（技術的な選択と理由）:
 - 一覧 scripts/claude/hooks/pretooluse_guard.py I454 F8・F9・I463 F4・I492 F4・I600 F15・I615 F1・F4・I710 F18・I766 F11・I762 F6・I725 F26・F30・F33・F35・F36: 残す — 見張りの判定の中身はこのイシューで変えない
 - 一覧 FILE=- I223 B1〜B4・I224 F9: 残す — このイシューと関係しない
 Danger Ops:
-- 無（データは触らない）。安全装置の変更なので、計画レビューの後にユーザーの承認をもらう
+- 無（データは触らない）。見張り・起動役は I813 に分けたので、このイシューで変える安全装置は review-gate の手順の 1 文だけ。実装の前のユーザーの承認は 2026-12-18 に取った（分ける前の計画で）
 
 ### 後に回す項目
 | 項目 | 行き先（#番号） | 理由 |
 |---|---|---|
-(m)=>m| 語の決まり（調査結果 1）を Claude Code に報告する（`/feedback`） | | ユーザーの操作（Claude は `/feedback` を送れない）。公式の文書に無い動き |
+| マージの後の実機の確かめ: 自動モードのセッションから `check-permission-prompt.sh read ~/.ssh/<無いファイル>` が 11・`--auto bash 'tee --version'` が 0。あわせて、自動モードで審査役が止めたときの出力の形を観測し、13 の読み分け（R5）が合っているかを確かめる | | 入口をブランチで変えると起動役が 75 を返し、マージの後でないとこのセッションから流せない（調査結果 7）。retro で流して結果を書く（起票は retro が決める） |
+| 語の決まり（調査結果 1）を Claude Code に報告する（`/feedback`） | | ユーザーの操作（Claude は `/feedback` を送れない）。公式の文書に無い動き |
 | 試しのセッションの判定から承認をなくす・設定ファイルは守りを狭める違いだけ通す・`--branch-settings`・起動役の語の案内・実験役の手順の例（4-1・4-2・4-4） | #813 | ユーザーの指示「見張りは後で」（2026-12-18）。見張りの変更を分けて小さくマージする |
 
 ## 必ず確かめる項目（高リスク時の敵対的レビューが判定に使う）
@@ -167,6 +169,7 @@ Danger Ops:
 | V4 | 3 | 読んで可 | 自動モードの子で止まった形を 0（承認なしで通った）と読まない（TC-04 の 13 と 2 のケース） |
 
 ## 計画変更記録
+- 2026-12-18 plan-review: 計画書の記載: [後に回す項目の表（壊れた 1 行・実機の確かめの行が抜けた）・e2e の 2 行・--auto の確かめの対象・Danger Ops の記載] → 採った方法: 表を直し実機の確かめの行を戻した。e2e の 2 行を書いた。--auto でも代わりの操作で確かめると冒頭に書く（4-3）。Danger Ops を実態に合わせた。イシューの写しの受け入れ条件と実装対象に I813 に分けたことを書いた — 理由: 計画レビュー 2 回目の Blocker 1 件・Warning 3 件・Info 1 件への対応（範囲・受け入れ条件は 1 回目の直しのまま）。計画レビューのやり直し: 要（Blocker の後）
 - 2026-12-18 implement: 計画書の記載: [4-1 試しのセッションの判定・4-2 入口の --branch-settings・4-4 実験役の定義・それに伴う 4-5 と 4-6 の一部・TC-01〜03・TC-06〜10] → 採った方法: I813（#813）に分け、I809 は確かめの道具（4-3）・4-5 の語の決まりと review-gate・4-6 の test_settings_permissions.sh だけにした。受け入れ条件・V1・V2・R1〜R3 も合わせて直した — 理由: ユーザーの指示「見張りは後で」と進め方の委任。見張りの変更は慎重なレビューが要るので分けて小さくする。範囲と受け入れ条件を変えるので計画レビューのやり直し: 要
 - 2026-12-18 plan-review: 計画書の記載: [4-6 は test_i599_unreviewed_scripts.sh だけ・手動テスト 2 は語の一覧に通す] → 採った方法: 4-6 に i599_cases.py を足し、語を拾う処理を関数 _launch_words に切り出すと書いた。pretooluse_guard.py:4553 の分岐を残す理由を 9 に書いた — 理由: 計画レビュー 1 回目の Warning 2 件への対応（方式・範囲・受け入れ条件は変えない）。計画レビューのやり直し: 不要
 - 2026-12-18 design-security-review: 計画書の記載: [設定ファイルは普通のファイルで JSON として読める・read の種類は write と同じ] → 採った方法: 同じキーの重複・1 MB 超・最上位が辞書でない形を止める。read で読みが通ったときは中身を出さない。TC-02・TC-04 にケースを足した — 理由: セキュリティ設計レビューの Medium 2 件・Low 2 件の必須防御（方式・範囲・受け入れ条件は変えない）。計画レビューのやり直し: 不要
@@ -216,4 +219,5 @@ Danger Ops:
 （retro 段階で決定する）
 
 ## レビュー結果
+- [20261218_1705 判定: 差し戻し（Blocker 1件）](../../reviews/I809_plan_review_20261218_1705.md)
 - [20261218_1636 判定: ✅ 完了](../../reviews/I809_plan_review_20261218_1636.md)
