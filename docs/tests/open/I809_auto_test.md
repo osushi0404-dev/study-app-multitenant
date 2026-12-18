@@ -17,3 +17,7 @@
 bash scripts/claude/tests/test_check_permission_prompt.sh
 bash scripts/claude/tests/test_settings_permissions.sh
 ```
+
+## 実行記録
+- 2026-12-18 review-gate: 決定論ゲート 2 行（`test_check_permission_prompt.sh`・`test_settings_permissions.sh`）を code-review.sh が実走して OK。CI（Harness Tests ほか）も OK。test-gate に回された重いテストは無い
+- 2026-12-18 test-gate: `bash scripts/claude/gate-check.sh I809` → exit 0（GATE_CHECK: OK）

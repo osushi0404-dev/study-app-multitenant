@@ -12,8 +12,8 @@
 - Backend/Frontend/DB/Config: ハーネスのみ
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: test_check_permission_prompt.sh pass=40・test_settings_permissions.sh pass=87（FG で写しを壊すと落ちることを確かめた）。CI OK。コードレビュー OK・敵対的レビュー OK（1 周・新しい High 以上なし）
+- 手動: 1 件（Claude）OK — 作り置きの 4 つの形が本物の出力と一致
 
 ## 計画との差分
 - なし
@@ -47,3 +47,4 @@ STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro
