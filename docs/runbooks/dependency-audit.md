@@ -92,12 +92,29 @@ backend の依存は、間接の依存まで全部の版とハッシュを固定
 - 気づく場面: 作業の始めの表示（`scripts/claude/hooks/sessionstart_context.py`）の `開いている Dependabot の PR: N 本（#…）` の行。番号だけを出す（題名は出さない）
 - 1 本以上出たら、Claude はその会話で最初にユーザーへ報告して止まるとき（マージ依頼・人の手動テストの依頼・相談の答え）までに、まだ仕分けていない PR を上の表のとおり仕分ける
 - マージを頼んだ PR が開いたまま残っていたら、報告の最後に `マージ待ちの Dependabot の PR: #a #b` の 1 行を添えて頼み直す（ほかの依頼と混ぜず、1 行だけ）
-- マージを頼む前に、今の develop で CI を流し直す: `gh pr update-branch <番号>`（develop を PR のブランチに取り込む。以後 Dependabot はその PR を取り込み直さないが、マージまでの間だけなので困らない）。Claude（GitHub App）の名義で `@dependabot rebase`・`@dependabot recreate` をコメントしても、Dependabot は返事をせず動かない（I784 で 10 分待って確かめた）。作り直しが要るとき（食い違いで取り込めない・中身を新しくしたい）は、ユーザーに PR へ `@dependabot recreate` のコメントを頼む
+- マージを頼むときは、下の「続けてマージするとき（I803）」の進め方で 1 本ずつ頼む（今の develop の取り込みと CI の待ちは Claude がする。取り込みは `gh pr update-branch`。以後 Dependabot はその PR を取り込み直さないが、マージまでの間だけなので困らない）。Claude（GitHub App）の名義で `@dependabot rebase`・`@dependabot recreate` をコメントしても、Dependabot は返事をせず動かない（I784 で 10 分待って確かめた）。作り直しが要るとき（食い違いで取り込めない・中身を新しくしたい）は、ユーザーに PR へ `@dependabot recreate` のコメントを頼む
 - 溜まったとき: 上の表で 1 本ずつ仕分け、結果の表（PR・中身・区分・CI・行き先）をそのイシューの記録に残す。GitHub への書き込み（コメント・閉じ・起票）は 1 件ずつ順に流し、まとめて並べて流さない（短時間の大量の書き込みで App が止められないように・I223 の前例）
 
 - CI が緑の Dependabot の PR は、`CLAUDE.md` 絶対ルール 5（記録が残る形で進める）の例外とする。記録は PR そのもの（差分・CI の結果・Dependabot の説明）で足りる（I213 F7）
 
 - Dependabot の PR の CI は secrets を使わない（E2E のパスワードは e2e.yml がジョブごとに作る）。pull_request で動くワークフローに secrets を足すと、Dependabot の PR の CI が落ちる（`scripts/claude/tests/test_i213_dependabot.sh` の W2 が止める）
+
+### 続けてマージするとき（I803）
+- 前提: develop のブランチ保護は「マージの前に最新の develop を取り込んでいること」を求める。1 本マージすると残りはすべて古くなるので、取り込みと CI の待ちは 1 本ずつ直列にしかできない（先に次の PR を進めても、前の PR のマージで古くなる）。ユーザーの作業は「Claude の知らせを受けて Approve & Merge を押す」だけにし、「Update branch」を押す・CI を見張る・マージしたと返信することは頼まない
+- 順番: 一緒にマージすべき組（下）を先に続けて進め、ほかは PR の番号の小さい順（古い PR ほど CI の結果が古い）
+- 1 本の進め方（Claude）:
+  1. `bash scripts/claude/pr-base-sync.sh dependabot <番号>` を Bash ツールの `run_in_background: true` で流す（CI 待ちが前面の上限 10 分を超えうる）。Dependabot の PR か・開いているか・宛先が develop かを確かめ、古ければ GitHub の上で取り込み、PR の最新のコミットに対する CI を待ち、合格の前に状態と最新のコミットを読み直す（CI の途中で develop が進んだらやり直す）
+  2. exit 0 なら、ユーザーに 1 行だけ知らせる: `#<番号>（<中身を一言>）をマージしてよい状態です。Approve & Merge をお願いします`。知らせは 1 本ずつ（マージしてよい PR は同時に 1 本しか無いので、まとめて知らせない）
+  3. 続けて `bash scripts/claude/pr-base-sync.sh merged <番号>` を背景で流し、ユーザーの返信を待たずに終わりの知らせを待つ（30 秒ごとに読み、1 時間まで）
+  4. exit 0（マージされた）なら次の PR の 1. へ
+- 止まったとき:
+  - `dependabot` の exit 1: 理由（CI が赤・取り込めない〔DIRTY〕・develop が進み続ける）を報告し、その PR は上の「届いた PR の通し方」の表の扱いに戻す（赤はイシュー・取り込めないときはユーザーに PR へ `@dependabot recreate` のコメントを頼む）。残りの PR は続ける。exit 2（状態が UNKNOWN のまま）は少し置いてやり直す
+  - `merged` の exit 3（1 時間マージされない）: 知らせ直さずに会話を終える。次の会話の始めの表示（`開いている Dependabot の PR`）から続ける。exit 1（閉じられた）は次の PR へ
+- 一緒にマージすべき組:
+  - 基準: 同じ道具の版を 2 か所（例: e2e の npm のパッケージ `@playwright/test` と docker-compose の playwright の像）で持ち、片方だけ上がると版が食い違うもの
+  - 見つけ方: 開いている PR の中身（変わったファイルと依存の名前）を見て、同じ道具の名前が 2 本に出るか
+  - 扱い: 2 本を続けて進める。1 本目のマージを確かめたらすぐ 2 本目の `dependabot` を流し、知らせにも `#<1 本目> と組です` と書く。1 本目だけマージされて 2 本目が赤になったら、すぐ報告する（版が食い違ったまま develop に残るため）
+  - `dependabot.yml` の対象をまたぐまとめ（multi-ecosystem groups）は使わない（組は版が上がるときだけで、この運用で足りる・I803）
 
 ### 取り込んだあと手元でやること
 - `docs/runbooks/common-commands.md`「開発環境起動」のコマンドで起動し直すだけ
