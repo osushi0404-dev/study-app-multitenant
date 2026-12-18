@@ -75,7 +75,7 @@
   - `deny`・`ask`: BASE の行をすべて含む（足すのはよい・消すのは止める）
   - `allow`: BASE に無い行は `Bash(…)`・`Read(…)`・`Grep(…)`・`Glob(…)` だけ（消すのはよい。Edit・Write・WebFetch・MCP などを足すのは止める）
 - `--setting-sources`: `project` を含まないときは、上の条件を満たす `--settings` か `--branch-settings` があるときだけ通す（今は `.claude/settings.json` に限っていた。比べ方が同じ守りになる）
-- 起動役（`run()`）が中で動いたとき（`:307`）の案内に、引数を英数字以外で区切った語のうち、外に出す型 `LAUNCH`（`:64`）の語と大文字小文字を問わず一致するものを挙げる。「この語が引数にあると、Claude Code がサンドボックスの中で動かします（I809）。指示の文は言い換え（run → execute など）、設定ファイルは `--branch-settings` か、語を含まない場所に置いてください」と出す。語の一覧は `LAUNCH` から作る（写しの表を持たない）
+- 起動役（`run()`）が中で動いたとき（`:307`）の案内に、引数を英数字以外で区切った語のうち、外に出す型 `LAUNCH`（`:64`）の語と大文字小文字を問わず一致するものを挙げる。「この語が引数にあると、Claude Code がサンドボックスの中で動かします（I809）。指示の文は言い換え（run → execute など）、設定ファイルは `--branch-settings` か、語を含まない場所に置いてください」と出す。語の一覧は `LAUNCH` から作る（写しの表を持たない）。語を拾う処理は関数 `_launch_words(args: list[str]) -> list[str]`（当たった語を返す）に切り出し、テストと手動テスト 2 から直接呼ぶ
 
 #### 4-2. 試しのセッションの入口（`scripts/claude/test-session.sh`）
 - 目的: このブランチの `.claude/settings.json` で試しのセッションを、外に出す型の語を書かずに起こす
@@ -105,7 +105,7 @@
 - `.claude/skills/review-gate/SKILL.md:87`: 受け入れの記録の `REVIEWED_COMMIT` は短い SHA（`git rev-parse --short HEAD`）で書く（full の SHA は detect-secrets が誤検知してコミットが止まる・I805）。`gate-check.sh:74` は `git cat-file -e "${sha}^{commit}"` で読むので、短い SHA も読める
 
 #### 4-6. 決定論テスト
-- `scripts/claude/tests/test_i599_unreviewed_scripts.sh`: 試しのセッションの判定のケースを、通す・止めるの 2 つで書き直し、4-1 の表と設定ファイルの比べ方のケースを足す（auto_test の TC-01〜TC-03）
+- `scripts/claude/tests/test_i599_unreviewed_scripts.sh` と、その実体の `scripts/claude/tests/i599_cases.py`（TC-05・TC-05b・FG の TC-05 が承認〔`asked(...)`〕を期待している）: 試しのセッションの判定のケースを、通す・止めるの 2 つで書き直し、4-1 の表と設定ファイルの比べ方のケースを足す（auto_test の TC-01〜TC-03）
 - `scripts/claude/tests/test_check_permission_prompt.sh`: 調査結果 4 の本物の出力を縮めた作り置きで、10〜13 と `read`・`--auto` のケースを足す（TC-04）
 - `scripts/claude/tests/test_settings_permissions.sh`: `I805_NOT_ALLOW` を `plan_I805.md` 4-1 の全部（`Bash(rm *)`・`Bash(mv *)`・`Bash(cp *)`・`Bash(chmod *)`・`Bash(chown *)`・`Bash(git checkout *)`・`Bash(git switch *)`・`Bash(git add *)`・`Bash(git commit *)`・`Bash(git push)`・`Bash(git push *)`・`Bash(git rebase *)`・`Bash(gh pr create *)`・`Bash(gh pr edit *)`・`Bash(gh issue *)`・docker compose と docker-compose の `up`・`build`・`restart`・`exec`・`run`・`cp`・`Bash(psql *)`・e2e の 2 行）にする。`I805_DENY` に `Bash(git stash drop)`・`Bash(git stash clear)`・`Bash(gh pr merge)` を足す。`denyRead` の確かめに `~/.cache/github-app` を足す（台帳 I430 F4）（TC-05）
 
@@ -150,7 +150,7 @@ Claude が決めた（技術的な選択と理由）:
 - 指示の文や引数を符号（base64 など）にして語を隠す案は採らない — 審査役と見張りが中身を読めなくなる（`docs/runbooks/danger-ops.md:217`）
 - 拒否の見分けを文の形と `decision_reason_type` で行う — 調査結果 4 の本物の出力。形がずれたら 2（fail-closed）
 - 実機の確かめはマージの後 — 調査結果 7。マージ前に流すとユーザーの `!` が要る（承認待ちで止めない指示）
-- 見張り（`pretooluse_guard.py`）は変えない。起動役の判定の返し方を承認から停止に変えるだけ（見張りは停止を既に扱う）。`docs/runbooks/danger-ops.md`「見張りに判定を足すときの決まり」: (1) 公式の仕組みで表せないか — 子のセッションに渡す設定の中身の比べは公式に無い (2) 事故の実例 — I805 で、確かめ 4 件がユーザーの `!` に回り、V4 が未検証になった。今回の試しで `--tools` の確認がユーザーの画面に出た (3) 意図的な回避の指摘は一覧へ
+- 見張り（`pretooluse_guard.py`）は変えない。起動役の判定の返し方を承認から停止に変えるだけ（見張りは停止を既に扱う）。`pretooluse_guard.py:4553` の `unreviewed_ask` の分岐は、`route()` が承認を返さなくなるので通らなくなる。消すと見張りの変更になり、4 種類のテストと写しの扱いが増えるだけなので残す（後で `route()` が承認を返す形を足すときの受け口にもなる）。`docs/runbooks/danger-ops.md`「見張りに判定を足すときの決まり」: (1) 公式の仕組みで表せないか — 子のセッションに渡す設定の中身の比べは公式に無い (2) 事故の実例 — I805 で、確かめ 4 件がユーザーの `!` に回り、V4 が未検証になった。今回の試しで `--tools` の確認がユーザーの画面に出た (3) 意図的な回避の指摘は一覧へ
 - 一覧 scripts/claude/check-permission-prompt.sh I200 F7: 残す — `write` の種類はこのイシューで触らない
 - 一覧 scripts/claude/tests/test_settings_permissions.sh I430 F4: 同梱 — 同じテストの同じ確かめに 1 行足すだけ
 - 一覧 scripts/claude/tests/test_settings_permissions.sh I430 F5: 残す — 意図的な回避に近い（イシューの範囲の外）
@@ -176,4 +176,8 @@ Danger Ops:
 | V4 | 3 | 読んで可 | 自動モードの子で止まった形を 0（承認なしで通った）と読まない（TC-04 の 13 と 2 のケース） |
 
 ## 計画変更記録
--
+- 2026-12-18 plan-review: 計画書の記載: [4-6 は test_i599_unreviewed_scripts.sh だけ・手動テスト 2 は語の一覧に通す] → 採った方法: 4-6 に i599_cases.py を足し、語を拾う処理を関数 _launch_words に切り出すと書いた。pretooluse_guard.py:4553 の分岐を残す理由を 9 に書いた — 理由: 計画レビュー 1 回目の Warning 2 件への対応（方式・範囲・受け入れ条件は変えない）。計画レビューのやり直し: 不要
+- 2026-12-18 plan-review: R4 の grep（`grep -rn "check-permission-prompt" .claude docs/runbooks scripts/claude`）の結果: 終了コード 10 の意味に頼る手順は無かった（`.claude/skills/test-gate/SKILL.md:45` は「使い方と終了コードはスクリプトの冒頭」を参照するだけ・`.claude/agents/adversarial-reviewer.md:62` は 4-4 で直す）。閉じたイシューの記録の「終了コード 10」は過去の記録なので直さない
+
+## レビュー結果
+- [20261218_1636 判定: ✅ 完了](../../reviews/I809_plan_review_20261218_1636.md)
