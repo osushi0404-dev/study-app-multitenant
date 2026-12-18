@@ -29,3 +29,6 @@ STAGE_DONE: plan NEXT: plan-review
 - [plan-review] 2 回目は HIGHRISK（Blocker なし）。Warning（使う側の確かめ・TC-10/11 の直す前の比べ）は計画書 3 と自動テスト文書に足した。方式・範囲・受け入れ条件は変えないので再レビューしない。メモ Q6 との違いは close の PR の説明にも書く
 
 STAGE_DONE: plan-review NEXT: design-security-review
+- [design-security-review] Blocker なし（Medium 2・Low 4）。Medium の 2 件は禁止事項と手動テスト 4・9 の確かめ方で対処し、計画の範囲は変えない
+
+STAGE_DONE: design-security-review NEXT: implement
