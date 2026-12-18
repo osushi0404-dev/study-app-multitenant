@@ -13,6 +13,7 @@ I200・I219: 許可の判定の一部は primary（元のフォルダ）の設�
 （develop にいて追跡済みファイルがきれいで、早送りだけで済むときだけ。何も消さない）。早送りは裏の処理
 （`--sync-primary`）で行い、開始時のフックは前回の結果を 1 行出して裏の処理を起動するだけで、待たない（I219）。
 """
+import concurrent.futures
 import datetime
 import fcntl
 import hashlib
@@ -24,6 +25,9 @@ import sys
 
 TIMEOUT_SEC = 5
 PR_LIMIT = 5
+DEPENDABOT_LIMIT = 100  # I784: 開いている Dependabot の PR を取る上限（当たったら「以上」と出す）
+DEPENDABOT_SHOW = 30    # I784: 行に並べる番号の上限（超えたら …）
+DEPENDABOT_GUIDE = "docs/runbooks/dependency-audit.md「届いた PR の通し方」"
 UNAVAILABLE = "取得できませんでした"
 ISSUE_ID = re.compile(r"\b(I[0-9]{3,})\b", re.ASCII)  # PR は「fix: I178 …」の形なので先頭に限らず最初の 1 つ
 DATE = re.compile(r"^([0-9]{4}-[0-9]{2}-[0-9]{2})", re.ASCII)
@@ -81,8 +85,22 @@ def _date(item: dict) -> str:
     return match.group(1) if match else "-"
 
 
+def _dependabot_line(prs: list | None) -> str:
+    """I784: 開いている Dependabot の PR の本数と番号の行。題名は受け取っても出さない。"""
+    head = "開いている Dependabot の PR: "
+    if prs is None:
+        return head + UNAVAILABLE
+    if not prs:
+        return head + "0 本"
+    count = f"{len(prs)} 本以上" if len(prs) >= DEPENDABOT_LIMIT else f"{len(prs)} 本"
+    numbers = " ".join(_number(p) if isinstance(p, dict) else "#-" for p in prs[:DEPENDABOT_SHOW])
+    more = " …" if len(prs) > DEPENDABOT_SHOW else ""
+    return f"{head}{count}（{numbers}{more}）→ 受け取り方は {DEPENDABOT_GUIDE}"
+
+
 def format_context(branch: str | None, dirty: int | None,
-                   prs: list | None, latest_issue: dict | None) -> str:
+                   prs: list | None, latest_issue: dict | None,
+                   dependabot: list | None = None) -> str:
     """表示用の文字列を作る。GitHub の値は番号・日付・I### だけに絞る。"""
     lines = ["[sessionstart] 作業の状態（GitHub の値は番号と I### だけを出し、タイトルの文章は出していない）"]
     lines.append(f"branch: {branch or UNAVAILABLE}")
@@ -98,6 +116,7 @@ def format_context(branch: str | None, dirty: int | None,
         lines.append("GitHub の最新イシュー: なし")
     else:
         lines.append(f"GitHub の最新イシュー: {_number(latest_issue)} {_issue_id(latest_issue)}")
+    lines.append(_dependabot_line(dependabot))
     return "\n".join(lines)
 
 
@@ -204,19 +223,32 @@ def primary_line_and_spawn() -> str:
     return line
 
 
+def _result_or_none(future: concurrent.futures.Future) -> list | None:
+    """同時に流した 1 本の想定外の例外で、ほかの行を失わない（その行は「取得できませんでした」）。"""
+    try:
+        return future.result()
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def collect() -> str:
     branch_out = _run(["git", "branch", "--show-current"])
     branch = None if branch_out is None else (branch_out.strip() or "(detached HEAD)")
     status_out = _run(["git", "status", "--porcelain"])
     dirty = None if status_out is None else len(status_out.splitlines())
-    prs = _gh_json(["pr", "list", "--state", "merged", "--base", "develop",
-                    "--limit", str(PR_LIMIT), "--json", "number,title,mergedAt"])
-    issues = _gh_json(["issue", "list", "--state", "all", "--limit", "1", "--json", "number,title"])
+    # I784: 互いに関係しない gh の 3 本は同時に流す（順に流すと 5 秒の打ち切りが足し算になり、フックの上限 30 秒と並ぶ）
+    gh_calls = [
+        ["pr", "list", "--state", "merged", "--base", "develop", "--limit", str(PR_LIMIT), "--json", "number,title,mergedAt"],
+        ["issue", "list", "--state", "all", "--limit", "1", "--json", "number,title"],
+        ["pr", "list", "--author", "app/dependabot", "--state", "open", "--limit", str(DEPENDABOT_LIMIT), "--json", "number"],
+    ]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(gh_calls)) as pool:
+        prs, issues, dependabot = (_result_or_none(f) for f in [pool.submit(_gh_json, a) for a in gh_calls])
     if issues is None or (issues and not isinstance(issues[0], dict)):
         latest = None  # 取れなかった・形が壊れている
     else:
         latest = issues[0] if issues else {}  # 0 件なら「なし」
-    text = format_context(branch, dirty, prs, latest)  # 既存の行を先に組み立てておく（primary の失敗で失わない）
+    text = format_context(branch, dirty, prs, latest, dependabot)  # 既存の行を先に組み立てておく（primary の失敗で失わない）
     try:
         return text + "\n" + primary_line_and_spawn()
     except Exception:  # noqa: BLE001 — primary の行の失敗で既存の行を失わない
