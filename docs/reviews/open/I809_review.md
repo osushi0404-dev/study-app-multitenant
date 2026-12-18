@@ -28,6 +28,8 @@
 - [plan] 実機の確かめはマージの後に回した — 見張りは写しで動き、入口はブランチで変えると 75 になる
 - [plan] DB の控え backup_I809_before_20261218_162029.sql を取った（close で消す）
 - [plan-review] 計画レビュー 1 回目は HIGHRISK（Blocker なし）。Warning 2 件（i599_cases.py の列挙・語の判定の関数化）を計画に足し、再レビューはしない — 方式・範囲・受け入れ条件を変えないため。Warning 3（permissions の中をさらに絞った）は実装前のユーザーの承認で伝える
+- [design-security-review] Blocker 0・High 0。Medium の必須防御（JSON の同じキーの重複を止める・read で中身を出さない）と Low（大きさの上限・止める理由に中身を書かない）を計画とテスト文書に足した — 計画レビューのやり直しは不要（方式・範囲を変えない）
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement
