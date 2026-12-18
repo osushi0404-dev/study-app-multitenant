@@ -73,6 +73,7 @@
 - [retro] 見送り: grill-me でユーザーに「E2E が必須でない」と誤った前提を伝えた件 — 計画の段階で実測して捕まり、手戻りは無い（2.7 の問 2）。ユーザーにはその場で訂正した
 - [retro] 見送り: E2E が守る操作をテスト名で判断した件 — 1 回目のコードレビューで捕まり、fix-loop で直した（2.7 の問 2）
 
+- [close] 記録の確認（gate-check）の間だけ、ユーザーの未追跡のメモ（docs/proposals/simple_pattern_check_20261212.md）を移して戻した — test-gate と同じ扱い
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
@@ -83,3 +84,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
