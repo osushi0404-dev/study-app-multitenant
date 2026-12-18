@@ -38,6 +38,8 @@
 - [plan-review] 分けた後の計画レビュー: 2 回目は BLOCKER（後に回す項目の表が壊れていた）→ 直して 3 回目は HIGHRISK（Blocker なし）。Warning 3 件（--auto のエラーを 0 と読まない・手動テスト 1 の突き合わせの相手・イシューの写しの実装対象）は直し、再レビューはしない — 方式・範囲・受け入れ条件を変えないため
 - [design-security-review] 分けた後の範囲で見直し、新しいリスクなし（Blocker・High 0）
 
+- [implement] /simplify: テストの重複 2 つ（R13 の偽物の claude を Q18 のものに・res_txt を res の第 2 引数に）をまとめた。見送り: 拒否の見分けを decision_reason_type の表だけにする（deny・Read・見張りの形は本物の出力で型が無いか共通なので、文で見分けるしかない）・自動モードの見分けられない形を 2 にする（R5 で 13 と決めた）・bash の出力の先頭も出さない（今の使い方を変える）・detect-secrets の除外を .pre-commit-config.yaml に足す（計画の範囲の外で ask の設定。retro で改善案として扱う）・モードの値の受け渡しと指示の文の末尾の重複（小さく、今の書き方に合わせた）
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
