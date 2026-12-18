@@ -33,3 +33,6 @@ STAGE_DONE: plan-review NEXT: design-security-review
 
 STAGE_DONE: design-security-review NEXT: implement
 - [implement] ステップ 1 のゲートで、控えの deny の形（/ 始まり→**/）と、控えを中の rm で消せないこと（R7）が分かったので、計画を直して計画レビューをやり直す — 計画変更記録 1〜3
+- [plan-review] 3 回目は HIGHRISK（Blocker なし）。Warning（TC の表の整理・4-4 の古い説明）は直した。メモ Q6（Edit も禁止）と違う点は close の報告でユーザーに明示する
+
+STAGE_DONE: plan-review NEXT: design-security-review

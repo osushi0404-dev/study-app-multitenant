@@ -70,7 +70,7 @@
 #### 4-4. 秘密のファイルの読み書きの禁止・取り消せない操作の禁止（6・7・9）
 - `.claude/settings.json` の deny に足す: `Read(**/backup_*.sql)`・`Read(**/e2e/.auth/**)`・`Read(**/backend/logs/**)`・`Bash(git stash drop)`・`Bash(git stash drop *)`・`Bash(git stash clear)`・`Bash(git stash clear *)`・`Bash(gh pr merge)`・`Bash(gh pr merge *)`
 - 秘密のファイルは Read だけを禁止し、Edit は禁止しない（**設計確認メモの Q6「Edit も同じ」と違う**。計画変更記録 1）。理由: 防ぎたいのは中身が文脈と外への送信に入ること（読み取り）。Edit の deny はサンドボックスの書き込みの拒否にも入り、close で控えを消す `rm -f backup_I<番号>_*.sql`（`danger-ops.md:38`）を止めうる
-- `/` で始まる形は、プロジェクトの最上位から（公式 settings「a permission rule that starts with / … anchors at the session's primary working directory」）。ワークツリーのセッションでは、そのワークツリーの最上位（控えの置き場所と同じ）
+- 控えの形は `Read(**/backup_*.sql)`（どの階層でも）。`/` で始まる形（公式 settings ではセッションの最上位から）は、`--settings` で渡した子のセッションで最上位の控えに当たらなかった（ステップ 1・計画変更記録 1）。控えは最上位にしか作らず、追跡しているファイルに `backup_*.sql` は無い
 - ホームの鍵（4）もリポジトリの設定に入れる: `Read(~/.ssh/**)`・`Read(~/.aws/**)`・`Read(~/.config/gcloud/**)`・`Read(~/.azure/**)`・`Read(~/.gnupg/**)`・`Read(~/.config/github-app/**)`・`Read(~/.cache/github-app/**)`・`Read(~/.claude/.credentials.json)`。理由: 利用者の設定はユーザーが貼るまで効かず、レビューと決定論テストで守れない。リポジトリの設定に置けば、このリポジトリのセッションは貼る前から守られる。利用者の設定（4-5）はほかのリポジトリのセッションのため
 
 #### 4-5. 利用者の設定に貼る行（4）
@@ -202,5 +202,6 @@ Danger Ops（有無）:
 
 
 ## レビュー結果
+- [20261218_1246 判定: ✅ 完了](../../reviews/I805_plan_review_20261218_1246.md)
 - [20261218_1236 判定: ✅ 完了](../../reviews/I805_plan_review_20261218_1236.md)
 - [20261218_1232 判定: 差し戻し（Blocker 2件）](../../reviews/I805_plan_review_20261218_1232.md)
