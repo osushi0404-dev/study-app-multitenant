@@ -236,7 +236,9 @@ PY
 # 自分の上限で止まるより先に待ちをやめないよう、30 分＋3 分（登録・順番待ちの分）。実測は 6〜11 分（PR #495 で 10 分 56 秒）
 CI_WAIT_TIMEOUT_DEFAULT=1980
 # CI 待ち。CI_WAIT_TIMEOUT 秒（既定 CI_WAIT_TIMEOUT_DEFAULT）まで CI_POLL_INTERVAL 秒（既定 15）ごとに見る。
-# - PR の最新のコミット（headRefOid）が手元の HEAD と違う → 手元のコミットを CI が見ていない（CI_WAIT: NOT_PUSHED・失敗）
+# 使い方: wait_ci <PR番号> [比べるコミット]。比べるコミットを省くと手元の HEAD。I803: 手元に無いブランチの PR（Dependabot）は
+# pr-base-sync.sh dependabot が PR の最新のコミットを渡す
+# - PR の最新のコミット（headRefOid）が比べるコミットと違う → そのコミットを CI が見ていない（CI_WAIT: NOT_PUSHED・失敗）
 # - fail か cancel が 1 つでもある → 失敗
 # - PR で動くワークフローのジョブ（expected_ci_jobs）が全部、pass か skipping で出そろったときだけ成功。
 #   チェックがまだ無い・一部しか登録されていない（push 直後）・ジョブ名を読めない・gh が失敗した → 待つ（時間切れで止まる）
@@ -244,7 +246,7 @@ CI_WAIT_TIMEOUT_DEFAULT=1980
 wait_ci() {
   local pr="$1" timeout_s="${CI_WAIT_TIMEOUT:-$CI_WAIT_TIMEOUT_DEFAULT}" interval="${CI_POLL_INTERVAL:-15}" elapsed=0
   local head pr_head checks expected name state missing
-  head=$(git rev-parse HEAD)
+  head="${2:-$(git rev-parse HEAD)}"
   pr_head=$(gh pr view "$pr" --json headRefOid -q .headRefOid 2>/dev/null || true)
   if [ "$pr_head" != "$head" ]; then
     echo "⛔ PR の最新のコミット（${pr_head:-取得できず}）が手元の HEAD（${head}）と違います。push してから実行してください。"
