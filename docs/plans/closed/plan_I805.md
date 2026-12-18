@@ -203,6 +203,6 @@ Danger Ops（有無）:
 
 
 ## レビュー結果
-- [20261218_1246 判定: ✅ 完了](../../reviews/I805_plan_review_20261218_1246.md)
-- [20261218_1236 判定: ✅ 完了](../../reviews/I805_plan_review_20261218_1236.md)
-- [20261218_1232 判定: 差し戻し（Blocker 2件）](../../reviews/I805_plan_review_20261218_1232.md)
+- [20261218_1246 判定: ✅ 完了](../../reviews/closed/I805_plan_review_20261218_1246.md)
+- [20261218_1236 判定: ✅ 完了](../../reviews/closed/I805_plan_review_20261218_1236.md)
+- [20261218_1232 判定: 差し戻し（Blocker 2件）](../../reviews/closed/I805_plan_review_20261218_1232.md)

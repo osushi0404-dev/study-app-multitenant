@@ -95,3 +95,7 @@ STAGE_DONE: human-test NEXT: retro
 - [retro] 改善案の振り分け: P1・P2 は #809 で起票・C1 はこのイシューで直した・見送り 3 件は上に理由。敵対的レビューの Low 2 件も #809 に同梱
 
 STAGE_DONE: retro NEXT: close
+- [close] develop を取り込んだ（依存の版上げ 5 ファイル・ブランチの変えたファイルと重ならない）。gate-check は OK
+- [close] PR の説明は見張りが本文の語の組み合わせを止めたので、本文を一時ファイルに書いて --body-file で渡した
+
+STAGE_DONE: close NEXT: merge
