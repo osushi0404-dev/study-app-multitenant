@@ -29,6 +29,7 @@
 - [implement] /simplify は呼んだが、4 つの見直し役は起こさなかった — 差分は文書（一覧と記録）だけで、再利用・効率・深さの観点が当たるコードが無いため。一覧の中の重複（記事の要約がイシューと一覧の両方にある）は、一覧を自己完結させるために残した
 - [review-gate] コードレビューの止めない指摘 F1〜F5（一覧の判定の誤り）は、手動テスト No.4 の結果を反映する fix-loop で一緒に直す — 判定の正しさは受け入れ条件 2 に関わり、retro では一覧（docs/proposals/）を直せないため（計画変更記録）
 - [review-gate] コードレビュー OK（CI 成功・高リスクでない・敵対的レビューは不要）
+- [human-test] No.4 はユーザーの返信（develop の画面の写し）を結果にした。main と 10-1 は返信が無いので未確認で残す（受け入れ条件どおり、確かめる先のイシューを一覧に書く）。結果を一覧に反映するため、計画のステップ 5 どおり fix-loop に進める（NG ではない）
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
