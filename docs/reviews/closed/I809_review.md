@@ -82,6 +82,8 @@
 - イシューの根本原因が裏付けの無い推測だった: 実害なし（計画前のスパイクの決まりがその場で捕まえた・問 2）
 - detect-secrets が full の SHA を誤検知する件を pre-commit の除外で機械的に直す（/simplify の altitude の指摘）: 手順に書いて済ませた。実害は I805 の 1 回で、`.pre-commit-config.yaml` は承認の要る設定・機械の除外は秘密の検査を弱める向きの変更（問 1・3 を比べて見送り）
 
+- [close] base 追従は不要（BLOCKED）・gate-check OK・記録を closed へ移し、PR #811 の説明を整えた
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
@@ -91,3 +93,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge

@@ -227,6 +227,6 @@ Danger Ops:
 - High 以上は 0 件
 
 ## レビュー結果
-- [20261218_1706 判定: ✅ 完了](../../reviews/I809_plan_review_20261218_1706.md)
-- [20261218_1705 判定: 差し戻し（Blocker 1件）](../../reviews/I809_plan_review_20261218_1705.md)
-- [20261218_1636 判定: ✅ 完了](../../reviews/I809_plan_review_20261218_1636.md)
+- [20261218_1706 判定: ✅ 完了](../../reviews/closed/I809_plan_review_20261218_1706.md)
+- [20261218_1705 判定: 差し戻し（Blocker 1件）](../../reviews/closed/I809_plan_review_20261218_1705.md)
+- [20261218_1636 判定: ✅ 完了](../../reviews/closed/I809_plan_review_20261218_1636.md)
