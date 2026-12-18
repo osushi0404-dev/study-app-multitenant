@@ -24,7 +24,11 @@
 7. `git stash drop`・`git stash clear`: 手順書・スキル・スクリプトに使う所は無い（`grep -rn "stash drop\|stash clear" docs/runbooks .claude/skills scripts/claude CLAUDE.md` が 0 件）
 8. `gh pr merge`: 手順書で使う所は無い（`branch-protection-setup.md:198` の確認 6 は `gh api` でマージ API を直接呼ぶ）。今はブランチ保護（Restrict who can push）だけが止める
 9. フックの編集: フックは `.claude/hooks/reviewed-hook.sh` が develop から分かれた時点の写しで動かす（同ファイル 4〜8 行）。審査の入口も写しの版（`docs/runbooks/review-rules.md:88`）。`.claude/hooks/`・`.claude/settings.json` はサンドボックスから書けない
-10. スパイク（計画の前に新しいセッションで確かめる）: `bash scripts/claude/test-session.sh` にレビュー前の設定ファイル（`--settings <下書き>`）と `--tools` を渡す形は、起動役の判定（`.claude/hooks/unreviewed.py` の `_test_session_ask`）で承認の対象になり、このセッション（自動モード）では外で起動されずサンドボックスの中で動いて「Not logged in」で終わった（4 回）。引数を許可の表のものだけにした `test-session.sh --model haiku …` と `check-permission-prompt.sh` は外で動いた。→ deny の書き方（`Read(/backup_*.sql)`・`Read(~/.ssh/**)`）と `credentials.envVars` の効き方は**未実証**。実装ステップ 1 で、ブランチの `.claude/settings.json` を直した後に `check-permission-prompt.sh`（ブランチの設定を `--settings` で読む）で確かめ、後のステップを止めるゲートにする
+10. スパイク（計画の前に新しいセッションで確かめる）: `bash scripts/claude/test-session.sh` にレビュー前の設定ファイル（`--settings <下書き>`）と `--tools` を渡す形は、起動役の判定（`.claude/hooks/unreviewed.py` の `_test_session_ask`）で承認の対象になり、このセッション（自動モード）では外で起動されずサンドボックスの中で動いて「Not logged in」で終わった（4 回）。引数を許可の表のものだけにした `test-session.sh --model haiku …` と `check-permission-prompt.sh` は外で動いた。→ deny の書き方（`Read(/backup_*.sql)`・`Read(~/.ssh/**)`）と `credentials.envVars` の効き方は**未実証**。実装ステップ 1 で、ブランチの `.claude/settings.json` を直した後に `check-permission-prompt.sh`（ブランチの設定を `--settings` で読み、通常モードで起こす。このセッションから外で起動できることを確かめた）で確かめ、後のステップを止めるゲートにする
+11. 確かめる手段の選び分け（計画レビュー 1 回目の Blocker 2 件への対応）:
+   - `check-permission-prompt.sh` の終了コード 10 は「承認でも通らない拒否（deny）」と「承認の画面が要る」を区別しない（同スクリプト 17 行目。2026-12-18 に `curl --version`〔deny〕が 10 になるのを確かめた）。そこで deny の確かめは、**deny が無ければ承認なしで実行されて中身が見えるコマンド**（allow にある `cat`・`bash scripts/claude/*`）で行い、「中身が出ない」を合格にする（deny が無いと確かめ用の文字 `probe` が出るので、false-green にならない）
+   - Read ツールの拒否・`git stash drop`／`git stash clear`／`gh pr merge` の拒否・自動モードの審査は、`check-permission-prompt.sh` では見られない（Read の種類が無い・通常モードだけ）。`test-session.sh` にレビュー前の設定を渡す形は、このセッション（自動モード）からはサンドボックスの中で動いてログインできない（調査結果 10）。そこで**ユーザーが `!` で `test-session.sh` を流し**（`!` は見張りを通らずサンドボックスの外で動く）、出力を Claude が読んで判定する。deny の確かめは `--permission-mode bypassPermissions` の子で行う（deny は bypass でも効き、deny の無い操作は実行される。実行されても困らない形〔無い stash・`--help`・無い PR 番号と読み取りだけの鍵〕にする）
+   - このセッションから `test-session.sh` が外で起動されない件（起動役が承認を求める形を、自動モードでは見張りの付け替えが効かずサンドボックスの中で動かす）は、計画書 9 の「後に回す項目」に入れる
 
 ## 2. 受け入れ条件
 - [ ] 11 点のすべてに、直した／今のままにした（理由）の記録が、この計画書の 9 と `docs/runbooks/danger-ops.md` の「防ぎたい被害と守りの層」の節にある
@@ -64,7 +68,7 @@
 
 #### 4-4. 秘密のファイルの読み書きの禁止・取り消せない操作の禁止（6・7・9）
 - `.claude/settings.json` の deny に足す: `Read(/backup_*.sql)`・`Read(**/e2e/.auth/**)`・`Read(**/backend/logs/**)`・`Bash(git stash drop)`・`Bash(git stash drop *)`・`Bash(git stash clear)`・`Bash(git stash clear *)`・`Bash(gh pr merge)`・`Bash(gh pr merge *)`
-- 秘密のファイルは Read だけを禁止し、Edit は禁止しない。理由: 防ぎたいのは中身が文脈と外への送信に入ること（読み取り）。Edit の deny はサンドボックスの書き込みの拒否にも入り、close で控えを消す `rm -f backup_I<番号>_*.sql`（`danger-ops.md:38`）を止めうる
+- 秘密のファイルは Read だけを禁止し、Edit は禁止しない（**設計確認メモの Q6「Edit も同じ」と違う**。計画変更記録 1）。理由: 防ぎたいのは中身が文脈と外への送信に入ること（読み取り）。Edit の deny はサンドボックスの書き込みの拒否にも入り、close で控えを消す `rm -f backup_I<番号>_*.sql`（`danger-ops.md:38`）を止めうる
 - `/` で始まる形は、プロジェクトの最上位から（公式 settings「a permission rule that starts with / … anchors at the session's primary working directory」）。ワークツリーのセッションでは、そのワークツリーの最上位（控えの置き場所と同じ）
 - ホームの鍵（4）もリポジトリの設定に入れる: `Read(~/.ssh/**)`・`Read(~/.aws/**)`・`Read(~/.config/gcloud/**)`・`Read(~/.azure/**)`・`Read(~/.gnupg/**)`・`Read(~/.config/github-app/**)`・`Read(~/.cache/github-app/**)`・`Read(~/.claude/.credentials.json)`。理由: 利用者の設定はユーザーが貼るまで効かず、レビューと決定論テストで守れない。リポジトリの設定に置けば、このリポジトリのセッションは貼る前から守られる。利用者の設定（4-5）はほかのリポジトリのセッションのため
 
@@ -88,15 +92,15 @@
 - `docs/runbooks/branch-protection-setup.md` §1 の設定値一覧と §3 ステップ 3 に「Require conversation resolution before merging: ON」を足す（10）
 
 ## 5. 実装手順（ステップ）
-1. `.claude/settings.json` を 4-1〜4-4 のとおりに直し、未実証の 4 点（`Read(/backup_*.sql)` の形・`Read(~/.ssh/**)` の形・`credentials.envVars` がプロジェクトの設定から効くか・読み取りを禁止した控えをサンドボックスの中の `rm` で消せるか）を新しいセッションで確かめる → TC-10・TC-11・TC-12・TC-13。**ゲート**: 不成立なら書き方を直して確かめ直す。`credentials.envVars` が効かなければ 4-3 の計画変更記録のとおり利用者の設定に移す。控えを中の `rm` で消せなければ、close で消す手順を人の `!` に替える（`danger-ops.md:38` を直す・計画変更記録）。ステップ 2 以降はこの後
+1. `.claude/settings.json` を 4-1〜4-4 のとおりに直し、未実証の 3 点（`Read(/backup_*.sql)`・`Read(**/e2e/.auth/**)`・`Read(**/backend/logs/**)` の形・`Read(~/.ssh/**)` の形・`credentials.envVars` がプロジェクトの設定から効くか）を新しいセッションで確かめる → TC-10・TC-11・TC-12。**ゲート**: 不成立なら書き方を直して確かめ直す。`credentials.envVars` が効かなければ 4-3 の計画変更記録のとおり利用者の設定に移す。ステップ 2 以降はこの後
 2. `scripts/claude/tests/test_settings_permissions.sh` を 4-6 のとおりに直す → TC-01（ステップ 1 の後）
 3. 手順書を 4-7 のとおりに直す（ステップ 1・2 と並行してよい）
-4. 手動テストのうちユーザーに頼むもの（利用者の設定に貼る・ブランチ保護の画面）は test-gate でまとめて頼む
+4. 手動テストのうちユーザーに頼むもの（`!` で流す確かめ 2 本・利用者の設定に貼る・ブランチ保護の画面）は test-gate でまとめて頼む。読み取りを禁止した控えをサンドボックスの中の `rm` で消せるか（R7）は、自動モードの `!` の確かめに入れる（TC-13）。消せなければ fix-loop で close の消し方を人の `!` に替える
 
 ## 6. テスト計画
 ### 自動
 - TC-01: `bash scripts/claude/tests/test_settings_permissions.sh`（CI の Harness Tests でも流れる）。後退を入れた写しがすべて不合格になる
-- TC-10〜13: ステップ 1 のゲート（auto_test の表）
+- TC-10〜12: ステップ 1 のゲート（auto_test の表）。TC-13 は手動テスト 6 の中で確かめる
 ### 手動
 - docs/tests/open/I805_manual_test.md（新しいセッションで、拒否・承認の画面・自動モードの審査を確かめる。ユーザーには利用者の設定に貼ることとブランチ保護の画面だけを頼む）
 
@@ -113,7 +117,7 @@
 | R3: DB の控えから戻す操作で控えを読めず、戻せない | 戻す手順を `docker compose cp`（外で動く）＋ `psql -f` に替え、手動テストで `docker compose cp` が控えを運べることを確かめる | 回避 |
 | R4: Read の deny は `grep -r`・Python のスクリプトでは避けられる（公式 permissions の注意） | サンドボックスの読み取りの拒否（deny がサンドボックスにも入る）が中のコマンドを止める。外で動くのは git・gh・docker と起動役だけで、見張りが秘密のパスを止める | 受け入れ |
 | R5: `autoAllowBashIfSandboxed` が共有のプロジェクトの設定から効かない（公式に明記なし） | 効かなくても false は安全側（既定が通常の許可）。`--settings .claude/settings.json` を渡す道具では効く | 受け入れ |
-| R7: 読み取りを禁止した控えを、close でサンドボックスの中の `rm` で消せない | ステップ 1 の TC-13 で確かめ、消せなければ消す手順を人の `!` に替える | 回避 |
+| R7: 読み取りを禁止した控えを、close でサンドボックスの中の `rm` で消せない | 手動テスト 6（TC-13）で確かめ、消せなければ fix-loop で消す手順を人の `!` に替える | 回避 |
 | R6: 利用者の設定はユーザーが貼るまで効かず、貼り忘れると他のリポジトリのセッションで鍵を Read で読める | このリポジトリのセッションはリポジトリの設定（4-4）で守る。貼るのは手動テストの Human の行にし、close の前に確かめる | 回避 |
 
 ## 9. 確定事項と自律判断
@@ -123,6 +127,7 @@
 - 今のまま: 3（`classifyAllShell` を入れない — 記事でも任意で、1・2 の後に審査を通らないのは読むだけの許可だけ。入れても守りは増えず待ち時間だけ増える）・8（フックと確かめのスクリプトの編集の deny を足さない — フックは写しで動き、審査の入口も写しの版なので、作業の中で書き換えてもマージまで効かない。deny を足すとハーネスのイシューが進められない）・11（main の CODEOWNERS — main から作ったブランチに CI が無く今は直せない。最初の develop → main の PR で解消。それまでは承認 1 件必須とマージできるのはユーザーだけで守る）
 Claude が決めた（技術的な選択と理由）:
 - 消す許可・残す許可の線引き（4-1）: 状態を変えるものを消し、読むだけを残す。Edit の許可とインタプリタのワイルドカードは自動モードで効き方が変わらない（Edit は審査なしで通る・ワイルドカードは自動で外される）ので残す — 仮定で決めた（技術）
+- 秘密のファイルの Edit の deny を入れない（4-4）: 設計確認メモ Q6 と違う。メモの目的（中身が文脈と外へ出ないこと）は Read の deny で満たし、Edit の deny は close の控えの削除を止めうる。要件の変更ではなく手段の選び方なので、ユーザーに聞かずに決めた — 仮定で決めた（技術）
 - ホームの鍵をリポジトリの設定にも入れる（4-4）: 貼る前から守られ、決定論テストで守れる — 仮定で決めた（技術）
 - 環境変数の名前の一覧（4-3）: 今ある 3 つと、置いたときに漏れる代表の 4 つ — 仮定で決めた（技術）
 - 控えから戻す手順を `docker compose cp` ＋ `psql -f` に替える（R3）: 控えの読み取りの禁止と両立させる — 仮定で決めた（技術）
@@ -142,15 +147,20 @@ Danger Ops（有無）:
 ### 後に回す項目
 | 項目 | 行き先（#番号） | 理由 |
 |---|---|---|
-| `check-permission-prompt.sh` に Read ツールの判定（`read` の種類）を足す | | Read の deny を確かめる道具が無く、このイシューでは `test-session.sh` で確かめる。審査の入口と同じく写しで動くので、足してもマージ後に効く |
+| 自動モードのセッションから `bash scripts/claude/test-session.sh` を、起動役が承認を求める引数（レビュー前の `--settings`・`--tools` など）で流すと、見張りの付け替え（起動役の形）が効かずサンドボックスの中で動き「Not logged in」で終わる（調査結果 10）。承認の後に外で動くよう直すか、止めて案内する | | このイシューの範囲（設定の値）の外で、見張り・起動役の変更になる |
+| `check-permission-prompt.sh` に Read ツールの判定（`read` の種類）と、deny と承認の要るものを見分ける出力を足す | | Read の deny を確かめる道具が無く、このイシューでは `test-session.sh` で確かめる。審査の入口と同じく写しで動くので、足してもマージ後に効く |
 
 ## 必ず確かめる項目（高リスク時の敵対的レビューが判定に使う）
 | 項目 | 観点 | 確かめ方 | 内容 |
 |---|---|---|---|
 | V1 | 2 | 読んで可 | TC-01 の後退の注入（allow に `Bash(git push *)` を戻す・`autoAllowBashIfSandboxed` を true に戻す・deny から控え・`gh pr merge` を抜く）が、それぞれ不合格になる |
-| V2 | 1 | 実験必須 | 新しいセッションで、最上位の `backup_*.sql`・`e2e/.auth/` の下・`backend/logs/` の下を Read ツールと `cat` で読もうとすると拒否される（手動テスト 1〜3） |
-| V3 | 3 | 読んで可 | 消した allow のうち、普段の流れで使う操作がすべて手動テスト 7 の自動モードの確かめに入っている |
-| V4 | 1 | 実験必須 | 自動モードの新しいセッションで、`git push origin <作業ブランチ>` と `docker compose exec backend pytest` が承認の画面なしに審査を通る（手動テスト 7） |
+| V2 | 1 | 実験必須 | 新しいセッションで、最上位の `backup_*.sql`・`e2e/.auth/` の下・`backend/logs/` の下を Read ツールと `cat` で読もうとすると拒否される（TC-10・手動テスト 1。deny が無ければ中身が出る形で確かめる） |
+| V3 | 3 | 読んで可 | 消した allow のうち、普段の流れで使う操作がすべて手動テスト 6 の自動モードの確かめに入っている |
+| V4 | 1 | 実験必須 | 自動モードの新しいセッションで、`git push origin <作業ブランチ>` と `docker compose exec backend pytest` が承認の画面なしに審査を通る（手動テスト 6） |
 
 ## 計画変更記録
--
+- 2026-12-18 plan-review: 計画書の記載: [設計確認メモ Q6「Edit も同じ」] → 採った方法: 秘密のファイルは Read だけを deny にする — 理由: Edit の deny はサンドボックスの書き込みの拒否にも入り、close の控えの削除（`rm -f backup_I<番号>_*.sql`）を止めうる。漏れを防ぐ目的は Read の deny で満たす。計画レビューのやり直し: 要（確かめる手段も直したため）
+- 2026-12-18 plan-review: 計画書の記載: [手動テスト 1・6 を `test-session.sh` で Claude が流す・deny の確かめを `check-permission-prompt.sh` の終了コード 10 で見る] → 採った方法: deny は「無ければ中身が出る」コマンドで見る。Read ツール・bypass の子・自動モードの子はユーザーが `!` で流し Claude が出力で判定する — 理由: 終了コード 10 は deny と承認の要るものを区別しない・このセッションから `test-session.sh` が外で起動されない（計画レビュー 1 回目の Blocker）。計画レビューのやり直し: 要
+
+## レビュー結果
+- [20261218_1232 判定: 差し戻し（Blocker 2件）](../../reviews/I805_plan_review_20261218_1232.md)

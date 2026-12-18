@@ -25,3 +25,4 @@
 - [plan] ホームの鍵の Read の禁止をリポジトリの設定にも入れる — 貼る前から守られ、決定論テストで守れる
 
 STAGE_DONE: plan NEXT: plan-review
+- [plan-review] 1 回目の Blocker 2 件（deny と承認の区別・test-session が外で起動されない）は、deny の確かめを「無ければ中身が出る」形にし、Read・bypass・自動モードの確かめをユーザーの ! に替えて直した — 計画変更記録 1・2
