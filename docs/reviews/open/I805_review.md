@@ -47,3 +47,5 @@ STAGE_DONE: implement NEXT: review-gate
 
 STAGE_DONE: review-gate NEXT: fix-loop
 - [fix-loop] 案 A（I187 のテストの期待を反転）で直した — 計画どおり allow を減らした向きを固定する。案 B（allow に戻す）は設計確認メモに反する
+
+STAGE_DONE: fix-loop NEXT: review-gate
