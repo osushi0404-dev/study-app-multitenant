@@ -75,6 +75,7 @@
 - [retro] I773 の効き目の測定の 2 件目として、I801 のレビューの回数と push の回数を #798 にコメントした
 - [retro] 改善案: 新規起票 0・同梱 0（判定の誤りはレビューが捕まえ済み）。見送り 2（test-gate から一覧を書けない決まり・.git/config.lock）— 理由は振り返りの見送りの節
 - [close] develop を取り込んだ（I803 の記録など）。gate-check は OK（取り込んだ後も、レビュー済みのコミットの後は記録の場所だけ）
+- [close] マージ依頼の後に、ユーザーが main のブランチ保護の画面を返信した。一覧の「未確認（main）」を確かめた値に直すため、記録を open に戻して fix-loop に戻す — 手で確かめる項目は結果を書く受け入れ条件のため（close の 5.5 の戻し方と同じ）
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
@@ -86,3 +87,4 @@ STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
 STAGE_DONE: close NEXT: merge
+STAGE_DONE: close NEXT: fix-loop
