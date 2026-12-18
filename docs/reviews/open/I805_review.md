@@ -26,3 +26,6 @@
 
 STAGE_DONE: plan NEXT: plan-review
 - [plan-review] 1 回目の Blocker 2 件（deny と承認の区別・test-session が外で起動されない）は、deny の確かめを「無ければ中身が出る」形にし、Read・bypass・自動モードの確かめをユーザーの ! に替えて直した — 計画変更記録 1・2
+- [plan-review] 2 回目は HIGHRISK（Blocker なし）。Warning（使う側の確かめ・TC-10/11 の直す前の比べ）は計画書 3 と自動テスト文書に足した。方式・範囲・受け入れ条件は変えないので再レビューしない。メモ Q6 との違いは close の PR の説明にも書く
+
+STAGE_DONE: plan-review NEXT: design-security-review

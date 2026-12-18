@@ -46,6 +46,7 @@
 - Frontend: なし
 - DB: なし（戻す手順の書き方だけ変える）
 - Config/Infra: `.claude/settings.json`・`scripts/claude/tests/test_settings_permissions.sh`・利用者の設定（`~/.claude/settings.json`・ユーザーが貼る）・GitHub のブランチ保護（develop・main・ユーザーが画面で操作）・`docs/runbooks/danger-ops.md`・`docs/runbooks/branch-protection-setup.md`
+- `check-permission-prompt.sh`・`tui-capture.sh` を使う側（計画レビュー 2 回目の Warning で grep した）: `scripts/claude/tests/test_check_permission_prompt.sh`・`test_tui_capture.sh` は作り置きのログと偽物の tmux・claude で動き、本物の設定を読まない。`test_i193_official_flow.sh` は手動テスト文書の書き方だけを見る。`.claude/skills/test-gate/SKILL.md:45`・`docs/runbooks/plan-writing-rules.md`「実施者の区別」・`docs/runbooks/frontend-verify.md` は「通常モードで承認の画面が出るか」を見る道具として書いていて、サンドボックスの中のコマンドが 0 になることを前提にした期待値は無い。どれも直さない
 - 開発の流れ: 通常モードのセッションでは、サンドボックスの中のコマンドと消した許可のコマンドに承認の画面が出るようになる。自動モード（普段の作業）では画面は出ず、審査の待ち時間が増える
 
 ## 4. 変更点一覧（具体）
@@ -163,4 +164,5 @@ Danger Ops（有無）:
 - 2026-12-18 plan-review: 計画書の記載: [手動テスト 1・6 を `test-session.sh` で Claude が流す・deny の確かめを `check-permission-prompt.sh` の終了コード 10 で見る] → 採った方法: deny は「無ければ中身が出る」コマンドで見る。Read ツール・bypass の子・自動モードの子はユーザーが `!` で流し Claude が出力で判定する — 理由: 終了コード 10 は deny と承認の要るものを区別しない・このセッションから `test-session.sh` が外で起動されない（計画レビュー 1 回目の Blocker）。計画レビューのやり直し: 要
 
 ## レビュー結果
+- [20261218_1236 判定: ✅ 完了](../../reviews/I805_plan_review_20261218_1236.md)
 - [20261218_1232 判定: 差し戻し（Blocker 2件）](../../reviews/I805_plan_review_20261218_1232.md)
