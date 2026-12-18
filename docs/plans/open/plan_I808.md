@@ -21,7 +21,7 @@
 3. **画面の一覧**（`frontend/src` の route の path）: /login・/password-reset・/verify-email・/dashboard・/quiz/:id?・/quiz-management・/subject-management（/:id）・/statistics・/monitoring・/settings・/admin/users（new・:id/edit）。/signup・登録用リンクの画面は別に route を確かめる（実装のステップ 1）
 4. **止め方（訂正）**: イシュー本文の「現状の問題 4」には「E2E が必須チェックに入っていない（#576）」と書いた。しかし実際は、2026-12-06 に管理者が `E2E Tests (Playwright)` を必須に登録済みだった（#576 のコメント）。`gh pr checks 804 --required` で、必須 9 件に `E2E Tests (Playwright)` が入っていることを確かめた。設計確認メモの「E2E が落ちたらマージを止める」は**すでに満たされている**。#576 は、確かめて閉じる候補として振り分ける。ブランチ保護の設定そのものは、bot の権限では読めない（`gh api …/protection/required_status_checks` が 403）
 5. **規約との照合**: このイシューはアプリのコード（`backend/`・`frontend/`）を変えない。そのため `rules/ultimate_django_coding_standards.md`・`rules/react-coding-standards-integrated.md` に当たる節は無い。E2E の足りない操作の洗い出しでは、規約のテストの節を参照する
-6. **GitHub への書き込みの時点**（`docs/runbooks/workflow.md`「GitHub への書き込みの時点」）: 既存イシューへのコメントは retro が行う決まり。そのため洗い出しと振り分けの結果は、まず記録の場所（`docs/reviews/open/I808_ci_inventory.md`）に書いてレビューを通す。各イシューと #808 へのコメントは retro で行う
+6. **GitHub への書き込みの時点**（`docs/runbooks/workflow.md`「GitHub への書き込みの時点」）: 既存イシューへのコメントは retro が行う決まり。そのため洗い出しと振り分けの結果は、まず記録の場所（`docs/proposals/I808_ci_inventory.md`）に書いてレビューを通す。各イシューと #808 へのコメントは retro で行う
 
 ## 2. 受け入れ条件
 - [ ] E2E が守っている利用者の操作と、守っていない操作の一覧がある。守っていない操作には大事な順の優先度（高・中・低と理由）が付いている。全画面の作る・見る・直す・消すが一覧の行に漏れなく出ている
@@ -42,7 +42,7 @@
 - 調べた結果を 1 つの記録ファイルにまとめ、それを正にする。コメントはその要約にする
 - 道具は「既製・料金 0・ハーネスの決まりを増やさない・見逃しか待ち時間を減らす」の 4 つをすべて満たすものだけを候補にする
 
-- `docs/reviews/open/I808_ci_inventory.md`（新規）: 洗い出しと振り分けの記録。節は次のとおり
+- `docs/proposals/I808_ci_inventory.md`（新規）: 洗い出しと振り分けの記録。節は次のとおり
   1. E2E が守る操作の表（画面・操作〔作る・見る・直す・消す・その他〕・守っている spec／守っていない・優先度・理由）
   2. 3 種のテストの重なりの表（機能ごとに pytest・Vitest・E2E のどこで確かめているか、重なりの所見）
   3. ジョブごとの時間の表（直近 10 回の中央値・最大）
@@ -84,7 +84,7 @@
 - E2E は全画面の作る・見る・直す・消すを目指すが、大事なものから足す
 - E2E が落ちたらマージを止める（調査結果 4 のとおり、すでに満たされている）
 Claude が決めた（技術的な選択と理由）:
-- 結果の正を `docs/reviews/open/I808_ci_inventory.md` に置く。コメントは retro で投稿する — GitHub への書き込みの時点の決まりに合わせ、レビューを通した内容だけを投稿するため
+- 結果の正を `docs/proposals/I808_ci_inventory.md` に置く。コメントは retro で投稿する — GitHub への書き込みの時点の決まりに合わせ、レビューを通した内容だけを投稿するため
 - 優先度の基準を「範囲は幹を先に」の省かない側に合わせる — すでにある決まりを使い、新しい基準を作らないため
 - 道具の候補の条件（既製・料金 0・決まりを増やさない・見逃しか待ち時間を減らす）— 設計確認メモの方針と、料金がかかる案はユーザーに確かめる制約から
 - 決定論のテストは作らない — 6 の理由
@@ -104,3 +104,4 @@ Danger Ops:
 
 ## レビュー結果
 - [20261218_1613 判定: ✅ 完了](../../reviews/I808_plan_review_20261218_1613.md)
+- 2026-12-18 fix-loop: 計画書の記載: [結果の正を `docs/reviews/open/I808_ci_inventory.md` に置く] → 採った方法: `docs/proposals/I808_ci_inventory.md` に移した — 理由: 記録の場所（docs/reviews/ など）の中の直しは、review-gate の差分のレビューが見ないため（F2 の直しが確かめられなかった）。前例 `docs/proposals/I801_bp_article_audit.md`。計画レビューのやり直し: 不要（置き場所だけで、方式・範囲・受け入れ条件は変えない）
