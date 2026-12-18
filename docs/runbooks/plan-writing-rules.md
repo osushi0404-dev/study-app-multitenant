@@ -171,7 +171,7 @@ Bash のサンドボックスの外に出す型（`.claude/settings.json` の `s
 
 | 実施環境の値 | 手段 |
 |------|------|
-| `claude -p の判定` | 承認画面が出るか: `scripts/claude/check-permission-prompt.sh`（通常モード・ワークツリーの許可を読ませた新しいセッション）。設定・フックの効き方: `--settings`・`--permission-mode` を付けた `claude -p`（手で起こすときは `bash scripts/claude/test-session.sh`。GitHub へは読み取りだけの鍵になる・I223。Claude を起こす行の決まりは `docs/runbooks/github-app-setup.md`「1. 仕組み」） |
+| `claude -p の判定` | 承認画面が出るか: `scripts/claude/check-permission-prompt.sh`（通常モード・ワークツリーの許可を読ませた新しいセッション。`read <パス>` で Read ツールの拒否、`--auto` で自動モードの審査役を確かめる。結果は承認待ち・deny・見張りが止めた、を終了コードで分ける・I809）。設定・フックの効き方: `--settings`・`--permission-mode` を付けた `claude -p`（手で起こすときは `bash scripts/claude/test-session.sh`。GitHub へは読み取りだけの鍵になる・I223。Claude を起こす行の決まりは `docs/runbooks/github-app-setup.md`「1. 仕組み」） |
 | `対話画面の判定` | `/` の候補・ステータス行・ダイアログなど、対話の画面にだけ出る表示: `bash scripts/claude/tui-capture.sh '<入力>'`（使い方はスクリプトの冒頭。表示を見るだけなら `{Enter}` を送らない） |
 | `通常モード（Manual）の新しい対話セッション` | `claude -p` でも `tui-capture.sh` でも観測できない、対話のセッションに固有の挙動（その理由を備考に書く） |
 

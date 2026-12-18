@@ -33,6 +33,8 @@
 - [implement] 一覧の I430 F4 は I710 で直っていたので、テストは変えず一覧の行だけを消した — `test_settings_permissions.sh:63` の `DENY_READ` に `~/.cache/github-app` があり、S27 が 1 つずつ抜いて確かめている
 - [implement] ユーザーの指示「見張りは後で」（2026-12-18・実装中）を受け、見張りに関係しない部分（check-permission-prompt.sh とそのテスト・test_settings_permissions.sh・review-gate の手順）を先に実装した。見張りの部分（4-1・4-2・4-4・4-5 の一部）の扱いはユーザーに確かめる
 
+- [implement] 見張りの部分（試しのセッションの判定・入口・実験役の手順）を I813（#813）に分けて起票した — ユーザーの指示「見張りは後で」と進め方の委任。計画の範囲と受け入れ条件を直したので計画レビューをやり直す
+
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
