@@ -10,8 +10,10 @@ SETTINGS="$REPO_ROOT/.claude/settings.json"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 # I805: 判定と後退の写しの両方が使う一覧（片方だけ足して、後退の確かめが漏れないように 1 か所に置く）
-export I805_NOT_ALLOW='["Bash(rm *)", "Bash(git push *)", "Bash(git push)", "Bash(gh issue *)", "Bash(git commit *)", "Bash(docker compose exec *)", "Bash(docker compose run *)", "Bash(docker-compose exec *)", "Bash(psql *)", "Bash(git rebase *)"]'
-export I805_DENY='["Read(**/backup_*.sql)", "Read(**/e2e/.auth/**)", "Read(**/backend/logs/**)", "Read(~/.ssh/**)", "Bash(git stash drop *)", "Bash(git stash clear *)", "Bash(gh pr merge *)"]'
+# I809: plan_I805.md 4-1 で消した allow の全部（I805 の敵対的レビューの Low）
+export I805_NOT_ALLOW='["Bash(rm *)", "Bash(mv *)", "Bash(cp *)", "Bash(chmod *)", "Bash(chown *)", "Bash(git checkout *)", "Bash(git switch *)", "Bash(git add *)", "Bash(git commit *)", "Bash(git push)", "Bash(git push *)", "Bash(git rebase *)", "Bash(gh pr create *)", "Bash(gh pr edit *)", "Bash(gh issue *)", "Bash(docker compose up *)", "Bash(docker-compose up *)", "Bash(docker compose build *)", "Bash(docker-compose build *)", "Bash(docker compose restart *)", "Bash(docker-compose restart *)", "Bash(docker compose exec *)", "Bash(docker-compose exec *)", "Bash(docker compose run *)", "Bash(docker-compose run *)", "Bash(docker compose cp *)", "Bash(docker-compose cp *)", "Bash(psql *)", "Bash(docker compose --profile e2e run --rm e2e)", "Bash(docker compose --profile e2e run --rm e2e npx playwright test *)"]'
+# I809: 引数なしの形（git stash drop・git stash clear・gh pr merge）も見る（I805 の敵対的レビューの Low）
+export I805_DENY='["Read(**/backup_*.sql)", "Read(**/e2e/.auth/**)", "Read(**/backend/logs/**)", "Read(~/.ssh/**)", "Bash(git stash drop)", "Bash(git stash drop *)", "Bash(git stash clear)", "Bash(git stash clear *)", "Bash(gh pr merge)", "Bash(gh pr merge *)"]'
 
 # 判定本体: 引数の settings.json が I174 の期待どおりなら exit 0、違えば理由を出して exit 1
 cat > "$TMP/check.py" <<'PY'

@@ -152,7 +152,7 @@ Claude が決めた（技術的な選択と理由）:
 - 実機の確かめはマージの後 — 調査結果 7。マージ前に流すとユーザーの `!` が要る（承認待ちで止めない指示）
 - 見張り（`pretooluse_guard.py`）は変えない。起動役の判定の返し方を承認から停止に変えるだけ（見張りは停止を既に扱う）。`pretooluse_guard.py:4553` の `unreviewed_ask` の分岐は、`route()` が承認を返さなくなるので通らなくなる。消すと見張りの変更になり、4 種類のテストと写しの扱いが増えるだけなので残す（後で `route()` が承認を返す形を足すときの受け口にもなる）。`docs/runbooks/danger-ops.md`「見張りに判定を足すときの決まり」: (1) 公式の仕組みで表せないか — 子のセッションに渡す設定の中身の比べは公式に無い (2) 事故の実例 — I805 で、確かめ 4 件がユーザーの `!` に回り、V4 が未検証になった。今回の試しで `--tools` の確認がユーザーの画面に出た (3) 意図的な回避の指摘は一覧へ
 - 一覧 scripts/claude/check-permission-prompt.sh I200 F7: 残す — `write` の種類はこのイシューで触らない
-- 一覧 scripts/claude/tests/test_settings_permissions.sh I430 F4: 同梱 — 同じテストの同じ確かめに 1 行足すだけ
+- 一覧 scripts/claude/tests/test_settings_permissions.sh I430 F4: 同梱 — 実装で見ると I710 で直っていた（`DENY_READ` に `~/.cache/github-app` があり、S27 が 1 つずつ抜いて確かめる）。一覧の行だけを消した
 - 一覧 scripts/claude/tests/test_settings_permissions.sh I430 F5: 残す — 意図的な回避に近い（イシューの範囲の外）
 - 一覧 .claude/hooks/unreviewed.py I599 F5: 残す — 位置引数が 2 つ以上でも子の `claude` が受け付けないだけで、守りに関わらない
 - 一覧 .claude/hooks/unreviewed.py I599 F6・F9・F27・I615 F2: 残す — 試しのセッションの判定と別の処理

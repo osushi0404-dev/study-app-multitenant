@@ -30,6 +30,8 @@
 - [plan-review] 計画レビュー 1 回目は HIGHRISK（Blocker なし）。Warning 2 件（i599_cases.py の列挙・語の判定の関数化）を計画に足し、再レビューはしない — 方式・範囲・受け入れ条件を変えないため。Warning 3（permissions の中をさらに絞った）は実装前のユーザーの承認で伝える
 - [design-security-review] Blocker 0・High 0。Medium の必須防御（JSON の同じキーの重複を止める・read で中身を出さない）と Low（大きさの上限・止める理由に中身を書かない）を計画とテスト文書に足した — 計画レビューのやり直しは不要（方式・範囲を変えない）
 - [design-security-review] 安全装置の変更として、実装の前にユーザーの承認をもらった（2026-12-18「BP の観点、開発効率の観点でベストなやり方で進めて」・permissions の中をさらに絞ったことも伝えた）
+- [implement] 一覧の I430 F4 は I710 で直っていたので、テストは変えず一覧の行だけを消した — `test_settings_permissions.sh:63` の `DENY_READ` に `~/.cache/github-app` があり、S27 が 1 つずつ抜いて確かめている
+- [implement] ユーザーの指示「見張りは後で」（2026-12-18・実装中）を受け、見張りに関係しない部分（check-permission-prompt.sh とそのテスト・test_settings_permissions.sh・review-gate の手順）を先に実装した。見張りの部分（4-1・4-2・4-4・4-5 の一部）の扱いはユーザーに確かめる
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review

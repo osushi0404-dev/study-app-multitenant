@@ -84,7 +84,7 @@ bash scripts/claude/adversarial-review.sh "$ARGUMENTS"
   1. 同じ種類が 2 周続いていれば、先頭に「**止める場所・方式の見直し**」（列挙で塞ぐ方式の限界の疑い）
   2. 修正してもう 1 周（ユーザーの承認で 1 周だけ延長。3-1 の `--round-limit 3` で起動する）
   3. 残りを受け入れて進む（理由を記録）
-  - ユーザーが 3 を選んだときだけ、受け入れの記録 `docs/reviews/I###_adversarial_review_<ts>.md` を新しく作る: ユーザーの言葉（そのまま）・日時・受け入れた指摘の一覧を書き、最終行の前に `REVIEWED_COMMIT: <受け入れた時点の HEAD>` と `ROUNDS: 0`（周回に数えない）、最終行に `VERDICT: OK`（gate-check はこの記録を読んで通す）。Claude が自分で受け入れを書くことはしない（止める条件 3）
+  - ユーザーが 3 を選んだときだけ、受け入れの記録 `docs/reviews/I###_adversarial_review_<ts>.md` を新しく作る: ユーザーの言葉（そのまま）・日時・受け入れた指摘の一覧を書き、最終行の前に `REVIEWED_COMMIT: <受け入れた時点の HEAD の短い SHA（git rev-parse --short HEAD。full の SHA は detect-secrets が秘密と誤検知してコミットが止まる・I805）>` と `ROUNDS: 0`（周回に数えない）、最終行に `VERDICT: OK`（gate-check はこの記録を読んで通す）。Claude が自分で受け入れを書くことはしない（止める条件 3）
 
 ### 3-3. findings と未検証の項目の修正（依頼側が実施）
 
