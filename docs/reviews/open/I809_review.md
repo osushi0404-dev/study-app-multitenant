@@ -27,3 +27,5 @@
 - [plan] 設定ファイルは permissions の中でも絞る方向の違いだけを通す — 設計確認メモの範囲の中で、許す形の一覧にした
 - [plan] 実機の確かめはマージの後に回した — 見張りは写しで動き、入口はブランチで変えると 75 になる
 - [plan] DB の控え backup_I809_before_20261218_162029.sql を取った（close で消す）
+
+STAGE_DONE: plan NEXT: plan-review
