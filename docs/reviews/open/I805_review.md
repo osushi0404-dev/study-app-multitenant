@@ -56,3 +56,5 @@ STAGE_DONE: review-gate NEXT: test-gate
 - [test-gate] Claude の手動テスト 2・3・4・9 は OK。Human の 1・6・7・8 をユーザーに頼む（頼む文は .evidence/I805/ に置いた・backend のコンテナは起こした）
 
 STAGE_DONE: test-gate NEXT: human-test
+
+STAGE_DONE: human-test NEXT: retro
