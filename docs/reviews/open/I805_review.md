@@ -53,3 +53,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] V4 は手動テスト 6 で確かめると、ユーザーが受け入れた（「ok」）。受け入れの記録 docs/reviews/I805_adversarial_review_20261218_1315.md
 
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] Claude の手動テスト 2・3・4・9 は OK。Human の 1・6・7・8 をユーザーに頼む（頼む文は .evidence/I805/ に置いた・backend のコンテナは起こした）

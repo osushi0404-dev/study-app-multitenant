@@ -40,3 +40,7 @@ bash scripts/claude/tests/test_i597_db_backup.sh
 - セキュリティ: allow を減らす向き（守りが強まる）を固定する。戻すと ⑤b が落ちる
 - 次回どう防ぐか: 設定の行を足す・消すときは、その行の文字列で scripts/claude/tests/ を grep して期待しているテストを全部直す（今回 grep で 2 本だけと確かめた）
 - 確かめた結果: test_i187_frontend_verify_config.sh pass=14 fail=0・test_settings_permissions.sh 終了コード 0
+
+## 実行記録（test-gate・2026-12-18）
+- 決定論ゲート 2 本（test_settings_permissions.sh・test_i597_db_backup.sh）は CI の Harness Tests が流し合格（run の全ジョブ合格・review-gate が確認）。手元でも implement・fix-loop で終了コード 0
+- gate-check.sh I805: 終了コード 0（GATE_CHECK: OK）
