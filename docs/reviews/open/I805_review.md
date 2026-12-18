@@ -50,3 +50,6 @@ STAGE_DONE: review-gate NEXT: fix-loop
 
 STAGE_DONE: fix-loop NEXT: review-gate
 - [review-gate] 敵対的レビュー 1 周目は HIGH（新しい Critical・High は 0。V4〔自動モードで git push・docker compose exec が承認なしに通る〕が未検証）。実験役から試しのセッションを外で起動できないため（後に回す項目の 1 行目と同じ穴）、2 周目も同じく未検証になる見込み。V4 は人の手動テスト 6 でしか確かめられないので、扱いをユーザーに聞いて止まる
+- [review-gate] V4 は手動テスト 6 で確かめると、ユーザーが受け入れた（「ok」）。受け入れの記録 docs/reviews/I805_adversarial_review_20261218_1315.md
+
+STAGE_DONE: review-gate NEXT: test-gate
