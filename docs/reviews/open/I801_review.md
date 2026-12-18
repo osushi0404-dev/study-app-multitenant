@@ -11,7 +11,7 @@
 
 ## テスト結果
 - 自動: なし（計画書 6）。CI は成功（review-gate の CI_WAIT: OK）
-- 手動: No.1〜No.3・No.5（Claude）は OK。No.4（Human）は結果待ち
+- 手動: No.1〜No.3・No.5（Claude）は OK（2 回）。No.4（Human）は develop の値を確かめた（main と 10-1 は未確認で残し、#805・#798 で確かめる）
 
 ## 計画との差分
 - なし
@@ -32,6 +32,8 @@
 - [human-test] No.4 はユーザーの返信（develop の画面の写し）を結果にした。main と 10-1 は返信が無いので未確認で残す（受け入れ条件どおり、確かめる先のイシューを一覧に書く）。結果を一覧に反映するため、計画のステップ 5 どおり fix-loop に進める（NG ではない）
 - [fix-loop] 診断レビュー PASS の案 A で直した（一覧の判定を記事の勧めの形に揃え、F1〜F5 と手で確かめた結果を反映）— 案 B（結果だけ書く）は誤った判定が残り、受け入れ条件 2 を満たさないため
 - [review-gate] 差分のレビュー OK（2 回目・CI 成功）
+- [test-gate] 2 回目: Claude の分（No.1〜No.3・No.5）を流し直して OK。No.4（人）は前回の返信の結果をそのまま使い、依頼し直さない — NG ではなく、結果を一覧に反映するための fix-loop だったため
+- [test-gate] 2 回目のコードレビューの止めない指摘 F6（6-3 の根拠の行）・F7（見張りが gh pr merge を許す形に入れている）・F8（7-4・7-5 も main は未確認）は、もう一周回さず retro に回す — どれも止める指摘ではなく、F7・F8 は #805 で扱う中身のため
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
