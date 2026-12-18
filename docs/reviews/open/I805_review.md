@@ -43,3 +43,6 @@ STAGE_DONE: design-security-review NEXT: implement
 - [implement] /simplify で見送った指摘: 控えを作業ツリーの外の専用の場所に置く・古い控えを自動で消す（設計の変更で範囲外。retro で起票を検討）・名前なしの控え（人の道具 scripts/db_backup.sh だけが作る）を --remove で消せない（Claude は名前つきだけを作る）・取っている最中の backup_partial を消しうる（同じワークツリーで取ると消すを同時にしない）・check.py を 1 回の起動にまとめる（1 秒未満）
 
 STAGE_DONE: implement NEXT: review-gate
+- [review-gate] CI の Harness Tests 1/4 が test_i187_frontend_verify_config.sh の ⑤b・⑤b'' で失敗（今回 allow から外した e2e の実行と frontend の exec を「あるはず」と確かめていた）。fix-loop で直す
+
+STAGE_DONE: review-gate NEXT: fix-loop
