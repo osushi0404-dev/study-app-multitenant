@@ -635,9 +635,9 @@ markupsafe==3.0.4 \
     --hash=sha256:fd9f8797427910198f95bced71ddfed61130d7e349213bfb8466c9c99e2c46a8 \
     --hash=sha256:fdb4ca07ab75ffadab4a8b135ad59cdbb3156b99310f3d565370da74a15d6bd3
     # via werkzeug
-openai==3.66.0 \
-    --hash=sha256:2764e304af68a61827c3f27f9e6aaf613fbdcad7c37a34b098f5a51e5fe4c934 \
-    --hash=sha256:8c7436cd737cc08dc33f6154f284065ebed17643ece9558982efa908fb76e794
+openai==3.71.0 \
+    --hash=sha256:073407078c37930ea0c81b73c52f663b8ca606725f4d1faab1200f1859c6e2c4 \
+    --hash=sha256:0e65464cc8b50c3b6dafc88c3ac3b1e9b96c36fc377dcf91813c123a6252d6ee
     # via -r requirements.in
 packaging==26.3 \
     --hash=sha256:94edc256424af38762eb31306eed28beb9f0efc50a8837492c9d6fd6004aed79 \
@@ -1084,9 +1084,9 @@ pyyaml==6.0.4 \
     --hash=sha256:f5c410f9e2ffc9286279a46f2e8c107edaf3b1123510af59c828a9c15b23c9db \
     --hash=sha256:f617e4e5c619fef5284335b24e3af3a77ce08dc5c389ff4b25033bb2749032b7
     # via drf-spectacular
-redis==8.2.0 \
-    --hash=sha256:4ff649f10fae5e7e97798fb2a84e84a0a66e98310d75cad2b5a572ce0f9f15a7 \
-    --hash=sha256:58b1493d83ba8f0e3ffe6bd781194ca5c01c91267ae03d29c1087b0b3c7d79c9
+redis==8.2.1 \
+    --hash=sha256:5006c60d5f9d2e907cd8e6c6c86353cac4e98373a3325f12bbfca8d160c5f9c7 \
+    --hash=sha256:950fa56fe0e16d12f82ab793875f7516dcb3d0d42151accbdfed5a8775c971b1
     # via
     #   -r requirements.in
     #   django-redis
