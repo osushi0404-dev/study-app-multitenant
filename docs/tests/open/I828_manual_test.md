@@ -11,7 +11,8 @@
 | 5 | `http://localhost:8080/` を開く | 301 で `https://localhost/` に移る案内が返る | Claude |  | 手元だけポートが 8443 なので、移った先は開かない |
 | 6 | `https://localhost:8443/`・`/login`・`/admin/users`・`/assets/` のファイル・`/api/` の応答のヘッダーを見る（AC7） | どれも `X-Robots-Tag: noindex` と `Strict-Transport-Security: max-age=31536000`（`includeSubDomains` なし）。`/admin/users` は画面の HTML（Django の管理画面でない）。`/assets/` は `immutable`、HTML は `no-cache` | Claude |  |  |
 | 7 | `https://localhost:8443/api/` の下を `X-Forwarded-Proto: http` を付けて呼ぶ（AC2・AC3） | 301 にならず、付けないときと同じ応答が返る（偽の値が backend に届けば 301 になる） | Claude |  |  |
-| 8 | `P exec -T backend python manage.py create_official_organization …` でリンクを作って `e2e/prod/registration-link.txt` に書き、`docker compose run --rm --no-deps -T e2e npx playwright test -c prod` で、登録 → ログアウト → パスキーでログイン → 科目と問題を作る → クイズに答える、を通す（AC3・AC4） | ダッシュボードが出て、クイズの結果の画面に答えた 1 問が出る。通信はすべて `https://localhost:8443` 宛て。コンソールに新しいエラーが無い | Claude |  | リンクの値は記録に書かない |
+| 7b | ログインなしで `/api/` の下を `X-Forwarded-For: 203.0.113.9` を付けて呼び、401 にする。`P exec` で `/app/logs/errors.jsonl` のその要求の `X-Forwarded-For` を見る（V2） | 記録の値は実際の接続元 1 つだけで、`203.0.113.9` を含まない | Claude |  |  |
+| 8 | `P exec -T backend python manage.py create_official_organization …` でリンクを作り（出力はコンテナの `/tmp/` に書き、`cp` で `e2e/prod/registration-link.txt` に運ぶ）、`docker compose run --rm --no-deps -T e2e npx playwright test -c prod` で、登録 → ログアウト → パスキーでログイン → 科目と問題を作る → クイズに答える、を通す（AC3・AC4） | ダッシュボードが出て、クイズの結果の画面に答えた 1 問が出る。通信はすべて `https://localhost:8443` 宛て。コンソールに新しいエラーが無い | Claude |  | リンクの値は記録に書かない |
 | 9 | 8 の中で、約 4.9MB の PNG を付けて問題を作る（AC10） | 201 が返り、画像が画面に出る | Claude |  |  |
 | 10 | `P stop db` の後、backend の状態を見て、`P start db` で戻す（AC11） | 止めて 1 分以内に backend が `unhealthy` になり、戻して 1 分以内に `healthy` になる | Claude |  |  |
 | 11 | 各コンテナの `/sys/fs/cgroup/memory.current` を、8 の直後に読む | 6 つの値と合計を記録する（2GB に収まるかの判断の材料。合否は付けない） | Claude |  |  |

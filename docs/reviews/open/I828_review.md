@@ -25,5 +25,7 @@
 - [plan] `/admin/` は新しい nginx の設定に入れない — 画面の `/admin/users` とぶつかるため。正式に閉じるのは #830
 - [plan] 控えを取った（`backup_I828_before_20261224_130953.sql`・close で消す）
 - [plan-review] 1 回目の指摘（Blocker 1・Warning 6・Info 6）をすべて計画に反映した — どれも妥当で、直しても範囲は変わらないため
+- [plan-review] 2 回目（OK・高リスク Yes）の Warning 3・Info 6 も反映した。方式・範囲は変わらないので再レビューはしない
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: design-security-review

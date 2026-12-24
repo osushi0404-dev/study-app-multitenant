@@ -99,9 +99,9 @@
   - `add_header X-Robots-Tag noindex always;`（ほかの守りのヘッダーは Django が付けているので重ねない）
 - `location /assets/`: `try_files $uri =404`・1 年のキャッシュ（ファイル名に中身の印が入る）・共通のヘッダー
 - `location /`: `try_files $uri /index.html`・`Cache-Control: no-cache`・共通のヘッダー
-- 共通のヘッダー（`X-Robots-Tag: noindex`・`X-Frame-Options: DENY`・`X-Content-Type-Options: nosniff`・`Referrer-Policy: strict-origin-when-cross-origin`・`Strict-Transport-Security: max-age=31536000`〔`includeSubDomains` なし〕）は `frontend/nginx-headers.conf`（新規）に置き、`add_header` を持つ `location` ごとに `include` する（調査結果 11）。効かない古い `X-XSS-Protection` は写さない
+- 共通のヘッダー（`X-Robots-Tag: noindex`・`X-Frame-Options: DENY`・`X-Content-Type-Options: nosniff`・`Referrer-Policy: strict-origin-when-cross-origin`・`Strict-Transport-Security: max-age=31536000`〔`includeSubDomains` なし〕）は `frontend/nginx-headers.conf`（新規）に置き、`add_header` を持つ `location` ごとに `include` する（調査結果 11）。404 などの応答にも付くよう、どれも `always` を付ける。効かない古い `X-XSS-Protection` は写さない
   - 手元の localhost への影響: 証明書に誤りのある接続の HSTS はブラウザが無視する決まり（RFC 6797 8.1）なので、自己署名の証明書で開いても、開発の `http://localhost:<ポート>` は https に縛られない。手元の証明書を信頼済みに登録しないことを手順書に書く
-- `/admin/`・`/static/`・`/health/`・`/monitoring/` は backend に渡さない（画面のルートとして `index.html` を返す）
+- `/admin/`・`/static/`・`/health/`・`/monitoring/` は backend に渡さない（画面のルートとして `index.html` を返す）。監視の画面（`Monitoring.tsx`）が動かないのは開発と同じで、#677 で撤去する予定
 - `Dockerfile`: `nginx-headers.conf` を写す行と `EXPOSE 443` を足す
 - `.env.production`: `VITE_API_BASE_URL=`（空）
 - `robots.txt` は変えない（イシューの方針）
@@ -112,15 +112,15 @@
 
 | サービス | 中身 |
 |---|---|
-| `db` | 開発と同じ指紋つきの postgres。`POSTGRES_PASSWORD: ${DB_PASSWORD:?}`・`postgres_data`・`init-db.sql`（`:ro`）・`pg_isready`。ポートは開かない |
+| `db` | 開発と同じ指紋つきの postgres。`POSTGRES_DB: learning_app`・`POSTGRES_USER: postgres`・`POSTGRES_PASSWORD: ${DB_PASSWORD:?}`・`postgres_data`・`init-db.sql`（`:ro`）・`pg_isready`。ポートは開かない |
 | `redis` | 開発と同じ指紋つき・同じ起動の引数・`redis_data`。ポートは開かない |
-| `backend` | `target: production`。`check` → `migrate --noinput` → `exec gunicorn --workers 2`。ポートは開かない |
+| `backend` | `target: production`。起動は `sh -c "python manage.py check && python manage.py migrate --noinput && exec gunicorn --bind 0.0.0.0:8000 --workers 2 --access-logfile - core.wsgi:application"`。ポートは開かない |
 | `celery` | 同じイメージ。`celery -A core worker -l info --concurrency 1`（既定は CPU の数だけ増え、2GB に合わない）。今と同じ ping の確かめ |
 | `celery-beat` | 同じイメージ。`celery -A core beat -l info`。今と同じ確かめ |
 | `frontend` | `frontend/Dockerfile`。`${HTTP_PORT:-80}:80`・`${HTTPS_PORT:-443}:443`・`${TLS_CERT_DIR:?}:/etc/nginx/certs:ro`。backend が正常になってから起動 |
 
 - backend・celery・celery-beat の環境変数は 1 か所（`x-backend-env`）にまとめる: `DEBUG: "False"`（固定）・`SECRET_KEY: ${SECRET_KEY:?}`・`DB_HOST: db`・`DB_PASSWORD: ${DB_PASSWORD:?}`・`REDIS_URL`・`ALLOWED_HOSTS: ${SITE_DOMAIN:?}`・`FRONTEND_URL`／`WEBAUTHN_ALLOWED_ORIGINS: ${SITE_ORIGIN:?}`・`WEBAUTHN_RP_ID: ${SITE_DOMAIN:?}`
-- backend のヘルスチェック: `curl -fsS -H 'X-Forwarded-Proto: https' -H "Host: $$ALLOWED_HOSTS" http://localhost:8000/health/`。転送されず、DB につながらなければ 503 で失敗する（調査結果 12）。`interval: 10s`・`timeout: 5s`・`retries: 3`・`start_period: 60s`（開発用の 18 回は気づくのが遅いので減らす。最初の migrate の間は `start_period` が守る）
+- backend のヘルスチェック: `curl -fsS -H 'X-Forwarded-Proto: https' -H "Host: $$ALLOWED_HOSTS" http://localhost:8000/health/`。転送されず、DB につながらなければ 503 で失敗する（調査結果 12）。`interval: 10s`・`timeout: 5s`・`retries: 3`・`start_period: 60s`（開発用の 18 回は気づくのが遅いので減らす。最初の migrate の間は `start_period` が守る。ステップ 5 で起動にかかった時間を見て、足りなければ延ばす）
 - celery・celery-beat は backend が正常になってから起動する（migrate の後）
 
 ### 4-5. `docker-compose.yml`・`nginx/`
@@ -136,7 +136,8 @@
 - `e2e/prod/playwright.config.ts` と `e2e/prod/smoke.spec.ts`。ふだんの E2E（`testDir: ./tests`）と CI には入らない。#829・#830 の確かめでも使い回す
 - 流し方: `docker compose run --rm --no-deps -T e2e npx playwright test -c prod`（`--no-deps` で、開発の frontend と e2e-init を起こさない）
 - 設定: `testDir` は設定と同じフォルダ・`baseURL: 'https://localhost:8443'`・`ignoreHTTPSErrors: true`・`retries: 0`（リンクは 1 回だけ使える）・`trace: 'off'`（トークンが残る）・`globalSetup` なし。`/proc/net/route` の既定の経路の行からこの機械の住所を求め、`launchOptions.args` に `--host-resolver-rules=MAP localhost:8443 <住所>:8443` を渡す（実験で確かめた形）
-- 登録用リンクは `e2e/prod/registration-link.txt`（gitignore に足す）に書いて渡し、spec は読んだらすぐ消す。環境変数で渡すとコマンドにトークンが残るため
+- 登録用リンクは `e2e/prod/registration-link.txt`（gitignore に足す）に書いて渡し、spec は URL の行だけを取り出し、読んだらすぐ消す。環境変数で渡すとコマンドにトークンが残るため。管理コマンドの出力は会話に出さず、コンテナの `/tmp/` に書いてから `docker compose cp` で運ぶ
+- 画像は `e2e/test-results/` に出し、`.evidence/I828/` に写す。ワークツリーで e2e を初めて使うときは先に `npm install` が要る（どちらも手順書の 13 節に書く）
 
 ### 4-8. テストと手順書
 - `backend/core/tests/test_I828_production_settings.py`（新規）・`scripts/claude/tests/test_i828_prod_compose.sh`（新規）
@@ -150,7 +151,7 @@
 2. イメージと nginx: 4-2・4-3（1 と並行してよい）
 3. compose: 4-4・4-5・4-6（1・2 の後）。`docker-compose.yml` の Edit は承認の画面が出るので先に知らせる → TC-03・TC-04
 4. 確かめの道具と手順書: 4-7・4-8
-5. 実際の起動（3・4 の後。未知のリスクはここに集まるので、レビューの前に行う）: ユーザーに `! bash scripts/prod-local.sh up` を 1 回流してもらい、手動テストの 2 以降を Claude が先に一通り流す。直しが要れば直して、もう一度頼む
+5. 実際の起動（3・4 の後。未知のリスクはここに集まるので、レビューの前に行う）: ユーザーに `! bash scripts/prod-local.sh up` を 1 回流してもらい（レビュー前のスクリプトがサンドボックスの外で動くので、頼むときに実行する内容とホストのマウントを短く示す）、手動テストの 2 以降を Claude が先に一通り流す。直しが要れば直して、もう一度頼む
 6. 開発環境は、消したサービスが起動していないので再起動は要らない
 
 ## 6. テスト計画
@@ -222,6 +223,8 @@ Danger Ops:
 
 ## 計画変更記録
 - 2026-12-24 plan-review: 1 回目の指摘（docs/reviews/I828_plan_review_20261224_1313.md）を反映。後に回す項目を表にそろえた・`X-Forwarded-For` を上書きにした・画面の応答にも HSTS を付けた・本番の確かめの流し方とヘルスチェックの値を書いた・対象の無くなる TC-D4 を消す・片付けを Claude が流す形にした。計画レビューのやり直し: 要（Blocker の対応）
+- 2026-12-24 plan-review: 2 回目の指摘（docs/reviews/I828_plan_review_20261224_1317.md・Warning 3・Info 6）を反映。DB の名前と gunicorn の起動の全文・ヘッダーの `always`・リンクの運び方・`X-Forwarded-For` の確かめを書き足した。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 
 ## レビュー結果
+- [20261224_1317 判定: ✅ 完了](../../reviews/I828_plan_review_20261224_1317.md)
 - [20261224_1313 判定: 差し戻し（Blocker 1件）](../../reviews/I828_plan_review_20261224_1313.md)
