@@ -35,7 +35,7 @@
 - コンテナの既定の経路の先（gateway）を `--host-resolver-rules` で `localhost:<ポート>` に当てると、この機械の公開ポートに届く（backend の 8020 番の `/health/` が 200）
 
 **道具の制約**:
-- 見張り（`pretooluse_guard.py` の `_i710_compose`）は `docker compose -f` を許さない（人の見ていない設定ファイルを外で動かさないため）。本番用の compose の起動・停止は、ユーザーが `!` で流す。避ける書き方はしない。起動した後の `docker compose -p <名前> ps|logs|exec` は許す形に入る
+- 見張り（`pretooluse_guard.py` の `_i710_compose`）は `docker compose -f` を許さない（人の見ていない設定ファイルを外で動かさないため）。本番用の compose の起動は、ユーザーが `!` で流す。避ける書き方はしない。起動した後の `docker compose -p <名前> ps|logs|exec` は許す形に入る
 - Playwright MCP は `.mcp.json` の `--allowed-origins` で `http://localhost:*` だけを許す。設定は変えず、e2e のコンテナの Playwright で確かめる
 - `docker-compose.yml` の Edit は毎回ユーザーの承認が要る（`.claude/settings.json` の `ask`）
 
@@ -56,7 +56,7 @@
 - [ ] AC11★: DB につながらないとき、backend のヘルスチェックが「正常」にならない
 
 ## 3. 影響範囲
-- Backend: `core/settings.py`（DEBUG=False のときだけ動きが変わる）・`Dockerfile` の本番の段・`.dockerignore`（新規）・`.env.example`
+- Backend: `core/settings.py`（DEBUG=False のときだけ動きが変わる）・`core/middleware.py`（効いていない HSTS の行を消す）・`Dockerfile` の本番の段・`.dockerignore`（新規）・`.env.example`
 - Frontend: `nginx.conf`・`Dockerfile`・`.env.production`（画面のコードは変えない）
 - DB: なし（手元の本番の構成は、別のプロジェクト名の新しい空の DB）
 - Config/Infra: `docker-compose.prod.yml`（新規）・`docker-compose.yml`（使われていない `nginx` と `frontend_build` を消す）・`nginx/`（消す）・`scripts/prod-local.sh`（新規）
@@ -81,11 +81,12 @@
   例外の文に値は出さない。`.env.example` の例の値（20 文字）も長さで止まる
 - `if not DEBUG:` に `SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')` を足す。backend はホストにポートを開かず、nginx が必ず上書きすることが前提である旨をコメントに書く
 - `SECURE_HSTS_INCLUDE_SUBDOMAINS`・`SECURE_HSTS_PRELOAD` を消す（既定の False）。ドメインが未定（#831）で、同じドメインのほかの名前まで https に縛り、preload は取り消しに時間がかかるため。`SECURE_HSTS_SECONDS` は残す
+- `backend/core/middleware.py:261-263`（`SecurityHeadersMiddleware` が、https でない応答に `includeSubDomains` 付きの HSTS を付ける 3 行）を消す。http の応答の HSTS はブラウザが無視するので効いておらず、上の判断とも食い違う。https の応答の HSTS は Django の `SecurityMiddleware` が付ける
 - `NUM_PROXIES` のコメントの `nginx/default.conf` を `frontend/nginx.conf` に直す
 
 ### 4-2. `backend/Dockerfile`・`backend/.dockerignore`・`backend/.env.example`
 - 本番の段の `collectstatic --noinput || true` を外し、失敗したら組み立てを止める（`mkdir`・`collectstatic`・利用者の作成を `&&` でつなぐ）
-- `.dockerignore`: `.env`・`*.env`・`.env.*`（`!.env.example`）・`logs`・`staticfiles`・`__pycache__`・`.pytest_cache`・`.ruff_cache`・`celerybeat-schedule`・`.claude`
+- `.dockerignore`: `.env`・`*.env`・`.env.*`（`!.env.example`）・`logs`・`staticfiles`・`**/__pycache__`・`**/.pytest_cache`・`.ruff_cache`・`celerybeat-schedule`・`.claude`
 - `.env.example`: 開発用である旨と、本番の値は `docker-compose.prod.yml` の先頭の一覧を見る旨を書く
 
 ### 4-3. `frontend/nginx.conf`（本番の nginx の設定をここに寄せる）・`frontend/Dockerfile`・`frontend/.env.production`
@@ -94,11 +95,12 @@
 - 443 番: `ssl_certificate /etc/nginx/certs/fullchain.pem`・`ssl_certificate_key /etc/nginx/certs/privkey.pem`（証明書は起動のときに渡す。イメージに入れない）・`server_tokens off`・`client_max_body_size 55m`（5MB × 10 枚＋文字の分）
 - `location /api/`:
   - `resolver 127.0.0.11 valid=10s;` と `set $backend http://backend:8000; proxy_pass $backend;`。更新で backend のコンテナの住所が変わっても、nginx を起こし直さずに届く
-  - `Host $host`・`X-Real-IP $remote_addr`・`X-Forwarded-For $proxy_add_x_forwarded_for`・`X-Forwarded-Proto $scheme`（外から来た値を必ず上書き）
+  - `Host $host`・`X-Real-IP $remote_addr`・`X-Forwarded-For $remote_addr`・`X-Forwarded-Proto $scheme`。どちらも外から来た値を捨てて上書きする。中継は 1 段なので足し込みは要らず、足し込むと先頭の値を読む `core/middleware.py:118-120`・`core/monitoring.py` の `_get_client_ip` の記録を偽れる（DRF のスロットルは `NUM_PROXIES = 1` なので、値が 1 つでも正しく読む）
   - `add_header X-Robots-Tag noindex always;`（ほかの守りのヘッダーは Django が付けているので重ねない）
 - `location /assets/`: `try_files $uri =404`・1 年のキャッシュ（ファイル名に中身の印が入る）・共通のヘッダー
 - `location /`: `try_files $uri /index.html`・`Cache-Control: no-cache`・共通のヘッダー
-- 共通のヘッダー（`X-Robots-Tag: noindex`・`X-Frame-Options: DENY`・`X-Content-Type-Options: nosniff`・`Referrer-Policy: strict-origin-when-cross-origin`）は `frontend/nginx-headers.conf`（新規）に置き、`add_header` を持つ `location` ごとに `include` する（調査結果 11）。効かない古い `X-XSS-Protection` は写さない
+- 共通のヘッダー（`X-Robots-Tag: noindex`・`X-Frame-Options: DENY`・`X-Content-Type-Options: nosniff`・`Referrer-Policy: strict-origin-when-cross-origin`・`Strict-Transport-Security: max-age=31536000`〔`includeSubDomains` なし〕）は `frontend/nginx-headers.conf`（新規）に置き、`add_header` を持つ `location` ごとに `include` する（調査結果 11）。効かない古い `X-XSS-Protection` は写さない
+  - 手元の localhost への影響: 証明書に誤りのある接続の HSTS はブラウザが無視する決まり（RFC 6797 8.1）なので、自己署名の証明書で開いても、開発の `http://localhost:<ポート>` は https に縛られない。手元の証明書を信頼済みに登録しないことを手順書に書く
 - `/admin/`・`/static/`・`/health/`・`/monitoring/` は backend に渡さない（画面のルートとして `index.html` を返す）
 - `Dockerfile`: `nginx-headers.conf` を写す行と `EXPOSE 443` を足す
 - `.env.production`: `VITE_API_BASE_URL=`（空）
@@ -118,7 +120,7 @@
 | `frontend` | `frontend/Dockerfile`。`${HTTP_PORT:-80}:80`・`${HTTPS_PORT:-443}:443`・`${TLS_CERT_DIR:?}:/etc/nginx/certs:ro`。backend が正常になってから起動 |
 
 - backend・celery・celery-beat の環境変数は 1 か所（`x-backend-env`）にまとめる: `DEBUG: "False"`（固定）・`SECRET_KEY: ${SECRET_KEY:?}`・`DB_HOST: db`・`DB_PASSWORD: ${DB_PASSWORD:?}`・`REDIS_URL`・`ALLOWED_HOSTS: ${SITE_DOMAIN:?}`・`FRONTEND_URL`／`WEBAUTHN_ALLOWED_ORIGINS: ${SITE_ORIGIN:?}`・`WEBAUTHN_RP_ID: ${SITE_DOMAIN:?}`
-- backend のヘルスチェック: `curl -fsS -H 'X-Forwarded-Proto: https' -H "Host: $$ALLOWED_HOSTS" http://localhost:8000/health/`。転送されず、DB につながらなければ 503 で失敗する（調査結果 12）
+- backend のヘルスチェック: `curl -fsS -H 'X-Forwarded-Proto: https' -H "Host: $$ALLOWED_HOSTS" http://localhost:8000/health/`。転送されず、DB につながらなければ 503 で失敗する（調査結果 12）。`interval: 10s`・`timeout: 5s`・`retries: 3`・`start_period: 60s`（開発用の 18 回は気づくのが遅いので減らす。最初の migrate の間は `start_period` が守る）
 - celery・celery-beat は backend が正常になってから起動する（migrate の後）
 
 ### 4-5. `docker-compose.yml`・`nginx/`
@@ -126,18 +128,22 @@
 
 ### 4-6. `scripts/prod-local.sh`（新規・手元で確かめるための入口）
 - `up`: `.prod-local/`（gitignore に足す）に、自己署名の証明書（`openssl`・localhost）と乱数の `SECRET_KEY`・`DB_PASSWORD` の `prod.env` を無ければ作り、`docker compose -p study-prod-local -f docker-compose.prod.yml --env-file .prod-local/prod.env up -d --build --wait` を流す。ポートは 8080・8443
-- `down`: 同じ指定で `down -v`（プロジェクト名を `study-prod-local` に固定するので、本物の `study-prod` のデータには届かない）
+- プロジェクト名を `study-prod-local` に固定するので、本物の `study-prod` とは混ざらない
+- 片付けはスクリプトに入れない。`docker compose -p study-prod-local down -v --remove-orphans` は見張りの許す形で、DB のデータの操作は承認なし（I725）なので Claude が流す
 - 秘密の値は画面に出さない
 
 ### 4-7. `e2e/prod/`（新規・本番の構成の確かめ）
 - `e2e/prod/playwright.config.ts` と `e2e/prod/smoke.spec.ts`。ふだんの E2E（`testDir: ./tests`）と CI には入らない。#829・#830 の確かめでも使い回す
-- 登録用リンクは環境変数 `REGISTRATION_LINK` で渡す。リンクは 1 回だけ使えるので `retries: 0`。トークンが残るので trace は作らない
+- 流し方: `docker compose run --rm --no-deps -T e2e npx playwright test -c prod`（`--no-deps` で、開発の frontend と e2e-init を起こさない）
+- 設定: `testDir` は設定と同じフォルダ・`baseURL: 'https://localhost:8443'`・`ignoreHTTPSErrors: true`・`retries: 0`（リンクは 1 回だけ使える）・`trace: 'off'`（トークンが残る）・`globalSetup` なし。`/proc/net/route` の既定の経路の行からこの機械の住所を求め、`launchOptions.args` に `--host-resolver-rules=MAP localhost:8443 <住所>:8443` を渡す（実験で確かめた形）
+- 登録用リンクは `e2e/prod/registration-link.txt`（gitignore に足す）に書いて渡し、spec は読んだらすぐ消す。環境変数で渡すとコマンドにトークンが残るため
 
 ### 4-8. テストと手順書
 - `backend/core/tests/test_I828_production_settings.py`（新規）・`scripts/claude/tests/test_i828_prod_compose.sh`（新規）
 - `scripts/claude/tests/test_i213_dependabot.sh`: 指紋で固定する確かめ（I1）の対象に `docker-compose.prod.yml` を足す
 - `docs/runbooks/frontend-verify.md`: 「13. 本番の構成を手元で動かす（I828）」を足す（起動・確かめ・片付け・`!` で流す理由）
 - `docs/runbooks/worktree.md:170`: nginx の説明を今の形に直す
+- `scripts/claude/tests/test_compose_ports.sh`: TC-D4（既定の起動で 80・443 が開かない）を消す。`nginx` のサービスが無くなり、対象の無い確かめになるため。本番の構成のポートは TC-04 が見る
 
 ## 5. 実装手順（ステップ）
 1. backend の設定: 失敗するテストを先に書き、4-1 を直す → TC-01・TC-02
@@ -155,7 +161,7 @@
 - 手元で本番の構成を起動し、Playwright・curl・コンテナの中の確認で AC を確かめる。詳細は docs/tests/open/I828_manual_test.md
 
 ## 7. ロールバック
-- PR を revert する。DB の変更は無い。手元の本番の構成は `scripts/prod-local.sh down` で消える
+- PR を revert する。DB の変更は無い。手元の本番の構成は 4-6 の片付けのコマンドで消える
 - 開発環境は DEBUG=True なので、4-1 の変更の影響を受けない
 
 ## 8. Risk & 回避策
@@ -166,7 +172,7 @@
 | R3: `-p` を付けた `docker compose exec` が、別の compose ファイルで起こしたコンテナに届かない | ステップ 5 の最初に確かめる。届かなければ、確かめのコマンドを `scripts/prod-local.sh` に足し、ユーザーに流してもらう | 回避 |
 | R4: CI は本番の backend のイメージの組み立て・nginx の設定の誤りを見ない | `.github` の変更は安全装置の変更でユーザーの承認が要るため、この PR では変えない。壊れても #831 までは手元の起動で気づく。後に回す項目に書く | 受け入れ |
 | R5: `.dockerignore` で開発の起動が変わる | 開発はソースを bind mount するので、イメージの中のファイルは使わない。CI の backend のテストと E2E で確かめる | 回避 |
-| R6: 手元の自己署名の証明書では、HSTS・証明書の自動更新を確かめられない | #831 の範囲。イシューの「含まない」に明記 | 受け入れ |
+| R6: 手元の自己署名の証明書では、ブラウザでの HSTS の効き方と証明書の自動更新を確かめられない | ヘッダーが付くことだけを手元で見る。残りは後に回す項目の表に書く | 受け入れ |
 
 ## 9. 確定事項と自律判断
 イシューに明記されている:
@@ -174,13 +180,13 @@
 
 Claude が決めた（技術的な選択と理由）:
 - nginx の設定は `frontend/nginx.conf` に寄せる — 画面と同じイメージに入り、volume の受け渡し（調査結果 2）が要らなくなる
-- https は nginx が自分で受ける — 前にもう 1 段置くと `NUM_PROXIES`・#830 の前提が崩れる。証明書の取り方は #831 が決める（置き場所を `TLS_CERT_DIR` で渡すだけにしておく）
+- https は nginx が自分で受ける — 前にもう 1 段置くと `NUM_PROXIES`・#830 の前提が崩れる。証明書は置き場所を `TLS_CERT_DIR` で渡すだけにしておく
 - `SECRET_KEY` は設定の読み込みで止める — 点検は gunicorn・celery で動かない
 - HSTS の `includeSubDomains`・`preload` は付けない — 取り消しにくく、ドメインが未定
 - `collectstatic` の `|| true` を外す — 失敗を隠さない
-- `/admin/` は、新しい nginx の設定に初めから入れない — 画面の `/admin/users` とぶつかる（調査結果 13）ので、入れると画面が壊れる。閉じることの正式な確かめと、サーバーの中からの使い方は #830 のまま
-- メール・OpenAI の鍵は本番の構成に渡さない — 本番ではメールを使わない方針（#830）。AI の問題作成は鍵が無いと使えない。使うと決めたときに 1 行足す
-- 見張りの許す形は広げない — 安全装置の変更になる。起動・停止はユーザーが `!` で流す
+- `/admin/` は、新しい nginx の設定に初めから入れない — 画面の `/admin/users` とぶつかる（調査結果 13）ので、入れると画面が壊れる。残りは後に回す項目の表に書く
+- メール・OpenAI の鍵は本番の構成に渡さない — 本番ではメールを使わない方針（#830）。AI の問題作成は鍵が無いと使えない。これは後で直す項目ではなく、この構成の仕様とする
+- 見張りの許す形は広げない — 安全装置の変更になる。起動はユーザーが `!` で流す
 - 一覧 I213.md F4・F5・F8: 残す — 指紋の対象を 1 つ足すだけで、指摘の箇所（ワークフロー・失敗の注入の見分け）には触らない
 - 一覧 I586.md F2・F3・S1、I653.md F5、I725.md F28: 残す — 勉強用のワークツリー・volume の説明の節で、直す行（170 行）と別
 - 一覧 I223.md B1〜B4・I224.md F9: 残す — GitHub の運用の話で関係しない
@@ -193,12 +199,14 @@ Danger Ops:
 |---|---|---|
 | CI で本番の backend のイメージの組み立てと nginx の設定の文法を確かめる |  | `.github` の変更は承認が要る（R4） |
 | django-ratelimit が nginx の後ろで正しい接続元を見ること | #830 | #830 の範囲に明記されている |
-| コンテナのログの量の上限 | #833 | 通知とログのイシューの範囲。幹を先に（I708） |
+| ログの集め方と、コンテナのログの量の上限 | #833 | 通知とログのイシューの範囲。幹を先に（I708） |
+| `/admin/` が外から開けないことの正式な確かめと、サーバーの中からの使い方 | #830 | イシューの「含まない」に明記 |
+| 証明書の取り方・自動更新と、本物の証明書での HSTS の確かめ | #831 | イシューの「含まない」に明記 |
 | 画面のファイルの圧縮（gzip） |  | 速さの細部。幹を先に（I708） |
 | `CORS_ALLOWED_ORIGINS` が本番でも `localhost:3000` を許す |  | 本番は同じ origin で CORS を使わず、ログインの印が無ければデータは取れない。幹を先に（I708） |
 
 ## 11. 運用設計
-- ログは標準出力（gunicorn の `--access-logfile -`）と今までのファイル。集め方は #833
+- ログは標準出力（gunicorn の `--access-logfile -`）と今までのファイル
 - 起動の順: db → backend（点検 → migrate → gunicorn）→ celery・celery-beat・frontend
 
 ## 12. コスト・保守見積もり
@@ -208,9 +216,12 @@ Danger Ops:
 | 項目 | 観点 | 確かめ方 | 内容 |
 |---|---|---|---|
 | V1 | 1 | 読んで可 | DEBUG=False で弱い `SECRET_KEY`（未設定・既定・例の値・短い値）のまま起動できる道が無い（TC-01） |
-| V2 | 1 | 読んで可 | nginx を通さずに backend・DB・Redis に届く道が無い（TC-04）。外から来た `X-Forwarded-Proto` が backend に届かない |
+| V2 | 1 | 読んで可 | nginx を通さずに backend・DB・Redis に届く道が無い（TC-04）。外から来た `X-Forwarded-Proto`・`X-Forwarded-For` が backend に届かない |
 | V3 | 2 | 読んで可 | TC-01・TC-03・TC-04 が、守りを外した写しで実際に落ちる |
 | V4 | 3 | 読んで可 | 秘密の値（`backend/.env`・証明書の鍵・`prod.env`）が、イメージ・リポジトリ・画面の出力に入らない |
 
 ## 計画変更記録
-- なし
+- 2026-12-24 plan-review: 1 回目の指摘（docs/reviews/I828_plan_review_20261224_1313.md）を反映。後に回す項目を表にそろえた・`X-Forwarded-For` を上書きにした・画面の応答にも HSTS を付けた・本番の確かめの流し方とヘルスチェックの値を書いた・対象の無くなる TC-D4 を消す・片付けを Claude が流す形にした。計画レビューのやり直し: 要（Blocker の対応）
+
+## レビュー結果
+- [20261224_1313 判定: 差し戻し（Blocker 1件）](../../reviews/I828_plan_review_20261224_1313.md)
