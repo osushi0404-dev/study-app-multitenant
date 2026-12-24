@@ -24,3 +24,5 @@
 - [plan] 本番用の compose の起動と停止はユーザーに `!` で流してもらう — 見張りが `docker compose -f` を許さず、広げるのは安全装置の変更になるため
 - [plan] `/admin/` は新しい nginx の設定に入れない — 画面の `/admin/users` とぶつかるため。正式に閉じるのは #830
 - [plan] 控えを取った（`backup_I828_before_20261224_130953.sql`・close で消す）
+
+STAGE_DONE: plan NEXT: plan-review
