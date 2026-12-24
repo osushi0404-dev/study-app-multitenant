@@ -26,6 +26,8 @@
 - [plan] 控えを取った（`backup_I828_before_20261224_130953.sql`・close で消す）
 - [plan-review] 1 回目の指摘（Blocker 1・Warning 6・Info 6）をすべて計画に反映した — どれも妥当で、直しても範囲は変わらないため
 - [plan-review] 2 回目（OK・高リスク Yes）の Warning 3・Info 6 も反映した。方式・範囲は変わらないので再レビューはしない
+- [design-security-review] 大きい本文（55MB）を受けるのは `/api/problems/` だけにし、手元の秘密のファイルは本人だけが読める形で作る — 外から大きい本文を送れる範囲と、秘密の漏れを狭めるため。Blocker は 0 件
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement
