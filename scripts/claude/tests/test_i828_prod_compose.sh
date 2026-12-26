@@ -33,17 +33,16 @@ not_stopped() {
     if render "$1" "$TMP/missing.env" --quiet; then printf '%s ' "$n"; fi
   done
 }
-# ポートを開くサービスと、DEBUG が False でないサービス（$1=compose のファイル）
+# ポートを開くサービスと、DEBUG を持つサービスの値（$1=compose のファイル）
 exposure() {
   render "$1" "$TMP/full.env" --format json | python3 -I -c '
 import json, sys
 services = json.load(sys.stdin)["services"]
 ports = sorted(n for n, s in services.items() if s.get("ports"))
-debug = sorted(n for n, s in services.items() if "DEBUG" in (s.get("environment") or {}) and s["environment"]["DEBUG"] != "False")
-backends = sorted(n for n, s in services.items() if "DEBUG" in (s.get("environment") or {}))
-print("ports=" + ",".join(ports), "debug=" + ",".join(debug), "checked=" + ",".join(backends))'
+debug = [n + ":" + s["environment"]["DEBUG"] for n, s in sorted(services.items()) if "DEBUG" in (s.get("environment") or {})]
+print("ports=" + ",".join(ports), "debug=" + ",".join(debug))'
 }
-OK_EXPOSURE="ports=frontend debug= checked=backend,celery,celery-beat"
+OK_EXPOSURE="ports=frontend debug=backend:False,celery:False,celery-beat:False"
 
 write_env "$TMP/full.env" ""
 render "$COMPOSE" "$TMP/full.env" --quiet; ck "TC-03 全部そろえば読める" 0 "$?"
@@ -54,9 +53,9 @@ ck "TC-04 ポートは frontend だけ・DEBUG は False" "$OK_EXPOSURE" "$(expo
 sed 's/:?}/:-}/g' "$COMPOSE" > "$TMP/optional.yml"
 ck "FG-03 必須を外した写しは止まらない" "SECRET_KEY " "$(not_stopped "$TMP/optional.yml" | grep -o 'SECRET_KEY ')"
 sed '0,/^  redis:$/s//  redis:\n    ports: ["6379:6379"]/' "$COMPOSE" > "$TMP/port.yml"
-ck "FG-04a ポートを足した写しを見つける" "ports=frontend,redis debug= checked=backend,celery,celery-beat" "$(exposure "$TMP/port.yml")"
+ck "FG-04a ポートを足した写しを見つける" "${OK_EXPOSURE/ports=frontend/ports=frontend,redis}" "$(exposure "$TMP/port.yml")"
 sed 's/DEBUG: "False"/DEBUG: "True"/' "$COMPOSE" > "$TMP/debug.yml"
-ck "FG-04b DEBUG を変えた写しを見つける" "ports=frontend debug=backend,celery,celery-beat checked=backend,celery,celery-beat" "$(exposure "$TMP/debug.yml")"
+ck "FG-04b DEBUG を変えた写しを見つける" "${OK_EXPOSURE//False/True}" "$(exposure "$TMP/debug.yml")"
 
 printf -- '---\npass=%s fail=%s\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

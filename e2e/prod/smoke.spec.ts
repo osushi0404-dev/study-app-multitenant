@@ -5,6 +5,9 @@ import path from 'path';
 // I828: 本番の構成（DEBUG=False・組み立てた画面・gunicorn・nginx・https）で、中心の流れが通ること。
 // 登録用リンク（create_official_organization の出力）を registration-link.txt で受け取る。1 回しか使えない。
 const LINK_FILE = path.join(__dirname, 'registration-link.txt');
+const IMAGE_SIZE = 1180;
+// ログイン前の画面が利用者の設定を読みに行って 401 になる記録（NotificationContext。開発でも同じ）。ほかのエラーは落とす
+const KNOWN_ERRORS = [/ 401 \(Unauthorized\) \/api\/settings\/$/, /^Error loading user settings for notifications: Error: No refresh token available/];
 const SHOTS = path.join(__dirname, '..', 'test-results', 'prod-shots');
 
 function takeRegistrationLink(): string {
@@ -30,21 +33,21 @@ async function addVirtualAuthenticator(page: Page) {
 }
 
 /** 科目と、nginx の既定の上限（1MB）を超える画像を付けた問題を、画面と同じ API で作る */
-async function createProblemWithLargeImage(page: Page) {
-  return page.evaluate(async () => {
+async function createProblemWithLargeImage(page: Page, subjectName: string) {
+  return page.evaluate(async ({ imageSize, name }) => {
     const headers = { Authorization: `Bearer ${localStorage.getItem('accessToken')}` };
     const subject = await fetch('/api/subjects/', {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: '本番の確かめ' }),
+      body: JSON.stringify({ name }),
     });
     if (!subject.ok) return { subject: subject.status, problem: 0, imageBytes: 0 };
 
-    // 乱数の点なので圧縮が効かず、1250×1250 で約 4.7MB になる（アプリの上限は 5MB）
+    // 乱数の点なので圧縮が効かず、約 4.8MB になる（アプリの上限は 5MB）
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 1250;
+    canvas.width = canvas.height = imageSize;
     const context = canvas.getContext('2d')!;
-    const pixels = context.createImageData(1250, 1250);
+    const pixels = context.createImageData(imageSize, imageSize);
     for (let i = 0; i < pixels.data.length; i += 65536) {
       crypto.getRandomValues(pixels.data.subarray(i, i + 65536));
     }
@@ -64,13 +67,18 @@ async function createProblemWithLargeImage(page: Page) {
     body.append('question_image_1', image, 'large.png');
     const problem = await fetch('/api/problems/', { method: 'POST', headers, body });
     return { subject: subject.status, problem: problem.status, imageBytes: image.size };
-  });
+  }, { imageSize: IMAGE_SIZE, name: subjectName });
 }
 
 test('リンクで登録 → パスキーでログイン → 画像つきの問題のクイズに答える', async ({ page, baseURL }) => {
   const origins = new Set<string>();
   page.on('request', (request) => {
     if (request.url().startsWith('http')) origins.add(new URL(request.url()).origin);
+  });
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`${message.text()} ${new URL(message.location().url || 'about:blank').pathname}`);
   });
   await addVirtualAuthenticator(page);
 
@@ -84,17 +92,22 @@ test('リンクで登録 → パスキーでログイン → 画像つきの問�
   await page.getByRole('button', { name: 'パスキーでログイン' }).click();
   await page.waitForURL('**/dashboard');
 
-  const created = await createProblemWithLargeImage(page);
+  const subjectName = `本番の確かめ ${Date.now()}`;
+  const created = await createProblemWithLargeImage(page, subjectName);
   expect(created.imageBytes).toBeGreaterThan(4 * 1024 * 1024);
   expect(created).toMatchObject({ subject: 201, problem: 201 });
 
   await page.goto('/dashboard');
+  await page.getByRole('combobox', { name: '科目を選択' }).click();
+  await page.getByRole('option', { name: subjectName }).click();
+  await expect(page.locator('[data-testid="start-quiz-button"]')).toBeEnabled();
+  await page.waitForLoadState('networkidle');
   await page.screenshot({ path: path.join(SHOTS, 'dashboard.png') });
   await page.click('[data-testid="start-quiz-button"]');
   await expect(page.getByText('本番の確かめの問題文')).toBeVisible();
   await expect
     .poll(() => page.locator('main img').first().evaluate((img: HTMLImageElement) => img.naturalWidth))
-    .toBe(1250);
+    .toBe(IMAGE_SIZE);
   await page.locator('[data-testid="choice-option"]').first().click();
   await expect(page.locator('[data-testid="answer-result"]')).toBeVisible();
   await page.getByRole('button', { name: '結果を見る' }).click();
@@ -103,6 +116,7 @@ test('リンクで登録 → パスキーでログイン → 画像つきの問�
   await page.screenshot({ path: path.join(SHOTS, 'quiz-result.png') });
 
   expect([...origins]).toEqual([baseURL]);
+  expect(errors.filter((error) => !KNOWN_ERRORS.some((known) => known.test(error)))).toEqual([]);
 });
 
 test('画面の応答のヘッダーと、backend に渡さない道筋', async ({ page }) => {
@@ -134,6 +148,7 @@ test('画面の応答のヘッダーと、backend に渡さない道筋', async 
       missing: await read('/assets/none.js'),
       api: await read('/api/subjects/'),
       // 偽の値が backend に届けば、https への転送（type: opaqueredirect）になる
+      // X-Forwarded-For の上書きは応答に出ないので、backend の errors.jsonl の記録で見る（I828 の手動テスト 7b）
       forged: await read('/api/subjects/', { 'X-Forwarded-Proto': 'http', 'X-Forwarded-For': '203.0.113.9' }),
     };
   }, script!);
