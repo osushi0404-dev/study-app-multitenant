@@ -35,7 +35,7 @@ FROM base AS production
 COPY . /app/
 
 RUN mkdir -p /app/logs \
-    && python manage.py collectstatic --noinput || true \
+    && python manage.py collectstatic --noinput \
     && addgroup --system django \
     && adduser --system --ingroup django django \
     && chown -R django:django /app

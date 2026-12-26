@@ -4,7 +4,7 @@
 
 | No | 手順 | 期待結果 | 実施者 | 実結果 | 備考 |
 |---:|------|----------|--------|--------|------|
-| 1 | プロンプトに `! bash scripts/prod-local.sh up` を入力する | 最後に 6 つのサービスが `Healthy` か `Started` と表示され、エラーが出ずに終わる | Human |  | 試した手段: `docker compose -f`。見張りの許す形の一覧に無く、Claude からは止まる（I710。安全装置なので広げない）。実装のステップ 5 で済んでいて、その後に変更が無ければ、やり直さずその結果を使う |
+| 1 | プロンプトに `! bash scripts/prod-local.sh` を入力する | 最後に 6 つのサービスが `Healthy` か `Started` と表示され、エラーが出ずに終わる | Human |  | 試した手段: `docker compose -f`。見張りの許す形の一覧に無く、Claude からは止まる（I710。安全装置なので広げない）。実装のステップ 5 で済んでいて、その後に変更が無ければ、やり直さずその結果を使う |
 | 2 | `P ps -a` を見る（AC1・AC6） | 6 つとも `Up`。ホストのポートが出るのは `frontend` の 8080・8443 だけ | Claude |  |  |
 | 3 | `P exec -T backend` で、動いているプロセス・利用者・`/app/.env` の有無を見る。`docker inspect` の Mounts も見る（AC1・AC9） | gunicorn が利用者 `django` で動く。`/app/.env` が無い。ソースの bind mount が無い | Claude |  | `docker inspect` は `--format` で Mounts だけを出し、環境変数を出さない |
 | 4 | `docker inspect` の `NetworkSettings.Ports` を、本番の構成の DB・Redis・backend・celery・celery-beat のコンテナごとに見る（AC6） | 5 つとも、ホスト側の割り当て（`HostPort`）が無い | Claude |  | 開発環境のポートと取り違えないよう、接続でなくコンテナの割り当てで見る |

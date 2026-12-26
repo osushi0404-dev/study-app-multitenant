@@ -5,6 +5,7 @@ Django settings for core project.
 import os
 from pathlib import Path
 from datetime import timedelta
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -18,6 +19,13 @@ SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-change-this-in-production'
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'True').lower() == 'true'
+
+# I828: JWT の署名鍵も同じ値なので、公開されている値で本番を動かすと誰でもログインの印を作れる。
+# システムチェックは gunicorn・celery の起動では動かないので、設定の読み込みで止める（値は出さない）
+SECRET_KEY_MIN_LENGTH = 50  # Django の security.W009 と同じ基準
+if not DEBUG and (len(SECRET_KEY) < SECRET_KEY_MIN_LENGTH or SECRET_KEY.startswith('django-insecure-')):
+    raise ImproperlyConfigured(
+        f'DEBUG=False では、{SECRET_KEY_MIN_LENGTH} 文字以上の乱数の SECRET_KEY を環境変数で設定してください')
 
 ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
@@ -344,9 +352,11 @@ X_FRAME_OPTIONS = 'DENY'
 
 if not DEBUG:
     SECURE_SSL_REDIRECT = True
+    # https は nginx が受けて http で中継する（I828）。信じてよいのは、nginx がこのヘッダーを必ず上書きし
+    # （frontend/nginx-proxy.conf）、backend のポートを外に開かない（docker-compose.prod.yml）ときだけ
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    # includeSubDomains・preload は付けない: 同じドメインのほかの名前まで縛り、取り消しに時間がかかる
     SECURE_HSTS_SECONDS = 31536000
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-    SECURE_HSTS_PRELOAD = True
 
 # Rate Limiting
 # デフォルト True（本番・開発環境）。E2E CI では RATELIMIT_ENABLE=false を設定して無効化する（12-Factor App）。
@@ -378,7 +388,7 @@ REST_FRAMEWORK['DEFAULT_THROTTLE_RATES'] = {
     'signup_options': '20/min',
     'signup': '10/min',
 }
-# 本番は nginx 1 段（X-Forwarded-For 付与・nginx/default.conf）。XFF が無い直アクセスは
+# 本番は nginx 1 段（X-Forwarded-For を上書き・frontend/nginx-proxy.conf）。XFF が無い直アクセスは
 # REMOTE_ADDR に自動フォールバックするため開発環境でもこの値のままでよい。
 REST_FRAMEWORK['NUM_PROXIES'] = 1
 
