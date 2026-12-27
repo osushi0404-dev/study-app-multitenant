@@ -9,6 +9,7 @@
 | TC-03 | `docker-compose.prod.yml` を、必須の 5 つの値を 1 つずつ欠いて `docker compose config --quiet` で読む。値は必ず `--env-file` の一時ファイルで渡し（直下の `.env` は読まれない）、5 つの名前は `env -u` でシェルの環境から外す | 5 回とも終了コードが 0 以外。全部そろえると 0。FG: `:?` を `:-` に変えた写しでは、欠けていても 0 になり不合格になる | 合格（12-27・`test_i828_prod_compose.sh` pass=6 fail=0） |
 | TC-04 | `docker-compose.prod.yml` を読んだ結果で、ポートを開くサービスと DEBUG を見る | ポートを開くのは `frontend` だけ。backend・celery・celery-beat の `DEBUG` が `False`。FG: `db` に `ports` を足した写し・`DEBUG` を `True` にした写しで不合格になる | 合格（12-27・`test_i828_prod_compose.sh` pass=6 fail=0） |
 | TC-05 | 既存の指紋の確かめ（`test_i213_dependabot.sh` の I1）の対象に `docker-compose.prod.yml` を足す | 実物は合格。FG: 指紋を外した写しで不合格になる | 合格（12-27・pass=18 fail=0） |
+| TC-06 | `backend/Dockerfile` の本番の段（`AS production` より後ろ）で、`collectstatic` の行より後ろに `ENV DEBUG=False` があるかを `test_i828_prod_compose.sh` で見る | ある。FG: その行を消した写し・`collectstatic` の前に移した写しで不合格になる | 実装前のため未実行 |
 
 （`.env` の読み込みに左右されないよう、TC-01・TC-02 は `SECRET_KEY`・`DEBUG` を必ず環境変数で渡す。(a) は空の文字列で渡す。`load_dotenv` はすでにある環境変数を上書きしない）
 

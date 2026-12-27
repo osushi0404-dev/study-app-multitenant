@@ -86,6 +86,7 @@
 
 ### 4-2. `backend/Dockerfile`・`backend/.dockerignore`・`backend/.env.example`
 - 本番の段の `collectstatic --noinput || true` を外し、失敗したら組み立てを止める（`mkdir`・`collectstatic`・利用者の作成を `&&` でつなぐ）
+- 本番の段の `collectstatic` の後（`USER django` の前）に `ENV DEBUG=False` を置く。`docker-compose.prod.yml` を通さずにこのイメージを起動し、`DEBUG` を渡し忘れても、開発モードで動かないようにする（弱い `SECRET_KEY` なら 4-1 の判定で止まる）。`collectstatic` の前に置くと、組み立ての間は `SECRET_KEY` が無いので 4-1 の判定で組み立てが止まる。`settings.py` の既定（True）は変えない（開発と CI が未設定で動いており、CI の設定は安全装置の変更になる）。compose の `DEBUG: "False"` は残す（compose の定義だけを見て分かるようにする）
 - `.dockerignore`: `.env`・`*.env`・`.env.*`（`!.env.example`）・`logs`・`staticfiles`・`**/__pycache__`・`**/.pytest_cache`・`.ruff_cache`・`celerybeat-schedule`・`.claude`
 - `.env.example`: 開発用である旨と、本番の値は `docker-compose.prod.yml` の先頭の一覧を見る旨を書く
 
@@ -226,6 +227,7 @@ Danger Ops:
 - 2026-12-24 plan-review: 2 回目の指摘（docs/reviews/I828_plan_review_20261224_1317.md・Warning 3・Info 6）を反映。DB の名前と gunicorn の起動の全文・ヘッダーの `always`・リンクの運び方・`X-Forwarded-For` の確かめを書き足した。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 - 2026-12-24 design-security-review: 計画書の記載: `client_max_body_size 55m` を 443 番の全体に置く → 採った方法: `location /api/problems/` だけに置き、中継の共通の設定（`resolver`・ヘッダー・`proxy_pass`）は `frontend/nginx-proxy.conf`（新規）にまとめて `/api/` と両方で読む。`scripts/prod-local.sh` は `umask 077` で秘密のファイルを作る — 理由: 認証の前に大きい本文を受ける範囲を狭めるため。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 - 2026-12-27 implement: 計画書の記載: `scripts/prod-local.sh` の `up`・nginx の共通のヘッダーの置き場所・No.8 で科目と問題を画面で作る → 採った方法: 引数は付けない（することが起動だけのため）・2 つの共通の設定は `/etc/nginx/snippets/` に写す・科目と問題は、画面と同じ API を画面の中から呼んで作る — 理由: 約 4.7MB の画像を手元のファイルなしで作れ、確かめたい nginx の上限を同じ経路で通る。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件は変わらない）
+- 2026-12-27 review-gate の前: 計画書の記載: なし（`/simplify` で見送った）→ 採った方法: 本番のイメージに `ENV DEBUG=False` を足す（4-2）。TC-06 と手動 No.3b を足し、No.1〜3 と No.8 はイメージを作り直した後に確かめ直す — 理由: 公開の前に直すべき設定漏れの備えで、1 行で済み、後に回す利点が無い。計画レビューのやり直し: 要（実装の範囲を足すため）
 
 ## レビュー結果
 - [20261224_1317 判定: ✅ 完了](../../reviews/I828_plan_review_20261224_1317.md)
