@@ -31,8 +31,13 @@
 - [implement] コンソールの確かめで、ログイン前の画面の `/api/settings/` の 401 とその記録だけを名指しで外した — このイシューで変えていない `NotificationContext.tsx` のもとからの動きで、流れは壊れないため。retro で行き先を決める
 - [implement] `/simplify` は、確かめ用のテストの重複と注記だけを直した。次は見送り、retro で行き先を決める — 計画の外か、今の動きに害が無く、確かめ済みの構成を変えると起動をユーザーに頼み直すことになるため: イメージの `ENV DEBUG=False`（compose を通さない起動の備え・#831 の候補）／`http2 on;`（gzip と一緒に）／nginx の Cache-Control の `map` 化／compose の `networks:` の省略／`check` と `migrate` の点検の重なり／celery のヘルスチェックの間隔／`/health/` を https の転送から外す／frontend/Dockerfile の COPY を絞る／backend のイメージの共用／`SecurityHeadersMiddleware` と Django の設定の二重管理／未ログインの `/api/settings/`／仮想認証器と settings の別プロセス読みのテスト部品の共通化
 - [review-gate の前] develop（#836 の監査の例外）を取り込んだ。見送っていた `ENV DEBUG=False` はこのイシューで直すことに変えた — 公開の前に要る備えで、1 行で済むため。起動の確かめはユーザーにもう一度頼む
+- [plan-review] 3 回目（OK・高リスク Yes）の Warning 3・Info 2 を反映。80 番の転送先の `$host` は変えない — 影響は送った本人だけのため
+- [design-security-review] 足した範囲（`ENV DEBUG=False`）だけを見て計画書に 1 行足した。Blocker 0
+- [implement] `/simplify` は今回の差分には流さない — イメージの設定 1 行とテスト 2 つだけのため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement

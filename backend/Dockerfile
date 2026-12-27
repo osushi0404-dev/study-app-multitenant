@@ -40,6 +40,10 @@ RUN mkdir -p /app/logs \
     && adduser --system --ingroup django django \
     && chown -R django:django /app
 
+# compose を通さずに起動して DEBUG を渡し忘れても、開発モードで動かさない（I828）。
+# collectstatic より前に置くと、SECRET_KEY の無い組み立てが settings.py の判定で止まる
+ENV DEBUG=False
+
 USER django
 
 EXPOSE 8000

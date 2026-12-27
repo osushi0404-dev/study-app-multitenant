@@ -43,7 +43,7 @@
 
 ## 2. 受け入れ条件
 イシューの 8 つに、調査で見つけた 3 つ（★）を足す。
-- [ ] AC1: 本番の構成が DEBUG=False・gunicorn・本番用の段で動き、ソースの bind mount が無い。celery・celery-beat も動く
+- [ ] AC1: 本番の構成が DEBUG=False・gunicorn・本番用の段で動き、ソースの bind mount が無い。celery・celery-beat も動く。本番のイメージは、`DEBUG` を渡し忘れても開発モードで動かない
 - [ ] AC2: 外から偽の `X-Forwarded-Proto` を送っても nginx が上書きする
 - [ ] AC3: 本番の構成が手元で起動し、https で画面が開き、パスキーのログインとクイズの回答ができる（転送が繰り返されない）
 - [ ] AC4: 画面の通信が同じ origin の `/api/` に届く
@@ -57,7 +57,7 @@
 
 ## 3. 影響範囲
 - Backend: `core/settings.py`（DEBUG=False のときだけ動きが変わる）・`core/middleware.py`（効いていない HSTS の行を消す）・`Dockerfile` の本番の段・`.dockerignore`（新規）・`.env.example`
-- Frontend: `nginx.conf`・`Dockerfile`・`.env.production`（画面のコードは変えない）
+- Frontend: `nginx.conf`・`nginx-headers.conf`（新規）・`nginx-proxy.conf`（新規）・`Dockerfile`・`.env.production`（画面のコードは変えない）
 - DB: なし（手元の本番の構成は、別のプロジェクト名の新しい空の DB）
 - Config/Infra: `docker-compose.prod.yml`（新規）・`docker-compose.yml`（使われていない `nginx` と `frontend_build` を消す）・`nginx/`（消す）・`scripts/prod-local.sh`（新規）
 - API の URL・レスポンス・権限・DB の項目の変更は無い
@@ -93,17 +93,18 @@
 ### 4-3. `frontend/nginx.conf`（本番の nginx の設定をここに寄せる）・`frontend/Dockerfile`・`frontend/.env.production`
 - 画面を持つイメージと設定が同じ場所にあり、CI がこのイメージを組み立てているので、`frontend/nginx.conf` に寄せて `nginx/default.conf` は消す
 - 80 番: `return 301 https://$host$request_uri;` だけ
-- 443 番: `ssl_certificate /etc/nginx/certs/fullchain.pem`・`ssl_certificate_key /etc/nginx/certs/privkey.pem`（証明書は起動のときに渡す。イメージに入れない）・`server_tokens off`・`client_max_body_size 55m`（5MB × 10 枚＋文字の分）
+- 443 番: `ssl_certificate /etc/nginx/certs/fullchain.pem`・`ssl_certificate_key /etc/nginx/certs/privkey.pem`（証明書は起動のときに渡す。イメージに入れない）・`server_tokens off`。本文の上限は既定の 1MB のまま
 - `location /api/`:
   - `resolver 127.0.0.11 valid=10s;` と `set $backend http://backend:8000; proxy_pass $backend;`。更新で backend のコンテナの住所が変わっても、nginx を起こし直さずに届く
   - `Host $host`・`X-Real-IP $remote_addr`・`X-Forwarded-For $remote_addr`・`X-Forwarded-Proto $scheme`。どちらも外から来た値を捨てて上書きする。中継は 1 段なので足し込みは要らず、足し込むと先頭の値を読む `core/middleware.py:118-120`・`core/monitoring.py` の `_get_client_ip` の記録を偽れる（DRF のスロットルは `NUM_PROXIES = 1` なので、値が 1 つでも正しく読む）
   - `add_header X-Robots-Tag noindex always;`（ほかの守りのヘッダーは Django が付けているので重ねない）
+- `location /api/problems/`: `client_max_body_size 55m`（5MB × 10 枚＋文字の分）。中継の設定（`resolver`・`proxy_pass`・ヘッダー）は `frontend/nginx-proxy.conf` にまとめ、`/api/` と両方で読む
 - `location /assets/`: `try_files $uri =404`・1 年のキャッシュ（ファイル名に中身の印が入る）・共通のヘッダー
 - `location /`: `try_files $uri /index.html`・`Cache-Control: no-cache`・共通のヘッダー
 - 共通のヘッダー（`X-Robots-Tag: noindex`・`X-Frame-Options: DENY`・`X-Content-Type-Options: nosniff`・`Referrer-Policy: strict-origin-when-cross-origin`・`Strict-Transport-Security: max-age=31536000`〔`includeSubDomains` なし〕）は `frontend/nginx-headers.conf`（新規）に置き、`add_header` を持つ `location` ごとに `include` する（調査結果 11）。404 などの応答にも付くよう、どれも `always` を付ける。効かない古い `X-XSS-Protection` は写さない
   - 手元の localhost への影響: 証明書に誤りのある接続の HSTS はブラウザが無視する決まり（RFC 6797 8.1）なので、自己署名の証明書で開いても、開発の `http://localhost:<ポート>` は https に縛られない。手元の証明書を信頼済みに登録しないことを手順書に書く
 - `/admin/`・`/static/`・`/health/`・`/monitoring/` は backend に渡さない（画面のルートとして `index.html` を返す）。監視の画面（`Monitoring.tsx`）が動かないのは開発と同じで、#677 で撤去する予定
-- `Dockerfile`: `nginx-headers.conf` を写す行と `EXPOSE 443` を足す
+- `Dockerfile`: `nginx-headers.conf`・`nginx-proxy.conf` を `/etc/nginx/snippets/` に写す行と `EXPOSE 443` を足す
 - `.env.production`: `VITE_API_BASE_URL=`（空）
 - `robots.txt` は変えない（イシューの方針）
 
@@ -141,7 +142,7 @@
 - 画像は `e2e/test-results/` に出し、`.evidence/I828/` に写す。ワークツリーで e2e を初めて使うときは先に `npm install` が要る（どちらも手順書の 13 節に書く）
 
 ### 4-8. テストと手順書
-- `backend/core/tests/test_I828_production_settings.py`（新規）・`scripts/claude/tests/test_i828_prod_compose.sh`（新規）
+- `backend/core/tests/test_I828_production_settings.py`（新規）・`scripts/claude/tests/test_i828_prod_compose.sh`（新規・TC-03・TC-04・TC-06）
 - `scripts/claude/tests/test_i213_dependabot.sh`: 指紋で固定する確かめ（I1）の対象に `docker-compose.prod.yml` を足す
 - `docs/runbooks/frontend-verify.md`: 「13. 本番の構成を手元で動かす（I828）」を足す（起動・確かめ・片付け・`!` で流す理由）
 - `docs/runbooks/worktree.md:170`: nginx の説明を今の形に直す
@@ -228,14 +229,16 @@ Danger Ops:
 - 2026-12-24 design-security-review: 計画書の記載: `client_max_body_size 55m` を 443 番の全体に置く → 採った方法: `location /api/problems/` だけに置き、中継の共通の設定（`resolver`・ヘッダー・`proxy_pass`）は `frontend/nginx-proxy.conf`（新規）にまとめて `/api/` と両方で読む。`scripts/prod-local.sh` は `umask 077` で秘密のファイルを作る — 理由: 認証の前に大きい本文を受ける範囲を狭めるため。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 - 2026-12-27 implement: 計画書の記載: `scripts/prod-local.sh` の `up`・nginx の共通のヘッダーの置き場所・No.8 で科目と問題を画面で作る → 採った方法: 引数は付けない（することが起動だけのため）・2 つの共通の設定は `/etc/nginx/snippets/` に写す・科目と問題は、画面と同じ API を画面の中から呼んで作る — 理由: 約 4.7MB の画像を手元のファイルなしで作れ、確かめたい nginx の上限を同じ経路で通る。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件は変わらない）
 - 2026-12-27 review-gate の前: 計画書の記載: なし（`/simplify` で見送った）→ 採った方法: 本番のイメージに `ENV DEBUG=False` を足す（4-2）。TC-06 と手動 No.3b を足し、No.1〜3 と No.8 はイメージを作り直した後に確かめ直す — 理由: 公開の前に直すべき設定漏れの備えで、1 行で済み、後に回す利点が無い。計画レビューのやり直し: 要（実装の範囲を足すため）
+- 2026-12-27 plan-review: 3 回目の指摘（docs/reviews/I828_plan_review_20261227_1852.md・Warning 3・Info 3）を反映。本文を前の変更の記録に合わせ、TC-06 は「行があるか」だけを見る補助にし、合否の本体を手動 No.3b に置いた。80 番の転送先の `$host` は変えない（影響は送った本人だけ）。計画レビューのやり直し: 不要（findings への対応の追記だけ）
 
 ## レビュー結果
+- [20261227_1852 判定: ✅ 完了](../../reviews/I828_plan_review_20261227_1852.md)
 - [20261224_1317 判定: ✅ 完了](../../reviews/I828_plan_review_20261224_1317.md)
 - [20261224_1313 判定: 差し戻し（Blocker 1件）](../../reviews/I828_plan_review_20261224_1313.md)
 
 ## セキュリティレビュー結果
 
-**実施日**: 2026-12-24
+**実施日**: 2026-12-24（12-27 に `ENV DEBUG=False` の分を追加。Blocker 0 のまま）
 
 ### セキュリティ設計レビュー
 
@@ -243,6 +246,7 @@ Danger Ops:
 |--------|------|--------------|-------------------------------|
 | High | 認証・認可 | 公開されている既定の `SECRET_KEY` で動くと、誰でもほかの人のログインの印（JWT）を作れる | 必須: 4-1 の判定・compose の `:?`・`.dockerignore` の 3 つ。禁止: 判定を点検（checks）だけに置くこと・例外の文に値を出すこと |
 | High | OWASP（設定ミス） | backend のポートが外に開くと、`X-Forwarded-Proto`・`X-Forwarded-For` を偽れる | 必須: ポートを開くのは `frontend` だけ（TC-04）・nginx が両方を上書き。禁止: `$proxy_add_x_forwarded_for`・`$http_x_forwarded_*` を渡すこと |
+| Medium | OWASP（設定ミス） | compose を通さずに本番のイメージを起動し、`DEBUG` を渡し忘れると、開発モードで動き、エラーの画面に設定が出る。弱い `SECRET_KEY` の判定も働かない | 必須: イメージに `ENV DEBUG=False`（12-27 に追加・TC-06・手動 No.3b） |
 | Medium | 機密情報 | 証明書の鍵・`prod.env`・登録用リンクが、イメージ・リポジトリ・会話に残る | 必須: `.prod-local/`・`e2e/prod/registration-link.txt` を gitignore に足す・スクリプトは `umask 077` で作る・値を画面に出さない。禁止: Dockerfile で鍵を `COPY` すること・`docker inspect` を `--format` なしで流すこと |
 | Low | ファイル操作 | 本文の上限を 55MB に上げると、認証の前に大きい本文を nginx に送れる | 上げるのは画像を受ける `location /api/problems/` だけにし、ほかは既定の 1MB のままにする。中継の共通の設定は 1 つのファイルにまとめて両方で読む。画像の種類・大きさ・中身の確かめは今の `validate_image_file` のまま |
 | Low | OWASP（設定ミス） | 手元の確かめの間、8080・8443 が同じネットワークの機械からも見える | 開発用のポートと同じ扱い。データは空から作り、確かめの後に消す（手動 No.13） |
