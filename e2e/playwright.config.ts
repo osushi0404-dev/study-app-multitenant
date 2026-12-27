@@ -8,6 +8,17 @@ dotenv.config({ path: path.resolve(__dirname, '.env.e2e') });
 const baseURL = process.env.BASE_URL || 'http://localhost:3000';
 // trace にはログイン時に入力したパスワードが残る。CI の成果物は公開リポジトリで誰でも取れるため、CI では trace を作らない（I187）
 const isCI = !!process.env.CI;
+// e2e コンテナは http://frontend:3000 を開くため、CI（localhost）と同じく安全なコンテキストとして扱う（I187）。
+// この起動オプションは画面なし専用版（headless shell）では効かないため、通常版の chromium（新しい画面なしモード）を使う。
+// channel と起動の引数は WebKit では使えないので、chromium の project にだけ広げる（I814）
+const chromiumUse = {
+  channel: 'chromium',
+  launchOptions: { args: [`--unsafely-treat-insecure-origin-as-secure=${new URL(baseURL).origin}`] },
+};
+const authedState = path.join(__dirname, '.auth', 'user_a.json');  // __dirname ベース: CI/コンテナ両方で正しく解決
+// スマホの端末で流す spec（I814）。管理者の画面とパスキーの登録はパソコンだけ
+const mobileAuthedSpecs = ['**/dashboard-layout.spec.ts', '**/quiz-session.spec.ts', '**/image-modal.spec.ts', '**/settings.spec.ts'];
+const mobileUnauthedSpecs = '**/auth.spec.ts';
 
 export default defineConfig({
   testDir: './tests',
@@ -16,10 +27,6 @@ export default defineConfig({
     baseURL,
     screenshot: 'only-on-failure',
     trace: isCI ? 'off' : 'retain-on-failure',
-    // e2e コンテナは http://frontend:3000 を開くため、CI（localhost）と同じく安全なコンテキストとして扱う（I187）。
-    // この起動オプションは画面なし専用版（headless shell）では効かないため、通常版の chromium（新しい画面なしモード）を使う
-    channel: 'chromium',
-    launchOptions: { args: [`--unsafely-treat-insecure-origin-as-secure=${new URL(baseURL).origin}`] },
   },
   retries: 2,
   projects: [
@@ -28,7 +35,8 @@ export default defineConfig({
       name: 'chromium-authed',
       use: {
         ...devices['Desktop Chrome'],
-        storageState: path.join(__dirname, '.auth', 'user_a.json'),  // __dirname ベース: CI/コンテナ両方で正しく解決
+        ...chromiumUse,
+        storageState: authedState,
       },
       testIgnore: '**/auth.spec.ts',  // glob で明示除外（旧 testMatch 負の先読み regex はバグあり: I053 fix）
     },
@@ -37,8 +45,30 @@ export default defineConfig({
       name: 'chromium-unauthed',
       use: {
         ...devices['Desktop Chrome'],
+        ...chromiumUse,
       },
       testMatch: '**/auth.spec.ts',
+    },
+    // スマホの端末（I814）。Pixel 7 は chromium、iPhone 15 は WebKit
+    {
+      name: 'mobile-chrome-authed',
+      use: { ...devices['Pixel 7'], ...chromiumUse, storageState: authedState },
+      testMatch: mobileAuthedSpecs,
+    },
+    {
+      name: 'mobile-chrome-unauthed',
+      use: { ...devices['Pixel 7'], ...chromiumUse },
+      testMatch: mobileUnauthedSpecs,
+    },
+    {
+      name: 'mobile-safari-authed',
+      use: { ...devices['iPhone 15'], storageState: authedState },
+      testMatch: mobileAuthedSpecs,
+    },
+    {
+      name: 'mobile-safari-unauthed',
+      use: { ...devices['iPhone 15'] },
+      testMatch: mobileUnauthedSpecs,
     },
   ],
 });

@@ -19,7 +19,7 @@ I187 で決めた、フロントの変更を Claude が人に頼まずに画面�
 2. Playwright MCP 用の chromium（MCP の版に合ったもの。`~/.cache/ms-playwright/` に入る）: `npx -y -p @playwright/mcp@0.0.83 playwright install chromium`
 3. `e2e/.env.e2e`（無ければ `e2e/.env.e2e.example` からユーザーがコピーしてパスワードを設定。Claude は読まない）
 4. ワークツリーで作業するときは `bash scripts/claude/wt-ports.sh`（`docs/runbooks/worktree.md`）
-5. `.mcp.json` を変えたあとは Claude Code を開き直す（MCP はセッション開始時に読まれる）。初回は `playwright` サーバーを使うか確認が出るので許可する
+5. `.mcp.json` を変えたあとは Claude Code を開き直す（MCP はセッション開始時に読まれる）。初回は `playwright` サーバーを使うか確認が出るので許可する。サーバーはパソコン用の `playwright` とスマホ用の `playwright-mobile` の 2 つ（I814）
 
 ## 3. 起動と URL
 - `docker compose up -d --build --renew-anon-volumes`（frontend を含む。標準の起動コマンド・理由は common-commands.md）
@@ -63,6 +63,12 @@ I187 で決めた、フロントの変更を Claude が人に頼まずに画面�
 - 画像の列は `.evidence/I###/` 直下のファイル名（複数はカンマ区切り）。確かめられない理由があるときは `理由: …` と書く（例: `理由: バックエンドだけの不具合で画面に出ない`）
 - test-gate 段階で `bash scripts/claude/check-frontend-evidence.sh I###` が、`frontend/src` を変えたイシューでこの行と画像の実在を確かめる。無ければ不合格（不合格のときの扱いは `.claude/skills/test-gate/SKILL.md`）
 
+### スマホで確かめる（I814）
+- Claude の画面の確かめ: スマホ用の MCP `playwright-mobile`（Pixel 7 の大きさ・タッチ・スマホの UA。chromium）を使う。操作名は `mcp__playwright-mobile__browser_*` で、許可・保存先の制限（`.evidence/I###/`）・ログインのしかたはパソコン用と同じ。端末は起動の時に決まるので、`browser_resize` で幅を変えるのはパソコン用で行う
+- CI: E2E のジョブが、Pixel 7（chromium）と iPhone 15（WebKit）でも `auth`・`dashboard-layout`・`quiz-session`・`image-modal`・`settings` の 5 つの spec を流す（`e2e/playwright.config.ts` の `mobile-*` の project）。管理者の画面とパスキーの登録はパソコンだけ
+- 1 本だけ流す: `docker compose --profile e2e run --rm e2e npx playwright test --project=mobile-safari-authed`（`--project` は `mobile-chrome-authed`・`mobile-chrome-unauthed`・`mobile-safari-authed`・`mobile-safari-unauthed`）
+- まねる方法で分からないこと（本物の端末・iPhone の本物の Safari・キーボードやアドレスバーの動き・使い心地）は、公開の前に人が実機で見る
+
 ## 7. 画像が消えるタイミング
 - `.evidence/` は gitignore 済み。ワークツリーの片付け（`wt-remove.sh`・公式の自動片付け）で一緒に消える（`git worktree remove` は gitignore 済みのファイルを変更とみなさず、フォルダごと消す）
 - close 段階では消さない（Approve & Merge の前にユーザーが見られる）。ただしワークツリーのセッションを終えると、公式の自動片付けで消えることがある
@@ -95,6 +101,7 @@ I187 で決めた、フロントの変更を Claude が人に頼まずに画面�
 - `.mcp.json` の `@playwright/mcp@x.y.z` を変える PR で行う（`.mcp.json` は Dependabot の対象外なので手で上げる）。公開から Dependabot の待ち日数（`.github/dependabot.yml` の cooldown・`docs/runbooks/dependency-audit.md`）以上たった版を選び（`npm view @playwright/mcp time`）、その版だけを依存に持つ一時的な package.json で `npm audit` を流して high/critical が 0 であることを確かめる
 - 中で使う playwright の版が変わると chromium の取得し直しが要る（「2. 初回だけの準備」の 2 を新しい版で実行）
 - `scripts/claude/tests/test_i187_frontend_verify_config.sh` の期待値（版）も一緒に変える
+- `.mcp.json` の `playwright` と `playwright-mobile` の 2 つの版を同じに上げる（テストの①c が同じ args を求める・I814）
 
 ## 11. 確かめ用のデータ（ダッシュボード）
 I513 で作った。ダッシュボードまわりの数字を、毎回違う実際のデータで確かめるための手順（決め打ちの値を出していても、2 回目に食い違って気づける）。データは開発の DB の確かめ用の利用者 `verify_i487`（ユーザー ID で入る・専用の組織・科目「確かめ数学」「確かめ英語」）だけ。利用者・組織・科目・問題は残し、クイズのセッションと解答だけを作り直す。

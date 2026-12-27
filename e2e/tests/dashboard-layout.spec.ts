@@ -62,7 +62,9 @@ test.describe('ダッシュボードの幅と並び（I487）', () => {
     await expectInsideWidth(page, 'today-review-card', MOBILE.width);
   });
 
-  test('TC-22: 1440px で開いてから 390px に縮めても横にはみ出さない', async ({ page }) => {
+  test('TC-22: 1440px で開いてから 390px に縮めても横にはみ出さない', async ({ page, isMobile }) => {
+    // パソコンの幅から縮める確かめなので、スマホの端末の project では流さない（I814）
+    test.skip(isMobile, 'パソコンの幅の確かめ');
     await fixOverview(page);
     await page.setViewportSize(DESKTOP);
     await page.goto('/dashboard');
@@ -74,7 +76,8 @@ test.describe('ダッシュボードの幅と並び（I487）', () => {
     await expectInsideWidth(page, 'today-review-card', MOBILE.width);
   });
 
-  test('TC-23: 1440×900 の最初の画面に、クイズと今日の復習が入る', async ({ page }) => {
+  test('TC-23: 1440×900 の最初の画面に、クイズと今日の復習が入る', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'パソコンの幅の確かめ（I814）');
     await fixOverview(page);
     await page.setViewportSize(DESKTOP);
     await page.goto('/dashboard');
