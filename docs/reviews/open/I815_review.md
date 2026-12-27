@@ -22,5 +22,9 @@
 ## 自律判断の記録
 - [plan] I828 に混ぜず、先に単独の PR にする — どの PR も同じ理由で止まっているため
 - [plan] DB の控えは取らない — DB に触らない。I828 の控えが残っている
+- [plan-review] High 1・Warning 4・Info 1 をすべて計画に反映し、再レビューはしない — 方式・範囲・受け入れ条件は変わらないため
+- [design-security-review] Blocker 0 件 — 例外は 1 件だけで、当たる機能を使っておらず、起きてもプロセスが落ちるだけのため
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement
