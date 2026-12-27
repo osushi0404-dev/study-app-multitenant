@@ -30,6 +30,7 @@
 - [retro] 計画の後に回した項目 0 件
 - [retro] 改善案「監査の赤を作業の始めに知らせる」は見送り — 起票は初日に自動で行われ、今回も PR の CI で必ず捕まった。遅れは最初に出した PR の 1 回だけ
 - [retro] 改善案「外し方を書いたら一度通す」は見送り — レビューがその場で見つけ、テストを例外の有無に頼らない形に直したので同じ穴は出ない
+- [close] develop への追従は不要（最新のまま）。DB の控えは取っていないので消すものは無い
 
 ## 振り返り
 
@@ -62,3 +63,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
