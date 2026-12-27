@@ -26,5 +26,7 @@
 - [plan] スマホ用の MCP は別のサーバーにし、見張りの名前の当て先を 1 つ足す — `--device` は起動の時に決まるため。安全装置の変更なので、ユーザーの承認を取ってから計画レビューに進む
 - [plan] 安全装置の 3 か所（e2e.yml に webkit・settings.json に playwright-mobile の 20 個の許可と matcher・pretooluse_guard.py の接頭辞）は、ユーザーが「BP・開発効率の観点でベストなやり方で進めて」と委ねたので、計画どおり 3 か所とも変える（12-27）— 実機に近い iPhone の土台で崩れを見つける価値が大きく、許可はパソコン用と同じ 20 個に限り、見張りも同じに当てるので守りは弱まらない
 - [plan-review] 判定は HIGHRISK（安全装置 3 つ）。注意 3 件は計画に反映し、方式・範囲を変えないので再レビューしない — plan-review の決まり
+- [design-security-review] Blocker・High なし（Medium 2・Low 2 は計画の TC-02・TC-03・No.3 で守る）。実装へ進む — 守りはパソコン用と同じにし、新しい広がりが無いため
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement
