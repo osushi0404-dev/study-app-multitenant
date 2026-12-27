@@ -25,9 +25,11 @@
 - [plan-review] High 1・Warning 4・Info 1 をすべて計画に反映し、再レビューはしない — 方式・範囲・受け入れ条件は変わらないため
 - [design-security-review] Blocker 0 件 — 例外は 1 件だけで、当たる機能を使っておらず、起きてもプロセスが落ちるだけのため
 - [implement] 組み込みの `/simplify` は流さず、差分を自分で見直した — アプリのコードが無く、設定 2 行とテスト 1 本だけのため。画面のビルドも対象の変更が無いので流さない
+- [fix-loop] F1 は、注入を架空の例外を足す形にして直した — 今の例外の有無に頼らず、例外を足す・外すときに手直しが要らないため。F2（Low）は決まりどおり retro で扱う
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
+STAGE_DONE: fix-loop NEXT: review-gate
