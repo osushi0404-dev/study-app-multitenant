@@ -87,9 +87,11 @@ fg() {
     ok "失敗の注入: $1"
   fi
 }
-fg "(a) ci.yml だけ例外なし" "" "s/ --ignore-vuln CVE-2026-137940//"
-fg "(b) 毎日の監査だけ例外なし" "s/ --ignore-vuln CVE-2026-137940//" ""
-fg "(c) 両方に別の例外を追加" "s/(--ignore-vuln CVE-2026-137940)/\1 --ignore-vuln CVE-0000-0000/" "s/(--ignore-vuln CVE-2026-137940)/\1 --ignore-vuln CVE-0000-0000/"
+# 架空の例外を足して崩す（今ある例外の番号に頼ると、例外を外したときにこのテストが落ちる）
+EXTRA="s/(pip-audit -r requirements\.txt -r requirements-dev\.txt)/\1 --ignore-vuln CVE-0000-0000/"
+fg "(a) ci.yml だけに例外を追加" "" "$EXTRA"
+fg "(b) 毎日の監査だけに例外を追加" "$EXTRA" ""
+fg "(c) 両方に決めていない例外を追加" "$EXTRA" "$EXTRA"
 fg "(d) ci.yml の失敗の握りつぶし" "" "s/(pip-audit -r .*)$/\1 || true/"
 fg "(e) 毎日の監査の失敗の握りつぶし" "s/(pip-audit -r .*)$/\1 || true/" ""
 fg "(f) ci.yml の監査の行を削除" "" "/pip-audit -r /d"
