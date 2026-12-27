@@ -1,0 +1,165 @@
+# I814 計画書: スマホの表示を端末の指定（Playwright の devices・WebKit）で CI と画面の確かめで見る
+
+## 基本情報
+- **計画書ID**: plan_I814
+- **関連イシュー**: #814
+- **Draft PR**: #837
+- **作成根拠資料**: docs/issues/open/I814.md（起点イシュー）
+- **実装後評価**: docs/reviews/open/I814_review.md
+- **作成日**: 2026-12-27
+
+## 1. 背景/目的
+- スマホでの崩れを、新しいツールや料金を足さずに、毎回の CI（E2E）と Claude の画面の確かめで拾えるようにする
+- 確かめるのは、Android の Chrome 相当（Pixel 7・chromium）と iPhone 相当（iPhone 15・WebKit）の 2 つの端末。CI では、生徒がスマホで使う 5 つの spec だけを流す（設計確認メモ）
+
+### 調査結果
+**原因の概要**: 今のスマホの確かめは、パソコンの Chrome の幅を縮めているだけです。タッチ・画面の細かさ・スマホ用の表示の切り替え・スマホのブラウザの名乗りがスマホと違い、iPhone の Safari に近いブラウザ（WebKit）では一度も見ていません。
+
+**詳細**:
+1. E2E の projects は `chromium-authed`・`chromium-unauthed` の 2 つだけで、どちらも `devices['Desktop Chrome']`（`e2e/playwright.config.ts:25`）。chromium だけの起動の設定（`channel: 'chromium'`・`--unsafely-treat-insecure-origin-as-secure`）が全体の `use` にある（`e2e/playwright.config.ts:18`・`e2e/playwright.config.ts:19`）ので、そのままでは WebKit の project が起動しない（試しで `Unsupported webkit channel "chromium"` を確かめた）
+2. CI は chromium だけを入れる（`.github/workflows/e2e.yml:48`）。手元の e2e コンテナも同じ（`docker-compose.yml:236`）。e2e のイメージ `mcr.microsoft.com/playwright:v1.65.2-jammy` には WebKit が入っている（試しで `npx playwright install chromium webkit` が取り直しなしで通った）
+3. CI の E2E のジョブは約 3 分（develop の最新の実行 50275258876: 10:22:23→10:25:21）。時間の上限は決めない（設計確認メモ）
+4. Claude の画面の確かめの Playwright MCP は端末の指定なし（`.mcp.json`）。`@playwright/mcp@0.0.83` には `--device <device>` の起動の引数がある（手元の npx の控えの README の 422 行目「device to emulate, for example: "iPhone 15"」）。起動の時に決まるので、パソコン用と別のサーバーが要る
+5. MCP のサーバーを足すと、次の 3 か所も同じ名前で直す必要がある。直さないと、足したサーバーの保存の操作が見張りの書き先の制限を通らない
+   - 見張りの保存先の制限: `startswith("mcp__playwright__")`（`scripts/claude/hooks/pretooluse_guard.py:4452`）
+   - 見張りの登録: matcher `mcp__playwright__.*`（`.claude/settings.json:175`）
+   - 許可する 20 個の操作（`.claude/settings.json:50`〜`.claude/settings.json:69`）
+   - あわせて、その設定を確かめるテストも直す（`scripts/claude/tests/test_i187_frontend_verify_config.sh`・`scripts/claude/tests/test_i187_mcp_filename_guard.sh`）
+6. 事前の試し（設計確認メモ）: スマホでだけ落ちたのは 2 件（Pixel 7 の `image-modal.spec.ts`・iPhone の `dashboard-layout.spec.ts` TC-24）。手元の失敗のほとんどは、ログインの回数の制限が手元では効いているため（CI は `RATELIMIT_ENABLE: "false"`・`.github/workflows/e2e.yml:31`）。パスキーの仮の認証器（CDP の WebAuthn）は chromium だけ
+7. スパイク: MCP の `--device "Pixel 7"` の起動は、サンドボックスの中では chromium が起動できず（`socket() failed: Operation not permitted`）確かめられなかった。MCP は外で動くので、実装の後に `claude -p` の新しいセッションで確かめる（手動テスト No.3）。成立しなければ計画を直す
+
+## 2. 受け入れ条件
+- [ ] CI の必須ジョブ「E2E Tests (Playwright)」が、パソコンの 2 つの project に加えて、Pixel 7（chromium）と iPhone 15（WebKit）の project を毎回流す。どれかが落ちればジョブが落ちる。条件で飛ばされず、ジョブの名前は変わらない
+- [ ] スマホの project で流れるのは `auth.spec.ts`・`dashboard-layout.spec.ts`・`quiz-session.spec.ts`・`image-modal.spec.ts`・`settings.spec.ts` だけ。管理者の画面・パスキーの登録の spec は流れない
+- [ ] スマホの project では、isMobile・hasTouch・devicePixelRatio・userAgent が端末の値になっている。スマホの幅で横にはみ出さないこと（`docs/runbooks/ux-rules.md:35`）を少なくとも 1 か所で確かめている
+- [ ] パソコンの project の動きは変わらない（chromium の起動の設定は、chromium の project にだけ効く）
+- [ ] 手元の e2e コンテナでも、スマホの project が流れる
+- [ ] Claude が、パソコン用と別のスマホ用の MCP（Pixel 7）で画面を開き、スクリーンショットを撮れる。スマホ用の MCP でも、保存先は `.evidence/I###/` に限られ、許可しない操作（`browser_run_code_unsafe` など）は許可の一覧に無い
+- [ ] `docs/runbooks/frontend-verify.md` に、スマホで確かめる使い方と、まねる方法で分からないこと（実機・Safari 特有の動き・使い心地）が書かれている
+- [ ] 事前の試しの 2 件は、テストの書き方の問題なら直してあり、画面の崩れなら番号つきの `test.fixme` で外し、別のイシューになっている
+- [ ] 新しい判定スクリプト・ゲート・スキル・CLAUDE.md の決まりを足していない
+
+## 3. 影響範囲
+- Backend: なし
+- Frontend: なし（事前の試しの 2 件が画面の崩れでも、直しは別のイシュー）
+- DB: なし
+- Config/Infra: `e2e/playwright.config.ts`・`e2e/tests/*.spec.ts`（スマホで流す 5 つのうち、直しが要るものだけ）・`.github/workflows/e2e.yml`・`docker-compose.yml`（e2e サービスの command）・`.mcp.json`・`.claude/settings.json`・`scripts/claude/hooks/pretooluse_guard.py`・`scripts/claude/tests/test_i187_frontend_verify_config.sh`・`scripts/claude/tests/test_i187_mcp_filename_guard.sh`・`docs/runbooks/frontend-verify.md`
+- 依存のファイル（`e2e/package*.json`）は変えない
+
+## 4. 変更点一覧（具体）
+
+### 修正アプローチ
+- 公式の Playwright の `devices` と WebKit、`@playwright/mcp` の `--device` だけを使う。自作のツール・判定スクリプト・ゲートは作らない（記事「Rethinking Claude Code best practices」に合わせる: 組み込みを使う・プロンプトでなく CI で守る・CI のジョブを条件で飛ばさない・CLAUDE.md を短く保つ）
+- スマホの確かめは、既存の必須ジョブ `npm test`（project の指定なし＝全部の project を流す）に project を足すだけで毎回動く
+
+### 4-1. E2E の project（`e2e/playwright.config.ts`）
+- 目的: スマホの 2 つの端末で 5 つの spec を流し、パソコンの動きは変えない
+- 全体の `use` から `channel`・`launchOptions` を外し、`const chromiumUse = { channel: 'chromium', launchOptions: {...} }` にして chromium の project（パソコンの 2 つ・Pixel 7 の 2 つ）にだけ広げる。理由は `channel` と起動の引数が WebKit では使えないため（調査結果 1）
+- 足す project（名前は CI のログで分かるように英語）:
+  | name | 端末 | 認証 | 流す spec |
+  |---|---|---|---|
+  | `mobile-chrome-authed` | `devices['Pixel 7']` ＋ chromiumUse | storageState（user_a） | `dashboard-layout`・`quiz-session`・`image-modal`・`settings` |
+  | `mobile-chrome-unauthed` | `devices['Pixel 7']` ＋ chromiumUse | なし | `auth` |
+  | `mobile-safari-authed` | `devices['iPhone 15']`（WebKit） | storageState（user_a） | 上と同じ 4 つ |
+  | `mobile-safari-unauthed` | `devices['iPhone 15']` | なし | `auth` |
+- 流す spec は `testMatch` に spec の名前の配列で書く（タグを足すより、spec の中を変えずに済むため）
+- CI で trace を作らない決まり（`isCI`・I187）は全体の `use` に残るので、スマホの project にも効く
+- `dashboard-layout.spec.ts` のうち、パソコンの幅を前提にした TC-22（1440px から縮める）と TC-23（1440×900 の最初の画面）は、スマホの project では `test.skip(isMobile, …)` で外す（端末の画面で 1440px を開く確かめは意味が無いため）。TC-21 の「390px で横にはみ出さない」がスマホの project でも流れ、受け入れ条件の「横にはみ出さない」を満たす
+
+### 4-2. 事前の試しの 2 件
+- `image-modal.spec.ts`（Pixel 7 で問題文が見えない）と `dashboard-layout.spec.ts` TC-24（iPhone で「今日の学習時間」が見えない）の原因を、スマホの project で 1 本ずつ流して、失敗の時の画面キャプチャで確かめる
+- テストの書き方（待ち方・見る要素の選び方）が原因なら、その spec を直す。画面の崩れが原因なら別のイシューにして、そのテストだけを `test.fixme(isMobile, '#<番号> …')` で外す（設計確認メモの決めたこと）。どちらにしたかは計画変更記録に書く
+
+### 4-3. ブラウザを入れる（`.github/workflows/e2e.yml`・`docker-compose.yml`）
+- `.github/workflows/e2e.yml:48`: `npx playwright install --with-deps chromium` → `npx playwright install --with-deps chromium webkit`。ジョブの名前・トリガー・権限・secrets は変えない
+- `docker-compose.yml:236`: `npx playwright install chromium` → `npx playwright install chromium webkit`（イメージに入っているので取り直しは起きない。版がずれている間だけ取り直す量が増える）。上の説明のコメントも webkit を足す
+
+### 4-4. スマホ用の MCP（`.mcp.json`・`.claude/settings.json`・見張り）
+- 目的: Claude が、パソコン用と別にスマホの端末で画面を開いて撮れるようにする。守りはパソコン用と同じにする
+- `.mcp.json`: `playwright-mobile` を足す。args は `playwright` と同じ 12 語の後ろに `"--device", "Pixel 7"`（chromium。手元に入っている MCP 用の chromium をそのまま使え、WebKit の OS の部品を入れずに済むため）
+- `.claude/settings.json`:
+  - allow に `mcp__playwright-mobile__` の 20 個を足す（`playwright` と同じ 20 個。サーバー全体・ワイルドカードは使わない）
+  - PreToolUse の見張りの matcher を `mcp__playwright__.*` から `mcp__playwright(-mobile)?__.*` に変える（同じ見張りを同じ起動役で呼ぶ）
+- `scripts/claude/hooks/pretooluse_guard.py:4452`: `startswith("mcp__playwright__")` を `startswith(("mcp__playwright__", "mcp__playwright-mobile__"))` にする（保存先を `.evidence/I###/` に限る判定を、スマホ用にも当てる）
+- テスト:
+  - `test_i187_frontend_verify_config.sh`: ①c スマホ用の args が「パソコン用の 12 語＋`--device`・`Pixel 7`」と一致・③ スマホ用の 20 個・④ スマホ用にも許可しない 5 個が無く、サーバー全体の許可も無い・⑦ matcher がスマホ用の操作名にも当たる（re.fullmatch で確かめる）
+  - `test_i187_mcp_filename_guard.sh`: スマホ用の操作名で F1・F3・F5 と同じ 3 件（通す・止める・止める）と、スマホ用の分岐を外した複製で backend/.env が素通しになる FG
+
+### 4-5. 手順書（`docs/runbooks/frontend-verify.md`）
+- 「6. 確かめること」の後に短い節「スマホで確かめる（I814）」を足す。内容は次の 4 つ
+  - スマホ用の MCP（`playwright-mobile`・Pixel 7）の使い方
+  - CI のスマホの project で流す 5 つの spec
+  - 1 本だけ流す形（`--project=mobile-safari-authed` など）
+  - まねる方法で分からないこと（実機・iPhone の本物の Safari・キーボードやアドレスバーの動き・使い心地）は、公開前に人が実機で見る
+- 「2. 初回だけの準備」の 5（`.mcp.json` を変えた後は開き直す）と「10. MCP のバージョンを上げるとき」に、サーバーが 2 つあることを 1 行足す
+
+## 5. 実装手順（ステップ）
+1. 4-1 の E2E の project（未知リスク先行: WebKit が e2e コンテナで動くか・パソコンの project が変わらないか）→ TC-04・TC-05
+2. 4-2 の 2 件の原因を確かめて直す・外す（ステップ 1 の後）→ TC-04
+3. 4-3 のブラウザを入れる（ステップ 1 と並行してよい）→ TC-01
+4. 4-4 のスマホ用の MCP と守り（ステップ 1〜3 と独立）→ TC-02・TC-03
+5. 4-5 の手順書（ステップ 1〜4 の後）
+6. わざと落とす確かめ（ステップ 1 の後）→ TC-06
+
+## 6. テスト計画
+### 自動
+- TC-01: CI の E2E のジョブがスマホの project を含めて緑（review-gate の CI 待ち）
+- TC-02・TC-03: 設定と見張りの決定論テスト（決定論ゲート・CI のハーネスのテストでも流れる）
+- TC-04: e2e コンテナでスマホの project を流す（test-gate で Claude が流す・重い）
+- TC-05: `--list` で、スマホの project に 5 つの spec だけが入っていることを確かめる（重い）
+- TC-06: スマホの project だけで落ちるテストを一時的に入れると、終了コードが 0 でないことを確かめる（実装の中で 1 回。結果を自動テスト文書に書く）
+### 手動
+- No.1〜No.3（`docs/tests/open/I814_manual_test.md`）。すべて Claude
+
+## 7. ロールバック
+- PR を revert する（設定とテストと手順書だけで、データは触らない）。`.mcp.json` を戻した後は Claude Code を開き直す
+
+## 8. Risk & 回避策
+| リスク | 回避策 | 処遇 |
+|---|---|---|
+| R1: スマホ用の MCP の保存の操作が、見張りの書き先の制限を通らない（名前の当て漏れ） | 見張りの分岐・matcher の両方を直し、TC-02 ⑦・TC-03 の FG で外すと落ちることを確かめる | 回避 |
+| R2: スマホ用の MCP に、パソコン用で許可していない操作（`browser_run_code_unsafe` など）やサーバー全体の許可が入る | TC-02 ④ をスマホ用にも当てる | 回避 |
+| R3: WebKit の project が不安定で CI が赤くなる | CI の `retries: 2` はそのまま。2 回とも落ちるものは 4-2 と同じ扱い（原因を確かめ、崩れなら番号つきの fixme） | 回避 |
+| R4: chromium の起動の設定を移したことで、パソコンの project の動きが変わる | TC-01（CI のパソコンの project）と TC-05 の `--list` でパソコンの project の数が変わらないことを確かめる | 回避 |
+| R5: CI の E2E のジョブが長くなる | ユーザー判断で上限なし（設計確認メモ） | 受け入れ |
+| R6: スマホ用の MCP は、この会話の途中では読み込まれない（開き直しが要る） | 確かめは `claude -p` の新しいセッションで行う（手動テスト No.3）。手順書に開き直しを書く | 回避 |
+
+## 9. 確定事項と自律判断
+イシューに明記されている（設計確認メモ）:
+- スマホで流す spec は `auth`・`dashboard-layout`・`quiz-session`・`image-modal`・`settings` の 5 つ。管理者の画面とパスキーの登録はパソコンだけ
+- CI の時間の上限は決めない。超えたときの注釈も書かない
+- 事前の試しの 2 件: テストの書き方なら直す・画面の崩れなら別のイシュー＋番号つきの `test.fixme`
+- Android のエミュレーター・実機のサービス・見た目の差分の比較は範囲の外
+Claude が決めた（技術的な選択と理由）:
+- 端末は Pixel 7（chromium）と iPhone 15（WebKit）: Playwright 1.65.2 の `devices` にあり、今のよくある端末の大きさ。chromium と WebKit の両方を 1 つずつ持つため
+- 流す spec は `testMatch` の配列で絞る: spec の中にタグを足さずに済み、絞り方が設定の 1 か所にまとまる
+- `dashboard-layout.spec.ts` の TC-22・TC-23 はスマホの project で外す: パソコンの幅の確かめで、端末の画面では意味が無いため
+- スマホ用の MCP は別のサーバー（`playwright-mobile`）・Pixel 7: `--device` は起動の時に決まるため。WebKit にしないのは、手元に WebKit の OS の部品が無く sudo が要るため（WebKit は CI と e2e コンテナで見る）
+- 見張りの変更は、名前の当て先を 1 つ足すだけにする（判定の中身は変えない）
+- 時間の記録は受け入れ条件にしない（設計確認メモ）
+- 一覧の照合: `docs/reviews/backlog/` の該当は次のとおり
+- 一覧 docs/reviews/backlog/I213.md F3: 残す — `GITHUB_ENV` のパスワードの扱いで、このイシューのブラウザを入れる行とは関係しない
+- 一覧 docs/reviews/backlog/I432.md F1: 残す — Node.js の版の食い違いで、このイシューの範囲（ブラウザの種類）と別
+- 一覧 docs/reviews/backlog/I432.md F5: 残す — 同上
+- 一覧 docs/reviews/backlog/I586.md S1: 残す — `--secrets` の書き方の置き場所の話で、このイシューで足す節と別
+- 一覧 docs/reviews/backlog/I224.md F9・I223.md B1〜B4（FILE=-）: 残す — 別のイシューの測定・bot の後始末で、このイシューと関係しない
+Danger Ops（有無）:
+- 無。ただし `.github/workflows/e2e.yml`・`.claude/settings.json`・`scripts/claude/hooks/pretooluse_guard.py` は安全装置で、変える前にユーザーの承認を取る（`docs/runbooks/workflow.md`「止めて聞く条件」2）
+
+### 後に回す項目
+| 項目 | 行き先（#番号） | 理由 |
+|---|---|---|
+| 事前の試しの 2 件のうち、画面の崩れと分かったものの直し | | 設計確認メモで別のイシューにすると決めた |
+| 本物のスマホ（iPhone・Android）での人の確かめ | | 公開前の段階で行う（範囲の外） |
+
+## 必ず確かめる項目（高リスク時の敵対的レビューが判定に使う）
+| 項目 | 観点 | 確かめ方 | 内容 |
+|---|---|---|---|
+| V1 | 1 | 読んで可 | スマホ用の MCP の保存の操作（`mcp__playwright-mobile__browser_take_screenshot` など）が `.evidence/I###/` の外に書けない。TC-03（スマホ用の分岐を外した複製で素通しになる FG つき） |
+| V2 | 1 | 読んで可 | PreToolUse の matcher がスマホ用の操作名に当たり、パソコン用にも当たり続ける。TC-02 ⑦（re.fullmatch で両方の名前を確かめる） |
+| V3 | 2 | 読んで可 | TC-02 ③④ がスマホ用の許可の過不足を本当に捕まえる（許可しない操作を足した写しで落ちる FG） |
+| V4 | 3 | 読んで可 | `.github/workflows/e2e.yml` の変更がブラウザの種類の 1 語だけで、トリガー・権限・secrets・ジョブの名前が変わっていない |
+| V5 | 1 | 実験必須 | 新しいセッションで `playwright-mobile` が Pixel 7 として起動し、許可した操作が承認なしで通り、`.evidence/` の外への保存が見張りに止められる（手動テスト No.3。実機の MCP の起動でしか見られない） |
+
+## 計画変更記録
+-
