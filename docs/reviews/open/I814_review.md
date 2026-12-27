@@ -25,4 +25,6 @@
 - [plan] DB の控えを取った（backup_I814_before_20261227_154654.sql） — イシューの初めの保険（I725）
 - [plan] スマホ用の MCP は別のサーバーにし、見張りの名前の当て先を 1 つ足す — `--device` は起動の時に決まるため。安全装置の変更なので、ユーザーの承認を取ってから計画レビューに進む
 - [plan] 安全装置の 3 か所（e2e.yml に webkit・settings.json に playwright-mobile の 20 個の許可と matcher・pretooluse_guard.py の接頭辞）は、ユーザーが「BP・開発効率の観点でベストなやり方で進めて」と委ねたので、計画どおり 3 か所とも変える（12-27）— 実機に近い iPhone の土台で崩れを見つける価値が大きく、許可はパソコン用と同じ 20 個に限り、見張りも同じに当てるので守りは弱まらない
+- [plan-review] 判定は HIGHRISK（安全装置 3 つ）。注意 3 件は計画に反映し、方式・範囲を変えないので再レビューしない — plan-review の決まり
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: design-security-review

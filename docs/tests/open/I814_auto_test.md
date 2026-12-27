@@ -13,7 +13,7 @@
 | TC-02 | `.mcp.json` のスマホ用のサーバー・許可の 20 個・許可しない 5 個・matcher（`test_i187_frontend_verify_config.sh`） | exit 0（`fail=0`） | 決定論ゲート・CI のハーネスのテスト | 実装前のため未実行（スマホ用の判定は実装で足す） |
 | TC-03 | スマホ用の MCP の保存先が `.evidence/I###/` に限られる（`test_i187_mcp_filename_guard.sh`。スマホ用の分岐を外した複製で backend/.env が素通しになる FG つき） | exit 0（`fail=0`） | 決定論ゲート・CI のハーネスのテスト | 実装前のため未実行（スマホ用のケースは実装で足す） |
 | TC-04 | e2e コンテナでスマホの project が流れて通る | `npx playwright test --project=mobile-chrome-authed --project=mobile-safari-authed` が exit 0（手元のログインの回数の制限を避けるため、unauthed の project は CI で見る） | test-gate（手動テスト No.1） | 実装前のため未実行 |
-| TC-05 | スマホの project に 5 つの spec だけが入り、パソコンの project の数が変わらない | `npx playwright test --list` の出力で、`mobile-*` の行の spec が 5 つの名前だけ・`chromium-authed`・`chromium-unauthed` の行の数が変える前と同じ | test-gate（手動テスト No.2） | 実装前のため未実行 |
+| TC-05 | スマホの project に 5 つの spec だけが入り、パソコンの project の数が変わらない | `npx playwright test --list` の出力で、`mobile-*` の行の spec が 5 つの名前だけ・`chromium-authed`・`chromium-unauthed` の行の数が変える前と同じ（基準の数は実装手順 0 で `--list` を流してここに書く: chromium-authed = 未記録・chromium-unauthed = 未記録） | test-gate（手動テスト No.2） | 実装前のため未実行 |
 | TC-06 | スマホの project だけで落ちるテストを一時的に入れると、終了コードが 0 でない（ジョブが落ちることの代わり。CI は `npm test` の終了コードでジョブを決める） | 一時的に `expect(isMobile).toBe(false)` を足した spec を `--project=mobile-safari-authed` で流して exit 1。戻した後は exit 0 | implement（1 回だけ・一時的な変更はコミットしない） | 実装前のため未実行 |
 
 ## 決定論ゲート（自動実走）
