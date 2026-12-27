@@ -21,3 +21,6 @@ bash scripts/claude/tests/test_i109_dependency_audit.sh
   - 何を変えたか: 注入を、架空の例外を足す形にした（今の例外の有無・番号に頼らない）
   - 次回どう防ぐか: 手順書に「外し方」を書いたら、その手順を写しで一度通す
   - 確かめた結果: TC-01・TC-03 とも合格
+
+## 実行記録
+- 2026-12-27: `bash scripts/claude/tests/test_i109_dependency_audit.sh` exit 0（TC-01）。TC-02・TC-03 は上の表のとおり合格。test-gate に回した重いテストは無い（pytest・Vitest・E2E は CI で合格）

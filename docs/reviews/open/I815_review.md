@@ -10,8 +10,8 @@
 - Config: GitHub Actions の 2 つのワークフロー
 
 ## テスト結果
-- 自動: `I815_auto_test.md`
-- 手動: `I815_manual_test.md`
+- 自動: 合格（TC-01〜03・CI 全部 pass）
+- 手動: 合格（No.1。人の分は無し）
 
 ## 計画との差分
 - なし
@@ -34,3 +34,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: fix-loop
 STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro
