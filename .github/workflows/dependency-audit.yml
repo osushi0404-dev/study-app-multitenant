@@ -47,7 +47,8 @@ jobs:
             exit 1
           fi
           set -o pipefail
-          pip-audit -r requirements.txt -r requirements-dev.txt 2>&1 | tee /tmp/audit_backend.txt
+          # I815: 例外の理由・外し方は docs/runbooks/dependency-audit.md「修正版が無いとき（例外）」
+          pip-audit -r requirements.txt -r requirements-dev.txt --ignore-vuln CVE-2026-137940 2>&1 | tee /tmp/audit_backend.txt
       - name: Report failure as issue
         if: failure()
         env:

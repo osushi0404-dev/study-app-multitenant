@@ -24,7 +24,9 @@
 - [plan] DB の控えは取らない — DB に触らない。I828 の控えが残っている
 - [plan-review] High 1・Warning 4・Info 1 をすべて計画に反映し、再レビューはしない — 方式・範囲・受け入れ条件は変わらないため
 - [design-security-review] Blocker 0 件 — 例外は 1 件だけで、当たる機能を使っておらず、起きてもプロセスが落ちるだけのため
+- [implement] 組み込みの `/simplify` は流さず、差分を自分で見直した — アプリのコードが無く、設定 2 行とテスト 1 本だけのため。画面のビルドも対象の変更が無いので流さない
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
+STAGE_DONE: implement NEXT: review-gate
