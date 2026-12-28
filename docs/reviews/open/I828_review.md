@@ -34,6 +34,7 @@
 - [plan-review] 3 回目（OK・高リスク Yes）の Warning 3・Info 2 を反映。80 番の転送先の `$host` は変えない — 影響は送った本人だけのため
 - [design-security-review] 足した範囲（`ENV DEBUG=False`）だけを見て計画書に 1 行足した。Blocker 0
 - [implement] `/simplify` は今回の差分には流さない — イメージの設定 1 行とテスト 2 つだけのため
+- [implement] イメージを作り直した後の確かめは No.1〜4・6〜9 だけやり直した — 残り（5・7b・10・11・12）は、変えていない nginx・compose・開発環境の動きを見るもののため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -41,3 +42,4 @@ STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
+STAGE_DONE: implement NEXT: review-gate
