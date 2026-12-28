@@ -24,3 +24,6 @@ bash scripts/claude/tests/test_i828_prod_compose.sh
 bash scripts/claude/tests/test_i213_dependabot.sh
 bash scripts/claude/tests/test_compose_ports.sh
 ```
+
+## 実行記録
+- 2026-12-29: `test_i828_prod_compose.sh` exit 0（pass=8）。TC-01・02・05 と `test_compose_ports.sh` は CI で合格（コミット 2f450107）。test-gate に回した重いテストは無い

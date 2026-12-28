@@ -18,7 +18,7 @@
 | 10 | `P stop db` の後、backend の状態を見て、`P start db` で戻す（AC11） | 止めて 1 分以内に backend が `unhealthy` になり、戻して 1 分以内に `healthy` になる | Claude | OK（12-27）: 止めて約 1 分で unhealthy・戻して 45 秒後の確認で healthy |  |
 | 11 | 各コンテナの `/sys/fs/cgroup/memory.current` を、8 の直後に読む | 6 つの値と合計を記録する（2GB に収まるかの判断の材料。合否は付けない） | Claude | 12-27: db 130MB・redis 10MB・backend 182MB・celery 112MB・celery-beat 92MB・frontend 26MB、合計 約 552MB |  |
 | 12 | 開発用の `docker compose ps` と `http://localhost:3020/login` を見る（AC8） | 開発の 6 つが今までどおり動き、ログインの画面が出る | Claude | OK（12-27）: 開発の 6 つとも Up のまま。`/login` が「学習アプリ - 効率的な学習体験」の題で開いた |  |
-| 13 | No.2〜12 の後に `docker compose -p study-prod-local down -v --remove-orphans` を流し、`docker ps -a` と `docker volume ls` を見る | `study-prod-local` のコンテナと volume が 1 つも残らない。開発環境のものは残っている | Claude |  | DB のデータの操作は承認なし（I725） |
+| 13 | No.2〜12 の後に `docker compose -p study-prod-local down -v --remove-orphans` を流し、`docker ps -a` と `docker volume ls` を見る | `study-prod-local` のコンテナと volume が 1 つも残らない。開発環境のものは残っている | Claude | OK（12-29）: コンテナ・volume とも 0。開発の 6 つは動いたまま | DB のデータの操作は承認なし（I725） |
 
 ## 画面確認
 理由: `frontend/src` を変えない。本番の構成の画面は No.8 で確かめ、画像を `.evidence/I828/` に置く。
@@ -27,4 +27,4 @@
 |---|---|---|---|---|---|---|
 |  |  |  |  |  |  |  |
 
-結論:
+結論: OK（No.1〜13 すべて）

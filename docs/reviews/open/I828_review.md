@@ -10,8 +10,8 @@
 - Backend/Frontend/DB/Config: 計画書の 3 のとおり
 
 ## テスト結果
-- 自動: `I828_auto_test.md`
-- 手動: `I828_manual_test.md`
+- 自動: 合格（TC-01〜06・CI 全部 pass）
+- 手動: 合格（No.1〜13）
 
 ## 計画との差分
 - なし
@@ -35,6 +35,34 @@
 - [design-security-review] 足した範囲（`ENV DEBUG=False`）だけを見て計画書に 1 行足した。Blocker 0
 - [implement] `/simplify` は今回の差分には流さない — イメージの設定 1 行とテスト 2 つだけのため
 - [implement] イメージを作り直した後の確かめは No.1〜4・6〜9 だけやり直した — 残り（5・7b・10・11・12）は、変えていない nginx・compose・開発環境の動きを見るもののため
+- [retro] 台帳の残り: F1（Redis の消し方）・F2（別のワークツリーでの起動）は #838。#831 に「先に #838 の 1」とコメントした — 公開の前に直すべきため
+- [retro] 敵対的レビューの Low: `DB_PASSWORD` の既定値は #838。長いが弱い `SECRET_KEY` は受け入れ（計画に記載済み）。テストの細部 3 件は見送り — 本体の確かめで捕まり、守りに影響しないため
+- [retro] 計画の後に回した項目: CI の確かめ・圧縮・CORS は #838。ほかは計画の表のとおり #830・#831・#833
+- [retro] 見送っていた整理の行き先: HTTP/2 は #838・ログイン前の 401 は #694 に同梱・`ENV DEBUG=False` はこのイシューで直した。残り（Cache-Control の `map` 化・`networks:` の省略・点検の重なり・celery の間隔・`/health/` の転送・COPY を絞る・イメージの共用・ヘッダーの二重管理・テスト部品の共通化）は見送り — 好みか速さの細部で、実害が無い
+- [retro] 改善案「見張りに本番の構成の起動を許させる」は見送り — 人の見ていない設定をサンドボックスの外で動かさないための守りで、頼む回数は 1 イシューに 1〜2 回
+- [retro] 改善案「直すと決めた設定漏れの備えを、起動を頼む前に入れる」は見送り — 今回は 2 回起動を頼んだが、手戻りは数分で、手順を足すほどではない
+
+## 振り返り
+
+### かんたんなまとめ
+良かった点
+- 本番と同じ構成を手元で一度通したので、公開してから気づくはずだった不具合（転送の繰り返し・見せかけのヘルスチェック・画像が断られるなど）を先に直せた
+- 登録からクイズまでの確かめを自動の道具にしたので、次の #829・#830 でも使い回せる
+
+今回の問題への直接の対処
+- 開発用の設定が、そのまま本番に持ち込まれていた。本番の構成を分け、弱い鍵では起動せず、設定を忘れても開発モードで動かないようにした
+
+同じ問題を次回から防ぐ改善
+- 開発用から写した設定に、本番に合わないものがまだあった（Redis の消し方）。公開の前に直すイシュー（#838）にした
+
+### 詳細
+| # | 種類 | 根本原因 | 対処 |
+|---|---|---|---|
+| C1 | 是正 | 本番用の構成を一度も通して動かしていなかった | 手元で動かす入口・確かめの道具・手順書（この PR） |
+| C2 | 是正 | 開発用の設定を写すとき、値ごとに「本番でも正しいか」を見ていなかった | #838 |
+
+- 残余リスク: 受け入れは計画の 8 の R4・R6 と、長いが弱い `SECRET_KEY`。`/admin/`・パスワードの入口・回数制限は #830（公開の前）
+- [close] develop への追従は不要（最新のまま）。DB の控えは close で消す
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -43,3 +71,6 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro
+STAGE_DONE: retro NEXT: close

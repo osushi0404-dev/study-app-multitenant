@@ -43,17 +43,17 @@
 
 ## 2. 受け入れ条件
 イシューの 8 つに、調査で見つけた 3 つ（★）を足す。
-- [ ] AC1: 本番の構成が DEBUG=False・gunicorn・本番用の段で動き、ソースの bind mount が無い。celery・celery-beat も動く。本番のイメージは、`DEBUG` を渡し忘れても開発モードで動かない
-- [ ] AC2: 外から偽の `X-Forwarded-Proto` を送っても nginx が上書きする
-- [ ] AC3: 本番の構成が手元で起動し、https で画面が開き、パスキーのログインとクイズの回答ができる（転送が繰り返されない）
-- [ ] AC4: 画面の通信が同じ origin の `/api/` に届く
-- [ ] AC5: DEBUG=False で `SECRET_KEY` が未設定・既定の値なら起動しない（自動テスト）
-- [ ] AC6: 外に開くのは nginx のポートだけで、DB・Redis・backend に直接つながらない
-- [ ] AC7: 画面の HTML の応答に `X-Robots-Tag: noindex` が付く
-- [ ] AC8: 開発環境の起動と CI は今までどおり動く
-- [ ] AC9★: 手元の `backend/.env` が本番のイメージに入らない
-- [ ] AC10★: アプリが許す大きさの画像（5MB まで）が nginx で断られない
-- [ ] AC11★: DB につながらないとき、backend のヘルスチェックが「正常」にならない
+- [x] AC1: 本番の構成が DEBUG=False・gunicorn・本番用の段で動き、ソースの bind mount が無い。celery・celery-beat も動く。本番のイメージは、`DEBUG` を渡し忘れても開発モードで動かない
+- [x] AC2: 外から偽の `X-Forwarded-Proto` を送っても nginx が上書きする
+- [x] AC3: 本番の構成が手元で起動し、https で画面が開き、パスキーのログインとクイズの回答ができる（転送が繰り返されない）
+- [x] AC4: 画面の通信が同じ origin の `/api/` に届く
+- [x] AC5: DEBUG=False で `SECRET_KEY` が未設定・既定の値なら起動しない（自動テスト）
+- [x] AC6: 外に開くのは nginx のポートだけで、DB・Redis・backend に直接つながらない
+- [x] AC7: 画面の HTML の応答に `X-Robots-Tag: noindex` が付く
+- [x] AC8: 開発環境の起動と CI は今までどおり動く
+- [x] AC9★: 手元の `backend/.env` が本番のイメージに入らない
+- [x] AC10★: アプリが許す大きさの画像（5MB まで）が nginx で断られない
+- [x] AC11★: DB につながらないとき、backend のヘルスチェックが「正常」にならない
 
 ## 3. 影響範囲
 - Backend: `core/settings.py`（DEBUG=False のときだけ動きが変わる）・`core/middleware.py`（効いていない HSTS の行を消す）・`Dockerfile` の本番の段・`.dockerignore`（新規）・`.env.example`
@@ -200,13 +200,13 @@ Danger Ops:
 ### 後に回す項目
 | 項目 | 行き先（#番号） | 理由 |
 |---|---|---|
-| CI で本番の backend のイメージの組み立てと nginx の設定の文法を確かめる |  | `.github` の変更は承認が要る（R4） |
+| CI で本番の backend のイメージの組み立てと nginx の設定の文法を確かめる | #838 | `.github` の変更は承認が要る（R4） |
 | django-ratelimit が nginx の後ろで正しい接続元を見ること | #830 | #830 の範囲に明記されている |
 | ログの集め方と、コンテナのログの量の上限 | #833 | 通知とログのイシューの範囲。幹を先に（I708） |
 | `/admin/` が外から開けないことの正式な確かめと、サーバーの中からの使い方 | #830 | イシューの「含まない」に明記 |
 | 証明書の取り方・自動更新と、本物の証明書での HSTS の確かめ | #831 | イシューの「含まない」に明記 |
-| 画面のファイルの圧縮（gzip） |  | 速さの細部。幹を先に（I708） |
-| `CORS_ALLOWED_ORIGINS` が本番でも `localhost:3000` を許す |  | 本番は同じ origin で CORS を使わず、ログインの印が無ければデータは取れない。幹を先に（I708） |
+| 画面のファイルの圧縮（gzip） | #838 | 速さの細部。幹を先に（I708） |
+| `CORS_ALLOWED_ORIGINS` が本番でも `localhost:3000` を許す | #838 | 本番は同じ origin で CORS を使わず、ログインの印が無ければデータは取れない。幹を先に（I708） |
 
 ## 11. 運用設計
 - ログは標準出力（gunicorn の `--access-logfile -`）と今までのファイル
@@ -278,4 +278,4 @@ Danger Ops:
 | Low     | 2件 | 1件 |
 
 ### 残余リスク処遇
-（retro 段階で決定する）
+- High 2 件・Medium 3 件は対処済み（TC-01・TC-04・TC-06・手動 No.3b・4・7・7b）。`/admin/` と回数制限は #830（公開の前）。長いが推測できる鍵は受け入れ（手順は乱数で作る）（2026-12-29 retro）
