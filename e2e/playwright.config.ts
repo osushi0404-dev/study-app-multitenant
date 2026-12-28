@@ -29,6 +29,8 @@ export default defineConfig({
     trace: isCI ? 'off' : 'retain-on-failure',
   },
   retries: 2,
+  // どの project も同じ利用者（user_a）で入り、クイズを始めるとその利用者の前の回が終わるので、1 本ずつ流す（I814）
+  workers: 1,
   projects: [
     // 認証済みユーザーAでのテスト（auth.spec.ts を除く全 .spec.ts に適用）
     {
