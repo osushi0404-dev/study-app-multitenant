@@ -18,7 +18,7 @@ const chromiumUse = {
 const authedState = path.join(__dirname, '.auth', 'user_a.json');  // __dirname ベース: CI/コンテナ両方で正しく解決
 // スマホの端末で流す spec（I814）。管理者の画面とパスキーの登録はパソコンだけ
 const mobileAuthedSpecs = ['**/dashboard-layout.spec.ts', '**/quiz-session.spec.ts', '**/image-modal.spec.ts', '**/settings.spec.ts'];
-const mobileUnauthedSpecs = '**/auth.spec.ts';
+const authSpec = '**/auth.spec.ts';  // 認証なしで流す spec（パソコン・スマホとも）
 
 export default defineConfig({
   testDir: './tests',
@@ -29,7 +29,8 @@ export default defineConfig({
     trace: isCI ? 'off' : 'retain-on-failure',
   },
   retries: 2,
-  // どの project も同じ利用者（user_a）で入り、クイズを始めるとその利用者の前の回が終わるので、1 本ずつ流す（I814）
+  // どの project も同じ利用者（user_a）で入り、クイズを始めるとその利用者の前の回が終わるので、1 本ずつ流す（I814）。
+  // 仮の手当て: project ごとに利用者を分ければ並べて流せる（plan_I814.md の後に回す項目）
   workers: 1,
   projects: [
     // 認証済みユーザーAでのテスト（auth.spec.ts を除く全 .spec.ts に適用）
@@ -40,7 +41,7 @@ export default defineConfig({
         ...chromiumUse,
         storageState: authedState,
       },
-      testIgnore: '**/auth.spec.ts',  // glob で明示除外（旧 testMatch 負の先読み regex はバグあり: I053 fix）
+      testIgnore: authSpec,  // glob で明示除外（旧 testMatch 負の先読み regex はバグあり: I053 fix）
     },
     // 認証不要テスト（auth.spec.ts のみ。storageState を適用しない）
     {
@@ -49,7 +50,7 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         ...chromiumUse,
       },
-      testMatch: '**/auth.spec.ts',
+      testMatch: authSpec,
     },
     // スマホの端末（I814）。Pixel 7 は chromium、iPhone 15 は WebKit
     {
@@ -60,7 +61,7 @@ export default defineConfig({
     {
       name: 'mobile-chrome-unauthed',
       use: { ...devices['Pixel 7'], ...chromiumUse },
-      testMatch: mobileUnauthedSpecs,
+      testMatch: authSpec,
     },
     {
       name: 'mobile-safari-authed',
@@ -70,7 +71,7 @@ export default defineConfig({
     {
       name: 'mobile-safari-unauthed',
       use: { ...devices['iPhone 15'] },
-      testMatch: mobileUnauthedSpecs,
+      testMatch: authSpec,
     },
   ],
 });

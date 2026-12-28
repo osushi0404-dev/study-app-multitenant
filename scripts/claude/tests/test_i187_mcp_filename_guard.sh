@@ -46,9 +46,8 @@ ck "M2 スマホ用 backend/.env"             2 "$(run "$GUARD" ${M}browser_take
 ck "M3 スマホ用 絶対パス"                 2 "$(run "$GUARD" ${M}browser_take_screenshot /tmp/x.png)"
 
 # false-green の確認: 見張りの複製から mcp__playwright の分岐を外すと F3 が素通し（0）になる
-BRANCH='if str(tool_name or "").startswith(("mcp__playwright__", "mcp__playwright-mobile__")):'
 BROKEN="$TMP/guard_no_mcp_playwright.py"
-sed "s/$(printf '%s' "$BRANCH" | sed 's/[][\\.*^$/]/\\&/g')/if False:/" "$GUARD" > "$BROKEN"
+sed 's/\.startswith(("mcp__playwright__", "mcp__playwright-mobile__"))/.startswith(("__never__",))/' "$GUARD" > "$BROKEN"
 ck "G1 複製に置換が入った"                YES "$( (! cmp -s "$GUARD" "$BROKEN") && echo YES || echo NO)"
 ck "G2 分岐を外すと backend/.env が素通し" 0 "$(run "$BROKEN" ${P}browser_take_screenshot backend/.env)"
 # スマホ用の名前だけを外した複製では、スマホ用の backend/.env が素通しになり、パソコン用は止まり続ける（M2 が名前の当て先を確かめている）

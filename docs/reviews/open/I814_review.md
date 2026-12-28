@@ -30,6 +30,10 @@
 - [implement] 安全装置の 5 つのファイルは、ユーザーの 2 回目の委任（12-29「BP・開発効率の観点でベストなやり方で進めて」）を受けて書き換えた — 1 回目の承認の画面は 2 時間返事がなく止まったため、画面の前にいる時に流した
 - [implement] 手元の E2E の前に Redis の回数の制限のキー（rl・throttle）を消した — DB・Redis のデータの操作は承認なし（I725）。手元はログインの制限が効くため
 - [implement] 4-2 の 3 件は、同じ利用者で同時に流したことが原因と分かったので、`workers: 1` にした（計画変更記録 12-29）— 利用者を分けるより範囲が小さく、決まって通る
+- [implement] /simplify の指摘のうち、⑦a を見張りの登録の matcher に当てる形に・G1 の二重の sed を固定の置き換えに・auth の spec を定数 1 つに・workers: 1 が仮の手当てだとコメントに、を直した。project の組み立てを flatMap にする・skip を describe にまとめる／タグにする・matcher を広い正規表現にする・CI のブラウザのキャッシュと並べ替えは見送った — 明示の並びのほうが読みやすい／守りの当て先は名前を並べて閉じる側に倒す（足したサーバーは .mcp.json の変更でレビューを通る）／CI の組み直しは範囲の外で時間の上限なし（設計確認メモ）
+- [implement] 手動テスト No.3（スマホ用の MCP の起動）の前倒しは、新しいセッションがサンドボックスの中で動き npm の取得と Claude のログインの鍵が使えず成立しなかった。test-gate でユーザーの ! で流す — V5 は実験必須で、読んで代えられないため
+- [implement] フロントのコード（frontend/src）は変えていないので npm run build は流さない。e2e の設定が読めることは --list で確かめた — 変えたのは E2E の設定とテストだけ
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
+STAGE_DONE: implement NEXT: review-gate

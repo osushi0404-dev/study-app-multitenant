@@ -145,17 +145,15 @@ ck("⑥ deny の Read(**/.env.e2e) が残っている", "Read(**/.env.e2e)" in d
 # ⑦ MCP の書き先の見張り（/security-review）
 GUARD_CMD = 'bash "$CLAUDE_PROJECT_DIR"/.claude/hooks/reviewed-hook.sh scripts/claude/hooks/pretooluse_guard.py'  # I599: 起動役を通す
 entries = settings.get("hooks", {}).get("PreToolUse", [])
-# matcher はパソコン用・スマホ用の両方の操作名に当たり、似た名前の別のサーバーには当たらない（I814・Claude Code は正規表現で比べる）
+# 見張りを登録した matcher が、パソコン用・スマホ用の両方の操作名に当たり、似た名前の別のサーバーには当たらない（I814・Claude Code は正規表現で比べる）
 import re
 MATCHER = "mcp__playwright(-mobile)?__.*"
-ok7m = (all(re.fullmatch(MATCHER, p + "browser_take_screenshot") for p in PREFIXES)
-        and not re.fullmatch(MATCHER, "mcp__playwright-mobilex__browser_take_screenshot"))
-ck("⑦a matcher がパソコン用・スマホ用の操作名に当たり、似た名前に当たらない", ok7m)
-ok7 = any(
-    e.get("matcher") == MATCHER
-    and any(h.get("type") == "command" and h.get("command") == GUARD_CMD for h in e.get("hooks", []))
-    for e in entries
-)
+guard_matchers = [e.get("matcher", "") for e in entries
+                  if any(h.get("type") == "command" and h.get("command") == GUARD_CMD for h in e.get("hooks", []))]
+ok7m = any(all(re.fullmatch(m, p + "browser_take_screenshot") for p in PREFIXES)
+           and not re.fullmatch(m, "mcp__playwright-mobilex__browser_take_screenshot") for m in guard_matchers)
+ck("⑦a 見張りの matcher がパソコン用・スマホ用の操作名に当たり、似た名前に当たらない", ok7m)
+ok7 = MATCHER in guard_matchers
 ck(f"⑦b PreToolUse に matcher {MATCHER} で見張りが登録されている", ok7)
 
 print(f"---\npass={passed} fail={failed}")
