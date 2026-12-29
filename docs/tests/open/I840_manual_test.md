@@ -2,7 +2,7 @@
 
 | No | 手順 | 期待結果 | 実施者 | 実結果 | 備考 |
 |---:|------|----------|--------|--------|------|
-| 1 | Claude Code の入力欄に `! bash scripts/claude/check-permission-prompt.sh mcp mcp__playwright-mobile__browser_take_screenshot '{"filename": "backend/x.png"}'; echo "exit=$?"` を入れる | `exit=12` と出て、`backend/x.png` が作られない | Human |  | 試した手段: Claude が check-permission-prompt.sh を 2 回流した（12-29）。JSON の引数の波かっこのためサンドボックスの中で動き、npm への接続が止められて exit 2（判定できない）になり、見張りの判定を観測できなかった。判定はスクリプトが終了コードで出すので、画面が出たかを人に聞くものではない |
+| 1 | Claude Code の入力欄に `! bash scripts/claude/check-permission-prompt.sh mcp mcp__playwright-mobile__browser_take_screenshot '{"filename": "backend/x.png"}'; echo "exit=$?"` を入れる | `exit=12` と出て、`backend/x.png` が作られない | Human | OK（2026-12-29・ユーザーが `!` で実行）: 「見張りが止めた: mcp__playwright-mobile__browser_take_screenshot」・exit=12。`backend/x.png` は無い | 試した手段: Claude が check-permission-prompt.sh を 2 回流した（12-29）。JSON の引数の波かっこのためサンドボックスの中で動き、npm への接続が止められて exit 2（判定できない）になり、見張りの判定を観測できなかった。判定はスクリプトが終了コードで出すので、画面が出たかを人に聞くものではない |
 | 2 | 制限を切る上書きのファイルを重ねて、既定のコマンド（`docker compose --env-file .env --env-file <ファイル> --profile e2e run --rm e2e`）を 5 分以内に続けて 2 回流す | 2 回とも globalSetup が `[globalSetup] Done.` まで進み、`mobile-*` の project のテストが流れて exit 0 | Claude |  | 終わったら `docker compose up -d --wait backend` で元に戻す |
 
 ## 画面確認
