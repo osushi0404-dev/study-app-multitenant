@@ -24,13 +24,13 @@ CI は最新の develop を取り込んだ後の結果。`（前）` は取り�
 
 | # | PR | 中身 | 区分 | CI | 変更点の確かめ | 行き先 |
 |---:|---|---|---|---|---|---|
-| 1 | #816 | `frontend/Dockerfile` の nginx の指紋 | 指紋 | 緑（12-29） | 差分は nginx の指紋 1 行だけ（同じ `alpine` のタグの作り直し）。起動の確かめは #831 | マージ（予定） |
+| 1 | #816 | `frontend/Dockerfile` の nginx の指紋 | 指紋 | 緑（12-29） | 差分は nginx の指紋 1 行だけ（同じ `alpine` のタグの作り直し）。起動の確かめは #831 | マージ済み（12-30） |
 | 2 | #817 | docker-compose の playwright のイメージ 1.65.2→1.66.1 | minor | 緑（12-29） | 1.66.1 は不具合の直しとブラウザの更新だけ。cooldown が効かなかったと PR に警告があるが、公開は 12-18 で 7 日を過ぎている | マージ済み（12-29・#821 と組） |
 | 3 | #818 | bandit 1.7.9→1.9.4・check-jsonschema 0.38.2→0.40.0 | minor | 赤（前） | bandit が `backend/accounts/serializers.py:76` を B105 と誤認（手元で確かめた） | #790 に引き継いで閉じた |
 | 4 | #819 | actions/setup-node 4.4.0→7.2.0 | major | 緑（12-27） | 引き継ぎ先で見る | #789 に引き継いで閉じた |
 | 5 | #820 | shellcheck-py 0.10.0.1→0.12.0.1 | major（0.x の minor） | 赤（前・Harness Tests 3/4 も） | 引き継ぎ先で見る | #790 に引き継いで閉じた |
 | 6 | #821 | e2e の @playwright/test 1.65.2→1.66.0 | minor | 緑（12-29） | 1.66.0 の互換を壊す変更 4 点（`locator.waitForFunction`・aria snapshot 2 点・`url` 付きの cookie）は e2e で使っていない（grep） | マージ済み（12-29・#817 と組） |
-| 7 | #822 | ruff のフック 0.17.6→0.17.7 | patch | 赤（前） | 不具合の直しと preview の機能だけ。0.17.7 の `check` は今のコードで指摘なし | マージ（予定） |
+| 7 | #822 | ruff のフック 0.17.6→0.17.7 | patch | 緑（12-30） | 不具合の直しと preview の機能だけ。0.17.7 の `check` は今のコードで指摘なし | マージ（予定） |
 | 8 | #823 | backend の redis 8.2.1・openai 3.71.0・pytest-xdist 3.9.0 | minor・patch | 赤（前） | redis は不具合の直しだけ。openai は機能の追加と説明の直し。xdist が外したのは Python 3.9 だけ（使うのは 3.11） | マージ（予定） |
 | 9 | #824 | frontend の開発の道具 6 件 | minor・patch | 赤（前） | jsdom が外した `XPathException` などの直接の作成は `frontend/src` で使っていない（grep）。import-x が外した依存は中の作りだけ。ほかは直しと機能の追加 | マージ（予定） |
 | 10 | #825 | @mui/material 5.18.0→9.6.0 | major | 赤（前・型・リント・テスト・ビルド・E2E も） | 引き継ぎ先で見る | #791 に引き継いで閉じた |
