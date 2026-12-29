@@ -81,3 +81,7 @@ STAGE_DONE: human-test NEXT: retro
 - [retro] 見送り 2 件（計画レビューの差し戻し・組の PR の片方だけのマージ）— すでにある決まりで捕まる・扱われているため
 - [retro] 計画書の行番号の誤り（unreviewed.py の 77 → 67）を直した
 STAGE_DONE: retro NEXT: close
+- [close] develop を取り込んだ（#821 の `e2e/package.json`・`package-lock.json` だけ）。gate-check は OK
+- [close] 取り込みの後に project 指定の形を流し、まだ落ちることを確かめた（イメージ 1.66.1・@playwright/test 1.66.0。パッチの桁の差でもブラウザが違う）— 手順書の避け方はこのまま要る。#835 にコメントした
+- [close] 記録を closed へ移し、PR の説明を書き直した。DB の控えはマージ依頼の前に消す — close の決まり（I725）
+STAGE_DONE: close NEXT: merge
