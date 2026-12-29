@@ -235,29 +235,10 @@ services:
     # npx playwright install chromium webkit: イメージと @playwright/test の版がずれても、その版のブラウザを入れてから流す（版が同じなら何もしない。ずれている間は実行のたびに取り直す〔約 150MB〕が、Dependabot の次のイメージの PR でそろう・I213）
     command: sh -c "npm install && npx playwright install chromium webkit && npm test"
 
-  # Nginx (Production only)
-  nginx:
-    image: nginx:alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
-      - backend_static:/var/www/static
-      - frontend_build:/var/www/html
-    depends_on:
-      - backend
-    networks:
-      - app-network
-    profiles:
-      - production
-
 volumes:
   postgres_data:
   redis_data:
   backend_static:
-  frontend_build:
   backend_logs:
   e2e_node_modules:   # named volume: Playwright Docker イメージ（Linux）向け node_modules を保持
 
