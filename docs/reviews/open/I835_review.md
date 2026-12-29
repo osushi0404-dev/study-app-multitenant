@@ -44,6 +44,7 @@ CI は最新の develop を取り込んだ後の結果。`（前）` は取り�
 - [plan] 決定論テストを作らない — 変わるのは記録と GitHub の上の状態だけ
 - [plan-review] 仕分けの表は計画書でなくこの文書に置く（イシューの「実装対象」は計画書の表と書いている） — CI の結果で書き足していく記録なので。I784 と同じ置き場所
 - [implement] 説明文に「vulnerabilities」の語がある 5 本（#820・#821・#822・#825・#826）はセキュリティの修正とみなさない — 当たったのは GitHub の定型のバッジのリンクだけ
+- [implement] #817 を頼んだ後に #814 がマージされて古くなったので、組の 2 本とも取り込み直して CI を待つ — #814 が E2E に WebKit を足し、#821 の前の緑では新しい playwright の WebKit を確かめていないため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
