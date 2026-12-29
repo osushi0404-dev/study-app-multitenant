@@ -26,16 +26,16 @@ CI は最新の develop を取り込んだ後の結果。`（前）` は取り�
 |---:|---|---|---|---|---|---|
 | 1 | #816 | `frontend/Dockerfile` の nginx の指紋 | 指紋 | 緑（12-29） |  | マージ（予定） |
 | 2 | #817 | docker-compose の playwright のイメージ 1.65.2→1.66.1 | minor | 緑（12-29） |  | マージ（予定・#821 と組） |
-| 3 | #818 | bandit 1.7.9→1.9.4・check-jsonschema 0.38.2→0.40.0 | minor | 赤（前） | bandit が `backend/accounts/serializers.py:76` を B105 と誤認（手元で確かめた） | #790（予定） |
-| 4 | #819 | actions/setup-node 4.4.0→7.2.0 | major | 緑（12-27） | 引き継ぎ先で見る | #789（予定） |
-| 5 | #820 | shellcheck-py 0.10.0.1→0.12.0.1 | major（0.x の minor） | 赤（前・Harness Tests 3/4 も） | 引き継ぎ先で見る | #790（予定） |
+| 3 | #818 | bandit 1.7.9→1.9.4・check-jsonschema 0.38.2→0.40.0 | minor | 赤（前） | bandit が `backend/accounts/serializers.py:76` を B105 と誤認（手元で確かめた） | #790 に引き継いで閉じた |
+| 4 | #819 | actions/setup-node 4.4.0→7.2.0 | major | 緑（12-27） | 引き継ぎ先で見る | #789 に引き継いで閉じた |
+| 5 | #820 | shellcheck-py 0.10.0.1→0.12.0.1 | major（0.x の minor） | 赤（前・Harness Tests 3/4 も） | 引き継ぎ先で見る | #790 に引き継いで閉じた |
 | 6 | #821 | e2e の @playwright/test 1.65.2→1.66.0 | minor | 赤（前） |  | マージ（予定・#817 と組） |
 | 7 | #822 | ruff のフック 0.17.6→0.17.7 | patch | 赤（前） |  | マージ（予定） |
 | 8 | #823 | backend の redis 8.2.1・openai 3.71.0・pytest-xdist 3.9.0 | minor・patch | 赤（前） |  | マージ（予定） |
 | 9 | #824 | frontend の開発の道具 6 件 | minor・patch | 赤（前） |  | マージ（予定） |
-| 10 | #825 | @mui/material 5.18.0→9.6.0 | major | 赤（前・型・リント・テスト・ビルド・E2E も） | 引き継ぎ先で見る | #791（予定） |
-| 11 | #826 | @testing-library/jest-dom 6.9.1→8.0.0 | major | 赤（前・監査の段だけ） | 引き継ぎ先で見る | 新しいイシュー（予定） |
-| 12 | #827 | react・@types/react 18→19 | major | 赤（前・型・リント・テスト・ビルド・E2E も） | 引き継ぎ先で見る | #560（予定） |
+| 10 | #825 | @mui/material 5.18.0→9.6.0 | major | 赤（前・型・リント・テスト・ビルド・E2E も） | 引き継ぎ先で見る | #791 に引き継いで閉じた |
+| 11 | #826 | @testing-library/jest-dom 6.9.1→8.0.0 | major | 赤（前・監査の段だけ） | 引き継ぎ先で見る | #842（新しく起票）に引き継いで閉じた |
+| 12 | #827 | react・@types/react 18→19 | major | 赤（前・型・リント・テスト・ビルド・E2E も） | 引き継ぎ先で見る | #560 に引き継いで閉じた |
 
 ## 自律判断の記録
 - [plan] 引き継ぎの 6 本を先に閉じ、マージの 6 本を後にする — 待ちが無い作業から片付ける
@@ -43,6 +43,7 @@ CI は最新の develop を取り込んだ後の結果。`（前）` は取り�
 - [plan] #816 の後に本番の構成を流し直さない — 本番の環境はまだ無く、指紋 1 行で戻せる。本番を作る #831 で必ず動かす
 - [plan] 決定論テストを作らない — 変わるのは記録と GitHub の上の状態だけ
 - [plan-review] 仕分けの表は計画書でなくこの文書に置く（イシューの「実装対象」は計画書の表と書いている） — CI の結果で書き足していく記録なので。I784 と同じ置き場所
+- [implement] 説明文に「vulnerabilities」の語がある 5 本（#820・#821・#822・#825・#826）はセキュリティの修正とみなさない — 当たったのは GitHub の定型のバッジのリンクだけ
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
