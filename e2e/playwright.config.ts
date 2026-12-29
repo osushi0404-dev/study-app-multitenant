@@ -30,7 +30,7 @@ export default defineConfig({
   },
   retries: 2,
   // どの project も同じ利用者（user_a）で入り、クイズを始めるとその利用者の前の回が終わるので、1 本ずつ流す（I814）。
-  // 仮の手当て: project ごとに利用者を分ければ並べて流せる（plan_I814.md の後に回す項目）
+  // 利用者を分けて並べても縮むのは CI で 1 分ほどなので、この形を続ける（I840）
   workers: 1,
   projects: [
     // 認証済みユーザーAでのテスト（auth.spec.ts を除く全 .spec.ts に適用）
