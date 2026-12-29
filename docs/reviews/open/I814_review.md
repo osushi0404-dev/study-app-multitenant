@@ -79,6 +79,7 @@
 - [retro] 計画の後に回した項目: 答えの送信の送り直し → #839／マージ後の見張りの実測 → #840／利用者を project ごとに分ける → #840／本物の端末での確かめ → #637。「画面の崩れの直し」の行は該当が無いので消した（計画変更記録 12-29）
 - [retro] 改善案: 見張りを変える計画の実機の確かめ → #724 に同梱（決定論のテストで覆い、実機はマージ後）／承認の画面の予告漏れ → 見送り（記憶に決まりがある）／手元の回数の制限 → #840
 - [retro] 残余リスク処遇は計画書の「残余リスク処遇」に書いた（High 以上なし）
+- [close] develop を取り込んだ（I815・I828 など）。取り込みが docker-compose.yml・frontend-verify.md にも触れたので、gate-check が unreviewed で落ちた。決まりどおり review-gate に戻す — 取り込んだ後の中身をレビューに通すため
 - [review-gate] 確かめで書かれた backend/x.png は消さずに作業用のフォルダ（/tmp/claude-1000/s/612532735722/scratchpad/I814_x.png）へ移した — ファイルの削除は承認制のため
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
@@ -87,3 +88,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: review-gate
