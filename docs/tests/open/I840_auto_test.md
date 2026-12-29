@@ -14,7 +14,7 @@
 | TC-03 | `test_i187_frontend_verify_config.sh` が本物の設定で通り、G0〜G4 の写しで期待どおりの印だけが落ちる | exit 0（`fail=0`）。FG: 判定の ④b の行を外した一時の写しのスクリプトを流すと G2・G3 が合わず exit 1 | 決定論ゲート・CI のハーネスのテスト | 実装前のため未実行（今の版は 12-29 に pass=16 fail=0） |
 | TC-04 | `frontend-verify.md` 8 節の説明が、実測した動きと合う | 版のずれの行のコマンド・エラーの文言・避け方が、計画書の調査結果 4 の実測と同じ | review-gate（レビューで見る。文言のゲートは作らない） | 実装前のため未実行 |
 
-TC-02 の一時のテスト: `auth.spec.ts` の最後に足し、最後に流れる `mobile-safari-unauthed` だけで動かす（延長で共有のトークンが入れ替わるため）。storageState に `user_a.json` を使い、`page.addInitScript` でアクセストークンを無効な値にしてから `/dashboard` を開き、`/api/auth/refresh/` の応答が 200 であることを見る。再試行は入れ替わった後のトークンで動いて結果が変わるので、一時のテストの describe に `test.describe.configure({ retries: 0 })` を付ける。
+TC-02 の一時のテスト: `auth.spec.ts` の最後に足し、最後に流れる `mobile-safari-unauthed` だけで動かす（延長で共有のトークンが入れ替わるため）。storageState に `user_a.json` を使い、`page.addInitScript` でアクセストークンを無効な値にしてから `/dashboard` を開き、`/api/auth/refresh/` の応答が 200 であることを見る。再試行は入れ替わった後のトークンで動いて結果が変わるので、一時のテストの describe に `test.describe.configure({ retries: 0 })` を付ける。直した後は `import * as path` が消えているので、一時のテストの側で足す。
 
 TC-02 の実行コマンド: `docker compose --env-file .env --env-file <上書きのファイル> --profile e2e run --rm e2e`（既定のコマンド。版がずれている間は project の指定で落ちるため。上書きのファイルは `RATELIMIT_ENABLE=false`・`WEBAUTHN_RP_ID=frontend`・`WEBAUTHN_ALLOWED_ORIGINS=http://frontend:3000` の 3 行）
 

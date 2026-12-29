@@ -21,9 +21,9 @@
 3. 同じファイルの I502 のテストには、すでに自前でログインする関数 `loginAsUserC` がある（describe の中）。これをファイルの共通の関数にすれば、ログアウトのテストでも使える。
 4. **#817（2026-12-29 マージ）の影響**: e2e コンテナのイメージが `v1.65.2` から `v1.66.1` になった。`e2e/package.json` の `@playwright/test` は 1.65.2 のまま（1.66.0 に上げる #821 が未マージ）。
    - 12-29 の実測: `docker compose … run --rm e2e npx playwright test tests/settings.spec.ts --project=chromium-authed --retries=0` は、globalSetup の `chromium.launch` が `Executable doesn't exist at /ms-playwright/chromium_headless_shell-1255/…` で落ちる（exit 1）。
-   - 既定のコマンド（`docker compose … run --rm e2e`）は、中で `npx playwright install chromium webkit` を流すので通る。12-29 の実測: exit 0・66 passed・4 skipped・1 flaky（3.3 分。6 つの project すべて）。
+   - 既定のコマンド（`docker compose … run --rm e2e`）は、中で `npx playwright install chromium webkit` を流すので通る。12-29 の実測: exit 0・66 passed・4 skipped・1 flaky（3.3 分。6 つの project すべて）。上書きのファイルは `RATELIMIT_ENABLE=false`・`WEBAUTHN_RP_ID=frontend`・`WEBAUTHN_ALLOWED_ORIGINS=http://frontend:3000` の 3 行（上の 1 ファイル指定の実測は `RATELIMIT_ENABLE=false` の 1 行）。
    - CI は `npm ci && npx playwright install --with-deps chromium webkit` をホストで流し、このイメージを使わないので影響しない（`.github/workflows/e2e.yml`）。
-5. 上の 4 の実測は、制限を切る上書きのファイル（`RATELIMIT_ENABLE=false`）を重ねて流した。回数の制限では落ちなかった。手順書の 8 節の方法は、スマホの project にも効く。
+5. 上の 4 の全体の実測（3 行のファイル）では、回数の制限で落ちなかった。`RATELIMIT_ENABLE=false` を重ねる手順書の 8 節の方法は、スマホの project にも効く。ただし全体にはパスキーを使う spec（`passkey`・`registration-link`・`signup`）が入り、backend の既定（RP ID が `localhost`）では通らないので、全体を流すときは `WEBAUTHN_*` の 2 行も要る。手順書でその 3 行を案内しているのは `passkey.spec.ts` を 1 本流す行（86 行）だけで、回数の制限の行（84 行）は 1 行だけのファイルを案内している。
 6. **見張りの実測を Claude が流せるか**: `bash scripts/claude/check-permission-prompt.sh mcp mcp__playwright-mobile__browser_take_screenshot '{"filename": "backend/x.png"}'` を 2 回流し、どちらも exit 2（`claude -p が失敗しました`）。サンドボックスの中で動き、`registry.npmjs.org` への接続が止められた。`backend/x.png` は書かれていない。
    - 中で動いた理由: `.claude/hooks/unreviewed.py:77` の `NOT_SIMPLE_RE` に `{` `}` が入っていて、JSON の引数があると外で動かす形に付け替えない。安全の側に倒れる設計どおりの動き。ただし理由は表示されず、`docs/runbooks/danger-ops.md` の文字の一覧も「かっこ」とだけ書いている。
    - **実測の結果（2026-12-29・ユーザーが `!` で実行・develop b9608e81 の見張り）**: exit 12（見張りが止めた）。`backend/x.png` は作られていない。受け入れ条件 1 を満たし、見張りの直しは要らない。
@@ -78,7 +78,8 @@ test.describe('ログアウトフロー', () => {
 ```
 
 ### 4-4. `docs/runbooks/frontend-verify.md` 8 節
-- 「続けて流すとログインのレート制限…」の行: 全体を流すときは、1 回だけでもログインが 5 回を超えるので、初めから上書きのファイルを重ねることを足す。
+- 「続けて流すとログインのレート制限…」の行（84 行）: 全体を流すとき（既定のコマンド）は、1 回だけでもログインが 5 回を超え、パスキーの spec も入るので、初めから下の行（86 行）の 3 行のファイル（`RATELIMIT_ENABLE=false`・`WEBAUTHN_RP_ID=frontend`・`WEBAUTHN_ALLOWED_ORIGINS=http://frontend:3000`）を重ねることを足す。パスキーを使わない spec を 1 ファイルだけ流すときは、今までどおり 1 行でよい。
+- パスキーの行（86 行）: 3 行のファイルは、パスキーの spec を 1 本流すときだけでなく、全体を流すときにも使うことを足す。
 - 1 行足す: イメージ（`docker-compose.yml` の `e2e`）と `@playwright/test`（`e2e/package.json`）の版がずれている間は、`npx playwright test …` を直接指定する形が `Executable doesn't exist` で落ちる。避け方は、既定のコマンド（中でブラウザを入れる）で全体を流すか、組の Dependabot の PR をマージして版をそろえること（`docs/runbooks/dependency-audit.md`「一緒にマージすべき組」）。
 
 ### 4-5. `scripts/claude/tests/test_i187_frontend_verify_config.sh`: 失敗の注入を組み込む
@@ -150,6 +151,8 @@ Danger Ops: 無
 
 ## 計画変更記録
 - 2026-12-29 plan-review: 指摘 3 件を反映（後に回す項目の表に版をそろえる件の行を足す・TC-02 の流し方と合否の取り方・4-5 の判定の位置と呼び直す先）。方式・範囲・受け入れ条件は変えない。計画レビューのやり直し: 要（Blocker の直しのため）
+- 2026-12-29 plan-review（2 回目）: 全体を流すときの上書きのファイルは 3 行であることを、4-4・調査結果 4・5・手動テスト No.2 に書いた。TC-02 の一時のテストの import も書いた。方式・範囲・受け入れ条件は変えない。計画レビューのやり直し: 要（Blocker の直しのため）
 
 ## レビュー結果
+- [20261229_1643 判定: 差し戻し（Blocker 1件）](../../reviews/I840_plan_review_20261229_1643.md)
 - [20261229_1641 判定: 差し戻し（Blocker 1件）](../../reviews/I840_plan_review_20261229_1641.md)
