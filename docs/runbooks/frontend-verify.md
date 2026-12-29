@@ -19,7 +19,7 @@ I187 で決めた、フロントの変更を Claude が人に頼まずに画面�
 2. Playwright MCP 用の chromium（MCP の版に合ったもの。`~/.cache/ms-playwright/` に入る）: `npx -y -p @playwright/mcp@0.0.83 playwright install chromium`
 3. `e2e/.env.e2e`（無ければ `e2e/.env.e2e.example` からユーザーがコピーしてパスワードを設定。Claude は読まない）
 4. ワークツリーで作業するときは `bash scripts/claude/wt-ports.sh`（`docs/runbooks/worktree.md`）
-5. `.mcp.json` を変えたあとは Claude Code を開き直す（MCP はセッション開始時に読まれる）。初回は `playwright` サーバーを使うか確認が出るので許可する
+5. `.mcp.json` を変えたあとは Claude Code を開き直す（MCP はセッション開始時に読まれる）。初回は `playwright` サーバーを使うか確認が出るので許可する。サーバーはパソコン用の `playwright` とスマホ用の `playwright-mobile` の 2 つ（I814）
 
 ## 3. 起動と URL
 - `docker compose up -d --build --renew-anon-volumes`（frontend を含む。標準の起動コマンド・理由は common-commands.md）
@@ -63,6 +63,12 @@ I187 で決めた、フロントの変更を Claude が人に頼まずに画面�
 - 画像の列は `.evidence/I###/` 直下のファイル名（複数はカンマ区切り）。確かめられない理由があるときは `理由: …` と書く（例: `理由: バックエンドだけの不具合で画面に出ない`）
 - test-gate 段階で `bash scripts/claude/check-frontend-evidence.sh I###` が、`frontend/src` を変えたイシューでこの行と画像の実在を確かめる。無ければ不合格（不合格のときの扱いは `.claude/skills/test-gate/SKILL.md`）
 
+### スマホで確かめる（I814）
+- Claude の画面の確かめ: スマホ用の MCP `playwright-mobile`（Pixel 7 の大きさ・タッチ・スマホの UA。chromium）を使う。操作名は `mcp__playwright-mobile__browser_*` で、許可・保存先の制限（`.evidence/I###/`）・ログインのしかたはパソコン用と同じ。端末は起動の時に決まるので、`browser_resize` で幅を変えるのはパソコン用で行う
+- CI: E2E のジョブが、Pixel 7（chromium）と iPhone 15（WebKit）でも `auth`・`dashboard-layout`・`quiz-session`・`image-modal`・`settings` の 5 つの spec を流す（`e2e/playwright.config.ts` の `mobile-*` の project）。管理者の画面とパスキーの登録はパソコンだけ
+- 1 本だけ流す: `docker compose --profile e2e run --rm e2e npx playwright test --project=mobile-safari-authed`（`--project` は `mobile-chrome-authed`・`mobile-chrome-unauthed`・`mobile-safari-authed`・`mobile-safari-unauthed`）
+- まねる方法で分からないこと（本物の端末・iPhone の本物の Safari・キーボードやアドレスバーの動き・使い心地）は、公開の前に人が実機で見る
+
 ## 7. 画像が消えるタイミング
 - `.evidence/` は gitignore 済み。ワークツリーの片付け（`wt-remove.sh`・公式の自動片付け）で一緒に消える（`git worktree remove` は gitignore 済みのファイルを変更とみなさず、フォルダごと消す）
 - close 段階では消さない（Approve & Merge の前にユーザーが見られる）。ただしワークツリーのセッションを終えると、公式の自動片付けで消えることがある
@@ -75,9 +81,10 @@ I187 で決めた、フロントの変更を Claude が人に頼まずに画面�
 |---|---|
 | ホストで `npx playwright test` を動かすと chromium が起動しない | 原因は OS の部品不足。「2. 初回だけの準備」の `install-deps` で起動するようになる。ただし E2E はこれまでどおり e2e コンテナで流す（`docker compose --profile e2e run --rm e2e`、1 ファイルなら `docker compose --profile e2e run --rm e2e npx playwright test tests/<file>.spec.ts --retries=0`。後者も見張りは確認なしで通す）。ホストの `e2e/` には node_modules が無く、CI と揃える意味もないため |
 | ワークツリーで初めて 1 ファイルだけ流すと `MODULE_NOT_FOUND`（`dotenv` など）で落ちる | e2e コンテナの node_modules はワークツリー（compose のプロジェクト）ごとの named volume で、`npm install` は既定コマンドだけが行う。ワークツリーで最初に 1 回、既定コマンド（`docker compose --profile e2e run --rm e2e`）を流してから 1 ファイル指定を使う |
-| 続けて流すとログインのレート制限（403）に当たり global-setup が落ちる | E2E を続けて流すときは、上書きのファイル（中身は `RATELIMIT_ENABLE=false` の 1 行。置き場所はスクラッチパッド）を実行コマンド自体に重ねる: `docker compose --env-file .env --env-file <そのファイル> --profile e2e run --rm e2e`（1 ファイル指定も同じ。本番の設定は変えない）。前置きの代入の形（`RATELIMIT_ENABLE=false docker compose …`）はサンドボックスの外に出られず `.env` を読めないので、見張りが止めて案内する（I600）。先に backend だけを制限なしで起動しておく方法は効かない（e2e の実行が依存先の backend を、上書きの無い今の環境で作り直して制限ありに戻すため。I187 の実装時に確認）。終わったら `docker compose up -d backend` で元に戻す。レート制限そのものを確かめる画面確認は、元に戻してから行う |
+| ログインのレート制限（403）に当たり global-setup が落ちる（全体を流すと 1 回だけでもログインが 5 回を超える） | 上書きのファイル（中身は `RATELIMIT_ENABLE=false`・`WEBAUTHN_RP_ID=frontend`・`WEBAUTHN_ALLOWED_ORIGINS=http://frontend:3000` の 3 行。流す spec によらず同じ。置き場所はスクラッチパッド）を実行コマンド自体に重ねる: `docker compose --env-file .env --env-file <そのファイル> --profile e2e run --rm e2e`（1 ファイル指定も同じ。本番の設定は変えない）。前置きの代入の形（`RATELIMIT_ENABLE=false docker compose …`）はサンドボックスの外に出られず `.env` を読めないので、見張りが止めて案内する（I600）。先に backend だけを制限なしで起動しておく方法は効かない（e2e の実行が依存先の backend を、上書きの無い今の環境で作り直して制限ありに戻すため。I187 の実装時に確認）。終わったら `docker compose up -d --wait backend` で元に戻す。レート制限そのものを確かめる画面確認は、元に戻してから行う |
 | e2e コンテナ（`http://frontend:3000`）では安全なコンテキストにならない（`crypto.randomUUID` などが使えない） | `e2e/playwright.config.ts` で、起動オプション `--unsafely-treat-insecure-origin-as-secure` で baseURL の origin を安全なコンテキストとして扱い、通常版の chromium（`channel: 'chromium'`・新しい画面なしモード）を使う。この起動オプションは Playwright 既定の画面なし専用版（headless shell）では効かない（I187 の実装時に確認）。CI も同じ設定で動く。Playwright MCP は `localhost` で開くのでもともと問題ない |
-| パスキーの E2E（`tests/passkey.spec.ts`・I619）が e2e コンテナで「パスキーでログインできませんでした」になる | パスキーは画面の origin（`http://frontend:3000`）と RP ID（`frontend`）が backend の設定と一致しないと通らない。backend の既定は `http://localhost:<画面のポート>` なので、e2e コンテナで流すときは上書きのファイル（中身は `WEBAUTHN_RP_ID=frontend`・`WEBAUTHN_ALLOWED_ORIGINS=http://frontend:3000`・`RATELIMIT_ENABLE=false` の 3 行。置き場所はスクラッチパッド）を `docker compose --env-file .env --env-file <そのファイル> --profile e2e run --rm e2e npx playwright test tests/passkey.spec.ts --retries=0` で重ねる（前置きの環境変数の形はサンドボックスの外に出られず `.env` を読めない）。終わったら `docker compose up -d --wait backend` で元に戻す。依存を足した直後は `docker compose --profile e2e build e2e-init` も要る（e2e-init は backend と別のイメージ）。CI は `localhost:3000` で流すので上書きは要らない |
+| パスキーを使う E2E（`passkey`・`registration-link`・`signup` の spec）が e2e コンテナで「パスキーでログインできませんでした」などになる | パスキーは画面の origin（`http://frontend:3000`）と RP ID（`frontend`）が backend の設定と一致しないと通らない。backend の既定は `http://localhost:<画面のポート>` なので、上のレート制限の行の上書きのファイル（`WEBAUTHN_*` の 2 行が入っている）を重ねる。依存を足した直後は `docker compose --profile e2e build e2e-init` も要る（e2e-init は backend と別のイメージ）。CI は `localhost:3000` で流すので上書きは要らない |
+| `npx playwright test …` を直接指定すると `Executable doesn't exist at /ms-playwright/…` で global-setup が落ちる | e2e コンテナのイメージ（`docker-compose.yml`）と `@playwright/test`（`e2e/package.json`）の版がずれている（Dependabot の PR が別々に届き、片方だけマージした間に起きる）。既定コマンド（中でその版のブラウザを入れる）で全体を流す。根本は、組のもう 1 本をマージして版をそろえる（`docs/runbooks/dependency-audit.md`「一緒にマージすべき組」）。CI はこのイメージを使わないので落ちない（I840） |
 | 実行時エラーのオーバーレイが画面を覆い、クリックを遮る | Vite の開発サーバーは型を見ないので、型の誤りは画面確認・E2E の前に `docker compose exec frontend npm run typecheck` で見つける。オーバーレイ（実行時の誤り・読み込みの誤り）が出たら、その画面キャプチャを撮って原因を直す |
 
 - E2E が失敗したときの記録: 手元は `e2e/test-results/` に画面キャプチャと trace（`npx playwright show-trace <trace.zip>` で見られる）。CI は画面キャプチャだけを Actions のアーティファクト `playwright-screenshots` に 14 日（CI では trace を作らない。trace にはログイン時に入力したパスワードが残り、公開リポジトリのアーティファクトは誰でも取れるため）
@@ -95,6 +102,7 @@ I187 で決めた、フロントの変更を Claude が人に頼まずに画面�
 - `.mcp.json` の `@playwright/mcp@x.y.z` を変える PR で行う（`.mcp.json` は Dependabot の対象外なので手で上げる）。公開から Dependabot の待ち日数（`.github/dependabot.yml` の cooldown・`docs/runbooks/dependency-audit.md`）以上たった版を選び（`npm view @playwright/mcp time`）、その版だけを依存に持つ一時的な package.json で `npm audit` を流して high/critical が 0 であることを確かめる
 - 中で使う playwright の版が変わると chromium の取得し直しが要る（「2. 初回だけの準備」の 2 を新しい版で実行）
 - `scripts/claude/tests/test_i187_frontend_verify_config.sh` の期待値（版）も一緒に変える
+- `.mcp.json` の `playwright` と `playwright-mobile` の 2 つの版を同じに上げる（テストの①c が同じ args を求める・I814）
 
 ## 11. 確かめ用のデータ（ダッシュボード）
 I513 で作った。ダッシュボードまわりの数字を、毎回違う実際のデータで確かめるための手順（決め打ちの値を出していても、2 回目に食い違って気づける）。データは開発の DB の確かめ用の利用者 `verify_i487`（ユーザー ID で入る・専用の組織・科目「確かめ数学」「確かめ英語」）だけ。利用者・組織・科目・問題は残し、クイズのセッションと解答だけを作り直す。
@@ -123,3 +131,19 @@ I513 で作った。ダッシュボードまわりの数字を、毎回違う実
 - **ユーザーへの依頼の文例**:
   > 画面の確認に使う Playwright MCP の接続が切れています。`/mcp reconnect all` を打つか、`/mcp` を打って playwright を選び Reconnect（再接続）を選んでください。終わったら「つないだ」と返信してください。
 - 返信があったら、上の確かめ方でもう一度確かめてから続ける
+
+## 13. 本番の構成を手元で動かす（I828）
+本番用の `docker-compose.prod.yml`（DEBUG=False・gunicorn・組み立てた画面・nginx・https）を、開発環境と別のプロジェクト名 `study-prod-local` で起動して確かめる。nginx・Dockerfile・`settings.py` の DEBUG=False の分岐・`docker-compose.prod.yml` を変えたときに使う。
+
+1. **起動**: ユーザーがプロンプトに `! bash scripts/prod-local.sh` を打つ。Claude からは流せない（見張りが `docker compose -f` を許さない。人の見ていない設定ファイルをサンドボックスの外で動かさないため・I710）。頼むときは、実行する内容とホストのマウントを短く示す
+   - 仮の証明書と乱数の秘密の値を `.prod-local/`（gitignore）に作り、`https://localhost:8443` で開けるようにする。証明書は 30 日で切れる（切れたら `.prod-local/certs/` の 2 つのファイルを消して流し直す）
+   - 仮の証明書を PC の信頼済みに登録しない（登録すると、本番の応答の HSTS が localhost 全体に効き、開発の `http://localhost:<ポート>` が開けなくなる）
+2. **状態を見る**（ここから Claude ができる）: `docker compose -p study-prod-local ps -a`・`docker compose -p study-prod-local logs --tail 50 backend`
+3. **登録用リンクを用意する**: 出力にリンクが入るので、会話に出さずにファイルで渡す
+   - `docker compose -p study-prod-local exec -T backend sh -c "python manage.py create_official_organization '公式' prod_admin prod-admin@example.com > /tmp/registration-link.txt"`
+   - `docker compose -p study-prod-local cp backend:/tmp/registration-link.txt e2e/prod/registration-link.txt`
+   - 公式の組織は 1 つだけなので、やり直すときは 5. で消して起動し直すか、`python manage.py issue_registration_link` で出し直す
+4. **確かめる**: `docker compose run --rm --no-deps -T e2e npx playwright test -c prod`。登録 → パスキーでログイン → 画像つきの問題 → クイズと、応答のヘッダーを見る。画面キャプチャは `e2e/test-results/prod-shots/` に出るので `.evidence/I###/` に写す
+   - `MODULE_NOT_FOUND` のときは、先に `docker compose run --rm --no-deps -T e2e npm install`（「8. E2E の落とし穴」と同じ）
+   - Playwright MCP では開けない（`.mcp.json` が許すのは `http://localhost` だけ）
+5. **片付ける**: `docker compose -p study-prod-local down -v --remove-orphans`（中のデータごと消える。開発環境と本物の本番のデータには触らない）

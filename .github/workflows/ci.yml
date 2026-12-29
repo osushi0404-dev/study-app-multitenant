@@ -28,8 +28,8 @@ jobs:
         env:
           SKIP: eslint
       - name: pip-audit
-        # I698: 本番用と開発用の両方の依存を監査する（dependency-audit.yml と同じコマンド）
-        run: pip-audit -r requirements.txt -r requirements-dev.txt
+        # I698: 本番用と開発用の両方の依存を監査する（dependency-audit.yml と同じコマンド）。I815: 例外の理由・外し方は docs/runbooks/dependency-audit.md「修正版が無いとき（例外）」
+        run: pip-audit -r requirements.txt -r requirements-dev.txt --ignore-vuln CVE-2026-137940
         working-directory: backend
       - name: Lock files match inputs
         # I698: 入力（requirements*.in）を変えて固定（requirements*.txt）を作り直していない変更を止める。

@@ -3,8 +3,10 @@
 # 実行: bash scripts/claude/tests/test_i187_frontend_verify_config.sh
 # ケースは docs/tests/open/I187_auto_test.md の TC-03 ①〜⑦ と対応する。
 # 別のファイルに当てるとき: MCP_JSON=... SETTINGS_JSON=... bash scripts/claude/tests/test_i187_frontend_verify_config.sh
+#   （このときは判定だけ。どちらも渡さないときは、判定の後に G0〜G4〔壊した写しで落ちること・I840〕も確かめる）
 set -uo pipefail
 REPO_ROOT="$(git rev-parse --show-toplevel)"
+JUDGE_ONLY="${MCP_JSON:-}${SETTINGS_JSON:-}"   # 既定値を入れる前に見る
 MCP_JSON="${MCP_JSON:-$REPO_ROOT/.mcp.json}"
 SETTINGS_JSON="${SETTINGS_JSON:-$REPO_ROOT/.claude/settings.json}"
 
@@ -52,6 +54,10 @@ EXPECTED_ARGS = [
 ]
 ck("①a playwright の command が npx", pw.get("command") == "npx")
 ck("①b playwright の args が計画と完全一致", pw.get("args") == EXPECTED_ARGS)
+# ①c スマホ用（I814）: パソコン用と同じ 12 語の後ろに端末の指定だけを足す（開ける先・保存先・秘密の扱いを同じにする）
+pwm = servers.get("playwright-mobile", {})
+ck("①c playwright-mobile の command が npx・args がパソコン用＋--device Pixel 7",
+   pwm.get("command") == "npx" and pwm.get("args") == EXPECTED_ARGS + ["--device", "Pixel 7"])
 
 # ② github の MCP は無い（I223 で外した。GitHub の操作は gh〔App の鍵〕だけ）
 ck("② github の MCP が無い", "github" not in servers)
@@ -68,17 +74,21 @@ ALLOWED = [
     "browser_emulate_media", "browser_close", "browser_console_messages",
     "browser_network_requests",  # 複数形 = 通信の一覧だけ
 ]
-missing = [t for t in ALLOWED if f"mcp__playwright__{t}" not in allow]
-ck(f"③ 許可する 20 個がすべて allow にある（不足: {missing}）", len(ALLOWED) == 20 and not missing)
+# パソコン用とスマホ用（I814）で同じ 20 個
+PREFIXES = ["mcp__playwright__", "mcp__playwright-mobile__"]
+missing = [p + t for p in PREFIXES for t in ALLOWED if p + t not in allow]
+ck(f"③ 許可する 20 個がパソコン用・スマホ用ともすべて allow にある（不足: {missing}）", len(ALLOWED) == 20 and not missing)
 
 # ④ 許可しないもの（単数形 browser_network_request = ヘッダー・本文を返す。複数形と 1 文字違い）
 NOT_ALLOWED = [
     "browser_run_code_unsafe", "browser_evaluate", "browser_file_upload", "browser_drop",
     "browser_network_request",
 ]
-present = [t for t in NOT_ALLOWED if f"mcp__playwright__{t}" in allow]
-ck(f"④a 許可しない 5 個が allow に無い（あった: {present}）", not present)
-wide = [r for r in allow if r.startswith("mcp__playwright") and r[len("mcp__playwright__"):] not in ALLOWED]
+present = [p + t for p in PREFIXES for t in NOT_ALLOWED if p + t in allow]
+ck(f"④a 許可しない 5 個がパソコン用・スマホ用とも allow に無い（あった: {present}）", not present)
+# mcp__playwright で始まる許可は、2 つの接頭辞のどちらか＋許可する 20 個のどれかに限る（サーバー全体・ワイルドカード・ほかの名前のサーバーを捕まえる）
+wide = [r for r in allow if r.startswith("mcp__playwright")
+        and not any(r.startswith(p) and r[len(p):] in ALLOWED for p in PREFIXES)]
 ck(f"④b サーバー全体・ワイルドカードの許可が無い（あった: {wide}）", not wide)
 
 # ⑤ Bash の許可
@@ -137,13 +147,58 @@ ck("⑥ deny の Read(**/.env.e2e) が残っている", "Read(**/.env.e2e)" in d
 # ⑦ MCP の書き先の見張り（/security-review）
 GUARD_CMD = 'bash "$CLAUDE_PROJECT_DIR"/.claude/hooks/reviewed-hook.sh scripts/claude/hooks/pretooluse_guard.py'  # I599: 起動役を通す
 entries = settings.get("hooks", {}).get("PreToolUse", [])
-ok7 = any(
-    e.get("matcher") == "mcp__playwright__.*"
-    and any(h.get("type") == "command" and h.get("command") == GUARD_CMD for h in e.get("hooks", []))
-    for e in entries
-)
-ck("⑦ PreToolUse に matcher mcp__playwright__.* で見張りが登録されている", ok7)
+# 見張りを登録した matcher が、パソコン用・スマホ用の両方の操作名に当たり、似た名前の別のサーバーには当たらない（I814・Claude Code は正規表現で比べる）
+import re
+MATCHER = "mcp__playwright(-mobile)?__.*"
+guard_matchers = [e.get("matcher", "") for e in entries
+                  if any(h.get("type") == "command" and h.get("command") == GUARD_CMD for h in e.get("hooks", []))]
+ok7m = any(all(re.fullmatch(m, p + "browser_take_screenshot") for p in PREFIXES)
+           and not re.fullmatch(m, "mcp__playwright-mobilex__browser_take_screenshot") for m in guard_matchers)
+ck("⑦a 見張りの matcher がパソコン用・スマホ用の操作名に当たり、似た名前に当たらない", ok7m)
+ok7 = MATCHER in guard_matchers
+ck(f"⑦b PreToolUse に matcher {MATCHER} で見張りが登録されている", ok7)
 
 print(f"---\npass={passed} fail={failed}")
 sys.exit(0 if failed == 0 else 1)
 PY
+rc=$?
+[ -n "$JUDGE_ONLY" ] && exit "$rc"
+
+# 失敗の注入（I840）: 設定の写しを 1 か所だけ壊して自分を流し直し、終了コードと FAIL の印の組を比べる。
+# 印まで比べるのは、別の理由で落ちたものを合格にしないため。本物の設定は書き換えない
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+# $1=名前 $2=期待する FAIL の印（空白区切り。無ければ空） $3=写しの壊し方（python。allow・hooks を書き換える）
+inject() {
+  local copy="$TMP/settings.json" out code marks want=0
+  [ -n "$2" ] && want=1
+  if ! python3 - "$SETTINGS_JSON" "$copy" "$3" <<'PY'
+import json
+import sys
+
+src, dst, mutate = sys.argv[1:4]
+with open(src, encoding="utf-8") as f:
+    settings = json.load(f)
+exec(mutate, {"allow": settings["permissions"]["allow"], "hooks": settings["hooks"]["PreToolUse"]})
+with open(dst, "w", encoding="utf-8") as f:
+    json.dump(settings, f, ensure_ascii=False)
+PY
+  then
+    echo "FAIL $1（写しを作れない）"; rc=1; return
+  fi
+  out="$(SETTINGS_JSON="$copy" bash "${BASH_SOURCE[0]}")"; code=$?
+  marks="$(sed -n 's/^FAIL \([^ ]*\) .*/\1/p' <<<"$out" | paste -sd ' ')"
+  if [ "$code" = "$want" ] && [ "$marks" = "$2" ]; then
+    echo "PASS $1"
+  else
+    echo "FAIL $1 expected=[exit $want: $2] got=[exit $code: $marks]"; rc=1
+  fi
+}
+
+inject "G0 壊さない写しは通る" "" "pass"
+inject "G1 スマホ用の許可を 1 つ抜くと ③" "③" "allow.remove('mcp__playwright-mobile__browser_snapshot')"
+inject "G2 許可しない操作を足すと ④a ④b" "④a ④b" "allow.append('mcp__playwright-mobile__browser_run_code_unsafe')"
+inject "G3 サーバー全体の許可を足すと ④b" "④b" "allow.append('mcp__playwright-mobile')"
+inject "G4 見張りの matcher を古い形に戻すと ⑦a ⑦b" "⑦a ⑦b" "[e.update(matcher='mcp__playwright__.*') for e in hooks if e.get('matcher') == 'mcp__playwright(-mobile)?__.*']"
+exit "$rc"
