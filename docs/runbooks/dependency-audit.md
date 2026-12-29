@@ -9,7 +9,7 @@ backend の依存を足す・上げるときの固定の作り直しは、下の
 ## 仕組みの概要
 
 - `.github/workflows/dependency-audit.yml` が**毎日 JST 7:00**（cron `0 22 * * *` UTC）に develop（`ref: develop` 固定）を checkout し、**PR ゲート（ci.yml）と同一条件**の監査を実行する:
-  - backend: `pip-audit -r requirements.txt -r requirements-dev.txt`（本番用と開発用の両方・全件 fail 対象。開発用は I698 から）
+  - backend: `pip-audit`（本番用と開発用の両方・全件 fail 対象。例外は下の「修正版が無いとき（例外）」の表だけ。開発用は I698 から）
   - frontend: `npm audit --audit-level=high`（devDependencies を含め high 以上を fail 対象）
   - 「同一条件」は**判定条件**の同一を指す。frontend の `npm ci` は省略している（npm audit は package-lock.json とレジストリ advisory DB のみで判定するため node_modules 不要・判定結果は PR ゲートと同一）
 - 監査 fail 時は `scripts/claude/dependency-audit-issue.sh` が GitHub イシューを自動起票する:
@@ -23,6 +23,20 @@ backend の依存を足す・上げるときの固定の作り直しは、下の
 2. そのイシューを I<番号> として、通常のイシューフロー（計画 → 実装 → テスト）で CVE に対応する。自動起票の本文は短いので、計画の前に `/grill-me I<番号>` で本文をひな形（`docs/issues/templates/issue_template.md`）の形に書き足す。別のイシューを起票し直さない
 3. 対応の PR の `Closes #<番号>` で、マージのときに dependency-audit イシューが閉じる
 4. クローズ後に監査が再度 fail した場合（新規 CVE）は新しいイシューが起票される
+
+## 修正版が無いとき（例外）
+脆弱性に修正版が無いと、版を上げて直せず、全部の PR の CI が止まる。次の 3 つがそろうときだけ、その 1 件を番号で見逃す（I815）。1 つでも欠けるときは例外にせず、その部品をやめる・使い方を変える・古い版に下げるを検討する。
+
+1. 修正版が無い（監査の `Fix Versions` が空で、PyPI の最新の版にも穴がある）
+2. このアプリに当たらない（穴のある機能を、`backend/` のコードとコンテナの site-packages のどちらも使っていないことを grep で確かめた）
+3. ユーザーの承認がある（監査は安全装置。`docs/runbooks/workflow.md`「止めて聞く条件」2）
+
+- 書き方: `--ignore-vuln <番号>` を 1 件ずつ付ける。直す所は `.github/workflows/ci.yml`・`.github/workflows/dependency-audit.yml`・`scripts/claude/tests/test_i109_dependency_audit.sh` の `BACKEND_AUDIT`・下の表の 4 か所（前の 3 つが食い違うとテストが落ちる）
+- 外し方: 修正版に上げる PR（Dependabot の PR なら、そのマージの後の PR）で、同じ 4 か所から消す
+
+| 番号 | 部品 | 当たらない理由 | 外すとき | 決めた日 |
+|---|---|---|---|---|
+| CVE-2026-137940 | pillow 13.0.0 | `ImageMath` の整数の割り算・剰余でプロセスが落ちる穴。アプリもほかの部品も `ImageMath` を使っていない | 修正版が出たとき。`ImageMath` を使うことにしたとき | 2026-12-27 |
 
 ## 手動実行（検証・任意時点の監査）
 

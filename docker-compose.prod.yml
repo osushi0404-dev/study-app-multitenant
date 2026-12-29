@@ -1,0 +1,138 @@
+# 本番の構成（I828）。開発用の docker-compose.yml とは重ねずに、これだけで動かす:
+#   docker compose -f docker-compose.prod.yml --env-file <値のファイル> up -d --build --wait
+# 手元で確かめるとき: docs/runbooks/frontend-verify.md §13（scripts/prod-local.sh）
+#
+# 値のファイルに要るもの（無いと起動の前に止まる。リポジトリに入れない）
+#   SECRET_KEY    50 文字以上の乱数（弱い値は core/settings.py も止める）。変えると全員のログインが切れる
+#   DB_PASSWORD   DB のパスワード（最初の起動で決まる。後で変えるときは DB の側も変える）
+#   SITE_DOMAIN   画面の host（パスキーの RP ID を兼ねる。変えると登録済みのパスキーが全部使えなくなる）
+#   SITE_ORIGIN   画面の URL（https://…・ポートまで）
+#   TLS_CERT_DIR  証明書のフォルダ（fullchain.pem・privkey.pem）
+# 任意: HTTP_PORT（既定 80）・HTTPS_PORT（既定 443）
+#
+# ホストにポートを開くのは frontend（nginx）だけにする。backend は nginx が付ける接続元・https の印を信じるので、
+# ポートを開くと印を偽れる（scripts/claude/tests/test_i828_prod_compose.sh が見る）
+name: study-prod
+
+x-backend: &backend
+  build:
+    context: ./backend
+    target: production
+  restart: unless-stopped
+  networks:
+    - app-network
+  environment:
+    DEBUG: "False"
+    SECRET_KEY: ${SECRET_KEY:?}
+    ALLOWED_HOSTS: ${SITE_DOMAIN:?}
+    DB_HOST: db
+    DB_PASSWORD: ${DB_PASSWORD:?}
+    REDIS_URL: redis://redis:6379/0
+    FRONTEND_URL: ${SITE_ORIGIN:?}
+    WEBAUTHN_RP_ID: ${SITE_DOMAIN:?}
+    WEBAUTHN_ALLOWED_ORIGINS: ${SITE_ORIGIN:?}
+
+services:
+  db:
+    image: postgres:15-alpine@sha256:54e0dd8e8cddcdbb9156c2486eed5a43eccb7214d7c6828097d41ce049fb3984
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: learning_app
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    networks:
+      - app-network
+
+  backend:
+    <<: *backend
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    # check は設定の誤り（パスキーの origin など）で止める。gunicorn の起動だけでは点検が動かない
+    command: >
+      sh -c "python manage.py check &&
+             python manage.py migrate --noinput &&
+             exec gunicorn --bind 0.0.0.0:8000 --workers 2 --access-logfile - core.wsgi:application"
+    healthcheck:
+      # nginx と同じヘッダーを付ける。付けないと https への転送（301）が返り、DB を見ないまま正常になる
+      test: ["CMD-SHELL", "curl -fsS -H 'X-Forwarded-Proto: https' -H \"Host: $$ALLOWED_HOSTS\" http://localhost:8000/health/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  celery:
+    <<: *backend
+    depends_on:
+      backend:
+        condition: service_healthy   # migrate の後
+    command: celery -A core worker -l info --concurrency 1   # 既定は CPU の数だけ増え、小さいサーバーに合わない
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A core inspect ping -d celery@$$HOSTNAME --timeout 5"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+      start_period: 30s
+
+  celery-beat:
+    <<: *backend
+    depends_on:
+      backend:
+        condition: service_healthy
+    command: celery -A core beat -l info
+    healthcheck:
+      test: ["CMD", "python", "-c", "from core.celery import app; app.connection_for_write().ensure_connection(max_retries=1, timeout=5)"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+      start_period: 30s
+
+  # 組み立てた画面と nginx（frontend/nginx.conf）
+  frontend:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ${TLS_CERT_DIR:?}:/etc/nginx/certs:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -kfsS -o /dev/null https://localhost/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  app-network:
+    driver: bridge

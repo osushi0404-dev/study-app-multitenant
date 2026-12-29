@@ -45,7 +45,7 @@ jobs:
           cache-dependency-path: e2e/package-lock.json
 
       - name: Install Playwright dependencies
-        run: npm ci && npx playwright install --with-deps chromium
+        run: npm ci && npx playwright install --with-deps chromium webkit
         working-directory: e2e
 
       - name: Run E2E tests

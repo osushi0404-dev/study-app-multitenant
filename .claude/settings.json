@@ -66,7 +66,27 @@
       "mcp__playwright__browser_emulate_media",
       "mcp__playwright__browser_close",
       "mcp__playwright__browser_console_messages",
-      "mcp__playwright__browser_network_requests"
+      "mcp__playwright__browser_network_requests",
+      "mcp__playwright-mobile__browser_navigate",
+      "mcp__playwright-mobile__browser_navigate_back",
+      "mcp__playwright-mobile__browser_snapshot",
+      "mcp__playwright-mobile__browser_find",
+      "mcp__playwright-mobile__browser_take_screenshot",
+      "mcp__playwright-mobile__browser_click",
+      "mcp__playwright-mobile__browser_hover",
+      "mcp__playwright-mobile__browser_drag",
+      "mcp__playwright-mobile__browser_type",
+      "mcp__playwright-mobile__browser_fill_form",
+      "mcp__playwright-mobile__browser_select_option",
+      "mcp__playwright-mobile__browser_press_key",
+      "mcp__playwright-mobile__browser_wait_for",
+      "mcp__playwright-mobile__browser_handle_dialog",
+      "mcp__playwright-mobile__browser_tabs",
+      "mcp__playwright-mobile__browser_resize",
+      "mcp__playwright-mobile__browser_emulate_media",
+      "mcp__playwright-mobile__browser_close",
+      "mcp__playwright-mobile__browser_console_messages",
+      "mcp__playwright-mobile__browser_network_requests"
     ],
     "ask": [
       "Edit(.secrets.baseline)",
@@ -172,7 +192,7 @@
         ]
       },
       {
-        "matcher": "mcp__playwright__.*",
+        "matcher": "mcp__playwright(-mobile)?__.*",
         "hooks": [
           {
             "type": "command",
