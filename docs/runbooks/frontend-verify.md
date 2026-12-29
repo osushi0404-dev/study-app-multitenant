@@ -123,3 +123,19 @@ I513 で作った。ダッシュボードまわりの数字を、毎回違う実
 - **ユーザーへの依頼の文例**:
   > 画面の確認に使う Playwright MCP の接続が切れています。`/mcp reconnect all` を打つか、`/mcp` を打って playwright を選び Reconnect（再接続）を選んでください。終わったら「つないだ」と返信してください。
 - 返信があったら、上の確かめ方でもう一度確かめてから続ける
+
+## 13. 本番の構成を手元で動かす（I828）
+本番用の `docker-compose.prod.yml`（DEBUG=False・gunicorn・組み立てた画面・nginx・https）を、開発環境と別のプロジェクト名 `study-prod-local` で起動して確かめる。nginx・Dockerfile・`settings.py` の DEBUG=False の分岐・`docker-compose.prod.yml` を変えたときに使う。
+
+1. **起動**: ユーザーがプロンプトに `! bash scripts/prod-local.sh` を打つ。Claude からは流せない（見張りが `docker compose -f` を許さない。人の見ていない設定ファイルをサンドボックスの外で動かさないため・I710）。頼むときは、実行する内容とホストのマウントを短く示す
+   - 仮の証明書と乱数の秘密の値を `.prod-local/`（gitignore）に作り、`https://localhost:8443` で開けるようにする。証明書は 30 日で切れる（切れたら `.prod-local/certs/` の 2 つのファイルを消して流し直す）
+   - 仮の証明書を PC の信頼済みに登録しない（登録すると、本番の応答の HSTS が localhost 全体に効き、開発の `http://localhost:<ポート>` が開けなくなる）
+2. **状態を見る**（ここから Claude ができる）: `docker compose -p study-prod-local ps -a`・`docker compose -p study-prod-local logs --tail 50 backend`
+3. **登録用リンクを用意する**: 出力にリンクが入るので、会話に出さずにファイルで渡す
+   - `docker compose -p study-prod-local exec -T backend sh -c "python manage.py create_official_organization '公式' prod_admin prod-admin@example.com > /tmp/registration-link.txt"`
+   - `docker compose -p study-prod-local cp backend:/tmp/registration-link.txt e2e/prod/registration-link.txt`
+   - 公式の組織は 1 つだけなので、やり直すときは 5. で消して起動し直すか、`python manage.py issue_registration_link` で出し直す
+4. **確かめる**: `docker compose run --rm --no-deps -T e2e npx playwright test -c prod`。登録 → パスキーでログイン → 画像つきの問題 → クイズと、応答のヘッダーを見る。画面キャプチャは `e2e/test-results/prod-shots/` に出るので `.evidence/I###/` に写す
+   - `MODULE_NOT_FOUND` のときは、先に `docker compose run --rm --no-deps -T e2e npm install`（「8. E2E の落とし穴」と同じ）
+   - Playwright MCP では開けない（`.mcp.json` が許すのは `http://localhost` だけ）
+5. **片付ける**: `docker compose -p study-prod-local down -v --remove-orphans`（中のデータごと消える。開発環境と本物の本番のデータには触らない）

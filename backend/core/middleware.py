@@ -258,10 +258,6 @@ class SecurityHeadersMiddleware(MiddlewareMixin):
 
     def process_response(self, request, response):
         """セキュリティヘッダーの追加"""
-        # HTTPS 強制 (本番環境)
-        if not request.is_secure() and hasattr(request, 'get_host'):
-            response['Strict-Transport-Security'] = 'max-age=31536000; includeSubDomains'
-
         # XSS 保護
         response['X-Content-Type-Options'] = 'nosniff'
         response['X-Frame-Options'] = 'DENY'
