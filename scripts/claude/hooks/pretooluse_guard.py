@@ -4449,7 +4449,7 @@ def main():
         sys.exit(0)
     # I187: Playwright MCP の保存（filename）はワークスペース内のどこにでも書け、Edit/Write の deny も効かない。
     # git に無い秘密情報（backend/.env 等）を上書きで失わないよう、書き先を .evidence/I###/ の直下に限る
-    if str(tool_name or "").startswith("mcp__playwright__"):
+    if str(tool_name or "").startswith(("mcp__playwright__", "mcp__playwright-mobile__")):
         fname = (data.get("tool_input") or {}).get("filename")
         if fname is not None and (not isinstance(fname, str) or ".." in fname
                                   or not _EVIDENCE_FILE_RE.fullmatch(fname)):

@@ -212,7 +212,7 @@ services:
 
   # E2E Tests (Playwright): e2e-init 完了後に起動する
   e2e:
-    image: mcr.microsoft.com/playwright:v1.65.2-jammy@sha256:8f1abdf2c107803994031a9e15192ff02442ac4a37897712e8e88b7e35a4d6c3
+    image: mcr.microsoft.com/playwright:v1.66.1-jammy@sha256:5998689d6e9096a1dcf8340e960a35fe4369b933bc0746d0e1ec83348e084673
     working_dir: /e2e
     volumes:
       - ./e2e:/e2e
@@ -232,8 +232,8 @@ services:
     profiles:
       - e2e
     # npm install: named volume のキャッシュを活かし差分のみ更新（2回目以降は数秒）。CI では e2e.yml が npm ci を使い決定論的インストールを保証
-    # npx playwright install chromium: イメージと @playwright/test の版がずれても、その版のブラウザを入れてから流す（版が同じなら何もしない。ずれている間は実行のたびに取り直す〔約 150MB〕が、Dependabot の次のイメージの PR でそろう・I213）
-    command: sh -c "npm install && npx playwright install chromium && npm test"
+    # npx playwright install chromium webkit: イメージと @playwright/test の版がずれても、その版のブラウザを入れてから流す（版が同じなら何もしない。ずれている間は実行のたびに取り直す〔約 150MB〕が、Dependabot の次のイメージの PR でそろう・I213）
+    command: sh -c "npm install && npx playwright install chromium webkit && npm test"
 
 volumes:
   postgres_data:
