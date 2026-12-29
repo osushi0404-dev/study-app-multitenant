@@ -33,6 +33,8 @@
 - [implement] /simplify の指摘のうち、⑦a を見張りの登録の matcher に当てる形に・G1 の二重の sed を固定の置き換えに・auth の spec を定数 1 つに・workers: 1 が仮の手当てだとコメントに、を直した。project の組み立てを flatMap にする・skip を describe にまとめる／タグにする・matcher を広い正規表現にする・CI のブラウザのキャッシュと並べ替えは見送った — 明示の並びのほうが読みやすい／守りの当て先は名前を並べて閉じる側に倒す（足したサーバーは .mcp.json の変更でレビューを通る）／CI の組み直しは範囲の外で時間の上限なし（設計確認メモ）
 - [implement] 手動テスト No.3（スマホ用の MCP の起動）の前倒しは、新しいセッションがサンドボックスの中で動き npm の取得と Claude のログインの鍵が使えず成立しなかった。test-gate でユーザーの ! で流す — V5 は実験必須で、読んで代えられないため
 - [implement] フロントのコード（frontend/src）は変えていないので npm run build は流さない。e2e の設定が読めることは --list で確かめた — 変えたのは E2E の設定とテストだけ
+- [review-gate] 敵対的レビュー 1 周目は V5 だけ未検証（実験役の起動が拒否された）。ユーザーの `!` の確かめで、スマホ用の MCP は承認なしで起動・412×839 で撮れたが、backend/x.png は止まらなかった（見張りはマージ前の写しで動く決まりのため・判定の中身は TC-03 で確かめ済み）。V5 を TC で覆う「読んで可」に直し、マージ後の測定を後に回す項目にして 2 周目へ — 決まり（3-3）で TC で覆ったときだけ下げられるため
+- [review-gate] 確かめで書かれた backend/x.png は消さずに作業用のフォルダ（/tmp/claude-1000/s/612532735722/scratchpad/I814_x.png）へ移した — ファイルの削除は承認制のため
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
