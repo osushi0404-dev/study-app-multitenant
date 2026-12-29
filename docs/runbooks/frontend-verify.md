@@ -19,7 +19,7 @@ I187 で決めた、フロントの変更を Claude が人に頼まずに画面�
 2. Playwright MCP 用の chromium（MCP の版に合ったもの。`~/.cache/ms-playwright/` に入る）: `npx -y -p @playwright/mcp@0.0.83 playwright install chromium`
 3. `e2e/.env.e2e`（無ければ `e2e/.env.e2e.example` からユーザーがコピーしてパスワードを設定。Claude は読まない）
 4. ワークツリーで作業するときは `bash scripts/claude/wt-ports.sh`（`docs/runbooks/worktree.md`）
-5. `.mcp.json` を変えたあとは Claude Code を開き直す（MCP はセッション開始時に読まれる）。初回は `playwright` サーバーを使うか確認が出るので許可する
+5. `.mcp.json` を変えたあとは Claude Code を開き直す（MCP はセッション開始時に読まれる）。初回は `playwright` サーバーを使うか確認が出るので許可する。サーバーはパソコン用の `playwright` とスマホ用の `playwright-mobile` の 2 つ（I814）
 
 ## 3. 起動と URL
 - `docker compose up -d --build --renew-anon-volumes`（frontend を含む。標準の起動コマンド・理由は common-commands.md）
@@ -63,6 +63,12 @@ I187 で決めた、フロントの変更を Claude が人に頼まずに画面�
 - 画像の列は `.evidence/I###/` 直下のファイル名（複数はカンマ区切り）。確かめられない理由があるときは `理由: …` と書く（例: `理由: バックエンドだけの不具合で画面に出ない`）
 - test-gate 段階で `bash scripts/claude/check-frontend-evidence.sh I###` が、`frontend/src` を変えたイシューでこの行と画像の実在を確かめる。無ければ不合格（不合格のときの扱いは `.claude/skills/test-gate/SKILL.md`）
 
+### スマホで確かめる（I814）
+- Claude の画面の確かめ: スマホ用の MCP `playwright-mobile`（Pixel 7 の大きさ・タッチ・スマホの UA。chromium）を使う。操作名は `mcp__playwright-mobile__browser_*` で、許可・保存先の制限（`.evidence/I###/`）・ログインのしかたはパソコン用と同じ。端末は起動の時に決まるので、`browser_resize` で幅を変えるのはパソコン用で行う
+- CI: E2E のジョブが、Pixel 7（chromium）と iPhone 15（WebKit）でも `auth`・`dashboard-layout`・`quiz-session`・`image-modal`・`settings` の 5 つの spec を流す（`e2e/playwright.config.ts` の `mobile-*` の project）。管理者の画面とパスキーの登録はパソコンだけ
+- 1 本だけ流す: `docker compose --profile e2e run --rm e2e npx playwright test --project=mobile-safari-authed`（`--project` は `mobile-chrome-authed`・`mobile-chrome-unauthed`・`mobile-safari-authed`・`mobile-safari-unauthed`）
+- まねる方法で分からないこと（本物の端末・iPhone の本物の Safari・キーボードやアドレスバーの動き・使い心地）は、公開の前に人が実機で見る
+
 ## 7. 画像が消えるタイミング
 - `.evidence/` は gitignore 済み。ワークツリーの片付け（`wt-remove.sh`・公式の自動片付け）で一緒に消える（`git worktree remove` は gitignore 済みのファイルを変更とみなさず、フォルダごと消す）
 - close 段階では消さない（Approve & Merge の前にユーザーが見られる）。ただしワークツリーのセッションを終えると、公式の自動片付けで消えることがある
@@ -95,6 +101,7 @@ I187 で決めた、フロントの変更を Claude が人に頼まずに画面�
 - `.mcp.json` の `@playwright/mcp@x.y.z` を変える PR で行う（`.mcp.json` は Dependabot の対象外なので手で上げる）。公開から Dependabot の待ち日数（`.github/dependabot.yml` の cooldown・`docs/runbooks/dependency-audit.md`）以上たった版を選び（`npm view @playwright/mcp time`）、その版だけを依存に持つ一時的な package.json で `npm audit` を流して high/critical が 0 であることを確かめる
 - 中で使う playwright の版が変わると chromium の取得し直しが要る（「2. 初回だけの準備」の 2 を新しい版で実行）
 - `scripts/claude/tests/test_i187_frontend_verify_config.sh` の期待値（版）も一緒に変える
+- `.mcp.json` の `playwright` と `playwright-mobile` の 2 つの版を同じに上げる（テストの①c が同じ args を求める・I814）
 
 ## 11. 確かめ用のデータ（ダッシュボード）
 I513 で作った。ダッシュボードまわりの数字を、毎回違う実際のデータで確かめるための手順（決め打ちの値を出していても、2 回目に食い違って気づける）。データは開発の DB の確かめ用の利用者 `verify_i487`（ユーザー ID で入る・専用の組織・科目「確かめ数学」「確かめ英語」）だけ。利用者・組織・科目・問題は残し、クイズのセッションと解答だけを作り直す。
@@ -123,3 +130,19 @@ I513 で作った。ダッシュボードまわりの数字を、毎回違う実
 - **ユーザーへの依頼の文例**:
   > 画面の確認に使う Playwright MCP の接続が切れています。`/mcp reconnect all` を打つか、`/mcp` を打って playwright を選び Reconnect（再接続）を選んでください。終わったら「つないだ」と返信してください。
 - 返信があったら、上の確かめ方でもう一度確かめてから続ける
+
+## 13. 本番の構成を手元で動かす（I828）
+本番用の `docker-compose.prod.yml`（DEBUG=False・gunicorn・組み立てた画面・nginx・https）を、開発環境と別のプロジェクト名 `study-prod-local` で起動して確かめる。nginx・Dockerfile・`settings.py` の DEBUG=False の分岐・`docker-compose.prod.yml` を変えたときに使う。
+
+1. **起動**: ユーザーがプロンプトに `! bash scripts/prod-local.sh` を打つ。Claude からは流せない（見張りが `docker compose -f` を許さない。人の見ていない設定ファイルをサンドボックスの外で動かさないため・I710）。頼むときは、実行する内容とホストのマウントを短く示す
+   - 仮の証明書と乱数の秘密の値を `.prod-local/`（gitignore）に作り、`https://localhost:8443` で開けるようにする。証明書は 30 日で切れる（切れたら `.prod-local/certs/` の 2 つのファイルを消して流し直す）
+   - 仮の証明書を PC の信頼済みに登録しない（登録すると、本番の応答の HSTS が localhost 全体に効き、開発の `http://localhost:<ポート>` が開けなくなる）
+2. **状態を見る**（ここから Claude ができる）: `docker compose -p study-prod-local ps -a`・`docker compose -p study-prod-local logs --tail 50 backend`
+3. **登録用リンクを用意する**: 出力にリンクが入るので、会話に出さずにファイルで渡す
+   - `docker compose -p study-prod-local exec -T backend sh -c "python manage.py create_official_organization '公式' prod_admin prod-admin@example.com > /tmp/registration-link.txt"`
+   - `docker compose -p study-prod-local cp backend:/tmp/registration-link.txt e2e/prod/registration-link.txt`
+   - 公式の組織は 1 つだけなので、やり直すときは 5. で消して起動し直すか、`python manage.py issue_registration_link` で出し直す
+4. **確かめる**: `docker compose run --rm --no-deps -T e2e npx playwright test -c prod`。登録 → パスキーでログイン → 画像つきの問題 → クイズと、応答のヘッダーを見る。画面キャプチャは `e2e/test-results/prod-shots/` に出るので `.evidence/I###/` に写す
+   - `MODULE_NOT_FOUND` のときは、先に `docker compose run --rm --no-deps -T e2e npm install`（「8. E2E の落とし穴」と同じ）
+   - Playwright MCP では開けない（`.mcp.json` が許すのは `http://localhost` だけ）
+5. **片付ける**: `docker compose -p study-prod-local down -v --remove-orphans`（中のデータごと消える。開発環境と本物の本番のデータには触らない）

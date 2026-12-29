@@ -19,7 +19,7 @@ ck() { if [ "$2" = "$3" ]; then printf 'PASS %s\n' "$1"; pass=$((pass+1));
        else printf 'FAIL %s expected=[%s] got=[%s]\n' "$1" "$2" "$3"; fail=$((fail+1)); fi; }
 
 FILES=(.github/dependabot.yml .github/workflows/ci.yml .github/workflows/e2e.yml .github/workflows/dependency-audit.yml
-       backend/Dockerfile frontend/Dockerfile frontend/Dockerfile.dev docker-compose.yml)
+       backend/Dockerfile frontend/Dockerfile frontend/Dockerfile.dev docker-compose.yml docker-compose.prod.yml)
 
 # $1=項目 $2=見る場所（リポジトリのルートか写し）。食い違いを出して 1、無ければ 0
 chk() {
@@ -76,10 +76,11 @@ elif item == "I1":
                 errs.append(f"{df}: 指紋（@sha256:）で固定していない: {m.group(1)}")
             if m.group(2):
                 stages.add(m.group(2))
-    for name, svc in (load("docker-compose.yml").get("services") or {}).items():
-        img = svc.get("image")
-        if img and not DIGEST.search(img):
-            errs.append(f"docker-compose.yml の {name}: 指紋（@sha256:）で固定していない: {img}")
+    for compose in ("docker-compose.yml", "docker-compose.prod.yml"):
+        for name, svc in (load(compose).get("services") or {}).items():
+            img = svc.get("image")
+            if img and not DIGEST.search(img):
+                errs.append(f"{compose} の {name}: 指紋（@sha256:）で固定していない: {img}")
 elif item == "V1":
     anon = []
     for name, svc in (load("docker-compose.yml").get("services") or {}).items():
@@ -123,6 +124,7 @@ R="$(mkroot w3a)"; sed -i '/::add-mask::/d' "$R/.github/workflows/e2e.yml"; fg W
 R="$(mkroot w3b)"; sed -i '/::add-mask::/{h;d};/GITHUB_ENV/G' "$R/.github/workflows/e2e.yml"; fg W3b W3 "$R"   # 伏せ字を書き込みの後へ動かす
 R="$(mkroot i1a)"; sed -i 's/@sha256:[0-9a-f]*//' "$R/backend/Dockerfile"; fg I1a I1 "$R"
 R="$(mkroot i1b)"; sed -i '0,/@sha256:[0-9a-f]*/s///' "$R/docker-compose.yml"; fg I1b I1 "$R"
+R="$(mkroot i1c)"; sed -i '0,/@sha256:[0-9a-f]*/s///' "$R/docker-compose.prod.yml"; fg I1c I1 "$R"
 R="$(mkroot v1)"; sed -i 's#^\(\( *\)- postgres_data:/var/lib/postgresql/data\)$#\1\n\2- /var/lib/postgresql/extra#' "$R/docker-compose.yml"; fg V1 V1 "$R"
 
 printf -- '---\npass=%s fail=%s\n' "$pass" "$fail"

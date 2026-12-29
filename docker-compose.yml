@@ -212,7 +212,7 @@ services:
 
   # E2E Tests (Playwright): e2e-init 完了後に起動する
   e2e:
-    image: mcr.microsoft.com/playwright:v1.65.2-jammy@sha256:8f1abdf2c107803994031a9e15192ff02442ac4a37897712e8e88b7e35a4d6c3
+    image: mcr.microsoft.com/playwright:v1.66.1-jammy@sha256:5998689d6e9096a1dcf8340e960a35fe4369b933bc0746d0e1ec83348e084673
     working_dir: /e2e
     volumes:
       - ./e2e:/e2e
@@ -232,32 +232,13 @@ services:
     profiles:
       - e2e
     # npm install: named volume のキャッシュを活かし差分のみ更新（2回目以降は数秒）。CI では e2e.yml が npm ci を使い決定論的インストールを保証
-    # npx playwright install chromium: イメージと @playwright/test の版がずれても、その版のブラウザを入れてから流す（版が同じなら何もしない。ずれている間は実行のたびに取り直す〔約 150MB〕が、Dependabot の次のイメージの PR でそろう・I213）
-    command: sh -c "npm install && npx playwright install chromium && npm test"
-
-  # Nginx (Production only)
-  nginx:
-    image: nginx:alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
-      - backend_static:/var/www/static
-      - frontend_build:/var/www/html
-    depends_on:
-      - backend
-    networks:
-      - app-network
-    profiles:
-      - production
+    # npx playwright install chromium webkit: イメージと @playwright/test の版がずれても、その版のブラウザを入れてから流す（版が同じなら何もしない。ずれている間は実行のたびに取り直す〔約 150MB〕が、Dependabot の次のイメージの PR でそろう・I213）
+    command: sh -c "npm install && npx playwright install chromium webkit && npm test"
 
 volumes:
   postgres_data:
   redis_data:
   backend_static:
-  frontend_build:
   backend_logs:
   e2e_node_modules:   # named volume: Playwright Docker イメージ（Linux）向け node_modules を保持
 

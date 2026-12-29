@@ -55,15 +55,48 @@ check "テスト用 simulate 分岐の存在" grep -qF "inputs.simulate_failure"
 # I698: 本番用と開発用の両方を監査する（片方が本番用だけに戻ると落ちる）
 # I703: ファイル全体ではなく backend のジョブの run の中で、シェルのコメントの行を除いて探す
 # （コメントに文字列だけが残り、コマンドが戻っても通る false-green を防ぐ）
-BACKEND_AUDIT="pip-audit -r requirements.txt -r requirements-dev.txt"
-BACKEND_AUDIT_WF="$(job_block "$WF" backend-audit 2>/dev/null | grep -vE '^[[:space:]]*#')"
-BACKEND_AUDIT_CI="$(job_block "$CI_WF" backend-lint 2>/dev/null | grep -vE '^[[:space:]]*#')"
-if printf '%s\n' "$BACKEND_AUDIT_WF" | grep -qF -- "$BACKEND_AUDIT" \
-  && printf '%s\n' "$BACKEND_AUDIT_CI" | grep -qF -- "$BACKEND_AUDIT"; then
-  ok "backend 監査コマンドの CI 同一性（ペア検証）"
+# I815: 「含む」でなく行の全体の一致で見る。例外（--ignore-vuln）が片方だけに・黙って足されると落ちる。
+# 例外を足す・外すときは、この 1 行と docs/runbooks/dependency-audit.md の表も一緒に変える
+BACKEND_AUDIT="pip-audit -r requirements.txt -r requirements-dev.txt --ignore-vuln CVE-2026-137940"
+# backend_audit_ok <毎日の監査の yml> <ci.yml>: 監査の行がそれぞれちょうど 1 行で、決めた形と同じか
+backend_audit_ok() {
+  local wf_run ci_run
+  wf_run="$(job_block "$1" backend-audit 2>/dev/null | sed -E 's/^[[:space:]]+//' | grep -v '^#')"
+  ci_run="$(job_block "$2" backend-lint 2>/dev/null | sed -E 's/^[[:space:]]+//' | grep -v '^#')"
+  # tee が監査の失敗を隠さないよう、毎日の監査には pipefail が要る
+  printf '%s\n' "$wf_run" | grep -qxF 'set -o pipefail' \
+    && [ "$(printf '%s\n' "$wf_run" | grep -F 'pip-audit')" = "$BACKEND_AUDIT 2>&1 | tee /tmp/audit_backend.txt" ] \
+    && [ "$(printf '%s\n' "$ci_run" | grep -F 'pip-audit')" = "$BACKEND_AUDIT" ]
+}
+if backend_audit_ok "$WF" "$CI_WF"; then
+  ok "backend 監査コマンドの CI 同一性（ペア検証・例外も一致）"
 else
-  ng "backend 監査コマンドの CI 同一性（ペア検証）"
+  ng "backend 監査コマンドの CI 同一性（ペア検証・例外も一致）"
 fi
+# 失敗の注入: 一時の写しを崩すと不一致になること
+FG_DIR="$(mktemp -d)"
+# fg <説明> <毎日の監査への sed> <ci.yml への sed>（崩さない側は空の式）
+fg() {
+  sed -E "$2" "$WF" > "$FG_DIR/wf.yml"
+  sed -E "$3" "$CI_WF" > "$FG_DIR/ci.yml"
+  if cmp -s "$WF" "$FG_DIR/wf.yml" && cmp -s "$CI_WF" "$FG_DIR/ci.yml"; then
+    ng "失敗の注入: $1（写しが元のまま）"
+  elif backend_audit_ok "$FG_DIR/wf.yml" "$FG_DIR/ci.yml"; then
+    ng "失敗の注入: $1（合格してしまう）"
+  else
+    ok "失敗の注入: $1"
+  fi
+}
+# 架空の例外を足して崩す（今ある例外の番号に頼ると、例外を外したときにこのテストが落ちる）
+EXTRA="s/(pip-audit -r requirements\.txt -r requirements-dev\.txt)/\1 --ignore-vuln CVE-0000-0000/"
+fg "(a) ci.yml だけに例外を追加" "" "$EXTRA"
+fg "(b) 毎日の監査だけに例外を追加" "$EXTRA" ""
+fg "(c) 両方に決めていない例外を追加" "$EXTRA" "$EXTRA"
+fg "(d) ci.yml の失敗の握りつぶし" "" "s/(pip-audit -r .*)$/\1 || true/"
+fg "(e) 毎日の監査の失敗の握りつぶし" "s/(pip-audit -r .*)$/\1 || true/" ""
+fg "(f) ci.yml の監査の行を削除" "" "/pip-audit -r /d"
+fg "(g) 毎日の監査の pipefail を削除" "/set -o pipefail/d" ""
+rm -rf "$FG_DIR"
 # I551: 画面は開発の道具も含めて high 以上を見る（--omit=dev・--audit-level=critical に戻さない）
 FRONT_AUDIT_WF="$(job_block "$WF" frontend-audit 2>/dev/null | grep -F 'npm audit')"
 FRONT_AUDIT_CI="$(job_block "$CI_WF" frontend-lint 2>/dev/null | grep -F 'npm audit')"

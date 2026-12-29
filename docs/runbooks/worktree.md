@@ -167,7 +167,7 @@ docker compose up -d --build --renew-anon-volumes   # (2) 起動（正準手順�
 | backend | `BACKEND_PORT` | 8000 |
 | frontend | `FRONTEND_PORT` | 3000 |
 
-（`nginx` の 80 / 443 は `profiles: production` 配下のため、既定の `docker compose up` では起動しない＝ポート変数化の対象外。）
+（本番の構成は別のファイル `docker-compose.prod.yml` で、`docker compose up` では起動しない。手元で動かすときのポートは 8080 / 8443〔`docs/runbooks/frontend-verify.md` §13〕）
 
 **オフセット規約**: STEP=10。primary=offset 0（既定ポート）、追加ワークツリーは +10 ずつ（次=10, 次=20 ...）。`port = 既定 + offset`（例: offset=10 → db 5442 / redis 6389 / backend 8010 / frontend 3010）。base 間隔が広いためサービス間衝突は起きない。
 
