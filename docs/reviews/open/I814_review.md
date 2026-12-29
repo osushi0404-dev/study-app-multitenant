@@ -80,6 +80,7 @@
 - [retro] 改善案: 見張りを変える計画の実機の確かめ → #724 に同梱（決定論のテストで覆い、実機はマージ後）／承認の画面の予告漏れ → 見送り（記憶に決まりがある）／手元の回数の制限 → #840
 - [retro] 残余リスク処遇は計画書の「残余リスク処遇」に書いた（High 以上なし）
 - [close] develop を取り込んだ（I815・I828 など）。取り込みが docker-compose.yml・frontend-verify.md にも触れたので、gate-check が unreviewed で落ちた。決まりどおり review-gate に戻す — 取り込んだ後の中身をレビューに通すため
+- [review-gate] 取り込みの後の敵対的レビューは周回の上限（2 周）で起動しなかった。ユーザーが「BPの観点、開発効率の観点でベストなやり方で進めて。」と委ねたので、勧めた案（1 周だけ延長・--round-limit 3）で流す（12-29）— 取り込んだ差分を見る OK の周を作り、gate-check を決まりどおり通すため
 - [review-gate] 確かめで書かれた backend/x.png は消さずに作業用のフォルダ（/tmp/claude-1000/s/612532735722/scratchpad/I814_x.png）へ移した — ファイルの削除は承認制のため
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
