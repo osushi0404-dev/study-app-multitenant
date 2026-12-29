@@ -27,3 +27,6 @@ bash scripts/claude/tests/test_i187_mcp_filename_guard.sh
 ## 実行記録
 - 2026-12-29（計画の前の確かめ・develop b9608e81）`docker compose … run --rm e2e npx playwright test tests/settings.spec.ts --project=chromium-authed --retries=0` → exit 1（`Executable doesn't exist`。イメージ 1.66.1 と @playwright/test 1.65.2 のずれ）
 - 2026-12-29（同上）`docker compose … run --rm e2e`（既定のコマンド・制限なし）→ exit 0（66 passed・4 skipped・1 flaky）
+- 2026-12-29 TC-02（直す前・直した後）と TC-03・その FG → 上の表のとおり
+- 2026-12-29 CI（PR #843・HEAD b2937fdf）→ 全ジョブ success（TC-01・TC-03 の CI 実行）
+- 2026-12-29 17:16 `docker compose … run --rm e2e` を続けて 2 回 → どちらも exit 0（67 passed・4 skipped）

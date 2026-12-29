@@ -14,8 +14,8 @@
 - Config: E2E の設定のコメント・E2E のテスト・手順書・ハーネスのテスト
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: CI（PR #843）全ジョブ success・TC-01〜TC-04 OK
+- 手動: No.1（見張りの実測・exit 12）OK・No.2（続けて 2 回）OK
 
 ## 計画との差分
 - なし
@@ -39,3 +39,6 @@ STAGE_DONE: plan-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 - [review-gate] 1 周目で OK・敵対的レビューは不要（高リスク No）。止める指摘なし
 STAGE_DONE: review-gate NEXT: test-gate
+- [test-gate] 人の手動テスト No.1 は計画の段階でユーザーが済ませた結果（exit 12）を使い、頼み直さない — 測ったのは develop の見張りで、このブランチは見張りを変えていないため
+STAGE_DONE: test-gate NEXT: human-test
+STAGE_DONE: human-test NEXT: retro
