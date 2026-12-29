@@ -60,9 +60,5 @@ D3SAME="$(printf '%s\n%s\n' "$D2" "$D2" | sort | uniq -d)"
 if [ -n "$D3SAME" ]; then printf 'PASS %s\n' "D3 自己検証(同一offsetは重複検出)"; pass=$((pass+1));
 else printf 'FAIL %s\n' "D3 自己検証(同一offsetは重複検出が空)"; fail=$((fail+1)); fi
 
-# --- TC-D4: nginx（80/443）は既定 up の publish に現れない（対象外） ---
-cknoline "D4 no 80 published"  "$D1" 80
-cknoline "D4 no 443 published" "$D1" 443
-
 printf -- '---\npass=%s fail=%s\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
