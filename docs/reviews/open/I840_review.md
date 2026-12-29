@@ -1,10 +1,13 @@
 # I840 レビュー: I814 のレビューの残り
 
 ## 変更概要
-- （実装の後に書く）
+- ログアウトの E2E が、ほかのテストと共有する認証を無効にしないようにした。手元の E2E の手順書の足りない説明を補い、設定のテストに「壊した写しで落ちること」の確かめを組み込んだ
 
 ## 変更点
-- （実装の後に書く）
+- `e2e/tests/auth.spec.ts`: ログアウトのテストが、その場で e2e_user_c としてログインしてからログアウトする
+- `e2e/playwright.config.ts`: `workers: 1` のコメント（値は同じ）
+- `docs/runbooks/frontend-verify.md` 8 節: 上書きのファイルを 3 行に統一・版がずれたときの落とし穴を追加
+- `scripts/claude/tests/test_i187_frontend_verify_config.sh`: G0〜G4（失敗の注入）
 
 ## 影響範囲
 - Backend/Frontend/DB: なし
@@ -31,3 +34,5 @@ STAGE_DONE: plan NEXT: plan-review
 - [plan-review] 2 回続けて Blocker だったが、止めずに文書を直してもう一度レビューする — どちらも計画書の書き漏れで、要件・範囲を変えずに直せるため（安全側の選択肢がある）
 - [plan-review] 3 回目で OK・高リスク No。Info 2 件は計画書・自動テスト文書に反映し、再レビューはしない — 方式・範囲・受け入れ条件を変えないため
 STAGE_DONE: plan-review NEXT: implement
+- [implement] /simplify の指摘のうち、手順書の上書きのファイルの一本化を採った — 見分けの手間と写しを無くせるため（計画変更記録）
+- [implement] /simplify の指摘のうち、compose の entrypoint 化は後に回す項目へ、G0 の削除・失敗の注入の並列化・ログインの 3 行の関数化は見送った — 範囲の外／壊さない写しが通ることは計画の R3 で要る／どれも減る手間が小さい

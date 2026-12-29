@@ -78,8 +78,8 @@ test.describe('ログアウトフロー', () => {
 ```
 
 ### 4-4. `docs/runbooks/frontend-verify.md` 8 節
-- 「続けて流すとログインのレート制限…」の行（84 行）: 全体を流すとき（既定のコマンド）は、1 回だけでもログインが 5 回を超え、パスキーの spec も入るので、初めから下の行（86 行）の 3 行のファイル（`RATELIMIT_ENABLE=false`・`WEBAUTHN_RP_ID=frontend`・`WEBAUTHN_ALLOWED_ORIGINS=http://frontend:3000`）を重ねることを足す。パスキーを使わない spec を 1 ファイルだけ流すときは、今までどおり 1 行でよい。
-- パスキーの行（86 行）: 3 行のファイルは、パスキーの spec を 1 本流すときだけでなく、全体を流すときにも使うことを足す。
+- 「続けて流すとログインのレート制限…」の行（84 行）: 上書きのファイルを、流す spec によらず同じ 3 行（`RATELIMIT_ENABLE=false`・`WEBAUTHN_RP_ID=frontend`・`WEBAUTHN_ALLOWED_ORIGINS=http://frontend:3000`）にする。全体を流すと 1 回だけでもログインが 5 回を超えることも書く（計画変更記録 implement）。
+- パスキーの行（86 行）: パスキーを使う spec の名前（`passkey`・`registration-link`・`signup`）を挙げ、手順は 84 行を指すだけにする。
 - 1 行足す: イメージ（`docker-compose.yml` の `e2e`）と `@playwright/test`（`e2e/package.json`）の版がずれている間は、`npx playwright test …` を直接指定する形が `Executable doesn't exist` で落ちる。避け方は、既定のコマンド（中でブラウザを入れる）で全体を流すか、組の Dependabot の PR をマージして版をそろえること（`docs/runbooks/dependency-audit.md`「一緒にマージすべき組」）。
 
 ### 4-5. `scripts/claude/tests/test_i187_frontend_verify_config.sh`: 失敗の注入を組み込む
@@ -140,6 +140,7 @@ Danger Ops: 無
 |---|---|---|
 | 外で動く一覧のスクリプトが、引数の `{` `}` などで付け替わらずに中で動くとき、理由が表示されない。`docs/runbooks/danger-ops.md` の文字の一覧にも波かっこ・`\` が明記されていない（調査結果 6） |  | 見張りの部品（`.claude/hooks/unreviewed.py`）の変更で、このイシューの範囲の外。安全の側に倒れているので急がない |
 | `auth.spec.ts` の I502 TC-13 が手元で 1 回落ちた（refresh が 401・再試行で通る）原因の確かめ（調査結果 7） |  | 原因が画面の側の動きにあるかもしれず、テストの直しだけで済むか分からない。CI では落ちていない |
+| `docker-compose.yml` の e2e の準備（`npm install`・`npx playwright install`）を `command` から `entrypoint` へ移し、`npx playwright test …` を直接指定しても準備が走るようにする（`MODULE_NOT_FOUND` と版のずれの落とし穴を根本から無くす案） |  | `docker-compose.yml` は計画の範囲の外で、直すのに人の承認が要る。見張りの判定への影響も確かめが要る |
 | e2e コンテナのイメージと `@playwright/test` の版をそろえる（#821 のマージ） | #835 | Dependabot の PR の受け取りの範囲。それまでは既定のコマンドで流せる（調査結果 4） |
 
 ## 必ず確かめる項目（高リスク時の敵対的レビューが判定に使う）
@@ -152,6 +153,7 @@ Danger Ops: 無
 ## 計画変更記録
 - 2026-12-29 plan-review: 指摘 3 件を反映（後に回す項目の表に版をそろえる件の行を足す・TC-02 の流し方と合否の取り方・4-5 の判定の位置と呼び直す先）。方式・範囲・受け入れ条件は変えない。計画レビューのやり直し: 要（Blocker の直しのため）
 - 2026-12-29 plan-review（2 回目）: 全体を流すときの上書きのファイルは 3 行であることを、4-4・調査結果 4・5・手動テスト No.2 に書いた。TC-02 の一時のテストの import も書いた。3 回目（OK）の Info 2 件（No.2 を流す順番・project を絞る書き方）も反映した。方式・範囲・受け入れ条件は変えない。計画レビューのやり直し: 要（Blocker の直しのため）
+- 2026-12-29 implement: 計画書の記載: 4-4「パスキーを使わない spec を 1 ファイルだけ流すときは、今までどおり 1 行でよい」 → 採った方法: 流す spec によらず、いつも同じ 3 行のファイルを重ねる。手順は 84 行に 1 回だけ書き、パスキーの行は原因とそこへの参照だけにする — 理由: spec がパスキーを使うかを見分ける手間と、同じ手順の 2 か所の写しを無くせる（/simplify の指摘。3 行で全体が通ることは実測済み）。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件は変えない）
 
 ## レビュー結果
 - [20261229_1645 判定: ✅ 完了](../../reviews/I840_plan_review_20261229_1645.md)
