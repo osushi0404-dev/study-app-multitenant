@@ -25,7 +25,7 @@
    - CI は `npm ci && npx playwright install --with-deps chromium webkit` をホストで流し、このイメージを使わないので影響しない（`.github/workflows/e2e.yml`）。
 5. 上の 4 の全体の実測（3 行のファイル）では、回数の制限で落ちなかった。`RATELIMIT_ENABLE=false` を重ねる手順書の 8 節の方法は、スマホの project にも効く。ただし全体にはパスキーを使う spec（`passkey`・`registration-link`・`signup`）が入り、backend の既定（RP ID が `localhost`）では通らないので、全体を流すときは `WEBAUTHN_*` の 2 行も要る。手順書でその 3 行を案内しているのは `passkey.spec.ts` を 1 本流す行（86 行）だけで、回数の制限の行（84 行）は 1 行だけのファイルを案内している。
 6. **見張りの実測を Claude が流せるか**: `bash scripts/claude/check-permission-prompt.sh mcp mcp__playwright-mobile__browser_take_screenshot '{"filename": "backend/x.png"}'` を 2 回流し、どちらも exit 2（`claude -p が失敗しました`）。サンドボックスの中で動き、`registry.npmjs.org` への接続が止められた。`backend/x.png` は書かれていない。
-   - 中で動いた理由: `.claude/hooks/unreviewed.py:77` の `NOT_SIMPLE_RE` に `{` `}` が入っていて、JSON の引数があると外で動かす形に付け替えない。安全の側に倒れる設計どおりの動き。ただし理由は表示されず、`docs/runbooks/danger-ops.md` の文字の一覧も「かっこ」とだけ書いている。
+   - 中で動いた理由: `.claude/hooks/unreviewed.py:67` の `NOT_SIMPLE_RE` に `{` `}` が入っていて、JSON の引数があると外で動かす形に付け替えない。安全の側に倒れる設計どおりの動き。ただし理由は表示されず、`docs/runbooks/danger-ops.md` の文字の一覧も「かっこ」とだけ書いている。
    - **実測の結果（2026-12-29・ユーザーが `!` で実行・develop b9608e81 の見張り）**: exit 12（見張りが止めた）。`backend/x.png` は作られていない。受け入れ条件 1 を満たし、見張りの直しは要らない。
 7. 4 の実測の 1 flaky は `auth.spec.ts:46`（I502 TC-13）。refresh の応答が 401 で、再試行で通った。原因は確かめていない（仮説: アクセストークンを無効に書き換えた直後に前の画面の通信が先に延長を済ませ、その応答を受け取る前に画面を移った）。
 
@@ -138,9 +138,9 @@ Danger Ops: 無
 ### 後に回す項目
 | 項目 | 行き先（#番号） | 理由 |
 |---|---|---|
-| 外で動く一覧のスクリプトが、引数の `{` `}` などで付け替わらずに中で動くとき、理由が表示されない。`docs/runbooks/danger-ops.md` の文字の一覧にも波かっこ・`\` が明記されていない（調査結果 6） |  | 見張りの部品（`.claude/hooks/unreviewed.py`）の変更で、このイシューの範囲の外。安全の側に倒れているので急がない |
-| `auth.spec.ts` の I502 TC-13 が手元で 1 回落ちた（refresh が 401・再試行で通る）原因の確かめ（調査結果 7） |  | 原因が画面の側の動きにあるかもしれず、テストの直しだけで済むか分からない。CI では落ちていない |
-| `docker-compose.yml` の e2e の準備（`npm install`・`npx playwright install`）を `command` から `entrypoint` へ移し、`npx playwright test …` を直接指定しても準備が走るようにする（`MODULE_NOT_FOUND` と版のずれの落とし穴を根本から無くす案） |  | `docker-compose.yml` は計画の範囲の外で、直すのに人の承認が要る。見張りの判定への影響も確かめが要る |
+| 外で動く一覧のスクリプトが、引数の `{` `}` などで付け替わらずに中で動くとき、理由が表示されない。`docs/runbooks/danger-ops.md` の文字の一覧にも波かっこ・`\` が明記されていない（調査結果 6） | #613 | 見張りの部品（`.claude/hooks/unreviewed.py`）の変更で、このイシューの範囲の外。安全の側に倒れているので急がない |
+| `auth.spec.ts` の I502 TC-13 が手元で 1 回落ちた（refresh が 401・再試行で通る）原因の確かめ（調査結果 7） | #694 | 原因が画面の側の動きにあるかもしれず、テストの直しだけで済むか分からない。CI では落ちていない |
+| `docker-compose.yml` の e2e の準備（`npm install`・`npx playwright install`）を `command` から `entrypoint` へ移し、`npx playwright test …` を直接指定しても準備が走るようにする（`MODULE_NOT_FOUND` と版のずれの落とし穴を根本から無くす案） | #578 | `docker-compose.yml` は計画の範囲の外で、直すのに人の承認が要る。見張りの判定への影響も確かめが要る |
 | e2e コンテナのイメージと `@playwright/test` の版をそろえる（#821 のマージ） | #835 | Dependabot の PR の受け取りの範囲。それまでは既定のコマンドで流せる（調査結果 4） |
 
 ## 必ず確かめる項目（高リスク時の敵対的レビューが判定に使う）
