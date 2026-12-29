@@ -29,3 +29,5 @@
 - [plan] 見張りの実測は計画レビューの前に済ませた（exit 12・合格）— 止まらなければ計画が変わるため
 STAGE_DONE: plan NEXT: plan-review
 - [plan-review] 2 回続けて Blocker だったが、止めずに文書を直してもう一度レビューする — どちらも計画書の書き漏れで、要件・範囲を変えずに直せるため（安全側の選択肢がある）
+- [plan-review] 3 回目で OK・高リスク No。Info 2 件は計画書・自動テスト文書に反映し、再レビューはしない — 方式・範囲・受け入れ条件を変えないため
+STAGE_DONE: plan-review NEXT: implement
