@@ -11,11 +11,12 @@
 - Backend/Frontend/DB/Config: Config（E2E の設定・CI の E2E のジョブ・e2e コンテナ・MCP の設定・許可の設定・見張り）と手順書
 
 ## テスト結果
-- 自動:
-- 手動:
+- 自動: CI（PR #837）の全ジョブ success（E2E はパソコンの 2 つ・スマホの 4 つの project）。TC-02・TC-03 は手元でも exit 0、失敗の注入で落ちることも確かめた。TC-05・TC-06 は e2e コンテナで OK
+- 手動: No.1（スマホの認証ありの 2 つの project・28 passed）・No.2（--list の数）は OK。No.3 は起動と承認なしで通ることは OK、見張りの実機の効き目はマージの後に測る（見張りはマージ前の写しで動く）
 
 ## 計画との差分
-- なし
+- `workers: 1` を足した（計画変更記録 12-29。同じ利用者で同時に流すと回が終わるため）
+- V5 を TC で覆う「読んで可」に直し、マージの後の測定を後に回す項目にした（計画変更記録 12-29）
 
 ## ロールバック
 - PR を revert する。`.mcp.json` を戻した後は Claude Code を開き直す
@@ -34,9 +35,11 @@
 - [implement] 手動テスト No.3（スマホ用の MCP の起動）の前倒しは、新しいセッションがサンドボックスの中で動き npm の取得と Claude のログインの鍵が使えず成立しなかった。test-gate でユーザーの ! で流す — V5 は実験必須で、読んで代えられないため
 - [implement] フロントのコード（frontend/src）は変えていないので npm run build は流さない。e2e の設定が読めることは --list で確かめた — 変えたのは E2E の設定とテストだけ
 - [review-gate] 敵対的レビュー 1 周目は V5 だけ未検証（実験役の起動が拒否された）。ユーザーの `!` の確かめで、スマホ用の MCP は承認なしで起動・412×839 で撮れたが、backend/x.png は止まらなかった（見張りはマージ前の写しで動く決まりのため・判定の中身は TC-03 で確かめ済み）。V5 を TC で覆う「読んで可」に直し、マージ後の測定を後に回す項目にして 2 周目へ — 決まり（3-3）で TC で覆ったときだけ下げられるため
+- [test-gate] No.1・No.2 をレビュー済みの HEAD で流し直した（OK）。No.3 は review-gate のときのユーザーの `!` の結果を使う — 中身（.mcp.json・許可）はその後変えていないため
 - [review-gate] 確かめで書かれた backend/x.png は消さずに作業用のフォルダ（/tmp/claude-1000/s/612532735722/scratchpad/I814_x.png）へ移した — ファイルの削除は承認制のため
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro
