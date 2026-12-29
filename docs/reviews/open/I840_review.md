@@ -36,3 +36,4 @@ STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
 - [implement] /simplify の指摘のうち、手順書の上書きのファイルの一本化を採った — 見分けの手間と写しを無くせるため（計画変更記録）
 - [implement] /simplify の指摘のうち、compose の entrypoint 化は後に回す項目へ、G0 の削除・失敗の注入の並列化・ログインの 3 行の関数化は見送った — 範囲の外／壊さない写しが通ることは計画の R3 で要る／どれも減る手間が小さい
+STAGE_DONE: implement NEXT: review-gate
