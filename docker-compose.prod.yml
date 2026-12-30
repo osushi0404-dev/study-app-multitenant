@@ -34,7 +34,7 @@ x-backend: &backend
 
 services:
   db:
-    image: postgres:15-alpine@sha256:54e0dd8e8cddcdbb9156c2486eed5a43eccb7214d7c6828097d41ce049fb3984
+    image: postgres:15-alpine@sha256:9b8a3e9df409af98166c2faa940273f65a7a09fe4d5639c12027106aaaf3f8c1
     restart: unless-stopped
     environment:
       POSTGRES_DB: learning_app
