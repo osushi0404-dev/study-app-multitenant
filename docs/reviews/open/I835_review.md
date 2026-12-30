@@ -32,7 +32,7 @@ CI は最新の develop を取り込んだ後の結果。`（前）` は取り�
 | 6 | #821 | e2e の @playwright/test 1.65.2→1.66.0 | minor | 緑（12-29） | 1.66.0 の互換を壊す変更 4 点（`locator.waitForFunction`・aria snapshot 2 点・`url` 付きの cookie）は e2e で使っていない（grep） | マージ済み（12-29・#817 と組） |
 | 7 | #822 | ruff のフック 0.17.6→0.17.7 | patch | 緑（12-30） | 不具合の直しと preview の機能だけ。0.17.7 の `check` は今のコードで指摘なし | マージ済み（12-30） |
 | 8 | #823 | backend の redis 8.2.1・openai 3.71.0・pytest-xdist 3.9.0 | minor・patch | 緑（12-30） | redis は不具合の直しだけ。openai は機能の追加と説明の直し。xdist が外したのは Python 3.9 だけ（使うのは 3.11） | マージ済み（12-30） |
-| 9 | #824 | frontend の開発の道具 6 件 | minor・patch | 緑（12-30） | jsdom が外した `XPathException` などの直接の作成は `frontend/src` で使っていない（grep）。import-x が外した依存は中の作りだけ。ほかは直しと機能の追加 | マージ（予定） |
+| 9 | #824 | frontend の開発の道具 6 件 | minor・patch | 緑（12-30） | jsdom が外した `XPathException` などの直接の作成は `frontend/src` で使っていない（grep）。import-x が外した依存は中の作りだけ。ほかは直しと機能の追加 | マージ済み（12-31） |
 | 10 | #825 | @mui/material 5.18.0→9.6.0 | major | 赤（前・型・リント・テスト・ビルド・E2E も） | 引き継ぎ先で見る | #791 に引き継いで閉じた |
 | 11 | #826 | @testing-library/jest-dom 6.9.1→8.0.0 | major | 赤（前・監査の段だけ） | 引き継ぎ先で見る | #842（新しく起票）に引き継いで閉じた |
 | 12 | #827 | react・@types/react 18→19 | major | 赤（前・型・リント・テスト・ビルド・E2E も） | 引き継ぎ先で見る | #560 に引き継いで閉じた |
@@ -47,6 +47,8 @@ CI は最新の develop を取り込んだ後の結果。`（前）` は取り�
 - [implement] #817 を頼んだ後に #814 がマージされて古くなったので、組の 2 本とも取り込み直して CI を待つ — #814 が E2E に WebKit を足し、#821 の前の緑では新しい playwright の WebKit を確かめていないため
 - [implement] #817 の「cooldown が効かなかった」という警告は、公式の公開日（12-18）を見て通した — 7 日を過ぎている。イメージでは次も効かない可能性があるので、手順書に確かめ方を足すかを retro で決める
 - [implement] #823 は `pr-base-sync.sh dependabot` の exit 0 を待たずにマージされたが、そのまま受け入れる — GitHub の PR の表示の遅れでスクリプトが exit 1・exit 2 で止まり、その間にユーザーがマージした。マージされたコミット 3e5d1b08 は当時の develop（127a82e3）を取り込み済みで、CI は全部緑のうえでマージされていた（後から確かめた）。スクリプトが表示の遅れで止まる件は #806 に実例として足すかを retro で決める
+- [implement] 組み込みの `/simplify` と画面のビルドは流さない — 変わるのは `docs/` の記録だけで、整理するコードが無い
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
+STAGE_DONE: implement NEXT: review-gate
