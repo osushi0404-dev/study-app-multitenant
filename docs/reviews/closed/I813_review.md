@@ -43,6 +43,8 @@
 - [retro] 計画の後に回した項目: 設定の読ませ方 → #857／審査役の止めの形と読み分け → #857／見張りの古い注釈と使わない分岐 → #724／`/feedback` の報告 → #613
 - [retro] 見送り: 試しの指示文の書き誤りで `chmod` が作業フォルダにかかった件の新しい手順 — 実害が無く、「危ない操作は実行されても困らない代わりの操作で確かめる」が test-gate に既にある
 - [retro] 見送り: 計画で公式に無い動き（相対パスの基準）を実測せずに決めた件の新しい観点 — 計画レビューがその場で見つけ、実装の手戻りは無かった
+- [close] develop（I854）を取り込んだ。このブランチのファイルとは重ならず、gate-check は OK
+- [close] DB の控えはマージ依頼の前に消す
 
 ## 振り返り
 
@@ -77,3 +79,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
