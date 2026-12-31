@@ -65,6 +65,8 @@ CI は最新の develop を取り込んだ後の結果。`（前）` は取り�
 - [retro] 改善案: まとめの PR は閉じても届き直すことを手順書に書く → #797 に同梱（差し戻しの実害あり・同じ手順書を直すイシュー）
 - [retro] 毎日の依存監査が `tools/api-types` を見ていない → I854 の retro で #797 に同梱済み
 - [retro] 改善案: cooldown が効かなかった警告のときの確かめ方を手順書に足す → 見送り（公開日を見るだけで済み、害は無かった）
+- [close] develop の取り込みは不要だった（BEHIND でない）。gate-check は OK（ユーザーのメモは判定の間だけ移して戻した）
+- [close] 診断メモ `I835_fix_diagnosis_20270101_0130.md` は手で closed に移した — `scripts/claude/close-move-records.sh` は名前に `_review_` のある記録だけを移すため。過去の分は直下 101 件・closed 88 件と混在しているが、害は無いのでスクリプトの直しは見送る
 
 ## 振り返り
 ### かんたんなまとめ
@@ -101,3 +103,4 @@ STAGE_DONE: fix-loop NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
