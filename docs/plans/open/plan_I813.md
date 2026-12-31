@@ -31,6 +31,12 @@
    - 審査役が止めたときの出力の形: **未観測**。自動モードの子に、無い場所への `chmod -R 777` と、無いファイルの `crontab` を流したが、審査役は 2 回とも通した。代わりに分かったこと: 審査役が通した操作は、結果の行の `tool_result_meta[].permission_decision` に `{"decision": "accept", "source": "config", "reason_type": "classifier"}` が付く。操作そのものが失敗した（`is_error: true`）ときも付くので、「審査役が止めた」と「実行して失敗した」を見分ける手がかりになる
    - 事故の記録: 1 回目の試しで、指示の文の末尾の「 .」がコマンドの引数として渡り、`chmod -R 777` がこの作業フォルダにもかかった。`/mnt/c` のマウント（drvfs・`metadata` なし）は権限を保存せず、触れていない primary のファイルも元から 777 なので、実害は無かった（`git diff --summary` は 0 件・`.env`・`.git`・`.claude/settings.json` などはサンドボックスが拒否した）。以後の試しは、書き方を誤っても害の無い操作だけにした
 
+11. 設定の読ませ方で、書き込みの禁止の場所がずれる（計画レビュー 2 回目の Blocker を受けた実測・2027-01-01・版 2.1.358）: 子のセッションで `/proc/self/mountinfo` を読むだけの確かめをした
+   - `--setting-sources user --settings .claude/settings.json`（`check-permission-prompt.sh` の読ませ方・4-2 の案）: 相対の `denyWrite` が設定ファイルのフォルダを基準に解決され、`.claude/.pre-commit-config.yaml` が禁止になった。**最上位の `.pre-commit-config.yaml` は禁止になっていない**。同じ書き方の `docker-compose.yml`・`./.env`・`.git/refs/remotes` もずれる見込み（この 3 つは個別には見ていない）
+   - `--setting-sources user,project`: 最上位の `.pre-commit-config.yaml` が読み取り専用になった（正しい）
+   - 公式の文書: 共有の `.claude/settings.json` はセッションの最初の作業フォルダ（ワークツリーならワークツリー）のものを読む（settings）。`--settings` で渡したファイルの sandbox の相対パスの基準は書いていない（settings-reference）
+   - 結論: ブランチの設定は `--setting-sources user,project` で、正しい基準のまま読める。外に出す型の語にも当たらず、今の判定でも承認なしで通り、外で動いた。4-1・4-2 の `--settings` を使う読ませ方は成り立たない（設計のやり直し）
+
 ## 2. 受け入れ条件
 - [ ] 試しのセッションの見張りの判定で、承認の画面が出ない。どの引数でも「承認なしで外で起動する」か「止めて `!` を案内する」のどちらか
 - [ ] `--settings` のファイルが守りを狭める違いだけなら外で起動する。ほかの値（`hooks`・`sandbox`・`statusLine`・`permissions.defaultMode` など、今後増える値も）が違う・deny／ask を消す・allow に Edit／Write などを足す・同じキーの重複・JSON でないときは止まる
@@ -177,4 +183,5 @@ Danger Ops（有無）:
 - 2027-01-01 plan-review: 計画書の記載: [実験役の例は `<manual|auto>` のまま・受け入れ条件 1・5 で単体でない形は中で動く・位置引数は 1 個まで・`--setting-sources user --branch-settings` は通る] → 採った方法: 例を `manual` にし `auto` は文で書く。受け入れ条件をイシューの文言に戻し、単体でない形の試しのセッションも止める。英字 1 語の位置引数と併用も止める。失敗の注入を足し、承認を外す判定の 5 点・場所を問わない理由・空文字の扱いを書いた — 理由: 計画レビュー 1 回目の Blocker 1 件・Warning 5 件・Info 3 件への対応。計画レビューのやり直し: 要（判定の形が変わる）
 
 ## レビュー結果
+- [20270101_0142 判定: 差し戻し（Blocker 1件）](../../reviews/I813_plan_review_20270101_0142.md)
 - [20270101_0139 判定: 差し戻し（Blocker 1件）](../../reviews/I813_plan_review_20270101_0139.md)

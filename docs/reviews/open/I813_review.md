@@ -26,5 +26,6 @@
 - [plan] 試しの 1 回目で、指示の文の末尾の「 .」が引数になり、`chmod -R 777` が作業フォルダにかかった — `/mnt/c` は権限を保存しないマウントで実害なし（`git diff --summary` 0 件・触れていない primary も元から 777）。以後は、書き方を誤っても害の無い操作だけにした
 - [plan] DB の控えを取った（`backup_I813_before_20270101_013354.sql`） — close で消す
 - [plan-review] 1 回目の Blocker（実験役の例と TC-18 の衝突）と Warning・Info を計画に反映し、レビューをやり直す — 受け入れ条件はイシューの文言に戻し、単体でない形も止めて案内することで満たす
+- [plan-review] 2 回目の Blocker（別の場所の設定ファイルでは相対の書き込み禁止がずれうる）を実測し、`.claude/settings.json` を `--settings` で渡す形でもずれると分かった。`--branch-settings` の受け入れ条件を変える必要があるので、止めてユーザーに聞く（止める条件 1）
 
 STAGE_DONE: plan NEXT: plan-review
