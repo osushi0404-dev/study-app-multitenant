@@ -26,7 +26,7 @@ CI は最新の develop を取り込んだ後の結果。`（前）` は取り�
 |---:|---|---|---|---|---|---|
 | 1 | #816 | `frontend/Dockerfile` の nginx の指紋 | 指紋 | 緑（12-29） | 差分は nginx の指紋 1 行だけ（同じ `alpine` のタグの作り直し）。起動の確かめは #831 | マージ済み（12-30） |
 | 2 | #817 | docker-compose の playwright のイメージ 1.65.2→1.66.1 | minor | 緑（12-29） | 1.66.1 は不具合の直しとブラウザの更新だけ。cooldown が効かなかったと PR に警告があるが、公開は 12-18 で 7 日を過ぎている | マージ済み（12-29・#821 と組） |
-| 3 | #818 | bandit 1.7.9→1.9.4・check-jsonschema 0.38.2→0.40.0 | minor | 赤（前） | bandit が `backend/accounts/serializers.py:76` を B105 と誤認（手元で確かめた） | #790 に引き継いで閉じた |
+| 3 | #818（届き直し: #846） | bandit 1.7.9→1.9.4・check-jsonschema 0.38.2→0.40.0 | minor | 赤（前） | bandit が `backend/accounts/serializers.py:76` を B105 と誤認（手元で確かめた）。#846 は同じ中身で、CI も同じ段だけ赤（12-30） | #790 に引き継いで閉じた（#846 も 2027-01-01 に閉じた） |
 | 4 | #819 | actions/setup-node 4.4.0→7.2.0 | major | 緑（12-27） | 引き継ぎ先で見る | #789 に引き継いで閉じた |
 | 5 | #820 | shellcheck-py 0.10.0.1→0.12.0.1 | major（0.x の minor） | 赤（前・Harness Tests 3/4 も） | 引き継ぎ先で見る | #790 に引き継いで閉じた |
 | 6 | #821 | e2e の @playwright/test 1.65.2→1.66.0 | minor | 緑（12-29） | 1.66.0 の互換を壊す変更 4 点（`locator.waitForFunction`・aria snapshot 2 点・`url` 付きの cookie）は e2e で使っていない（grep） | マージ済み（12-29・#817 と組） |
@@ -48,6 +48,9 @@ CI は最新の develop を取り込んだ後の結果。`（前）` は取り�
 - [implement] #817 の「cooldown が効かなかった」という警告は、公式の公開日（12-18）を見て通した — 7 日を過ぎている。イメージでは次も効かない可能性があるので、手順書に確かめ方を足すかを retro で決める
 - [implement] #823 は `pr-base-sync.sh dependabot` の exit 0 を待たずにマージされたが、そのまま受け入れる — GitHub の PR の表示の遅れでスクリプトが exit 1・exit 2 で止まり、その間にユーザーがマージした。マージされたコミット 3e5d1b08 は当時の develop（127a82e3）を取り込み済みで、CI は全部緑のうえでマージされていた（後から確かめた）。スクリプトが表示の遅れで止まる件は #806 に実例として足すかを retro で決める
 - [implement] 組み込みの `/simplify` と画面のビルドは流さない — 変わるのは `docs/` の記録だけで、整理するコードが無い
+- [fix-loop] F1 は、#846 も #790 に引き継いで閉じる案で直した — 計画の変更 1・3 の形のままで済む。届き直しを止めるのは #790 の版上げで、Dependabot の設定（ignore）は範囲外で外し忘れの危険もある。同じ中身の届き直しは #790 が済むまで続くので、受け入れ条件 5 は TC-M3 を流した時点で判定する
+- [fix-loop] 決定論テストは足さない — 直したのは記録と GitHub の上の状態だけ。確かめは `gh pr list` と TC-M2・TC-M3 で行う
+- [fix-loop] 診断レビューの 1 回目は `FIX_GATE: SKIP`（exit 0）で動いていなかった。診断メモの書き出し（ヒアドキュメント）とスクリプトを 1 つのコマンドにつないだ回で、単体で流し直して PASS を得てから進んだ — SKIP のまま進むとレビューなしで通るため。ユーザーの依頼（2027-01-01）: 仕組みに問題が無いかを調べる
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
