@@ -24,3 +24,4 @@
 - [plan] 常設のテストを足さない — CI の同じジョブが PR ごとに同じ確かめを流している
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: implement

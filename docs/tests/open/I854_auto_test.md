@@ -1,12 +1,16 @@
 # I854 自動テスト: tools/api-types の js-yaml の版上げ
 
-確かめ方: 直したファイルを `e2e/tmp-i854/` に写し（`tools/api-types/`・`backend/openapi.yaml`・`frontend/src/types/api/schema.d.ts` と同じ並び）、使い捨ての e2e のコンテナの `/tmp` で流す。
+確かめ方（TC-01・TC-02）: 次の 4 ファイルを、同じ並びで `e2e/tmp-i854/` に写す: `tools/api-types/package.json`・`tools/api-types/package-lock.json`・`backend/openapi.yaml`・`frontend/src/types/api/schema.d.ts`。続けて、使い捨てのコンテナの `/tmp` に写して流す（`--no-deps` で frontend・e2e-init を起こさない）:
+```bash
+docker compose run --rm --no-deps -T e2e sh -c "cp -r /e2e/tmp-i854 /tmp/w && cd /tmp/w/tools/api-types && npm ci --ignore-scripts && npm audit --audit-level=high && npm run check"
+```
 
 | TC | 内容 | 期待値 | 結果 |
 |---|---|---|---|
 | TC-01 | `npm ci --ignore-scripts && npm audit --audit-level=high`（AC1） | exit 0・`found 0 vulnerabilities`。直す前のロックファイルでは exit 1 | 実装前: exit 1（js-yaml・@redocly/openapi-core の high 2 件・2027-01-01）。実装後: 未実行 |
 | TC-02 | `npm run check`（AC2） | exit 0 | 実装後: 未実行 |
-| TC-03 | `git diff --numstat origin/develop -- tools/api-types`（AC3） | `package-lock.json` だけで、`@redocly/openapi-core` と `js-yaml` の行だけの差分（7 行足す・7 行消す） | 実装後: 未実行 |
+| TC-03 | `git diff origin/develop -- tools/api-types` の中身を読む（AC3） | 変わるのは `package-lock.json` だけで、2 つの部品の `version`・`resolved`・`integrity`（6 行）と、`@redocly/openapi-core` の `js-yaml` の指定（1 行）の 7 行だけ | 実装後: 未実行 |
+| TC-04 | 後片付けの後に `test ! -e e2e/tmp-i854` | exit 0 | 未実行 |
 
 結果:
 - backend: 対象なし

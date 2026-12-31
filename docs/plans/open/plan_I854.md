@@ -24,7 +24,7 @@
 ## 2. 受け入れ条件
 - [ ] AC1: `tools/api-types` の `npm audit --audit-level=high` が exit 0 になる
 - [ ] AC2: `tools/api-types` の `npm run check` が exit 0 のまま（`frontend/src/types/api/schema.d.ts` に差分が出ない）
-- [ ] AC3: `tools/api-types/package-lock.json` の差分が、`@redocly/openapi-core`・`js-yaml` と、`@redocly/openapi-core` 1.34.25 が求める依存の行だけである
+- [ ] AC3: `tools/api-types/package-lock.json` の差分が、`@redocly/openapi-core`・`js-yaml` と、`@redocly/openapi-core` 1.34.25 が求める依存の行だけである（Dependabot の PR を通すときは、CI が緑ならほかの minor・patch が入っていてもよい）
 - [ ] AC4: PR の CI がすべて緑になる
 
 ## 3. 影響範囲
@@ -43,10 +43,11 @@
 ## 5. 実装手順（ステップ）
 1. ロックファイルの 7 行を直す
 2. 直したロックファイルを使い捨てのコンテナに写し、`npm ci` で入ることと、監査・型のずれ・差分を確かめる（ステップ 1 の後）→ TC-01・TC-02・TC-03
+3. 確かめ用の一時フォルダ `e2e/tmp-i854/` を消す（ステップ 2 の後。フォルダごとの削除はユーザーの承認を取って流す。それまでは `git add` をファイル名で行い、コミットに混ぜない）→ TC-04
 
 ## 6. テスト計画
 ### 自動
-- TC-01〜TC-03（`docs/tests/open/I854_auto_test.md`）。常設の決定論テストは足さない。同じ監査と型のずれの確かめ（失敗の注入つき）を、CI のジョブ `API Types Up To Date` が PR ごとに流しているため
+- TC-01〜TC-04（`docs/tests/open/I854_auto_test.md`）。常設の決定論テストは足さない。同じ監査と型のずれの確かめ（失敗の注入つき）を、CI のジョブ `API Types Up To Date` が PR ごとに流しているため
 ### 手動
 - `docs/tests/open/I854_manual_test.md`（PR の CI の結果を見る・Claude）
 
@@ -77,6 +78,7 @@ Danger Ops（有無）:
 | 毎日の依存監査（`dependency-audit.yml`）が `tools/api-types` を見ていない |  | CI の設定の変更で、急ぎの直しと分ける（イシューの「含まない」） |
 
 ## 計画変更記録
-- なし
+- 2027-01-01 plan-review: 計画レビュー（0126・OK）の Warning 3 件・Info 1 件を反映（一時フォルダの後片付け・TC-03 を差分の中身で判定・確かめのコマンドを明記・AC3 をイシューの文言にそろえた） — 理由: 指摘への対応。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件は変わらない）
 
 ## レビュー結果
+- [20270101_0126 判定: ✅ 完了](../../reviews/I854_plan_review_20270101_0126.md)
