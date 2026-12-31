@@ -57,7 +57,7 @@ Bash のコマンドは、Claude Code の公式のサンドボックス（`.clau
     - 起動役・判定は `.claude/hooks/` に置く（サンドボックスから書けず、Edit は承認が要る）。**外で動く必要のある入口を足すときは `OUTSIDE_SCRIPTS` に足す**（足し忘れは中で動いて失敗するので気づける）。一覧を見直すときは `grep -lE '(^|[^a-z_-])(gh|claude|docker|curl)( |$)' scripts/claude/*.sh`
     - **起動役が終了コード 75 で止まり `! bash scripts/claude/<名前> …` を案内したときだけ**、ユーザーにそのコマンドで流してもらい、その結果をその周の正式な結果にする（I615）。入口か部品・レビュー役の定義を変えたブランチでは、その入口だけ周ごとに毎回こうなる（古い版を自動で流さない。2 回流すと敵対的レビューの周の上限を使い切り、2 回目は差分だけを見て何もレビューしないため）。ほかの入口は写しで自動で動く。審査の入口が 75 になるのは、写しにその入口が無い・写しを作れない・写しに新しい仕組みが無い（I593 のマージ前の BASE）ときだけで、`!` で流した作業ツリーの版の審査は記録の高リスク判定が YES になる（I593）
     - **審査の入口の引数・出力の形を変えるときは 2 段で変える**（I593）: 写しの版（変更前）がブランチのスキルから呼ばれるので、新しい引数・出力に頼るスキルの変更は、古い形も受ける入口の変更をマージした後の PR で行う
-    - `scripts/claude/test-session.sh` に許可の表に無い引数（自分で書いた設定ファイルの `--settings`・`--mcp-config`・確認を外す `--permission-mode`・プロジェクトの設定を読まない `--setting-sources` など）を渡すときは承認を求める（子のセッションのフックは外で動く）
+    - `scripts/claude/test-session.sh` は、引数を見て「外で起こす」か「止めて `!` を案内する」かだけを決める（承認の画面は出ない・I813）。通す引数の表の正は `.claude/hooks/unreviewed.py` の `TS_WITH_VALUE`・`TS_NO_VALUE`・`TS_PERMISSION_MODES`。ブランチの `.claude/settings.json` は `--setting-sources user,project` で読ませる（変えていても止まらない）。`--settings` は、相対の `denyWrite` の基準が設定ファイルのフォルダにずれるので使わない（止まる）
     - `scripts/claude/code-review.sh` は、レビュー前の中身があるとき、自動テスト文書の決定論ゲートの `bash scripts/claude/tests/test_*.sh` を手元で流さない（CI の Harness Tests が流す）
   - **フックは起動役を通す**: `.claude/settings.json` の `hooks` の `command` はすべて `bash "$CLAUDE_PROJECT_DIR"/.claude/hooks/reviewed-hook.sh scripts/claude/hooks/<名前>.py`。フックはいつも分かれた時点の写し（入口の起動役と同じ `~/.cache/claude-reviewed-snapshots/<コミット>/`。I610 までの `~/.cache/claude-reviewed-hooks/` は使わなくなったので消してよい）で動かす。写しは一時フォルダから置き換え、置いてある写しを消さない（I615）。**見張りを直すイシューでは、直した見張りが効くのはマージの後**（確かめは CI の決定論のテスト。`scripts/claude/tests/test_settings_permissions.sh` が起動役を通らないフックを止める）
   - 受け入れた残り（plan_I599.md 8）: Claude Code の版が変わり、見張りの付け替え（`updatedInput`）の後のコマンドで外に出すかが決まらなくなる（中で動く側に崩れるので安全。`docs/runbooks/harness-audit.md` で点検）／git が無視するフォルダ（`.venv`・`__pycache__`）の中の書き換え（わざと避ける形）／基準を求められないときはフックの起動役が作業ツリーのフックを動かす（フック全体を止めると見張りを直せなくなるため）。`origin/develop` の参照の書き換えと、外で動く git・docker が読む設定は I600 で塞いだ（下の「外で動く git・docker・gh の守り」）
@@ -92,7 +92,7 @@ git・docker・docker-compose は外で動くので、それが読む設定フ�
 - 一覧に無いコマンドとのつなぎ（`&&`・`;`・`|`。例: `git checkout X && npm …`・`gh … | head`）
 - 振り向け（`>`・`>>`）・`$(…)`・`cd`
 - 前置きの代入（`X=1 bash scripts/claude/…`）
-- 起動役に付け替える形（`bash scripts/claude/<名前> …`）で、引数を英数字以外（`-`・`.`・`/` など）で区切った語が、外に出す型 `python3 .claude/hooks/unreviewed.py run *` の語（`python3`・`claude`・`hooks`・`unreviewed`・`py`・`run`）と大文字小文字を問わず一致するとき。例: 指示の文の `run`・`Claude Code`、`--settings .claude/settings.json`、`/tmp/claude-1000/…` の場所、`--dry-run`。公式の文書には無く、I809 で観測した Claude Code 本体の動き（版で変わりうる）。起動役は終了コード 4（中で動いている）で終わる。直し方: 指示の文は言い換える（run → execute など）。ファイルは語を含まない場所に置く
+- 起動役に付け替える形（`bash scripts/claude/<名前> …`）で、引数を英数字以外（`-`・`.`・`/` など）で区切った語が、外に出す型 `python3 .claude/hooks/unreviewed.py run *` の語（`python3`・`claude`・`hooks`・`unreviewed`・`py`・`run`）と大文字小文字を問わず一致するとき。例: 指示の文の `run`・`Claude Code`、`--settings .claude/settings.json`、`/tmp/claude-1000/…` の場所、`--dry-run`。公式の文書には無く、I809 で観測した Claude Code 本体の動き（版で変わりうる）。起動役は終了コード 4（中で動いている）で終わる。直し方: 指示の文は言い換える（run → execute など）。ブランチの設定は `--setting-sources user,project` で読ませる。ファイルは語を含まない場所に置く
 
 中で動くと、`gh` は App の鍵が読めず失敗する（「鍵を受け取れません」）。`git` の切り替えは `.claude/settings.json` だけが古く残り（`error: unable to unlink old '.claude/settings.json'`）、作業ツリーの確かめが DIRTY になる。
 
@@ -136,7 +136,7 @@ git・docker・docker-compose は外で動くので、それが読む設定フ�
 | ウ | 中で動く `.env` の読み出し・メール・OpenAI への送信 | 読み取りの拒否・通信の制限（`allowedDomains: []`・`strictAllowlist: true`）。中から docker のソケットに届かない | deny（`Read(**/.env)` など） | 確認しない（I762・I774） | ー | ー | サンドボックスに任せた（下の「消した判定」の表） |
 | ウ | コンテナの中の送信・秘密の表示（`docker compose exec`） | ー（外で動く。コンテナは秘密の環境変数と絞られていない通信を持つ） | ー | 確認 | ー | ー | **穴**: 見張りの確認だけが守る。直す後続: #787 |
 | ウ | 秘密のコミット・push | ー | ー | `--no-verify` は危険操作 | 要 | push protection・CI の detect-secrets | 公開は取り消せないので残す |
-| エ | レビュー前のスクリプトを外で動かす・ワークフローの書き換え | 中で動く（外の入口は写しで動かす・I615） | ask（`.secrets.baseline`） | 確認（`unreviewed_ask`・`_edit_risky`） | ー | CI・レビュー・ブランチ保護 | 見張りだけが外で動く前に止める |
+| エ | レビュー前のスクリプトを外で動かす・ワークフローの書き換え | 中で動く（外の入口は写しで動かす・I615） | ask（`.secrets.baseline`） | 停止（起動役の判定・I813）・確認（`_edit_risky`） | ー | CI・レビュー・ブランチ保護 | 見張りだけが外で動く前に止める |
 | オ | 別のワークツリー・primary への書き込み | 書き込みの制限・`denyWrite` | ー | Edit 系だけ停止 | ー | ー | Edit 系はサンドボックスを通らないので残す |
 | オ | `rm -rf /`・`mkfs`・`dd`・`shred` | 書けない場所は消せない | deny（先頭の一致だけ） | 常に停止 | 解除不可 | ー | deny は `bash -c '…'`・コンテナの中に当たらないので残す |
 
@@ -216,7 +216,7 @@ PreToolUse フック（`scripts/claude/hooks/pretooluse_guard.py`）は、コマ
   2. 足すなら、実際に起きた事故の例（いつ・どの作業で・何が起きたか）を書く。レビューの「この書き方でもすり抜けられる」だけでは足さない
   3. レビューで見張りへの意図的な回避（普通の書き方の事故では起きない形）の指摘が出たら、Low として一覧（`docs/reviews/backlog/`）に回すだけにし、後続のイシューにしない
 - **見張りを避ける書き方を使わない**: 変数・`eval "$VAR"`・base64 などで命令を組み立てる形、コンテナの中で作ったファイルを実行する形は、見張りが中身を判定できない（`docker compose cp` で送ったファイルの中身も、I766 から見張りは見ない）。危険操作や外部送信をこうした書き方で行わない（判定できない部分は auto mode の判断が第 2 層になる）
-- **確認を残す理由（I766）**: I766 の見直し（2026-11-15〜12-15 の 1 か月の作業のコマンド約 25,000 件）で、次の確認は画面を出した回数が 0 回だったが、外すと「開発環境を壊す」か「秘密が外に出る」につながるので残す。`git_unsure`（未コミットの作業を消しうる git の操作）・`remote_ask`（手元に無いブランチの push 済みの作業を戻せなくする）・`_ask_if_risky` と読みきれない書き方（`an["unsure"]`）・安全網（見張りが中身を読めないときは止める側に倒す）・`unreviewed_ask`（レビュー前のスクリプトをサンドボックスの外で動かす）・`_edit_risky`（秘密が外に出うるワークフローの書き換え・秘密の検査を弱める書き換え）。出ていたのは、コンテナの中の語の確認（91 回→I766 で約 10 回）と外部への送信・秘密の表示（64 回→約 28 回）だった
+- **確認を残す理由（I766）**: I766 の見直し（2026-11-15〜12-15 の 1 か月の作業のコマンド約 25,000 件）で、次の確認は画面を出した回数が 0 回だったが、外すと「開発環境を壊す」か「秘密が外に出る」につながるので残す。`git_unsure`（未コミットの作業を消しうる git の操作）・`remote_ask`（手元に無いブランチの push 済みの作業を戻せなくする）・`_ask_if_risky` と読みきれない書き方（`an["unsure"]`）・安全網（見張りが中身を読めないときは止める側に倒す）・`_edit_risky`（秘密が外に出うるワークフローの書き換え・秘密の検査を弱める書き換え）。このとき残した `unreviewed_ask`（試しのセッションの引数）は、I813 で停止に変えた。出ていたのは、コンテナの中の語の確認（91 回→I766 で約 10 回）と外部への送信・秘密の表示（64 回→約 28 回）だった
 - **重なりがあるが残す判定（I774）**: `rm -rf /`・`mkfs`・`dd`・`shred` の停止（deny は先頭の一致だけで、`bash -c '…'`・コンテナの中の形に当たらない）・`git commit --no-verify`（push protection・CI の detect-secrets と重なるが、秘密の公開は取り消せない）・`git push --force`（deny とブランチ保護は develop／main だけで、作業ブランチを守らない）
 
 ## GitHub から復旧できる範囲（I182）

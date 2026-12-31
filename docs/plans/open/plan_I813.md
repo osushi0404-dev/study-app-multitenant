@@ -62,7 +62,7 @@
 - `_test_session_ask` を `_test_session_block(args: list[str]) -> str | None` に置き換える（引数だけで決まる。git・ファイルは読まない）。`route()` は起動役の形・スクリプトの形のどちらでも、理由があれば `Route(block_reason=…)` を返す
 - `bash scripts/claude/test-session.sh …` で始まるのに単体の形でないもの（`$`・かっこ・`?`・`*`・`|`・`;` などを含む。指示の文の中の記号も当たる）と、引用符が閉じていないものは、最上位の cwd なら止める（今は付け替えずに中で動き、API につながらず失敗する）。理由の文に「この記号があると外で動かせない。指示の文から外すか言い換える」と書く。ほかの入口の単体でない形は今のまま（何もしない）。前置きつき（`timeout 5 bash …`・`cd x && bash …`）は、引数の話ではないので今のまま
 - `Route.ask_reason` の項目は見張りが読むので残し、「今は使わない（見張りが読むので残す）」と注釈する
-- 止める理由の文（共通の形）: 「test-session.sh に<理由>。外で起こすと子のセッションの守りが弱まるので止めました。この形が要るときは、ユーザーに `! bash scripts/claude/test-session.sh …` で流してもらってください（I813）」
+- 止める理由の文（共通の形）: 「test-session.sh に<理由>。止めたので、書き直して流してください。どうしてもこの形が要るときだけ、ユーザーに `! bash scripts/claude/test-session.sh …` で流してもらってください（I813）」
 - 引数の表（通すもの。表の外は止める）:
   - 値を取る `TS_WITH_VALUE`: 今の 6 つ（`--model`・`--permission-mode`・`--permission-prompts`・`--max-turns`・`--output-format`・`--setting-sources`）＋ `--tools`・`--disallowedTools`・`--disallowed-tools`・`--max-budget-usd`
   - 値を取らない `TS_NO_VALUE`: `--verbose` ＋ `--no-session-persistence`
@@ -73,7 +73,7 @@
 - `--setting-sources`: カンマで分けた値に `project` があるときだけ通す。無ければ止め、理由の文に「`--setting-sources user,project` を使う（ブランチの設定が読まれる）」と書く
 - `--settings`: 表に入れないので止まる。理由の文に同じ案内（ブランチの `.claude/settings.json` を変えて `--setting-sources user,project`）を足す
 - 同じ引数が 2 回あるときは、出るたびに確かめる
-- 起動役が中で動いたとき（`run()` の終了コード 4）の案内に、当たった語を足す: `_launch_words(args: list[str]) -> list[str]` が、引数を英数字以外で区切った語のうち、`LAUNCH` を同じ区切りで分けた語と大文字小文字を問わず一致するものを、重複なしで返す。語があれば「引数の語（<語>）が外に出す型の語と重なり、Claude Code がサンドボックスの中で動かしました。指示の文は言い換え（run → execute など）、ブランチの設定は `--setting-sources user,project`、ファイルは語を含まない場所に置いてください」。終了コードは 4 のまま
+- 起動役が中で動いたとき（`run()` の終了コード 4）の案内に、当たった語を足す: `_launch_words(args: list[str]) -> list[str]` が、引数を英数字以外で区切った語のうち、`LAUNCH` を同じ区切りで分けた語と大文字小文字を問わず一致するものを、重複なしで返す。語があれば「引数の語（<語>）が外に出す型の語と重なり、Claude Code がサンドボックスの中で動かしました。語は言い換え（run → execute など）、ファイルは語を含まない場所に置いてください」（試しのセッションのときだけ、`--setting-sources user,project` の案内を足す）。終了コードは 4 のまま
 - 承認を前提にした docstring と注釈（`:12`・`:77`・`:82`・`:88`・`:204`）を直す。使わなくなった `_same_as_base` は消す（ほかに呼ぶ所は無い）
 
 #### 4-2. 実験役の定義（`.claude/agents/adversarial-reviewer.md:62`）
@@ -91,7 +91,7 @@
 #### 4-4. 決定論テスト（`scripts/claude/tests/i599_cases.py`。入口 `test_i599_unreviewed_scripts.sh` は変えない）
 - TC-05・TC-05b・FG の TC-05 を、承認・中で動く、から「通す・止める」の形に直し、TC-I813-01・02 を足す（中身は `docs/tests/open/I813_auto_test.md`）。今のテストの指示の文 `x`（1 語）は 2 語の文に直す
 - 今の「FG TC-05b・TC-02」（`i599_cases.py:522`〜`:525`）は、注入の写しで付け替わる（`routed(…)` が成り立つ）ことを確かめる形に直す（試しのセッションは注入が無くても止まるので、`not untouched` では常に合格する）
-- TC-18: `doc_calls` の置き換えで、引用符の中の `<…>` だけを 2 語の文（`"x y"`）にする。引数に外に出す型の語が無いことを、`route()` とは別の関数 `doc_calls_no_launch_words(calls)` で確かめる（本物の設定の状態に頼らない）
+- TC-18: `doc_calls` の置き換えで、引用符の中の `<…>` だけを 2 語の文（`"x y"`）にする。引数に外に出す型の語が無いことを、`route()` とは別の関数 `calls_with_launch_words(calls, judge)` で確かめる（本物の設定の状態に頼らない）
 
 ## 5. 実装手順（ステップ）
 0. ユーザーの承認をもらう（安全装置の変更。計画レビューとセキュリティ設計レビューの後・コードを変える前）
@@ -166,6 +166,7 @@ Danger Ops（有無）:
 - 2027-01-01 plan-review: 計画書の記載: [実験役の例は `<manual|auto>` のまま・受け入れ条件 1・5 で単体でない形は中で動く・位置引数は 1 個まで・`--setting-sources user --branch-settings` は通る] → 採った方法: 例を `manual` にし `auto` は文で書く。受け入れ条件をイシューの文言に戻し、単体でない形の試しのセッションも止める。英字 1 語の位置引数と併用も止める。失敗の注入を足し、承認を外す判定の 5 点・場所を問わない理由・空文字の扱いを書いた — 理由: 計画レビュー 1 回目の Blocker 1 件・Warning 5 件・Info 3 件への対応。計画レビューのやり直し: 要（判定の形が変わる）
 - 2027-01-01 plan-review: 計画書の記載: [`--branch-settings` を入口に足し、中で `--setting-sources user --settings .claude/settings.json` を渡す・`--settings` は BASE と比べて狭める違いだけ通す] → 採った方法: `--branch-settings` を作らず `--setting-sources user,project` を正式な書き方にする。`project` を読まない形と `--settings` はすべて止める。入口は変えない。既存の 2 つのスクリプトの同じずれは別イシュー。受け入れ条件とイシューの写しを直した — 理由: 計画レビュー 2 回目の Blocker を受けた実測で、`--settings` では相対の `denyWrite` の基準がずれると分かった（調査結果 11）。受け入れ条件の変更はユーザーに確かめた。2 回目の High・Warning・Info も、比べの仕組みをなくすか 9・4-2・4-4 に書いて対応した。計画レビューのやり直し: 要（方式・受け入れ条件を変える）
 - 2027-01-01 plan-review: 計画書の記載: [FG TC-05b・TC-02 はそのまま・数の確かめは `mcp list`・V3 は TC-18 だけ・R4 は回避] → 採った方法: FG の判定を直し、数の確かめは文 2 つにし、V3 の確かめ方を分け、R4 を受け入れ（#857）に直した。`--settings` をやめる理由の文・ロールバックの手順・イシューの写しの注記も直した — 理由: 計画レビュー 3 回目の Warning 6 件・Info 3 件への対応。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件は変えない）
+- 2027-01-01 implement: 計画書の記載: [止める文は「子のセッションの守りが弱まるので止めました」・起動役の案内はどの入口でも `--setting-sources` を勧める・関数名 `doc_calls_no_launch_words`] → 採った方法: 止める文は「書き直して流す」を先に出し、`--setting-sources` の案内は試しのセッションだけ、関数名は `calls_with_launch_words` — 理由: `/simplify` の指摘。記号や値の抜けは守りの話でなく書き直せば通る。ほかの入口は `--setting-sources` を受けない。計画レビューのやり直し: 不要（文と名前だけ）
 
 ## レビュー結果
 - [20270101_0234 判定: ✅ 完了](../../reviews/I813_plan_review_20270101_0234.md)
