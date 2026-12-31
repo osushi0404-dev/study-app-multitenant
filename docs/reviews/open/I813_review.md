@@ -34,8 +34,10 @@
 - [design-security-review] Blocker・High は 0 件。止める理由の文に値と指示の文を入れないことを必須の条件に足した — 秘密が混じりうるため
 - [implement] ユーザーの返答（2027-01-01・「BP・開発効率の観点でベストなやり方で」）を、示した内容（`--settings` をすべて止めることを含む）での実装の承認として受けた
 - [implement] `/simplify` の指摘のうち、止める文・案内の出し分け・引数の読み方・テストのプロセス数を直した。単体でない形の停止をほかの入口に広げる案は範囲の外、語の重なりを起動の前に止める案は公式に無い動きを停止の根拠にするので採らない
+- [review-gate] 基本レビュー・敵対的レビュー（1 周目）とも OK。ハーネスの Medium 2 件（壊れた設定ファイルが無視されうる・`=` の形のテスト不足）と Low は、次の周に進む理由にせず retro で扱う — review-gate の決まり
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
+STAGE_DONE: review-gate NEXT: test-gate
