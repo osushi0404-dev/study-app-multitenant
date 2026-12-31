@@ -1,20 +1,24 @@
 # I813 レビュー: 試しのセッションの見張りの判定から承認をなくし、ブランチの設定で外で起こせるようにする
 
 ## 変更概要
-- 実装の後に書く
+- 試しのセッション（`test-session.sh`）の見張りの判定から「承認を求める」をなくし、通すか止めるかだけにした。ブランチの設定は `--setting-sources user,project` で読ませる
 
 ## 変更点
-- 実装の後に書く
+- `.claude/hooks/unreviewed.py`: 引数の判定・止める文・語が重なったときの案内
+- `.claude/agents/adversarial-reviewer.md`: 実験役の例
+- `docs/runbooks/`: danger-ops・plan-writing-rules・github-app-setup
+- `scripts/claude/tests/i599_cases.py`: 確かめと失敗の注入
+- `docs/reviews/backlog/I599.md`: F5 を直したので消した
 
 ## 影響範囲
 - Backend/Frontend/DB/Config: Config（ハーネスだけ）
 
 ## テスト結果
-- 自動: 未実行
-- 手動: 未実行
+- 自動: 合格（CI 全ジョブ成功・`test_i599_unreviewed_scripts.sh` pass=83 fail=0）
+- 手動: 3 件とも OK（すべて Claude）
 
 ## 計画との差分
-- なし
+- 止める文・案内の出し分け・テストの関数名（計画変更記録の implement の行）
 
 ## ロールバック
 - このブランチの変更を戻す PR を作る（データは触らない）
@@ -41,3 +45,4 @@ STAGE_DONE: plan-review NEXT: design-security-review
 STAGE_DONE: design-security-review NEXT: implement
 STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
+STAGE_DONE: test-gate NEXT: retro
