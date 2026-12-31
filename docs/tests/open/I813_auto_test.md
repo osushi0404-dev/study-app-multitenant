@@ -26,5 +26,6 @@ bash scripts/claude/tests/test_guard_must_stop_cases.sh
 
 ## 実行記録
 - 実装の後に流す: `test_guard_bash_oracle.sh`・`test_guard_bash_oracle_2.sh`・`test_pretooluse_guard_matrix.sh`・`test_guard_corpus_diff.sh`（`docs/runbooks/danger-ops.md:206`。結果をここに書く）
+- 2027-01-01 implement: 見張りのテスト 5 つが合格（must_stop pass=3・oracle 2 本 見逃し 0・matrix pass=391・corpus_diff 新しい確認や停止 0 件）。流している途中に判定の文と引数の読み方を整理したので、must_stop は直した後の版でも流して合格。残りは CI で確かめる
 - 2027-01-01 implement: テストを先に書き、直す前の判定で TC-05・TC-05b・TC-I813-01 が不合格になることを見てから実装した
 - 2027-01-01 plan: 今の時点で実行できる TC は無い（どれも実装の後でないと動かない）。実装前のため未実行
