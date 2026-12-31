@@ -22,10 +22,10 @@
 5. 直し方の実証（使い捨てのコンテナ・node 26.15.1・npm 11.21.3・2027-01-01）: `npm audit fix --ignore-scripts` で変わったのはロックファイルの 7 行だけ（上の 2 つの版・取得先・ハッシュと、`js-yaml` の指定）。監査は high 2 件・exit 1 から 0 件・exit 0 に、`npm run check` は exit 0 のまま。`package.json` は変わらない
 
 ## 2. 受け入れ条件
-- [ ] AC1: `tools/api-types` の `npm audit --audit-level=high` が exit 0 になる
-- [ ] AC2: `tools/api-types` の `npm run check` が exit 0 のまま（`frontend/src/types/api/schema.d.ts` に差分が出ない）
-- [ ] AC3: `tools/api-types/package-lock.json` の差分が、`@redocly/openapi-core`・`js-yaml` と、`@redocly/openapi-core` 1.34.25 が求める依存の行だけである（Dependabot の PR を通すときは、CI が緑ならほかの minor・patch が入っていてもよい）
-- [ ] AC4: PR の CI がすべて緑になる
+- [x] AC1: `tools/api-types` の `npm audit --audit-level=high` が exit 0 になる
+- [x] AC2: `tools/api-types` の `npm run check` が exit 0 のまま（`frontend/src/types/api/schema.d.ts` に差分が出ない）
+- [x] AC3: `tools/api-types/package-lock.json` の差分が、`@redocly/openapi-core`・`js-yaml` と、`@redocly/openapi-core` 1.34.25 が求める依存の行だけである（Dependabot の PR を通すときは、CI が緑ならほかの minor・patch が入っていてもよい）
+- [x] AC4: PR の CI がすべて緑になる
 
 ## 3. 影響範囲
 - Backend: なし
@@ -75,7 +75,7 @@ Danger Ops（有無）:
 ### 後に回す項目
 | 項目 | 行き先（#番号） | 理由 |
 |---|---|---|
-| 毎日の依存監査（`dependency-audit.yml`）が `tools/api-types` を見ていない |  | CI の設定の変更で、急ぎの直しと分ける（イシューの「含まない」） |
+| 毎日の依存監査（`dependency-audit.yml`）が `tools/api-types` を見ていない | #797 | CI の設定の変更で、急ぎの直しと分ける（イシューの「含まない」） |
 
 ## 計画変更記録
 - 2027-01-01 plan-review: 計画レビュー（0126・OK）の Warning 3 件・Info 1 件を反映（一時フォルダの後片付け・TC-03 を差分の中身で判定・確かめのコマンドを明記・AC3 をイシューの文言にそろえた） — 理由: 指摘への対応。計画レビューのやり直し: 不要（方式・範囲・受け入れ条件は変わらない）
