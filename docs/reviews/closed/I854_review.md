@@ -29,6 +29,7 @@
 - [retro] 計画の後に回した項目: 毎日の依存監査が `tools/api-types` を見ていない → #797 に同梱
 - [retro] 改善案: 監査の対象の置き場がそろっていることを決定論のテストで確かめる → #797 に同梱（実害あり・同じ手順書と監査の範囲を扱うイシューがある）
 - [retro] 改善案: 確かめ用の一時フォルダを作業ツリーに置き、削除の承認待ちで止まった → 見送り（害は待ち 1 回だけ。計画レビューがその場で捕まえ、後片付けを TC-04 で確かめた）
+- [close] develop の取り込みは不要だった（BEHIND でない）。gate-check は OK（ユーザーのメモは判定の間だけ移して戻した）
 
 ## 振り返り
 ### かんたんなまとめ
@@ -58,3 +59,4 @@ STAGE_DONE: implement NEXT: review-gate
 STAGE_DONE: review-gate NEXT: test-gate
 STAGE_DONE: test-gate NEXT: retro
 STAGE_DONE: retro NEXT: close
+STAGE_DONE: close NEXT: merge
