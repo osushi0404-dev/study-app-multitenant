@@ -31,6 +31,8 @@
 - [plan-review] `--settings` は中身を比べずに一律で止める — プロジェクトの設定を必ず読ませると、比べて通す使い道がほとんど無い。守りの仕組みとテストを減らせる。実装の前の承認のときにユーザーへ伝える
 - [plan-review] 既存の 2 つのスクリプトのずれを I857（#857）として起票した
 - [plan-review] 3 回目は OK（高リスク）。Warning 6 件・Info 3 件を計画に反映し、方式を変えないのでレビューはやり直さない
+- [design-security-review] Blocker・High は 0 件。止める理由の文に値と指示の文を入れないことを必須の条件に足した — 秘密が混じりうるため
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: design-security-review
+STAGE_DONE: design-security-review NEXT: implement
