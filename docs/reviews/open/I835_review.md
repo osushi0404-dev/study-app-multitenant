@@ -51,6 +51,9 @@ CI は最新の develop を取り込んだ後の結果。`（前）` は取り�
 - [fix-loop] F1 は、#846 も #790 に引き継いで閉じる案で直した — 計画の変更 1・3 の形のままで済む。届き直しを止めるのは #790 の版上げで、Dependabot の設定（ignore）は範囲外で外し忘れの危険もある。同じ中身の届き直しは #790 が済むまで続くので、受け入れ条件 5 は TC-M3 を流した時点で判定する
 - [fix-loop] 決定論テストは足さない — 直したのは記録と GitHub の上の状態だけ。確かめは `gh pr list` と TC-M2・TC-M3 で行う
 - [fix-loop] 診断レビューの 1 回目は `FIX_GATE: SKIP`（exit 0）で動いていなかった。診断メモの書き出し（ヒアドキュメント）とスクリプトを 1 つのコマンドにつないだ回で、単体で流し直して PASS を得てから進んだ — SKIP のまま進むとレビューなしで通るため。ユーザーの依頼（2027-01-01）: 仕組みに問題が無いかを調べる
+- [review-gate] F1 の直しの後の CI（705fffb6）は `API Types Up To Date` の `npm audit` で落ちた。原因は 2026-12-30 に公開された js-yaml の警告（GHSA-2xrw-5p2q-h55j）で、この PR の変更ではない — 直しは範囲外なので I854（#854）を起票した。このブランチに直すものが無いため fix-loop には回さず、`STAGE_DONE:` を書かずに止める。#854 のマージの後に develop を取り込み、review-gate からやり直す
+- [review-gate] retro への申し送り 1: 毎日の依存監査（`dependency-audit.yml`）は `tools/api-types` を見ておらず、12-31 11:00 の回は緑だった。PR の CI だけが見る対象の扱いを決める
+- [review-gate] retro への申し送り 2（ユーザーの依頼の調査・診断レビューの SKIP）: 既に #613（11-21 起票・未着手）にある穴と同じ。(1) 見張りは、つないだ形の `bash scripts/claude/<外で動く入口>` を起動役に付け替えず、止めもしない（起動役の終了コード 4 も出ない）(2) `fix-review-lib.sh` は `claude -p` の失敗をすべて `FIX_GATE: SKIP`・exit 0 にする（`issue-review.sh` も exit 0） (3) 失敗の理由を記録に残さない（`claude -p` の標準出力は捨てている）。closed の診断レビューの記録 207 本のうち SKIP が 7 本（同じ分の流し直しは上書きされるので、実際はこれより多い）。6 本は流し直して判定を得たが、I710 の 1 本（20261208_1415）は SKIP のまま修正に進んだ。#613 に実例として足し、優先度を上げるかを決める
 
 STAGE_DONE: plan NEXT: plan-review
 STAGE_DONE: plan-review NEXT: implement
