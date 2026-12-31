@@ -29,5 +29,8 @@
 - [plan-review] 2 回目の Blocker（別の場所の設定ファイルでは相対の書き込み禁止がずれうる）を実測し、`.claude/settings.json` を `--settings` で渡す形でもずれると分かった。`--branch-settings` の受け入れ条件を変える必要があるので、止めてユーザーに聞く（止める条件 1）
 - [plan-review] ユーザーの返答（2027-01-01・「BP・開発効率の観点でベストなやり方で」）で、`--branch-settings` をやめて `--setting-sources user,project` にし、既存の 2 つのスクリプトのずれは別イシューにする
 - [plan-review] `--settings` は中身を比べずに一律で止める — プロジェクトの設定を必ず読ませると、比べて通す使い道がほとんど無い。守りの仕組みとテストを減らせる。実装の前の承認のときにユーザーへ伝える
+- [plan-review] 既存の 2 つのスクリプトのずれを I857（#857）として起票した
+- [plan-review] 3 回目は OK（高リスク）。Warning 6 件・Info 3 件を計画に反映し、方式を変えないのでレビューはやり直さない
 
 STAGE_DONE: plan NEXT: plan-review
+STAGE_DONE: plan-review NEXT: design-security-review
