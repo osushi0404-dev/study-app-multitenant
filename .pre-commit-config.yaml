@@ -17,7 +17,7 @@ repos:
 
   # ruff の版はこの rev だけで決める（requirements-dev には入れない・I783）
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+    rev: v0.17.7
     hooks:
       - id: ruff-check
         args: [--fix]
