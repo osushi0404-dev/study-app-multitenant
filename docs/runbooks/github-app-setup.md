@@ -69,7 +69,7 @@ bash scripts/claude/gh-app/install.sh --check
 
 ## 6. テスト用のセッション
 
-- 手で起こすときは `bash scripts/claude/test-session.sh <claude -p に渡す引数…>`。GitHub は読めるが、書き込みは GitHub が拒否する
+- 手で起こすときは `bash scripts/claude/test-session.sh <claude -p に渡す引数…>`。渡せる引数は `.claude/hooks/unreviewed.py` の表にあるものだけ（ほかは止まる。`docs/runbooks/danger-ops.md`「サンドボックス（第 1 層）」・I813）。GitHub は読めるが、書き込みは GitHub が拒否する
 - 手元のシェルで読み取りだけの鍵を使うときは、コマンドの前に `GH_APP_READONLY=1` を付ける
 
 ## 7. 困ったとき

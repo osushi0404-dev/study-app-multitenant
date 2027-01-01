@@ -111,11 +111,6 @@ def routed(root, command, want, **kw):
     return rc == 0 and ui.get("command") == want and ui.get("timeout") == 7 and "permissionDecision" not in o
 
 
-def asked(root, command, **kw):
-    o, rc = guard(root, command, **kw)
-    return rc == 0 and o.get("permissionDecision") == "ask"
-
-
 def launch(root, *args, **extra):
     """起動役を流す（外の振る舞いを見るので SANDBOX_RUNTIME を外す）。(終了コード, 印の中身, 標準エラー)"""
     mark = os.path.join(root, "mark")
@@ -152,17 +147,68 @@ ck("TC-04 起動役を単体でない形で流すと止める・本文やヒア�
                                f"gh pr view 1 && {L}"])
    and untouched(r, L) and untouched(r, f"cat <<'E'\n{L}\nE") and untouched(r, f"grep -q '{L}' docs/x.md")
    and untouched(r, f'{VCS[0]} commit -m "起動役 {L} を足す"'))
-ts_s, ts_l = "bash scripts/claude/test-session.sh x", f"{LAUNCH} test-session.sh x"
-ok5 = routed(r, f"{ts_s} --model haiku --permission-mode default",
-             f"{LAUNCH} test-session.sh x --model haiku --permission-mode default") \
-    and untouched(r, f"{ts_l} --model haiku --permission-mode default") \
-    and untouched(r, f"{ts_l} --setting-sources user --settings .claude/settings.json")
-for bad in ["--settings /tmp/s.json", "--settings=/tmp/s.json", "--mcp-config m.json",
-            "--permission-mode bypassPermissions", "--setting-sources user", "--setting-sources user --settings .gitignore"]:
-    o, _ = guard(r, f"{ts_s} {bad}")
-    ok5 = ok5 and o.get("permissionDecision") == "ask" and \
-        (o.get("updatedInput") or {}).get("command", "").startswith(LAUNCH) and asked(r, f"{ts_l} {bad}")
-ck("TC-05 test-session.sh の引数: 表の外は承認（スクリプトの形・起動役の形）", ok5)
+# I813: 試しのセッションの引数は、通すか止めるかだけ（承認を返さない）
+TS = "bash scripts/claude/test-session.sh"
+TS_L = f"{LAUNCH} test-session.sh"
+TS_PASS = ["'a b' --model haiku --permission-mode default", "'a b' --permission-mode auto", "'a b' --permission-mode plan",
+           "'a b' --permission-mode acceptEdits", "'a b' --permission-mode manual", "'a b' --tools Read",
+           "'a b' --tools=Read", "'a b' --tools ''", "'a b' --disallowedTools Bash", "'a b' --disallowed-tools Bash",
+           "'a b' --max-budget-usd 1", "'a b' --no-session-persistence --verbose", "'a b' --setting-sources user,project",
+           "'a b' --setting-sources=project", "OKとだけ答えて"]
+TS_STOP = ["'a b' --settings .claude/settings.json", "'a b' --settings=/tmp/s.json", "'a b' --setting-sources user",
+           "'a b' --setting-sources user,local", "'a b' --setting-sources ''", "'a b' --mcp-config m.json",
+           "'a b' --allowedTools Bash", "'a b' --append-system-prompt x", "'a b' --dangerously-skip-permissions",
+           "'a b' --permission-mode bypassPermissions", "'a b' --permission-mode dontAsk", "'a b' --verbose=x",
+           "'a b' --permission-mode auto --permission-mode bypassPermissions",
+           "'a b' --setting-sources project --setting-sources user"]
+# 値の抜け・位置引数（TC-I813-01）: 守りの名前 → それだけが止める形
+TS_SHAPE = {"dash": "'a b' --model --mcp-config", "missing": "'a b' --model", "count": "'a b' 'c d'", "word": "doctor"}
+TS_NOT_SIMPLE = ["'a $(true)'", "'a b?'", "'a * b'", "'a (b)'", "'a; b'", "'a b' --settings '{\"a\":1}'", "'a b",
+                 "x [-]-dangerously-skip-permissions", "x --dangerously-skip-permission?"]
+
+
+def load_judge(path):
+    spec = importlib.util.spec_from_file_location("i599_judge", path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["i599_judge"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+J = load_judge(JUDGE)
+
+
+def ts_stopped(judge, rest, forms=(TS, TS_L)):
+    """判定が、承認を返さず、`!` を案内して止める（判定は引数だけで決まるので、プロセスを起こさずに見る）。"""
+    got = [judge.route(f"{f} {rest}", r, r) for f in forms]
+    return all(x.ask_reason is None and f"! {TS}" in (x.block_reason or "") for x in got)
+
+
+def ts_passed(judge, rest):
+    a, b = (judge.route(f"{f} {rest}", r, r) for f in (TS, TS_L))
+    return a == judge.Route(new_command=f"{TS_L} {rest}") and b == judge.Route(analyze_as=f"{TS} {rest}")
+
+
+def ts_guard_stopped(command):
+    """見張りを通した止まり方: 終了コード 2・承認の答えなし・標準エラーに案内。"""
+    p = guard_proc(r, command)
+    return p.returncode == 2 and p.stdout.strip() == "" and f"! {TS}" in p.stderr
+
+
+ck("TC-05 test-session.sh の引数: 表の中は承認なしで外に出る（スクリプトの形・起動役の形）", all(ts_passed(J, x) for x in TS_PASS))
+ck("TC-05 test-session.sh の引数: 表の外は承認を出さずに止める（スクリプトの形・起動役の形）", all(ts_stopped(J, x) for x in TS_STOP))
+w(f"{r}/.claude/settings.json", '{"statusLine": {}}\n')
+ck("TC-05 ブランチで設定を変えていても --setting-sources user,project は止まらない", all(
+    routed(r, f"{TS} {x}", f"{TS_L} {x}") and untouched(r, f"{TS_L} {x}") for x in ["'a b' --tools Read --setting-sources user,project"]))
+vcs(r, "checkout", "-q", "--", ".claude/settings.json")
+ck("TC-05 見張りを通しても、表の外・単体でない形は承認を出さずに止まる",
+   all(ts_guard_stopped(x) for x in [f"{TS} 'a b' --allowedTools Bash", f"{TS_L} 'a b' --allowedTools Bash", f"{TS} 'a $(true)'"]))
+ck("TC-I813-01 値の抜け・2 個以上か英字 1 語だけの位置引数は止める",
+   all(ts_stopped(J, x) for x in [*TS_SHAPE.values(), "mcp list", "'a b' --model --mcp-config m.json"]))
+VALUE_MARK = "zzvaluezz"   # 値と指示の文に混ぜる目印
+ts_err = [J.route(f"{TS} {x}", r, r).block_reason
+          for x in (f"'a b' --foo={VALUE_MARK}", f"'{VALUE_MARK} b' 'c d'", f"'a b' --settings {VALUE_MARK}")]
+ck("TC-05 止める理由の文に、値と指示の文を出さない", all("I813" in e and VALUE_MARK not in e for e in ts_err))
 rb = make_repo("broken", broken_judge("syntax", "def route(", "def route(:"))
 ck("TC-06 判定を読み込めないとき: 起動役の形は止め、スクリプトの形は何もしない（中）",
    blocked(rb, L) and untouched(rb, "bash scripts/claude/issue-source.sh x"))
@@ -172,18 +218,8 @@ ck("TC-17 cwd が最上位でない・無いとき: 起動役の形は止め、�
    and untouched(r, "bash scripts/claude/issue-source.sh a", cwd=os.path.join(r, "x"))
    and untouched(r, "bash scripts/claude/issue-source.sh a", cwd=None))
 shutil.rmtree(f"{r}/x")
-w(f"{r}/--dangerously-skip-permissions", "")
-ck("TC-05b test-session.sh の危ない引数をワイルドカードで書いても付け替えない（中で動く・F23）",
-   untouched(r, f"{ts_s} [-]-dangerously-skip-permissions") and untouched(r, f"{ts_s} --dangerously-skip-permission?"))
-os.remove(f"{r}/--dangerously-skip-permissions")
-
-
-def load_judge(path):
-    spec = importlib.util.spec_from_file_location("i599_judge", path)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules["i599_judge"] = mod
-    spec.loader.exec_module(mod)
-    return mod
+ck("TC-05b test-session.sh の単体でない形（ワイルドカード・記号・閉じていない引用符）は、止めて案内する（F23・I813）",
+   all(ts_stopped(J, x, (TS,)) for x in TS_NOT_SIMPLE))
 
 
 def doc_calls(root, judge):
@@ -204,6 +240,7 @@ def doc_calls(root, judge):
                     continue
                 # スキルの読み込みで置き換わる引数・文書の置き場の印（<…>・I###）を、実際に入る形にする
                 c = re.sub(r"\$\{?ARGUMENTS\}?|I\$\{ISSUE_NUM\}|I###", "I999", c)
+                c = re.sub(r'"<[^<>]*>"', '"x y"', c)      # 引用符の中は指示の文（2 語。1 語はサブコマンドの形で止まる・I813）
                 out.append((os.path.relpath(f, root), no, re.sub(r"<[^<>]*>", "x", c).strip()))
     return out
 
@@ -226,9 +263,18 @@ def doc_calls_routed(root, judge, patterns=None):
     return len(calls) >= 10 and not bad
 
 
-J = load_judge(JUDGE)
+def calls_with_launch_words(calls, judge):
+    """引数に外に出す型の語がある呼び出し（Claude Code が中で動かす・I809）。"""
+    return [c for c in calls if judge._launch_words(judge._split(c[2])[2:])]
+
+
+CALLS = doc_calls(REAL, J)
 ck("TC-18 スキル・サブエージェントの定義に書いた一覧のスクリプトの呼び出しは、すべて単体の形で、付け替えた形が外に出る型に当たる（F22・V6）",
    doc_calls_routed(REAL, J))
+ck("TC-18 その呼び出しの引数に、外に出す型の語が無い（I813）", calls_with_launch_words(CALLS, J) == [])
+ck("TC-I813-02 引数の語のうち、外に出す型の語と重なるものを拾う",
+   J._launch_words(["Run it", ".claude/settings.json", "x.py"]) == ["run", "claude", "py"]
+   and J._launch_words(["running", "webhooks", "python", "--setting-sources", "user,project"]) == [])
 
 # ---- 起動役（TC-07・TC-08・TC-10・TC-16・I615 の TC-01〜TC-03） ----
 SNAPS = ".cache/claude-reviewed-snapshots"
@@ -335,7 +381,11 @@ for args in [("other.sh",), ("../x.sh",), ("tests/test_x.sh",), ()]:
     ok10 = ok10 and rc == 2 and got is None
 ck("TC-10 一覧に無い名前・/・..・名前なしは拒む", ok10)
 rc, got, err = launch(r, "issue-source.sh", "a", SANDBOX_RUNTIME="1")
-ck("TC-16 サンドボックスの中で動いたら早く失敗する", rc == 4 and got is None and "サンドボックスの中で動いています" in err)
+ck("TC-16 サンドボックスの中で動いたら早く失敗する", rc == 4 and got is None and "サンドボックスの中で動いています" in err
+   and "外に出す型の語と重なり" not in err)
+rc, got, err = launch(r, "test-session.sh", "a b", "--dry-run", SANDBOX_RUNTIME="1")
+ck("TC-I813-02 語で中に入ったとき、案内に当たった語と直し方が出る",
+   rc == 4 and "（run）が外に出す型の語と重なり" in err and "--setting-sources user,project" in err)
 
 
 # ---- code-review.sh のゲート（TC-11） ----
@@ -453,7 +503,7 @@ ck("TC-12d フックの起動役の python3 がすべて -I 付き", all_dash_i(
 
 # ---- FG（失敗の注入） ----
 fg = []
-r1 = make_repo("fg_no_route", broken_judge("no_route", "    new = f\"{LAUNCH} {m.group('name')}{m.group('rest')}\"",
+r1 = make_repo("fg_no_route", broken_judge("no_route", "    return Route(new_command=f\"{LAUNCH} {name}{m.group('rest')}\")",
                                            "    return Route()"))
 fg.append(("FG TC-01: 付け替えを外すと不合格",
            not routed(r1, "bash scripts/claude/issue-source.sh body I1", f"{LAUNCH} issue-source.sh body I1")))
@@ -469,9 +519,30 @@ vcs(r3, "add", "-A")
 vcs(r3, "commit", "-q", "-m", "new")
 vcs(r3, "update-ref", "refs/remotes/origin/develop", "HEAD")
 fg.append(("FG TC-03: 一覧に new.sh を足すと外に出る（確かめが一覧で効いている）", launch(r3, "new.sh")[0] == 0))
-r4 = make_repo("fg_ts_any", broken_judge("ts_any", "def _test_session_ask(args: list[str], root: str, base) -> str | None:\n",
-                                         "def _test_session_ask(args: list[str], root: str, base) -> str | None:\n    return None\n"))
-fg.append(("FG TC-05: test-session の表を「何でも可」にすると不合格", not asked(r4, f"{ts_s} --mcp-config m.json")))
+
+
+def ts_fg(name, *pairs):
+    return load_judge(broken_judge(f"ts_{name}", *pairs))
+
+
+jx = ts_fg("any", "def _test_session_problem(args: list[str]) -> str | None:\n",
+           "def _test_session_problem(args: list[str]) -> str | None:\n    return None\n")
+fg.append(("FG TC-05: test-session の表を「何でも可」にすると不合格", not any(ts_stopped(jx, x) for x in TS_STOP)))
+jx = ts_fg("ask", "return Route(block_reason=stop)", "return Route(ask_reason=stop)")
+fg.append(("FG TC-05: 理由を承認で返すと不合格", not any(ts_stopped(jx, x, (TS,)) for x in TS_STOP)))
+jx = ts_fg("sources", '"project" not in v.split(",")', "False")
+fg.append(("FG TC-05: project の確かめを外すと不合格", not ts_stopped(jx, "'a b' --setting-sources user")))
+jx = ts_fg("mode", "v not in TS_PERMISSION_MODES", "False")
+fg.append(("FG TC-05: 許可のモードの確かめを外すと不合格", not ts_stopped(jx, "'a b' --permission-mode bypassPermissions")))
+for key, old, new in [("dash", 'v.startswith("-")', "False"), ("missing", "v is None", "False"),
+                      ("count", "len(prompts) > 1", "False"), ("word", "TS_ONE_WORD_RE.fullmatch(prompts[0])", "False")]:
+    pairs = [old, new] + (['v.startswith("-")', '(v or "").startswith("-")'] if key == "missing" else [])
+    fg.append((f"FG TC-I813-01: 守り {key} だけを外すと、その形が通って不合格", ts_passed(ts_fg(key, *pairs), TS_SHAPE[key])))
+jx = ts_fg("simple", "_test_session_block(args) if name ==", "_test_session_block(args) if args is not None and name ==")
+fg.append(("FG TC-05b: 単体でない形の停止を外すと不合格", not any(ts_stopped(jx, x, (TS,)) for x in TS_NOT_SIMPLE)))
+word_call = ("f", 1, f'{TS} "x y" --permission-mode manual --settings .claude/settings.json')
+fg.append(("FG TC-18: 語だけが当たる呼び出しを足すと、その行だけが不合格",
+           calls_with_launch_words([*CALLS, word_call], J) == [word_call]))
 r5 = make_repo("fg_cwd", broken_judge("cwd", "def _same_dir(a: str | None, b: str) -> bool:\n",
                                       "def _same_dir(a: str | None, b: str) -> bool:\n    return True\n"))
 fg.append(("FG TC-17: cwd の確かめを外すと不合格", not blocked(r5, L, cwd=os.path.join(r5, "x"))))
@@ -520,9 +591,9 @@ fg.append(("FG TC-18: 外に出る型から起動役の形を外すと不合格"
            not doc_calls_routed(REAL, J, [p for p in excluded_patterns(os.path.join(REAL, ".claude/settings.json"))
                                           if "unreviewed.py" not in p])))
 r19 = make_repo("fg_no_glob", broken_judge("no_glob", r"*?\[\n", r"\n"))
-w(f"{r19}/--dangerously-skip-permissions", "")
 fg.append(("FG TC-05b・TC-02: ワイルドカードを単体でない文字から外すと付け替わる",
-           not untouched(r19, f"{ts_s} [-]-dangerously-skip-permissions")))
+           routed(r19, f"{TS} 'a b?'", f"{TS_L} 'a b?'")
+           and not untouched(r19, "bash scripts/claude/issue-source.sh x *")))
 
 # ---- I615: 写しの共有・作成・-I・見張り（TC-I615-04〜07） ----
 def shared_case(root):

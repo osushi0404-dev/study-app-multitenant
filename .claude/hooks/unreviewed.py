@@ -74,20 +74,25 @@ OUTSIDE_FIRST_WORDS = frozenset({"git", "gh", "docker", "docker-compose"})
 ASSIGN_PREFIX_RE = re.compile(r"\A\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+")
 LAUNCH_AT_BOUNDARY_RE = re.compile(r"(?:[;&|\n(`]|\$\()\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*"
                                    r"python3\s+\S*unreviewed\.py['\"]?\s+['\"]?run\b")
-# test-session.sh: 引数を claude -p にそのまま渡すので、許可の表に無い引数は承認を求める
+# test-session.sh: 引数を claude -p にそのまま渡すので、許可の表に無い引数は止める（承認は求めない・I813）
 TEST_SESSION = "test-session.sh"
 TS_WITH_VALUE = {"--model", "--permission-mode", "--permission-prompts", "--max-turns", "--output-format",
-                 "--setting-sources"}
-TS_NO_VALUE = {"--verbose"}
-# 子のセッションの確認を外さない許可のモード（bypassPermissions・dontAsk などは承認・I599 F4）
+                 "--setting-sources", "--tools", "--disallowedTools", "--disallowed-tools", "--max-budget-usd"}
+TS_NO_VALUE = {"--verbose", "--no-session-persistence"}
+# 子のセッションの確認を外さない許可のモード（bypassPermissions・dontAsk などは止める・I599 F4）
 TS_PERMISSION_MODES = {"default", "manual", "plan", "acceptEdits", "auto"}
+# --settings で渡すと相対の denyWrite の基準がずれるので、ブランチの設定はこの形で読ませる（plan_I813.md 調査結果 11）
+TS_USE_BRANCH_SETTINGS = "ブランチの .claude/settings.json は --setting-sources user,project で読まれます"
+# claude のサブコマンド（mcp・update・doctor など）になりうる、英字 1 語だけの位置引数
+TS_ONE_WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9-]*")
+WORD_RE = re.compile(r"[A-Za-z0-9]+")
 
 
 @dataclass
 class Route:
-    """見張りへの答え。new_command は付け替え後のコマンド・ask_reason は承認・block_reason は止める理由。"""
+    """見張りへの答え。new_command は付け替え後のコマンド・block_reason は止める理由。"""
     new_command: str | None = None
-    ask_reason: str | None = None
+    ask_reason: str | None = None      # 今は使わない（見張りが読む項目なので残す・I813）
     block_reason: str | None = None
     # 起動役の形のとき、見張りのほかの判定はこの同じ意味の形（bash scripts/claude/<名前> …）にかける
     # （起動役そのもの〔このファイル〕の中身を、流すスクリプトの代わりに読ませない）
@@ -141,51 +146,53 @@ def dirty(root: str) -> list[str] | None:
         return None
 
 
-def _same_as_base(root: str, base: str, rel: str) -> bool:
-    """rel が追跡されていて、BASE と中身が同じか。"""
-    try:   # BASE にあり、中身の指紋が同じなら、レビュー済みの中身
-        return _git(root, "rev-parse", f"{base}:{rel}").strip() == _git(root, "hash-object", "--", rel).strip()
-    except (RuntimeError, OSError, subprocess.SubprocessError):
-        return False
-
-
-def _test_session_ask(args: list[str], root: str, base) -> str | None:
-    i = 0
-    settings_ok = False
-    sources = None
-    while i < len(args):
-        a = args[i]
+def _test_session_problem(args: list[str]) -> str | None:
+    """test-session.sh の引数の止める理由（無ければ None）。値と指示の文は、秘密が混じりうるので理由に入れない。"""
+    prompts = []
+    rest = iter(args)
+    for a in rest:
         if not a.startswith("-"):
-            i += 1
+            prompts.append(a)
             continue
         name, eq, val = a.partition("=")
         if name in TS_NO_VALUE and not eq:
-            i += 1
             continue
-        if name not in TS_WITH_VALUE and name != "--settings":
-            return (f"test-session.sh に許可の表に無い引数（{name}）を渡しています。子のセッションの設定・道具を変え、"
-                    "サンドボックスの外で動かせます。確かめて承認してください（I599）")
-        v = val if eq else (args[i + 1] if i + 1 < len(args) else "")
-        i += 1 if eq else 2
-        if name == "--permission-mode" and v not in TS_PERMISSION_MODES:
-            return (f"test-session.sh の --permission-mode {v or '（空）'} は、子のセッションの確認を外せます。"
-                    "確かめて承認してください（I599）")
-        if name == "--setting-sources":
-            sources = v
         if name == "--settings":
-            rel = os.path.relpath(os.path.realpath(os.path.join(root, v)), root)
-            b = base()
-            if b is None or rel.startswith("..") or not os.path.isfile(os.path.join(root, rel)) \
-                    or not _same_as_base(root, b, rel):
-                return (f"test-session.sh にレビュー前の設定ファイル（{v}）を渡しています。子のセッションのフックは"
-                        "サンドボックスの外で動きます。中身を確かめて承認してください（I599）")
-            # プロジェクトの設定の代わりになるのは、見張りとサンドボックスを持つ .claude/settings.json だけ（I599 F8）
-            settings_ok = settings_ok or rel == ".claude/settings.json"
-    # プロジェクトの設定（見張り・サンドボックス）を読まない子は、レビュー済みの設定を渡すときだけ承認なしで起こす
-    if sources is not None and "project" not in sources.split(",") and not settings_ok:
-        return (f"test-session.sh の --setting-sources {sources or '（空）'} は、プロジェクトの設定（見張り・サンドボックス）を"
-                "読まない子のセッションを作ります。確かめて承認してください（I599）")
+            return f"別の設定ファイル（--settings）を渡しています。{TS_USE_BRANCH_SETTINGS}"
+        if name not in TS_WITH_VALUE:
+            return f"許可の表に無い引数（{name}）を渡しています"
+        v = val if eq else next(rest, None)
+        # 値の書き忘れで、次の引数が値として読み飛ばされるのを防ぐ
+        if v is None or v.startswith("-"):
+            return f"値の無い引数（{name}）を渡しています"
+        if name == "--permission-mode" and v not in TS_PERMISSION_MODES:
+            return f"確認を外せる許可のモード（--permission-mode {v or '（空）'}）を渡しています"
+        if name == "--setting-sources" and "project" not in v.split(","):
+            return ("プロジェクトの設定（見張り・サンドボックス）を読まない --setting-sources を渡しています。"
+                    f"{TS_USE_BRANCH_SETTINGS}")
+    if len(prompts) > 1:
+        return ("指示の文を 2 つ以上渡しています。指示の文は 1 つの引用符にまとめて先頭に書き、"
+                "道具はカンマでつないでください")
+    if prompts and TS_ONE_WORD_RE.fullmatch(prompts[0]):
+        return "英字 1 語だけの指示の文を渡しています（claude のサブコマンドになりえます）。2 語以上の文にしてください"
     return None
+
+
+def _test_session_block(args: list[str] | None) -> str | None:
+    """test-session.sh を止める理由の全文（通すなら None）。args が None なのは、単体の形でない・引数を読めないとき。"""
+    problem = _test_session_problem(args) if args is not None else (
+        "外で動かせない書き方（$ ( ) { } ; & | < > * ? [ \\ ` の記号・改行・閉じていない引用符）が入っています。"
+        "指示の文から外すか言い換え、単体で流してください")
+    if problem is None:
+        return None
+    return (f"test-session.sh に{problem}。止めたので、書き直して流してください。"
+            f"どうしてもこの形が要るときだけ、ユーザーに `! bash {SCRIPTS}{TEST_SESSION} …` で流してもらってください（I813）")
+
+
+def _launch_words(args: list[str]) -> list[str]:
+    """引数の語のうち、外に出す型（LAUNCH）の語と重なるもの。あると Claude Code が中で動かす（I809 で観測）。案内だけに使う。"""
+    launch = set(WORD_RE.findall(LAUNCH))
+    return list(dict.fromkeys(w for a in args for w in WORD_RE.findall(a.lower()) if w in launch))
 
 
 def _split(rest: str) -> list[str] | None:
@@ -201,8 +208,9 @@ def _same_dir(a: str | None, b: str) -> bool:
 
 def route(command: str, root: str, cwd: str | None) -> Route:
     """見張りが使う。root はプロジェクトの最上位、cwd はフックの入力の cwd（plan_I599.md 4-1）。
-    - 起動役の形: 単体の形で、cwd が最上位のときだけ通す（test-session.sh は引数を確かめて承認）。ほかは止める
+    - 起動役の形: 単体の形で、cwd が最上位のときだけ通す。ほかは止める
     - 単体の形の `bash scripts/claude/<一覧の名前> …`（cwd が最上位）: 起動役の形に付け替える
+    - どちらの形でも、test-session.sh は引数を確かめ、通すか止めるかだけにする（承認は求めない・I813）
     - それ以外: 何もしない（外に出す型に当たらないので中で動く）"""
     if not isinstance(command, str):
         return Route()
@@ -223,18 +231,18 @@ def route(command: str, root: str, cwd: str | None) -> Route:
                 "起動役（python3 .claude/hooks/unreviewed.py run）は、プロジェクトの最上位で、つなぎ・置き換え・"
                 "振り向け・前置きの無い 1 つのコマンドとして流してください（docs/runbooks/danger-ops.md・I599）"))
         same = f"bash {SCRIPTS}{m.group('rest').lstrip()}" if args else None
-        if args and args[0] == TEST_SESSION:
-            return Route(ask_reason=_test_session_ask(args[1:], root, lambda: _base(root)), analyze_as=same)
-        return Route(analyze_as=same)
+        stop = _test_session_block(args[1:]) if args and args[0] == TEST_SESSION else None
+        return Route(block_reason=stop, analyze_as=same)
     m = SCRIPT_FORM_RE.fullmatch(command)
-    if not (simple and m and m.group("name") in OUTSIDE_SCRIPTS and _same_dir(cwd, root)):
+    if not (m and m.group("name") in OUTSIDE_SCRIPTS and _same_dir(cwd, root)):
         return Route()
-    args = _split(m.group("rest"))
-    if args is None:
-        return Route()
-    new = f"{LAUNCH} {m.group('name')}{m.group('rest')}"
-    ask = _test_session_ask(args, root, lambda: _base(root)) if m.group("name") == TEST_SESSION else None
-    return Route(new_command=new, ask_reason=ask)
+    name = m.group("name")
+    args = _split(m.group("rest")) if simple else None
+    # 中で動かしても API につながらず失敗するだけなので、単体でない形も止めて直し方を出す
+    stop = _test_session_block(args) if name == TEST_SESSION else None
+    if stop or args is None:
+        return Route(block_reason=stop)
+    return Route(new_command=f"{LAUNCH} {name}{m.group('rest')}")
 
 
 def _root() -> str:
@@ -307,6 +315,11 @@ def run(argv: list[str]) -> int:
     if os.environ.get("SANDBOX_RUNTIME"):
         print("[unreviewed run] 起動役がサンドボックスの中で動いています（外に出す型に当たっていない）。"
               "gh・claude -p は動きません（I599）", file=sys.stderr)
+        words = _launch_words(argv[1:])
+        if words:
+            print(f"[unreviewed run] 引数の語（{'・'.join(words)}）が外に出す型の語と重なり、Claude Code がサンドボックスの中で"
+                  "動かしました。語は言い換え（run → execute など）、ファイルは語を含まない場所に置いてください"
+                  + (f"。{TS_USE_BRANCH_SETTINGS}" if argv[0] == TEST_SESSION else "") + "（I813）", file=sys.stderr)
         return 4
     if not argv or argv[0] not in OUTSIDE_SCRIPTS:
         print(f"[unreviewed run] 外で動かせるスクリプトの一覧に無い名前です: {argv[0] if argv else '（なし）'}"
